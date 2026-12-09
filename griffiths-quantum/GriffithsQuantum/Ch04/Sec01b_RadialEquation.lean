@@ -236,7 +236,7 @@ theorem infWell_quantization {ħ m a E : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (ha : 
     have h1 : (0 : ℝ) < (n : ℝ) * π := by rw [hn]; exact hx
     have h2 : (0 : ℝ) < n := by
       by_contra hcon
-      push_neg at hcon
+      push Not at hcon
       nlinarith [Real.pi_pos]
     exact_mod_cast h2
   have hNn : ((n.toNat : ℕ) : ℤ) = n := Int.toNat_of_nonneg hn_pos.le
@@ -510,5 +510,261 @@ theorem problem4_10a {k : ℝ} (hk : k ≠ 0) {r : ℝ} (hr : r ≠ 0) :
   unfold j1Form j1Form''
   field_simp
   ring
+
+/-! ### Problem 4.10(b): the ℓ = 1 energies, graphically -/
+
+/-- For `x ≠ 0`: `j_1(x) = 0` iff `sin x = x cos x` (Problem 4.10(b), hint: `j_1(x) = 0 ⇒ x = tan x`). -/
+theorem sphBesselJ_one_eq_zero_iff {x : ℝ} (hx : x ≠ 0) :
+    sphBesselJ 1 x = 0 ↔ sin x = x * cos x := by
+  have hx2 : x ^ 2 ≠ 0 := pow_ne_zero 2 hx
+  have h : sphBesselJ 1 x = (sin x - x * cos x) / x ^ 2 := by
+    rw [sphBesselJ_one hx]
+    field_simp
+  rw [h, div_eq_zero_iff]
+  constructor
+  · rintro (h1 | h1)
+    · linarith
+    · exact absurd h1 hx2
+  · intro h1
+    exact Or.inl (by linarith)
+
+/-- Problem 4.10(b): where `cos x ≠ 0`, `j_1(x) = 0` is exactly the equation `x = tan x`. -/
+theorem sphBesselJ_one_eq_zero_iff_tan {x : ℝ} (hx : x ≠ 0) (hc : cos x ≠ 0) :
+    sphBesselJ 1 x = 0 ↔ x = tan x := by
+  rw [sphBesselJ_one_eq_zero_iff hx, Real.tan_eq_sin_div_cos, eq_div_iff hc]
+  exact ⟨fun h => h.symm, fun h => h.symm⟩
+
+/-- Problem 4.10(b), existence: for every `N ≥ 1` the ℓ = 1 root `x = tan x` on the branch
+`(Nπ, Nπ + π/2)` exists (intermediate value theorem for `g(x) = sin x − x cos x`, which takes
+values of opposite sign at the endpoints). -/
+theorem problem4_10b_exists {N : ℕ} (hN : 1 ≤ N) :
+    ∃ x ∈ Ioo ((N : ℝ) * π) ((N : ℝ) * π + π / 2), sphBesselJ 1 x = 0 := by
+  have hpi := Real.pi_pos
+  have hNr : (1 : ℝ) ≤ N := by exact_mod_cast hN
+  set g : ℝ → ℝ := fun x => sin x - x * cos x with hg
+  have hgc : ContinuousOn g (Icc ((N : ℝ) * π) ((N : ℝ) * π + π / 2)) := by
+    apply Continuous.continuousOn
+    rw [hg]
+    fun_prop
+  have hsN : sin ((N : ℝ) * π) = 0 := Real.sin_nat_mul_pi N
+  have hc2 : cos ((N : ℝ) * π) ^ 2 = 1 := by
+    have := Real.sin_sq_add_cos_sq ((N : ℝ) * π)
+    rw [hsN] at this
+    nlinarith
+  have ha : g ((N : ℝ) * π) = -((N : ℝ) * π) * cos ((N : ℝ) * π) := by
+    simp only [hg, hsN]
+    ring
+  have hb : g ((N : ℝ) * π + π / 2) = cos ((N : ℝ) * π) := by
+    simp only [hg, Real.sin_add_pi_div_two, Real.cos_add_pi_div_two, hsN]
+    ring
+  have hprod : g ((N : ℝ) * π) * g ((N : ℝ) * π + π / 2) < 0 := by
+    rw [ha, hb]
+    have : cos ((N : ℝ) * π) * cos ((N : ℝ) * π) = 1 := by nlinarith
+    nlinarith [mul_pos (by positivity : (0 : ℝ) < (N : ℝ) * π) (by norm_num : (0 : ℝ) < 1)]
+  have hab : (N : ℝ) * π ≤ (N : ℝ) * π + π / 2 := by linarith
+  -- a root in the closed interval
+  obtain ⟨x, hxI, hgx⟩ : ∃ x ∈ Icc ((N : ℝ) * π) ((N : ℝ) * π + π / 2), g x = 0 := by
+    rcases lt_or_gt_of_ne (show g ((N : ℝ) * π) ≠ 0 by
+      intro h0; rw [h0, zero_mul] at hprod; exact lt_irrefl _ hprod) with hneg | hpos
+    · have hbpos : 0 < g ((N : ℝ) * π + π / 2) := by
+        by_contra hcon; push Not at hcon; nlinarith
+      obtain ⟨x, hx, hx0⟩ := intermediate_value_Icc hab hgc ⟨hneg.le, hbpos.le⟩
+      exact ⟨x, hx, hx0⟩
+    · have hbneg : g ((N : ℝ) * π + π / 2) < 0 := by
+        by_contra hcon; push Not at hcon; nlinarith
+      obtain ⟨x, hx, hx0⟩ := intermediate_value_Icc' hab hgc ⟨hbneg.le, hpos.le⟩
+      exact ⟨x, hx, hx0⟩
+  have hga : g x ≠ g ((N : ℝ) * π) ∨ True := Or.inr trivial
+  have hxa : x ≠ (N : ℝ) * π := by
+    intro h; rw [h] at hgx; rw [ha] at hgx
+    have : cos ((N : ℝ) * π) ≠ 0 := by intro h0; rw [h0] at hc2; norm_num at hc2
+    have hNp : (N : ℝ) * π ≠ 0 := by positivity
+    exact (mul_ne_zero (neg_ne_zero.mpr hNp) this) hgx
+  have hxb : x ≠ (N : ℝ) * π + π / 2 := by
+    intro h; rw [h, hb] at hgx
+    have : cos ((N : ℝ) * π) ≠ 0 := by intro h0; rw [h0] at hc2; norm_num at hc2
+    exact this hgx
+  refine ⟨x, ⟨lt_of_le_of_ne hxI.1 (Ne.symm hxa), lt_of_le_of_ne hxI.2 hxb⟩, ?_⟩
+  have hx0 : x ≠ 0 := by
+    intro h0
+    have := hxI.1
+    rw [h0] at this
+    nlinarith
+  rw [sphBesselJ_one_eq_zero_iff hx0]
+  simp only [hg] at hgx
+  linarith
+
+/-- Problem 4.10(b), location: any root of `j_1` on the branch `(Nπ, Nπ + π/2)` satisfies
+`|x − (N + 1/2)π| ≤ 1/(2N)`. Hence the N-th root `β_N1` obeys `β_N1 ≈ (N + 1/2)π` and
+`E_N1 = ħ²β_N1²/(2ma²) ≈ ħ²π²(N + 1/2)²/(2ma²)` (the book's large-N approximation), with
+relative error `O(1/N²)`. Proof: with `y = x − Nπ`, `z = π/2 − y ∈ (0, π/2)`, the root gives
+`cos z = x sin z ≤ 1`, and Jordan's inequality `(2/π) z ≤ sin z` gives `2xz ≤ π`. -/
+theorem problem4_10b_bound {N : ℕ} (hN : 1 ≤ N) {x : ℝ}
+    (hx : x ∈ Ioo ((N : ℝ) * π) ((N : ℝ) * π + π / 2)) (h0 : sphBesselJ 1 x = 0) :
+    |x - ((N : ℝ) + 1 / 2) * π| ≤ 1 / (2 * N) := by
+  obtain ⟨hx1, hx2⟩ := hx
+  have hpi := Real.pi_pos
+  have hNr : (1 : ℝ) ≤ N := by exact_mod_cast hN
+  have hNp : (0 : ℝ) < (N : ℝ) * π := by positivity
+  have hx0 : x ≠ 0 := by intro h; rw [h] at hx1; linarith
+  have hsx : sin x = x * cos x := (sphBesselJ_one_eq_zero_iff hx0).mp h0
+  set y := x - (N : ℝ) * π with hy
+  have hxy : x = y + (N : ℝ) * π := by rw [hy]; ring
+  have hsN : sin ((N : ℝ) * π) = 0 := Real.sin_nat_mul_pi N
+  have hc2 : cos ((N : ℝ) * π) ^ 2 = 1 := by
+    have := Real.sin_sq_add_cos_sq ((N : ℝ) * π)
+    rw [hsN] at this
+    nlinarith
+  have hsin_x : sin x = cos ((N : ℝ) * π) * sin y := by
+    rw [hxy, Real.sin_add, hsN]; ring
+  have hcos_x : cos x = cos ((N : ℝ) * π) * cos y := by
+    rw [hxy, Real.cos_add, hsN]; ring
+  have h1 : sin x = x * cos x := hsx
+  rw [hsin_x, hcos_x] at h1
+  have h2 : cos ((N : ℝ) * π) ^ 2 * (sin y - x * cos y) = 0 := by
+    linear_combination (cos ((N : ℝ) * π)) * h1
+  have hsy : sin y = x * cos y := by
+    linear_combination h2 - (sin y - x * cos y) * hc2
+  -- z = π/2 − y lies in [0, π/2]
+  have hy0 : 0 < y := by rw [hy]; linarith
+  have hy1 : y < π / 2 := by rw [hy]; linarith
+  set z := π / 2 - y with hz
+  have hz0 : 0 ≤ z := by rw [hz]; linarith
+  have hz1 : z ≤ π / 2 := by rw [hz]; linarith
+  have hsz : sin z = cos y := by rw [hz, Real.sin_pi_div_two_sub]
+  have hcz : cos z = sin y := by rw [hz, Real.cos_pi_div_two_sub]
+  have hjor : 2 / π * z ≤ sin z := Real.mul_le_sin hz0 hz1
+  have hcos_le : cos z ≤ 1 := Real.cos_le_one z
+  have hxsz : x * sin z = cos z := by rw [hsz, hcz]; exact hsy.symm
+  have hx_pos : 0 < x := by linarith
+  -- 2 x z ≤ π
+  have hkey : 2 * x * z ≤ π := by
+    have h3 : x * (2 / π * z) ≤ x * sin z := mul_le_mul_of_nonneg_left hjor hx_pos.le
+    have h4 : 2 / π * (x * z) * π = 2 * x * z := by field_simp
+    have h5 : x * (2 / π * z) * π ≤ 1 * π := by
+      apply mul_le_mul_of_nonneg_right _ hpi.le
+      linarith
+    nlinarith
+  have habs : |x - ((N : ℝ) + 1 / 2) * π| = z := by
+    have : x - ((N : ℝ) + 1 / 2) * π = -z := by rw [hz, hy]; ring
+    rw [this, abs_neg, abs_of_nonneg hz0]
+  rw [habs]
+  rw [le_div_iff₀ (by positivity)]
+  nlinarith
+
+/-! ### Problem 4.11: the finite spherical well, ℓ = 0 (no bound state) -/
+
+/-- Griffiths Problem 4.11 (ℓ = 0, `V = −V₀` for `r ≤ a`): with interior wave function
+`u_in = A sin(kr)` (`u(0) = 0`, Eq. 4.41 solution), exterior `u_out = B e^{−κr}`, `k` and `κ`
+from `E + V₀ = ħ²k²/2m` and `−E = ħ²κ²/2m`, continuity of `u` and `u'` at `r = a` gives
+`A k cos(ka) = −κ A sin(ka)` (the transcendental matching condition), and
+`(ka)² + (κa)² = 2mV₀a²/ħ²`. If `V₀a² < π²ħ²/8m` then `A = 0`: no bound state.
+(Solving the matching condition for the ground state, which the book does numerically, is
+not formalised.) -/
+theorem problem4_11_no_bound_state {ħ m V0 a E A B : ℝ} (hħ : 0 < ħ) (hm : 0 < m)
+    (ha : 0 < a) (hE1 : -V0 < E) (hE2 : E < 0)
+    (hcont : A * sin (waveNumber ħ m (E + V0) * a)
+      = B * Real.exp (-(waveNumber ħ m (-E)) * a))
+    (hderiv : A * waveNumber ħ m (E + V0) * cos (waveNumber ħ m (E + V0) * a)
+      = -(waveNumber ħ m (-E)) * (B * Real.exp (-(waveNumber ħ m (-E)) * a)))
+    (hbound : V0 * a ^ 2 < π ^ 2 * ħ ^ 2 / (8 * m)) :
+    A = 0 := by
+  set k := waveNumber ħ m (E + V0) with hkdef
+  set κ := waveNumber ħ m (-E) with hκdef
+  have hk2 : k ^ 2 = 2 * m * (E + V0) / ħ ^ 2 := waveNumber_sq hħ hm (by linarith)
+  have hκ2 : κ ^ 2 = 2 * m * (-E) / ħ ^ 2 := waveNumber_sq hħ hm (by linarith)
+  have hkpos : 0 < k := by
+    rw [hkdef]; unfold waveNumber
+    apply div_pos _ hħ
+    apply Real.sqrt_pos.mpr
+    have : 0 < E + V0 := by linarith
+    positivity
+  have hκpos : 0 < κ := by
+    rw [hκdef]; unfold waveNumber
+    apply div_pos _ hħ
+    apply Real.sqrt_pos.mpr
+    have : 0 < -E := by linarith
+    positivity
+  have hsum : (k * a) ^ 2 + (κ * a) ^ 2 = 2 * m * V0 * a ^ 2 / ħ ^ 2 := by
+    have : (k * a) ^ 2 + (κ * a) ^ 2 = (k ^ 2 + κ ^ 2) * a ^ 2 := by ring
+    rw [this, hk2, hκ2]
+    field_simp
+    ring
+  have hħ2 : 0 < ħ ^ 2 := by positivity
+  have hlt : (k * a) ^ 2 < (π / 2) ^ 2 := by
+    have hb' : 2 * m * V0 * a ^ 2 / ħ ^ 2 < (π / 2) ^ 2 := by
+      rw [div_lt_iff₀ hħ2]
+      have := hbound
+      rw [lt_div_iff₀ (by positivity : (0 : ℝ) < 8 * m)] at this
+      nlinarith
+    have hκsq : 0 ≤ (κ * a) ^ 2 := by positivity
+    nlinarith
+  have hka_pos : 0 < k * a := mul_pos hkpos ha
+  have hka_lt : k * a < π / 2 := by nlinarith [Real.pi_pos]
+  have hcos_pos : 0 < cos (k * a) :=
+    Real.cos_pos_of_mem_Ioo ⟨by linarith [Real.pi_pos], hka_lt⟩
+  have hsin_pos : 0 < sin (k * a) :=
+    Real.sin_pos_of_pos_of_lt_pi hka_pos (by linarith [Real.pi_pos])
+  have hfac : A * (k * cos (k * a) + κ * sin (k * a)) = 0 := by
+    linear_combination hderiv + κ * hcont
+  rcases mul_eq_zero.mp hfac with h | h
+  · exact h
+  · have : 0 < k * cos (k * a) + κ * sin (k * a) := by
+      have := mul_pos hkpos hcos_pos
+      have := mul_pos hκpos hsin_pos
+      linarith
+    linarith
+
+/-! ### Energies (Eqs. 4.47–4.50) -/
+
+/-- Griffiths Eq. (4.49)–(4.50): if `k = β/a` then `E = ħ²β²/(2ma²)`. -/
+theorem energy_of_zero {ħ m a E β : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (ha : 0 < a) (hE : 0 ≤ E)
+    (hk : waveNumber ħ m E = β / a) :
+    E = ħ ^ 2 * β ^ 2 / (2 * m * a ^ 2) := by
+  have h1 := waveNumber_sq hħ hm hE
+  rw [hk, div_pow] at h1
+  field_simp at h1
+  field_simp
+  linear_combination (-1 : ℝ) * h1
+
+/-- Griffiths Eq. (4.48): `R(a) = 0` for `R = A j_ℓ(kr)` with `A ≠ 0` iff `j_ℓ(ka) = 0`. -/
+theorem boundary_iff_zero_of_bessel (ℓ : ℕ) (k a : ℝ) {A : ℂ} (hA : A ≠ 0) :
+    A * (sphBesselJ ℓ (k * a) : ℂ) = 0 ↔ sphBesselJ ℓ (k * a) = 0 := by
+  constructor
+  · intro h
+    have := (mul_eq_zero.mp h).resolve_left hA
+    exact_mod_cast this
+  · intro h
+    rw [h]
+    simp
+
+/-! ### Statement-only items (general ℓ) -/
+
+/-- Griffiths Eq. (4.45) (statement only; the general-ℓ ODE proof needs the recursion for the
+spherical Bessel functions, not in Mathlib): for every ℓ, `r ↦ r j_ℓ(kr)` and `r ↦ r n_ℓ(kr)`
+solve the radial equation `u'' = [ℓ(ℓ+1)/r² − k²] u` for `r ≠ 0`, `k ≠ 0`. -/
+def radialGeneralSolution_statement : Prop :=
+  ∀ (ℓ : ℕ) (k : ℝ), k ≠ 0 → ∀ r : ℝ, r ≠ 0 →
+    deriv (deriv (fun s : ℝ => s * sphBesselJ ℓ (k * s))) r
+      = ((ℓ : ℝ) * ((ℓ : ℝ) + 1) / r ^ 2 - k ^ 2) * (r * sphBesselJ ℓ (k * r))
+    ∧ deriv (deriv (fun s : ℝ => s * sphNeumannN ℓ (k * s))) r
+      = ((ℓ : ℝ) * ((ℓ : ℝ) + 1) / r ^ 2 - k ^ 2) * (r * sphNeumannN ℓ (k * r))
+
+/-- Griffiths Table 4.4 (statement only; the general-ℓ small-x asymptotics need an induction on
+the Rayleigh-type formula): `j_ℓ(x) ~ 2^ℓ ℓ!/(2ℓ+1)! x^ℓ` and
+`n_ℓ(x) ~ −(2ℓ)!/(2^ℓ ℓ!) / x^(ℓ+1)` as `x → 0`. Proved only for ℓ = 0 and ℓ = 1
+below (`sphNeumannN_one_blowup`, `sphNeumannN_two_blowup`, and the j_1 limit). -/
+def smallX_asymptotics_statement : Prop :=
+  ∀ ℓ : ℕ,
+    Tendsto (fun x : ℝ => sphBesselJ ℓ x / x ^ ℓ) (𝓝[≠] 0)
+      (𝓝 ((2 ^ ℓ * (ℓ.factorial : ℝ)) / ((2 * ℓ + 1).factorial : ℝ)))
+    ∧ Tendsto (fun x : ℝ => sphNeumannN ℓ x * x ^ (ℓ + 1)) (𝓝[≠] 0)
+      (𝓝 (-(((2 * ℓ).factorial : ℝ) / (2 ^ ℓ * (ℓ.factorial : ℝ)))))
+
+/-- Griffiths Problem 4.10(b) and the book's degeneracy remark (p. 142): the number of values of
+`m` for given ℓ is `2ℓ + 1` (Eq. 4.29), so each level has `2ℓ + 1` degenerate states. -/
+theorem degeneracy_count (ℓ : ℕ) : (Finset.Icc (-(ℓ : ℤ)) (ℓ : ℤ)).card = 2 * ℓ + 1 := by
+  rw [Int.card_Icc]
+  omega
 
 end Griffiths.Ch4
