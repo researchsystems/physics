@@ -230,6 +230,39 @@ theorem energy_time_uncertainty {ħ : ℝ} (hħ : 0 < ħ) {Ham Q : H →L[ℂ] H
     {ψ : ℝ → H} (hψ : SolvesSchrodinger ħ Ham ψ) (hnorm : ‖ψ 0‖ = 1) (t : ℝ) :
     ħ / 2 * ‖deriv (fun s => expect (Q : H →ₗ[ℂ] H) (ψ s)) t‖ ≤
       stdDev (Ham : H →ₗ[ℂ] H) (ψ t) * stdDev (Q : H →ₗ[ℂ] H) (ψ t) := by
-  sorry
+  have hnt : ‖ψ t‖ = 1 := by rw [norm_conserved hH hψ t, hnorm]
+  have hderiv : deriv (fun s => expect (Q : H →ₗ[ℂ] H) (ψ s)) t
+      = (I / ħ) * expect ((⁅Ham, Q⁆ : H →L[ℂ] H) : H →ₗ[ℂ] H) (ψ t) :=
+    (ehrenfest hH hψ Q t).deriv
+  have hRob : ((expect ⁅(Ham : H →ₗ[ℂ] H), (Q : H →ₗ[ℂ] H)⁆ (ψ t) / (2 * I)).re) ^ 2
+      ≤ variance (Ham : H →ₗ[ℂ] H) (ψ t) * variance (Q : H →ₗ[ℂ] H) (ψ t) :=
+    uncertainty_principle hH hQ hnt
+  have hcomm : ((⁅Ham, Q⁆ : H →L[ℂ] H) : H →ₗ[ℂ] H)
+      = ⁅(Ham : H →ₗ[ℂ] H), (Q : H →ₗ[ℂ] H)⁆ := rfl
+  rw [hderiv, hcomm]
+  have h2I : (2 * I : ℂ) ≠ 0 := by simp
+  have hzim : (expect ⁅(Ham : H →ₗ[ℂ] H), (Q : H →ₗ[ℂ] H)⁆ (ψ t) / (2 * I)).im = 0 :=
+    expect_commutator_div_two_I_im hH hQ (ψ t)
+  obtain ⟨r, hw⟩ : ∃ r : ℝ, expect ⁅(Ham : H →ₗ[ℂ] H), (Q : H →ₗ[ℂ] H)⁆ (ψ t) / (2 * I)
+      = (r : ℂ) :=
+    ⟨(expect ⁅(Ham : H →ₗ[ℂ] H), (Q : H →ₗ[ℂ] H)⁆ (ψ t) / (2 * I)).re,
+      Complex.ext (by simp) (by simp [hzim])⟩
+  have hz : expect ⁅(Ham : H →ₗ[ℂ] H), (Q : H →ₗ[ℂ] H)⁆ (ψ t) = 2 * I * (r : ℂ) := by
+    rw [← hw]
+    field_simp
+  rw [hw, Complex.ofReal_re] at hRob
+  rw [hz]
+  have hnorm_eq : ‖(I / (ħ : ℂ)) * (2 * I * (r : ℂ))‖ = 2 * |r| / ħ := by
+    simp [norm_mul, norm_div, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hħ]
+    ring
+  rw [hnorm_eq]
+  have hstep : ħ / 2 * (2 * |r| / ħ) = |r| := by
+    field_simp
+  rw [hstep]
+  have hkey : |r| ≤ Real.sqrt (variance (Ham : H →ₗ[ℂ] H) (ψ t) * variance (Q : H →ₗ[ℂ] H) (ψ t)) :=
+    Real.abs_le_sqrt hRob
+  rw [Real.sqrt_mul (by unfold variance; positivity)] at hkey
+  unfold stdDev
+  exact hkey
 
 end Quantum
