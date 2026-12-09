@@ -279,3 +279,44 @@ theorem babies_example :
   exact ⟨h1, by rw [h2]; norm_num⟩
 
 end Griffiths.Ch1
+
+namespace Griffiths.Ch1.Problem1_1
+
+open Griffiths.Ch1
+
+/-- Griffiths Problem 1.1(a): for the room of §1.3.1, `⟨j²⟩ = 3217/7` and `⟨j⟩² = 441`. -/
+theorem a_averages : avgN roomProb (fun j => (j : ℝ) ^ 2) = 3217 / 7 ∧
+    meanN roomProb ^ 2 = 441 := by
+  rw [roomSqMean, roomMean]; norm_num
+
+/-- Griffiths Problem 1.1(b): the deviations `Δj = j − ⟨j⟩ = j − 21` for the ages that occur. -/
+theorem b_deviations :
+    devN roomProb 14 = -7 ∧ devN roomProb 15 = -6 ∧ devN roomProb 16 = -5 ∧
+    devN roomProb 22 = 1 ∧ devN roomProb 24 = 3 ∧ devN roomProb 25 = 4 := by
+  simp only [devN, roomMean]; norm_num
+
+/-- Griffiths Problem 1.1(b), Eq. (1.11): `σ² = ∑_j (Δj)² P(j) = 130/7`. -/
+theorem b_variance : varN roomProb = 130 / 7 := by
+  unfold varN avgN
+  rw [tsum_eq_sum (s := range 26) (fun j hj => by
+    have : 26 ≤ j := by simpa using hj
+    simp [roomProb_eq, roomCount_eq_zero_of_ge j this])]
+  simp only [devN, roomMean]
+  norm_num [Finset.sum_range_succ, roomProb_eq, roomCount]
+
+/-- Griffiths Problem 1.1(b): the standard deviation is `σ = √(130/7) ≈ 4.31`. -/
+theorem b_stdDev : stdN roomProb = Real.sqrt (130 / 7) := by
+  unfold stdN; rw [b_variance]
+
+/-- Griffiths Problem 1.1(c), Eq. (1.12): `σ² = ⟨j²⟩ − ⟨j⟩²` holds for the room, and
+both sides equal `130/7`, in agreement with (a) and (b). -/
+theorem c_check_eq_112 :
+    varN roomProb = avgN roomProb (fun j => (j : ℝ) ^ 2) - meanN roomProb ^ 2 ∧
+    avgN roomProb (fun j => (j : ℝ) ^ 2) - meanN roomProb ^ 2 = 130 / 7 := by
+  refine ⟨varN_eq roomProb_sum summable_roomProb
+    (summable_roomProb_mul (fun j => (j : ℝ)))
+    (summable_roomProb_mul (fun j => (j : ℝ) ^ 2)), ?_⟩
+  rw [a_averages.1, a_averages.2]
+  norm_num
+
+end Griffiths.Ch1.Problem1_1
