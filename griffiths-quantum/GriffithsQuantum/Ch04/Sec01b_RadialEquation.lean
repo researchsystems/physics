@@ -1062,4 +1062,117 @@ theorem Y32_angular_eq (θ φ : ℝ) :
     + (4 * (K : ℂ) * Complex.exp (2 * (φ : ℂ) * Complex.I)
     * Complex.sin (θ : ℂ) ^ 2 * Complex.cos (θ : ℂ)) * Complex.I_sq
 
+/-! ### Problem 4.8: orthonormality of the Legendre polynomials -/
+
+/-- Griffiths Eq. (4.34) for all ℓ, ℓ' (statement only: the general proof is by repeated
+integration by parts from the Rodrigues formula, which is not formalised here). -/
+def legendreOrthonormality_statement : Prop :=
+  ∀ ℓ ℓ' : ℕ, ∫ x in (-1 : ℝ)..1, legendreP ℓ x * legendreP ℓ' x
+    = if ℓ = ℓ' then 2 / (2 * (ℓ : ℝ) + 1) else 0
+
+/-- `P_0 = 1` (Table 4.1). -/
+lemma legendreP_zero (x : ℝ) : legendreP 0 x = 1 := by
+  simp [legendreP, legendrePoly]
+
+/-- `P_1 = x` (Table 4.1). -/
+lemma legendreP_one (x : ℝ) : legendreP 1 x = x := by
+  unfold legendreP legendrePoly
+  simp [Polynomial.derivative_pow]
+
+/-- Griffiths Problem 4.8, the cases ℓ = ℓ' = 0 and ℓ = ℓ' = 1 and ℓ = 0, ℓ' = 1 (proved special
+cases of Eq. 4.34): `∫₋₁¹ P_0² = 2`, `∫₋₁¹ P_1² = 2/3`, `∫₋₁¹ P_0 P_1 = 0`. -/
+theorem problem4_8_special :
+    (∫ x in (-1 : ℝ)..1, legendreP 0 x * legendreP 0 x = 2)
+    ∧ (∫ x in (-1 : ℝ)..1, legendreP 1 x * legendreP 1 x = 2 / 3)
+    ∧ (∫ x in (-1 : ℝ)..1, legendreP 0 x * legendreP 1 x = 0) := by
+  refine ⟨?_, ?_, ?_⟩
+  · simp only [legendreP_zero, mul_one]
+    norm_num
+  · simp only [legendreP_one]
+    rw [show (fun x : ℝ => x * x) = fun x => x ^ 2 from funext fun x => (sq x).symm]
+    rw [integral_pow]
+    norm_num
+  · simp only [legendreP_zero, legendreP_one, one_mul]
+    rw [integral_id]
+    norm_num
+
+/-! ### Problem 4.7 (general ℓ, statement only) and footnote 12 (radial nodes) -/
+
+/-- Griffiths Problem 4.7, general ℓ (statement only: needs the ℓ-th derivative of the
+Rodrigues polynomial, `(d/dx)^ℓ P_ℓ = (2ℓ)!/(2^ℓ ℓ!)`, for all ℓ). For `θ ∈ [0, π]`:
+`Y_ℓ^ℓ = (−1)^ℓ/(2^ℓ ℓ!) √((2ℓ+1)!/(4π)) sin^ℓθ e^{iℓφ}`. -/
+def sphHarm_ell_ell_statement : Prop :=
+  ∀ (ℓ : ℕ) (θ φ : ℝ), θ ∈ Icc 0 π →
+    sphHarmPos ℓ ℓ θ φ
+      = ((((-1 : ℝ)) ^ ℓ / (2 ^ ℓ * (ℓ.factorial : ℝ))
+          * Real.sqrt (((2 * ℓ + 1).factorial : ℝ) / (4 * π)) * sin θ ^ ℓ : ℝ) : ℂ)
+        * Complex.exp ((ℓ : ℂ) * (φ : ℂ) * Complex.I)
+
+/-- Griffiths footnote 12: the wave function `u_N0` of the infinite well has exactly `N − 1`
+radial nodes in `0 < r < a`, at `r = n a / N` for `n = 1, …, N − 1`. -/
+theorem uN0_radial_nodes {a : ℝ} (ha : 0 < a) {N : ℕ} (hN : 1 ≤ N) :
+    {r : ℝ | r ∈ Ioo 0 a ∧ uN0 a N r = 0}.ncard = N - 1 := by
+  have hNr : (0 : ℝ) < N := by exact_mod_cast hN
+  have hpi := Real.pi_pos
+  have hset : {r : ℝ | r ∈ Ioo 0 a ∧ uN0 a N r = 0}
+      = ↑((Finset.Ico 1 N).image (fun n : ℕ => (n : ℝ) * a / N)) := by
+    ext r
+    simp only [Set.mem_setOf_eq, Finset.coe_image, Finset.coe_Ico, Set.mem_image, Set.mem_Ico]
+    constructor
+    · rintro ⟨⟨hr0, hra⟩, hu⟩
+      have hle : r ≤ a := hra.le
+      simp only [uN0, if_pos hle] at hu
+      have hsin : Real.sin (N * π * r / a) = 0 := by
+        rcases mul_eq_zero.mp hu with h | h
+        · exfalso
+          have : (0 : ℝ) < Real.sqrt (2 / a) := Real.sqrt_pos.mpr (by positivity)
+          linarith
+        · exact h
+      obtain ⟨k, hk⟩ := Real.sin_eq_zero_iff.mp hsin
+      -- k π = N π r / a  ⇒  k = N r / a  (cancel π)
+      have hk' : (k : ℝ) = N * r / a := by
+        have e : (k : ℝ) * π = π * (N * r / a) := by
+          rw [hk]; ring
+        apply mul_right_cancel₀ Real.pi_pos.ne'
+        linarith [e]
+      have hk0 : (0 : ℝ) < k := by
+        have : (0 : ℝ) < N * r / a := by positivity
+        linarith
+      have hkN : (k : ℝ) < N := by
+        rw [hk', div_lt_iff₀ ha]
+        nlinarith
+      have hk0' : 0 < k := by exact_mod_cast hk0
+      have hkN' : k < (N : ℤ) := by exact_mod_cast hkN
+      refine ⟨k.toNat, ⟨by omega, by omega⟩, ?_⟩
+      have hcast : ((k.toNat : ℕ) : ℝ) = (k : ℝ) := by
+        have : ((k.toNat : ℕ) : ℤ) = k := Int.toNat_of_nonneg hk0'.le
+        exact_mod_cast this
+      rw [hcast, hk']
+      field_simp
+    · rintro ⟨n, ⟨hn1, hnN⟩, rfl⟩
+      have hn1' : (1 : ℝ) ≤ n := by exact_mod_cast hn1
+      have hnN' : (n : ℝ) < N := by exact_mod_cast hnN
+      have hna : 0 < (n : ℝ) * a / N := by positivity
+      refine ⟨⟨hna, ?_⟩, ?_⟩
+      · rw [div_lt_iff₀ hNr]
+        nlinarith
+      · have hle : (n : ℝ) * a / N ≤ a := by
+          rw [div_le_iff₀ hNr]
+          nlinarith
+        simp only [uN0, if_pos hle]
+        have : (N : ℝ) * π * ((n : ℝ) * a / N) / a = (n : ℝ) * π := by
+          field_simp
+        rw [this, Real.sin_nat_mul_pi]
+        simp
+  rw [hset, Set.ncard_coe_finset, Finset.card_image_of_injective]
+  · simp
+  · intro m1 m2 h
+    have hpos : (0 : ℝ) < a / N := by positivity
+    have : ((m1 : ℝ) * a / N) = ((m2 : ℝ) * a / N) := h
+    have h2 : (m1 : ℝ) = m2 := by
+      have := this
+      field_simp at this
+      nlinarith
+    exact_mod_cast h2
+
 end Griffiths.Ch4
