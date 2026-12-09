@@ -33,7 +33,13 @@ theorem mean_deviation_eq_zero {P : ι → ℝ} (hP : ∑ i, P i = 1) (f : ι �
 /-- `σ² = ⟨j²⟩ − ⟨j⟩²` (Griffiths Eq. 1.12). -/
 theorem variance_eq {P : ι → ℝ} (hP : ∑ i, P i = 1) (f : ι → ℝ) :
     variance P f = mean P (fun i => f i ^ 2) - mean P f ^ 2 := by
-  sorry
+  unfold variance mean
+  set m := ∑ j, f j * P j with hm
+  have h1 : ∀ i, (f i - m) ^ 2 * P i = f i ^ 2 * P i - 2 * m * (f i * P i) + m ^ 2 * P i := by
+    intro i; ring
+  simp only [h1, Finset.sum_add_distrib, Finset.sum_sub_distrib, ← Finset.mul_sum, hP, mul_one]
+  rw [← hm]
+  ring
 
 /-- The variance of a probability distribution is non-negative, hence
 `⟨j²⟩ ≥ ⟨j⟩²` (Griffiths, remark after Eq. 1.12). -/
