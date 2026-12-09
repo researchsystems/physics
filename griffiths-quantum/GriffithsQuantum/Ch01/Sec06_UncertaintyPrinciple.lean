@@ -27,7 +27,7 @@ expectation values use the standard sandwich `⟨p²⟩ = ∫ Ψ* (−ħ² ∂²
 
 noncomputable section
 
-open Complex MeasureTheory Filter Topology Set
+open Complex MeasureTheory Filter Topology Set Real
 open scoped ComplexConjugate
 
 namespace Griffiths.Ch1
@@ -224,5 +224,85 @@ theorem problem1_9_b_unique (A a m ħ : ℝ) (hA : A ≠ 0) (hħ : ħ ≠ 0) (hm
   have hz' := (mul_eq_zero.mp hz).resolve_right hΨ
   have : (V x t : ℂ) = ((2 * m * a ^ 2 * x ^ 2 : ℝ) : ℂ) := sub_eq_zero.mp hz'
   exact_mod_cast this
+
+/-! ### Gaussian integrals -/
+
+/-- `x² e^{−bx²}` is integrable on `ℝ` for `b > 0`. -/
+theorem integrable_sq_mul_exp {b : ℝ} (hb : 0 < b) :
+    Integrable (fun x : ℝ => x ^ 2 * Real.exp (-b * x ^ 2)) := by
+  have h := integrable_rpow_mul_exp_neg_mul_sq hb (s := 2) (by norm_num)
+  simpa [Real.rpow_two] using h
+
+/-- The Gaussian second moment `∫ x² e^{−bx²} dx = √(π/b)/(2b)` for `b > 0`
+(integration by parts on `ℝ`, using `d/dx (x e^{−bx²}) = e^{−bx²} − 2b x² e^{−bx²}`). -/
+theorem integral_sq_mul_exp {b : ℝ} (hb : 0 < b) :
+    ∫ x : ℝ, x ^ 2 * Real.exp (-b * x ^ 2) = √(π / b) / (2 * b) := by
+  have hderiv : ∀ x : ℝ, HasDerivAt (fun y : ℝ => y * Real.exp (-b * y ^ 2))
+      (Real.exp (-b * x ^ 2) - (2 * b) * (x ^ 2 * Real.exp (-b * x ^ 2))) x := by
+    intro x
+    have h1 : HasDerivAt (fun y : ℝ => -b * y ^ 2) (-b * (2 * x)) x := by
+      have := (hasDerivAt_pow 2 x).const_mul (-b)
+      convert this using 1
+      norm_num
+    have h2 := (hasDerivAt_id' x).mul h1.exp
+    convert h2 using 1
+    ring
+  have hint : Integrable (fun x : ℝ =>
+      Real.exp (-b * x ^ 2) - (2 * b) * (x ^ 2 * Real.exp (-b * x ^ 2))) :=
+    (integrable_exp_neg_mul_sq hb).sub ((integrable_sq_mul_exp hb).const_mul (2 * b))
+  have hco := tendsto_rpow_abs_mul_exp_neg_mul_sq_cocompact hb (1 : ℝ)
+  have hatTop : Tendsto (fun y : ℝ => y * Real.exp (-b * y ^ 2)) atTop (𝓝 0) := by
+    have hm := hco.mono_left (show atTop ≤ cocompact ℝ by
+      rw [cocompact_eq_atBot_atTop]; exact le_sup_right)
+    refine Tendsto.congr' ?_ hm
+    filter_upwards [eventually_ge_atTop 0] with y hy
+    simp [abs_of_nonneg hy]
+  have hatBot : Tendsto (fun y : ℝ => y * Real.exp (-b * y ^ 2)) atBot (𝓝 0) := by
+    have hm := (hco.mono_left (show atBot ≤ cocompact ℝ by
+      rw [cocompact_eq_atBot_atTop]; exact le_sup_left)).neg
+    rw [neg_zero] at hm
+    refine Tendsto.congr' ?_ hm
+    filter_upwards [eventually_le_atBot 0] with y hy
+    simp [abs_of_nonpos hy]
+  have key := integral_of_hasDerivAt_of_tendsto hderiv hint hatBot hatTop
+  rw [integral_sub (integrable_exp_neg_mul_sq hb) ((integrable_sq_mul_exp hb).const_mul (2 * b)),
+    integral_const_mul, integral_gaussian] at key
+  rw [eq_div_iff (by positivity)]
+  linear_combination -key
+
+/-! ### Problem 1.9(a): normalization -/
+
+/-- The normalization integral of `gaussPsi`: `∫|Ψ|² dx = A² √(π/b)` with `b = 2am/ħ`. -/
+theorem integral_density_gaussPsi (A a m ħ t : ℝ) (hA : 0 ≤ A) :
+    ∫ x : ℝ, probDensity (gaussPsi A a m ħ) x t = A ^ 2 * √(π / (2 * a * m / ħ)) := by
+  simp_rw [probDensity_gaussPsi A a m ħ hA]
+  rw [integral_const_mul, integral_gaussian]
+
+/-- Griffiths Problem 1.9(a): for positive `A, a, m, ħ`, the wave function
+`Ψ = A e^{−a[(mx²/ħ)+it]}` is normalized at time `t` exactly when
+`A = (2am/πħ)^{1/4}`. -/
+theorem problem1_9_a (A a m ħ t : ℝ) (hA : 0 < A) (ha : 0 < a) (hm : 0 < m) (hħ : 0 < ħ) :
+    IsNormalizedAt (gaussPsi A a m ħ) t ↔ A = (2 * a * m / (π * ħ)) ^ ((1 : ℝ) / 4) := by
+  have hb : 0 < 2 * a * m / ħ := by positivity
+  have hc : 0 < 2 * a * m / (π * ħ) := by positivity
+  have hpi : π / (2 * a * m / ħ) = (2 * a * m / (π * ħ))⁻¹ := by
+    have := Real.pi_pos.ne'
+    field_simp
+  have hq : (2 * a * m / (π * ħ)) ^ ((1 : ℝ) / 4) = √(√(2 * a * m / (π * ħ))) := by
+    rw [Real.sqrt_eq_rpow, Real.sqrt_eq_rpow, ← Real.rpow_mul hc.le]
+    norm_num
+  have hs : 0 < √(2 * a * m / (π * ħ)) := Real.sqrt_pos.mpr hc
+  unfold IsNormalizedAt
+  rw [integral_density_gaussPsi A a m ħ t hA.le, hpi, Real.sqrt_inv, hq]
+  constructor
+  · intro h
+    have hsq : A ^ 2 = √(2 * a * m / (π * ħ)) := (mul_inv_eq_one₀ hs.ne').mp h
+    calc A = √(A ^ 2) := (Real.sqrt_sq hA.le).symm
+      _ = √(√(2 * a * m / (π * ħ))) := by rw [hsq]
+  · intro h
+    have hsq : A ^ 2 = √(2 * a * m / (π * ħ)) := by
+      rw [h, Real.sq_sqrt (Real.sqrt_nonneg _)]
+    rw [hsq]
+    exact (mul_inv_eq_one₀ hs.ne').mpr rfl
 
 end Griffiths.Ch1
