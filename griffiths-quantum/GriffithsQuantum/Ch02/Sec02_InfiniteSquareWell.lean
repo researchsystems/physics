@@ -582,4 +582,69 @@ theorem tsum_inv_pow_six : ∑' n : ℕ, 1 / (n : ℝ) ^ 6 = π ^ 6 / 945 := by
   norm_num
   ring
 
+/-- The expansion coefficient `cₙ` of Example 2.2 as a real number (`cₙ = 4√15(1−(−1)ⁿ)/(nπ)³`). -/
+def ex22CoeffR (n : ℕ) : ℝ := 4 * Real.sqrt 15 * (1 - (-1) ^ n) / (n * π) ^ 3
+
+/-- For odd `n = 2j+1`: `|cₙ|² = (960/π⁶) · 1/n⁶` (since `(8√15)² = 960`). -/
+theorem ex22CoeffR_sq_odd (j : ℕ) :
+    (ex22CoeffR (2 * j + 1)) ^ 2 = (960 / π ^ 6) * (1 / (((2 * j + 1 : ℕ)) : ℝ) ^ 6) := by
+  have h15 : Real.sqrt 15 ^ 2 = 15 := Real.sq_sqrt (by norm_num)
+  have hneg : ((-1 : ℝ)) ^ (2 * j + 1) = -1 := by
+    rw [pow_succ, pow_mul]; norm_num
+  unfold ex22CoeffR
+  rw [hneg]
+  push_cast
+  field_simp
+  rw [show (Real.sqrt 15) ^ 2 = 15 from h15]
+  ring
+
+/-- Griffiths Example 2.3, normalization check (Eq. 2.20): `∑_n |cₙ|² = 1` over the odd `n`
+(the even coefficients vanish). -/
+theorem ex23_normalization : ∑' j : ℕ, (ex22CoeffR (2 * j + 1)) ^ 2 = 1 := by
+  simp_rw [ex22CoeffR_sq_odd]
+  rw [tsum_mul_left, tsum_odd_inv_pow (p := 6) (by norm_num), tsum_inv_pow_six]
+  have hpi : π ^ 6 ≠ 0 := pow_ne_zero 6 Real.pi_ne_zero
+  field_simp
+  norm_num
+
+/-- Griffiths Example 2.3: the expectation value of the energy `⟨H⟩ = ∑ |cₙ|² Eₙ = 5ħ²/(ma²)`
+(Eq. 2.21). -/
+theorem ex23_expectation_energy {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) :
+    ∑' j : ℕ, (ex22CoeffR (2 * j + 1)) ^ 2 * energyLevel ħ m a (2 * j + 1) = 5 * ħ ^ 2 / (m * a ^ 2) := by
+  have hterm : ∀ j : ℕ, (ex22CoeffR (2 * j + 1)) ^ 2 * energyLevel ħ m a (2 * j + 1)
+      = (480 * ħ ^ 2 / (π ^ 4 * m * a ^ 2)) * (1 / (((2 * j + 1 : ℕ)) : ℝ) ^ 4) := by
+    intro j
+    rw [ex22CoeffR_sq_odd]
+    unfold energyLevel
+    have hpi : π ≠ 0 := Real.pi_ne_zero
+    push_cast
+    field_simp
+    ring
+  simp_rw [hterm]
+  rw [tsum_mul_left, tsum_odd_inv_pow (p := 4) (by norm_num), hasSum_zeta_four.tsum_eq]
+  have hpi : π ≠ 0 := Real.pi_ne_zero
+  field_simp
+  norm_num
+  ring
+
+/-- Griffiths Example 2.3: `|c₁|² = (8√15/π³)² = 960/π⁶ ≈ 0.998555`. -/
+theorem ex23_c1_sq : (ex22CoeffR 1) ^ 2 = 960 / π ^ 6 := by
+  have h := ex22CoeffR_sq_odd 0
+  simp only [Nat.mul_zero, zero_add, Nat.cast_one, one_pow, div_one] at h
+  rw [show (1 : ℕ) = 2 * 0 + 1 from rfl, h]
+  norm_num
+
+/-- Griffiths Example 2.3, numerical value: `0.998555 < |c₁|² < 0.998556`. -/
+theorem ex23_c1_sq_bounds : (0.998555 : ℝ) < (ex22CoeffR 1) ^ 2 ∧ (ex22CoeffR 1) ^ 2 < 0.998556 := by
+  rw [ex23_c1_sq]
+  have h1 := Real.pi_gt_d20
+  have h2 := Real.pi_lt_d20
+  constructor
+  · rw [lt_div_iff₀ (by positivity)]
+    have hu := pow_le_pow_left₀ (le_of_lt Real.pi_pos) h2.le 6
+    norm_num at hu
+    linarith
+  · rw [div_lt_iff₀ (by positivity)]
+    nlinarith [pow_le_pow_left₀ (by positivity) h1.le 6]
+
 end Griffiths.Ch2
