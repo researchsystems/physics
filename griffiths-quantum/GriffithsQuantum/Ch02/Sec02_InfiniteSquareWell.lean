@@ -850,4 +850,80 @@ theorem integral_x_sin_sq {a k : ℝ} (hk : k ≠ 0) {n : ℕ} (hka : k * a = n 
   rw [hsA, hcA]
   simp
 
+/-- `∫₀ᵃ x² sin²(kx) dx = a³/6 − a/(4k²)` when `k a = nπ`. -/
+theorem integral_x2_sin_sq {a k : ℝ} (hk : k ≠ 0) {n : ℕ} (hka : k * a = n * π) :
+    ∫ x in (0 : ℝ)..a, x ^ 2 * Real.sin (k * x) ^ 2 = a ^ 3 / 6 - a / (4 * k ^ 2) := by
+  have hk1 : k * k⁻¹ = 1 := mul_inv_cancel₀ hk
+  set H : ℝ → ℝ := fun y => y ^ 3 / 6 - y ^ 2 * Real.sin (2 * k * y) * (4 * k)⁻¹
+    - y * Real.cos (2 * k * y) * (4 * k ^ 2)⁻¹ + Real.sin (2 * k * y) * (8 * k ^ 3)⁻¹ with hH
+  have hderiv : ∀ x ∈ uIcc (0 : ℝ) a, HasDerivAt H (x ^ 2 * Real.sin (k * x) ^ 2) x := by
+    intro x _
+    have hs1 : HasDerivAt (fun y : ℝ => Real.sin (2 * k * y)) (Real.cos (2 * k * x) * (2 * k)) x := by
+      have h := (Real.hasDerivAt_sin (2 * k * x)).comp x ((hasDerivAt_id' x).const_mul (2 * k))
+      exact h.congr_deriv (by ring)
+    have hc1 : HasDerivAt (fun y : ℝ => Real.cos (2 * k * y)) (-Real.sin (2 * k * x) * (2 * k)) x := by
+      have h := (Real.hasDerivAt_cos (2 * k * x)).comp x ((hasDerivAt_id' x).const_mul (2 * k))
+      exact h.congr_deriv (by ring)
+    have hp : HasDerivAt (fun y : ℝ => y ^ 3 / 6) (x ^ 2 / 2) x := by
+      have h := (hasDerivAt_pow 3 x).div_const 6
+      exact h.congr_deriv (by push_cast; ring)
+    have hq : HasDerivAt (fun y : ℝ => y ^ 2 * Real.sin (2 * k * y) * (4 * k)⁻¹)
+        ((2 * x * Real.sin (2 * k * x) + x ^ 2 * (Real.cos (2 * k * x) * (2 * k))) * (4 * k)⁻¹) x := by
+      have h := (((hasDerivAt_pow 2 x).mul hs1)).mul_const (4 * k)⁻¹
+      exact h.congr_deriv (by push_cast; ring)
+    have hr : HasDerivAt (fun y : ℝ => y * Real.cos (2 * k * y) * (4 * k ^ 2)⁻¹)
+        ((1 * Real.cos (2 * k * x) + x * (-Real.sin (2 * k * x) * (2 * k))) * (4 * k ^ 2)⁻¹) x := by
+      have h := (((hasDerivAt_id' x).mul hc1)).mul_const (4 * k ^ 2)⁻¹
+      exact h.congr_deriv (by ring)
+    have ht : HasDerivAt (fun y : ℝ => Real.sin (2 * k * y) * (8 * k ^ 3)⁻¹)
+        (Real.cos (2 * k * x) * (2 * k) * (8 * k ^ 3)⁻¹) x := hs1.mul_const _
+    have T := ((hp.sub hq).sub hr).add ht
+    refine T.congr_deriv ?_
+    have hc2 : Real.cos (2 * k * x) = 2 * Real.cos (k * x) ^ 2 - 1 := by
+      rw [← Real.cos_two_mul]; ring_nf
+    have hsin := Real.sin_sq (k * x)
+    linear_combination (-(x ^ 2) * Real.cos (2 * k * x) / 2 + x * Real.sin (2 * k * x) * k⁻¹ / 2
+      + Real.cos (2 * k * x) * k⁻¹ ^ 2 / 4) * hk1
+      + (-(x ^ 2 / 2)) * hc2 + (-(x ^ 2)) * hsin
+  have hint : IntervalIntegrable (fun x : ℝ => x ^ 2 * Real.sin (k * x) ^ 2) volume 0 a := by
+    apply Continuous.intervalIntegrable
+    fun_prop
+  have h2ka : 2 * k * a = ((2 * n : ℕ) : ℝ) * π := by
+    push_cast
+    linear_combination 2 * hka
+  have hsA : Real.sin (2 * k * a) = 0 := by
+    rw [h2ka, Real.sin_nat_mul_pi]
+  have hcA : Real.cos (2 * k * a) = 1 := by
+    rw [h2ka, Real.cos_nat_mul_pi, pow_mul]
+    norm_num
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hderiv hint]
+  simp only [hH]
+  rw [hsA, hcA]
+  simp
+  ring
+
+/-- `∫₀ᵃ sin(kx) cos(kx) dx = 0` when `k a = nπ`. -/
+theorem integral_sin_mul_cos {a k : ℝ} (hk : k ≠ 0) {n : ℕ} (hka : k * a = n * π) :
+    ∫ x in (0 : ℝ)..a, Real.sin (k * x) * Real.cos (k * x) = 0 := by
+  have hk1 : k * k⁻¹ = 1 := mul_inv_cancel₀ hk
+  set K : ℝ → ℝ := fun y => Real.sin (k * y) ^ 2 * (2 * k)⁻¹ with hK
+  have hderiv : ∀ x ∈ uIcc (0 : ℝ) a, HasDerivAt K (Real.sin (k * x) * Real.cos (k * x)) x := by
+    intro x _
+    have hs : HasDerivAt (fun y : ℝ => Real.sin (k * y)) (Real.cos (k * x) * k) x := by
+      have h := (Real.hasDerivAt_sin (k * x)).comp x ((hasDerivAt_id' x).const_mul k)
+      exact h.congr_deriv (by ring)
+    have h := (hs.pow 2).mul_const (2 * k)⁻¹
+    refine h.congr_deriv ?_
+    push_cast
+    linear_combination (Real.sin (k * x) * Real.cos (k * x)) * hk1
+  have hint : IntervalIntegrable (fun x : ℝ => Real.sin (k * x) * Real.cos (k * x)) volume 0 a := by
+    apply Continuous.intervalIntegrable
+    fun_prop
+  have hsA : Real.sin (k * a) = 0 := by
+    rw [hka, Real.sin_nat_mul_pi]
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hderiv hint]
+  simp only [hK]
+  rw [hsA]
+  simp
+
 end Griffiths.Ch2
