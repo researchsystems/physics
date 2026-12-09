@@ -453,6 +453,18 @@ theorem rock_average {h : ℝ} (hh : 0 < h) : ∫ x, x * rockDensity h x = h / 3
   norm_num at this
   exact this
 
+/-- Griffiths Eq. (1.13), equality case: `⟨j²⟩ = ⟨j⟩²` if and only if `σ = 0`. -/
+theorem eq_1_13_iff {P : ℕ → ℝ} (hP1 : ∑' j, P j = 1) (hP : Summable P)
+    (hjP : Summable (fun j : ℕ => (j : ℝ) * P j))
+    (hj2P : Summable (fun j : ℕ => (j : ℝ) ^ 2 * P j)) :
+    meanN P ^ 2 = avgN P (fun j => (j : ℝ) ^ 2) ↔ varN P = 0 := by
+  rw [varN_eq hP1 hP hjP hj2P]
+  constructor <;> intro h <;> linarith
+
+/-- Griffiths Example 1.2: the average distance `h/3` is less than `h/2` (the midpoint
+of the fall), as the text anticipates. -/
+theorem rock_average_lt_half {h : ℝ} (hh : 0 < h) : h / 3 < h / 2 := by linarith
+
 end Griffiths.Ch1
 
 namespace Griffiths.Ch1.Problem1_1
