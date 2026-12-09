@@ -1001,6 +1001,99 @@ theorem eq5_23_distinguishable (ψa ψb : ℝ → ℂ)
   simp only [hFa, hFb]
   ring
 
+/-- Griffiths Eq. (5.26): bosons are (weakly) closer together than distinguishable particles,
+and fermions farther apart: `⟨(Δx)²⟩₊ ≤ ⟨(Δx)²⟩_d ≤ ⟨(Δx)²⟩₋`. Both inequalities follow from
+Eq. (5.25)–(5.26) since `|⟨x⟩_ab|² ≥ 0`. -/
+theorem eq5_26_ordering (A : ℂ) (ψa ψb : ℝ → ℂ)
+    (hA : normSq A = 1 / 2)
+    (hna : ∫ x, normSq (ψa x) = 1) (hnb : ∫ x, normSq (ψb x) = 1)
+    (hab : ∫ x, conj (ψa x) * ψb x = 0) (hI : Integrable (fun x => conj (ψa x) * ψb x))
+    (hX2a : Integrable (fun x : ℝ => x ^ 2 * normSq (ψa x)))
+    (hX1a : Integrable (fun x : ℝ => x * normSq (ψa x)))
+    (hX2b : Integrable (fun x : ℝ => x ^ 2 * normSq (ψb x)))
+    (hX1b : Integrable (fun x : ℝ => x * normSq (ψb x)))
+    (hX2T : Integrable (fun x : ℝ => (x : ℂ) ^ 2 * (conj (ψa x) * ψb x)))
+    (hX1T : Integrable (fun x : ℝ => (x : ℂ) * (conj (ψa x) * ψb x))) :
+    (∫ z : ℝ × ℝ, (z.1 - z.2) ^ 2 * normSq (psiSign 1 A ψa ψb z.1 z.2))
+        ≤ ∫ z : ℝ × ℝ, (z.1 - z.2) ^ 2 * (normSq (ψa z.1) * normSq (ψb z.2))
+      ∧ (∫ z : ℝ × ℝ, (z.1 - z.2) ^ 2 * (normSq (ψa z.1) * normSq (ψb z.2)))
+        ≤ ∫ z : ℝ × ℝ, (z.1 - z.2) ^ 2 * normSq (psiSign (-1) A ψa ψb z.1 z.2) := by
+  have ep := exchange_expectation 1 (Or.inl rfl) A ψa ψb hA hna hnb hab hI hX2a hX1a hX2b hX1b
+    hX2T hX1T
+  have em := exchange_expectation (-1) (Or.inr rfl) A ψa ψb hA hna hnb hab hI hX2a hX1a hX2b hX1b
+    hX2T hX1T
+  have ed := eq5_23_distinguishable ψa ψb hna hnb hX2a hX1a hX2b hX1b
+  have hN : 0 ≤ normSq (∫ x : ℝ, (x : ℂ) * (conj (ψa x) * ψb x)) := Complex.normSq_nonneg _
+  rw [ep, em, ed]
+  constructor <;> linarith
+
+/-- Griffiths Problem 5.6 (closed form, moment level). For two particles in the infinite well
+with `ψn` and `ψl` (`n ≠ l`), the one-particle moments are `⟨x⟩ = a/2`,
+`⟨x²⟩_n = a²(1/3 − 1/(2n²π²))` and the overlap `|⟨x⟩_nl|²` is
+`64a²n²l²/(π⁴(n²−l²)⁴)` when `n + l` is odd and `0` when `n + l` is even. Then
+`⟨(x₁−x₂)²⟩_d = a²/6 − (a²/2π²)(1/n² + 1/l²)` (distinguishable), and the bosonic and fermionic
+values are `∓ 2|⟨x⟩_nl|²` away from it (Eqs. 5.23, 5.25–5.26). The one-particle integrals
+are taken as hypotheses here (they are standard infinite-well integrals not re-derived). -/
+theorem problem56_closed (a : ℝ) (n l : ℕ) (_hn : 0 < n) (_hl : 0 < l) (_hnl : n ≠ l)
+    (X1n X1l X2n X2l : ℝ) (xnl : ℂ)
+    (h1n : X1n = a / 2) (h1l : X1l = a / 2)
+    (h2n : X2n = a ^ 2 * (1 / 3 - 1 / (2 * (n : ℝ) ^ 2 * π ^ 2)))
+    (h2l : X2l = a ^ 2 * (1 / 3 - 1 / (2 * (l : ℝ) ^ 2 * π ^ 2)))
+    (hx : normSq xnl = if (n + l) % 2 = 1 then
+        64 * a ^ 2 * (n : ℝ) ^ 2 * (l : ℝ) ^ 2 / (π ^ 4 * ((n : ℝ) ^ 2 - (l : ℝ) ^ 2) ^ 4)
+      else 0) :
+    (X2n + X2l - 2 * X1n * X1l
+        = a ^ 2 / 6 - a ^ 2 / (2 * π ^ 2) * (1 / (n : ℝ) ^ 2 + 1 / (l : ℝ) ^ 2))
+    ∧ ((n + l) % 2 = 1 →
+        (X2n + X2l - 2 * X1n * X1l - 2 * normSq xnl
+            = X2n + X2l - 2 * X1n * X1l
+              - 128 * a ^ 2 * (n : ℝ) ^ 2 * (l : ℝ) ^ 2 / (π ^ 4 * ((n : ℝ) ^ 2 - (l : ℝ) ^ 2) ^ 4))
+        ∧ (X2n + X2l - 2 * X1n * X1l + 2 * normSq xnl
+            = X2n + X2l - 2 * X1n * X1l
+              + 128 * a ^ 2 * (n : ℝ) ^ 2 * (l : ℝ) ^ 2 / (π ^ 4 * ((n : ℝ) ^ 2 - (l : ℝ) ^ 2) ^ 4)))
+    ∧ ((n + l) % 2 ≠ 1 →
+        X2n + X2l - 2 * X1n * X1l - 2 * normSq xnl = X2n + X2l - 2 * X1n * X1l
+        ∧ X2n + X2l - 2 * X1n * X1l + 2 * normSq xnl = X2n + X2l - 2 * X1n * X1l) := by
+  refine ⟨?_, ?_, ?_⟩
+  · rw [h1n, h1l, h2n, h2l]
+    ring
+  · intro hodd
+    rw [hx]
+    simp only [hodd, ↓reduceIte]
+    constructor <;> ring
+  · intro hodd
+    rw [hx]
+    simp only [hodd, ↓reduceIte]
+    constructor <;> ring
+
+/-- Griffiths Problem 5.7(b): harmonic oscillator, one particle in `ψ₀` and one in `ψ₁`.
+With `⟨x⟩₀ = ⟨x⟩₁ = 0`, `⟨x²⟩₀ = ħ/2mω`, `⟨x²⟩₁ = 3ħ/2mω` and `|⟨x⟩₀₁|² = ħ/2mω`
+(all from the harmonic-oscillator states), Eqs. 5.23 and 5.25 give
+`⟨(x₁−x₂)²⟩ = 2ħ/mω` (distinguishable), `ħ/mω` (bosons), `3ħ/mω` (fermions). -/
+theorem problem57_HO (ħ m ω : ℝ) (_hħ : 0 < ħ) (_hm : 0 < m) (_hω : 0 < ω)
+    (X1₀ X1₁ X2₀ X2₁ N : ℝ)
+    (h1₀ : X1₀ = 0) (h1₁ : X1₁ = 0)
+    (h2₀ : X2₀ = ħ / (2 * m * ω)) (h2₁ : X2₁ = 3 * ħ / (2 * m * ω))
+    (hN : N = ħ / (2 * m * ω)) :
+    (X2₀ + X2₁ - 2 * X1₀ * X1₁ = 2 * ħ / (m * ω))
+    ∧ (X2₀ + X2₁ - 2 * X1₀ * X1₁ - 2 * N = ħ / (m * ω))
+    ∧ (X2₀ + X2₁ - 2 * X1₀ * X1₁ + 2 * N = 3 * ħ / (m * ω)) := by
+  subst h1₀ h1₁ h2₀ h2₁ hN
+  refine ⟨?_, ?_, ?_⟩ <;> field_simp <;> ring
+
+/-! ## Problem 5.1: chain-rule statement (statement only) -/
+
+/-- Griffiths Problem 5.1(a) (one-dimensional coordinates), statement only. For `G(R,r)`
+differentiable jointly, `F(x₁,x₂) = G((m₁x₁+m₂x₂)/M, x₁−x₂)` satisfies
+`∂F/∂x₁ = (m₁/M) ∂G/∂R + ∂G/∂r`, with `M = m₁+m₂` (the one-dimensional form of
+`∇₁ = (μ/m₂)∇_R + ∇_r`, since `μ/m₂ = m₁/M`). The chain rule is not proved here. -/
+def chainRule1D_statement : Prop :=
+  ∀ (m₁ m₂ : ℝ) (G : ℝ → ℝ → ℂ), Differentiable ℝ (fun p : ℝ × ℝ => G p.1 p.2) →
+    ∀ x₁ x₂ : ℝ,
+      deriv (fun y => G ((m₁ * y + m₂ * x₂) / (m₁ + m₂)) (y - x₂)) x₁
+        = (m₁ / (m₁ + m₂)) * deriv (fun R => G R (x₁ - x₂)) ((m₁ * x₁ + m₂ * x₂) / (m₁ + m₂))
+          + deriv (fun r => G ((m₁ * x₁ + m₂ * x₂) / (m₁ + m₂)) r) (x₁ - x₂)
+
 end Griffiths.Ch5.Problem5_4
 
 namespace Griffiths.Ch5.Problem5_5
