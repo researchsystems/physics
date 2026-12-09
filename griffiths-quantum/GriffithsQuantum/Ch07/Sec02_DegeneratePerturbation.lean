@@ -360,4 +360,44 @@ theorem example7_2_limit_psi01 {κ : ℝ} (hκ : 0 < κ) (x y : ℝ) :
   rw [eq7_22_psi01] at this
   exact this
 
+/-- Griffiths Eq. (7.21): exact energies `E_mn = (m + ½)ħω₊ + (n + ½)ħω₋` with
+`ω± = √(1±ε) ω` (Example 7.2). -/
+def exactE (ħ ω ε : ℝ) (m n : ℕ) : ℝ :=
+  ((m : ℝ) + 1 / 2) * ħ * (Real.sqrt (1 + ε) * ω) + ((n : ℝ) + 1 / 2) * ħ * (Real.sqrt (1 - ε) * ω)
+
+/-- Griffiths Example 7.2 / Problem 7.10: the two states that grow out of the degenerate
+level `E⁰ = 2ħω` (`(m,n) = (0,1)` and `(1,0)`) have `E_mn(0) = 2ħω` and first-order
+slopes `∓ħω/2`, i.e. `E¹ = ±εħω/2` (Eq. 7.34). Stated as derivatives at `ε = 0`. -/
+theorem problem7_10_slopes {ħ ω : ℝ} :
+    exactE ħ ω 0 0 1 = 2 * ħ * ω ∧ exactE ħ ω 0 1 0 = 2 * ħ * ω ∧
+    HasDerivAt (fun ε => exactE ħ ω ε 0 1) (-(ħ * ω / 2)) 0 ∧
+    HasDerivAt (fun ε => exactE ħ ω ε 1 0) (ħ * ω / 2) 0 := by
+  have hsq : ∀ c : ℝ, HasDerivAt (fun ε : ℝ => Real.sqrt (1 + c * ε)) (c / 2) 0 := by
+    intro c
+    have h1 : HasDerivAt (fun ε : ℝ => 1 + c * ε) c 0 := by
+      simpa using ((hasDerivAt_id (0 : ℝ)).const_mul c).const_add 1
+    have h2 := h1.sqrt (by norm_num)
+    convert h2 using 1
+    norm_num
+  have hs1 : HasDerivAt (fun ε : ℝ => Real.sqrt (1 + ε)) (1 / 2) 0 := by
+    convert hsq 1 using 1
+    · funext ε; congr 1; ring
+  have hs2 : HasDerivAt (fun ε : ℝ => Real.sqrt (1 - ε)) (-(1 / 2)) 0 := by
+    convert hsq (-1) using 1
+    · funext ε; congr 1; ring
+    · norm_num
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · norm_num [exactE]; ring
+  · norm_num [exactE]; ring
+  · have hA := (hs1.mul_const ω).const_mul (ħ * (((0 : ℕ) : ℝ) + 1 / 2))
+    have hB := (hs2.mul_const ω).const_mul (ħ * (((1 : ℕ) : ℝ) + 1 / 2))
+    convert hA.add hB using 1
+    · funext ε; simp only [exactE, Pi.add_apply]; ring
+    · norm_num; ring
+  · have hA := (hs1.mul_const ω).const_mul (ħ * (((1 : ℕ) : ℝ) + 1 / 2))
+    have hB := (hs2.mul_const ω).const_mul (ħ * (((0 : ℕ) : ℝ) + 1 / 2))
+    convert hA.add hB using 1
+    · funext ε; simp only [exactE, Pi.add_apply]; ring
+    · norm_num; ring
+
 end Griffiths.Ch7
