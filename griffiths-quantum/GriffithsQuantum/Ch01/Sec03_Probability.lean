@@ -529,6 +529,7 @@ theorem rock_density_eq_deriv {g h x : ℝ} (hg : 0 < g) (hh : 0 < h) (hx : 0 < 
   rw [Real.sqrt_mul (by norm_num : (0:ℝ) ≤ 2), Real.sq_sqrt hg.le]
   linear_combination (g * Real.sqrt x) * Real.mul_self_sqrt (by norm_num : (0:ℝ) ≤ 2)
 
+
 /-- Pointwise form of the Example 1.2 density: for `x ≥ 0`,
 `x^k · 1/(2√(hx)) = (1/(2√h)) · x^(k − 1/2)`. -/
 theorem rock_pointwise {h : ℝ} (hh : 0 < h) (k : ℕ) {x : ℝ} (hx : 0 ≤ x) :
@@ -546,6 +547,80 @@ theorem rock_pointwise {h : ℝ} (hh : 0 < h) (k : ℕ) {x : ℝ} (hx : 0 ≤ x)
     have hsx : 0 < Real.sqrt x := Real.sqrt_pos.mpr hx'
     field_simp
 
+/-- Example 1.2 probability on a subinterval: `∫_a^b ρ = (√b − √a)/√h` for `0 ≤ a ≤ b ≤ h`. -/
+theorem rock_integral_interval {h a b : ℝ} (hh : 0 < h) (ha : 0 ≤ a) (hab : a ≤ b)
+    (hb : b ≤ h) :
+    ∫ x in a..b, rockDensity h x = (Real.sqrt b - Real.sqrt a) / Real.sqrt h := by
+  have hc : ∀ x ∈ Set.uIcc a b,
+      rockDensity h x = (1 / (2 * Real.sqrt h)) * x ^ ((0 : ℝ) - 1 / 2) := by
+    intro x hx
+    rw [Set.uIcc_of_le hab] at hx
+    have hx0 : 0 ≤ x := le_trans ha hx.1
+    have hxh : x ≤ h := le_trans hx.2 hb
+    have hr := rock_pointwise hh 0 hx0
+    simp only [pow_zero, one_mul, Nat.cast_zero] at hr
+    rw [rockDensity, if_pos ⟨hx0, hxh⟩]
+    exact hr
+  rw [show (∫ x in a..b, rockDensity h x)
+      = ∫ x in a..b, (1 / (2 * Real.sqrt h)) * x ^ ((0 : ℝ) - 1 / 2) from
+    intervalIntegral.integral_congr hc]
+  rw [intervalIntegral.integral_const_mul, integral_rpow (Or.inl (by norm_num))]
+  have e : (0 : ℝ) - 1 / 2 + 1 = 1 / 2 := by norm_num
+  rw [e, ← Real.sqrt_eq_rpow, ← Real.sqrt_eq_rpow]
+  have hs : Real.sqrt h ≠ 0 := (Real.sqrt_pos.mpr hh).ne'
+  field_simp
+
+/-- Griffiths Example 1.2, push-forward: the rock is released at `t = 0` and falls
+`x(t) = g t²/2` in the flight time `T = √(2h/g)`. If the time `t` is uniformly distributed
+on `[0, T]` (probability `dt/T`), then the probability that the fallen distance lies in
+`[a, b] ⊆ [0, h]` is `|{t ∈ [0,T] : a ≤ g t²/2 ≤ b}| / T`, and this equals
+`∫_a^b ρ(x) dx` with `ρ = rockDensity h`. -/
+theorem rock_pushforward_time {g h T a b : ℝ} (hg : 0 < g) (hh : 0 < h)
+    (hT : T = Real.sqrt (2 * h / g)) (ha : 0 ≤ a) (hab : a ≤ b) (hb : b ≤ h) :
+    (volume {t : ℝ | t ∈ Icc 0 T ∧ a ≤ g * t ^ 2 / 2 ∧ g * t ^ 2 / 2 ≤ b}).toReal / T
+      = ∫ x in a..b, rockDensity h x := by
+  have hb0 : 0 ≤ b := ha.trans hab
+  have hu0 : 0 ≤ Real.sqrt (2 * a / g) := Real.sqrt_nonneg _
+  have hv0 : 0 ≤ Real.sqrt (2 * b / g) := Real.sqrt_nonneg _
+  have hu2 : Real.sqrt (2 * a / g) ^ 2 = 2 * a / g :=
+    Real.sq_sqrt (div_nonneg (by linarith) hg.le)
+  have hv2 : Real.sqrt (2 * b / g) ^ 2 = 2 * b / g :=
+    Real.sq_sqrt (div_nonneg (by linarith) hg.le)
+  have huv : Real.sqrt (2 * a / g) ≤ Real.sqrt (2 * b / g) :=
+    Real.sqrt_le_sqrt (div_le_div_of_nonneg_right (by linarith) hg.le)
+  have hvT : Real.sqrt (2 * b / g) ≤ T := by
+    rw [hT]; exact Real.sqrt_le_sqrt (div_le_div_of_nonneg_right (by linarith) hg.le)
+  have hset : {t : ℝ | t ∈ Icc 0 T ∧ a ≤ g * t ^ 2 / 2 ∧ g * t ^ 2 / 2 ≤ b}
+      = Icc (Real.sqrt (2 * a / g)) (Real.sqrt (2 * b / g)) := by
+    ext t
+    simp only [Set.mem_setOf_eq, Set.mem_Icc]
+    constructor
+    · rintro ⟨⟨ht0, _⟩, h1, h2⟩
+      constructor
+      · have : Real.sqrt (2 * a / g) ^ 2 ≤ t ^ 2 := by
+          rw [hu2, div_le_iff₀ hg]; nlinarith
+        exact (sq_le_sq₀ hu0 ht0).mp this
+      · have : t ^ 2 ≤ Real.sqrt (2 * b / g) ^ 2 := by
+          rw [hv2, le_div_iff₀ hg]; nlinarith
+        exact (sq_le_sq₀ ht0 hv0).mp this
+    · rintro ⟨h1, h2⟩
+      have ht0 : 0 ≤ t := hu0.trans h1
+      refine ⟨⟨ht0, h2.trans hvT⟩, ?_, ?_⟩
+      · have : Real.sqrt (2 * a / g) ^ 2 ≤ t ^ 2 := (sq_le_sq₀ hu0 ht0).mpr h1
+        rw [hu2, div_le_iff₀ hg] at this; nlinarith
+      · have : t ^ 2 ≤ Real.sqrt (2 * b / g) ^ 2 := (sq_le_sq₀ ht0 hv0).mpr h2
+        rw [hv2, le_div_iff₀ hg] at this; nlinarith
+  have e1 : ∀ x : ℝ, 0 ≤ x → Real.sqrt (2 * x / g) = Real.sqrt x * Real.sqrt (2 / g) := by
+    intro x hx
+    rw [← Real.sqrt_mul hx]
+    congr 1
+    ring
+  have hc : 0 < Real.sqrt (2 / g) := Real.sqrt_pos.mpr (by positivity)
+  have hsh : 0 < Real.sqrt h := Real.sqrt_pos.mpr hh
+  rw [hset, Real.volume_Icc, ENNReal.toReal_ofReal (by linarith),
+    rock_integral_interval hh ha hab hb, hT, e1 b hb0, e1 a ha, e1 h hh.le]
+  rw [div_eq_div_iff (mul_pos hsh hc).ne' hsh.ne']
+  ring
 /-- The integral of the Example 1.2 density moments up to a general upper limit `c`:
 `∫_0^c x^k · 1/(2√(hx)) dx = c^(k+1/2) / (2√h (k + 1/2))`. -/
 theorem rock_integral_upto {h c : ℝ} (hh : 0 < h) (hc : 0 ≤ c) (k : ℕ) :
@@ -703,29 +778,6 @@ theorem rock_integrable {h : ℝ} (hh : 0 < h) (k : ℕ) :
     exact hint.1.const_mul _
   rw [hfun]
   exact (integrable_indicator_iff measurableSet_Icc).mpr hI
-
-/-- Example 1.2 probability on a subinterval: `∫_a^b ρ = (√b − √a)/√h` for `0 ≤ a ≤ b ≤ h`. -/
-theorem rock_integral_interval {h a b : ℝ} (hh : 0 < h) (ha : 0 ≤ a) (hab : a ≤ b)
-    (hb : b ≤ h) :
-    ∫ x in a..b, rockDensity h x = (Real.sqrt b - Real.sqrt a) / Real.sqrt h := by
-  have hc : ∀ x ∈ Set.uIcc a b,
-      rockDensity h x = (1 / (2 * Real.sqrt h)) * x ^ ((0 : ℝ) - 1 / 2) := by
-    intro x hx
-    rw [Set.uIcc_of_le hab] at hx
-    have hx0 : 0 ≤ x := le_trans ha hx.1
-    have hxh : x ≤ h := le_trans hx.2 hb
-    have hr := rock_pointwise hh 0 hx0
-    simp only [pow_zero, one_mul, Nat.cast_zero] at hr
-    rw [rockDensity, if_pos ⟨hx0, hxh⟩]
-    exact hr
-  rw [show (∫ x in a..b, rockDensity h x)
-      = ∫ x in a..b, (1 / (2 * Real.sqrt h)) * x ^ ((0 : ℝ) - 1 / 2) from
-    intervalIntegral.integral_congr hc]
-  rw [intervalIntegral.integral_const_mul, integral_rpow (Or.inl (by norm_num))]
-  have e : (0 : ℝ) - 1 / 2 + 1 = 1 / 2 := by norm_num
-  rw [e, ← Real.sqrt_eq_rpow, ← Real.sqrt_eq_rpow]
-  have hs : Real.sqrt h ≠ 0 := (Real.sqrt_pos.mpr hh).ne'
-  field_simp
 
 /-- The standard deviation of the rock distance (Problem 1.2(a)):
 `σ = √(⟨x²⟩ − ⟨x⟩²)`, defined through the variance of Eq. (1.19). -/
