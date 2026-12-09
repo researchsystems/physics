@@ -794,4 +794,60 @@ theorem problem2_3 {ħ m a E : ℝ} (hħ : ħ ≠ 0) (hm : 0 < m) (ha : 0 < a) (
   · simpa using hre x hx
   · simpa using him x hx
 
+/-! ## Problem 2.4: expectation values in the stationary states -/
+
+/-- `|ψₙ(x)|² = (2/a) sin²(nπx/a)` (inside the well). -/
+theorem normSq_wellState (a : ℝ) (ha : 0 < a) (n : ℕ) (x : ℝ) :
+    Complex.normSq (wellState a n x) = (2 / a) * Real.sin (n * π * x / a) ^ 2 := by
+  unfold wellState
+  rw [Complex.normSq_mul, Complex.normSq_ofReal, Complex.normSq_ofReal,
+    Real.mul_self_sqrt (by positivity)]
+  ring
+
+/-- `∫₀ᵃ x sin²(kx) dx = a²/4` when `k a = nπ` (Problem 2.4 input). -/
+theorem integral_x_sin_sq {a k : ℝ} (hk : k ≠ 0) {n : ℕ} (hka : k * a = n * π) :
+    ∫ x in (0 : ℝ)..a, x * Real.sin (k * x) ^ 2 = a ^ 2 / 4 := by
+  have hk1 : k * k⁻¹ = 1 := mul_inv_cancel₀ hk
+  set F : ℝ → ℝ := fun y => y ^ 2 / 4 - y * Real.sin (2 * k * y) * (4 * k)⁻¹
+    - Real.cos (2 * k * y) * (8 * k ^ 2)⁻¹ with hF
+  have hderiv : ∀ x ∈ uIcc (0 : ℝ) a, HasDerivAt F (x * Real.sin (k * x) ^ 2) x := by
+    intro x _
+    have hs1 : HasDerivAt (fun y : ℝ => Real.sin (2 * k * y)) (Real.cos (2 * k * x) * (2 * k)) x := by
+      have h := (Real.hasDerivAt_sin (2 * k * x)).comp x ((hasDerivAt_id' x).const_mul (2 * k))
+      exact h.congr_deriv (by ring)
+    have hc1 : HasDerivAt (fun y : ℝ => Real.cos (2 * k * y)) (-Real.sin (2 * k * x) * (2 * k)) x := by
+      have h := (Real.hasDerivAt_cos (2 * k * x)).comp x ((hasDerivAt_id' x).const_mul (2 * k))
+      exact h.congr_deriv (by ring)
+    have hp : HasDerivAt (fun y : ℝ => y ^ 2 / 4) (x / 2) x := by
+      have h := (hasDerivAt_pow 2 x).div_const 4
+      exact h.congr_deriv (by push_cast; ring)
+    have hq : HasDerivAt (fun y : ℝ => y * Real.sin (2 * k * y) * (4 * k)⁻¹)
+        ((1 * Real.sin (2 * k * x) + x * (Real.cos (2 * k * x) * (2 * k))) * (4 * k)⁻¹) x :=
+      (((hasDerivAt_id' x).mul hs1)).mul_const _
+    have hr : HasDerivAt (fun y : ℝ => Real.cos (2 * k * y) * (8 * k ^ 2)⁻¹)
+        (-Real.sin (2 * k * x) * (2 * k) * (8 * k ^ 2)⁻¹) x :=
+      hc1.mul_const _
+    have T := (hp.sub hq).sub hr
+    refine T.congr_deriv ?_
+    have hc2 : Real.cos (2 * k * x) = 2 * Real.cos (k * x) ^ 2 - 1 := by
+      rw [← Real.cos_two_mul]; ring_nf
+    have hsin := Real.sin_sq (k * x)
+    linear_combination (-(x * Real.cos (2 * k * x)) / 2 + Real.sin (2 * k * x) * k⁻¹ / 4) * hk1
+      + (-(x / 2)) * hc2 + (-x) * hsin
+  have hint : IntervalIntegrable (fun x : ℝ => x * Real.sin (k * x) ^ 2) volume 0 a := by
+    apply Continuous.intervalIntegrable
+    fun_prop
+  have h2ka : 2 * k * a = ((2 * n : ℕ) : ℝ) * π := by
+    push_cast
+    linear_combination 2 * hka
+  have hsA : Real.sin (2 * k * a) = 0 := by
+    rw [h2ka, Real.sin_nat_mul_pi]
+  have hcA : Real.cos (2 * k * a) = 1 := by
+    rw [h2ka, Real.cos_nat_mul_pi, pow_mul]
+    norm_num
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hderiv hint]
+  simp only [hF]
+  rw [hsA, hcA]
+  simp
+
 end Griffiths.Ch2
