@@ -350,4 +350,222 @@ def fermionNormalization_statement : Prop :=
 
 end Problem5_8
 
+/-! ### Problem 5.9: spin states for two particles in the infinite square well -/
+
+namespace Problem5_9
+
+open Real
+
+/-- Infinite square well stationary state on `[0, a]` (Griffiths Eq. 2.28), written as the
+real function `√(2/a) sin(nπx/a)` for all `x` (the boundary condition `ψ(0) = ψ(a) = 0`
+holds, and the equation below holds on all of `ℝ`). -/
+def wellPsi (a : ℝ) (n : ℕ) (x : ℝ) : ℝ :=
+  Real.sqrt (2 / a) * Real.sin ((n : ℝ) * π / a * x)
+
+/-- The same state as a complex wave function. -/
+def wellPsiC (a : ℝ) (n : ℕ) : ℝ → ℂ := fun x => ((wellPsi a n x : ℝ) : ℂ)
+
+/-- Energy scale `E₁ = π²ħ²/(2ma²)` (Griffiths Eq. 2.31 for `n = 1`); `Eₙ = n² E₁`. -/
+def E1 (ħ m a : ℝ) : ℝ := π ^ 2 * ħ ^ 2 / (2 * m * a ^ 2)
+
+/-- Example 5.1 two-particle state `ψ_{n₁n₂}(x₁, x₂) = ψ_{n₁}(x₁) ψ_{n₂}(x₂)`. -/
+def psi2 (a : ℝ) (n₁ n₂ : ℕ) (x₁ x₂ : ℝ) : ℂ :=
+  ((wellPsi a n₁ x₁ : ℝ) : ℂ) * ((wellPsi a n₂ x₂ : ℝ) : ℂ)
+
+theorem hasDerivAt_wellPsi (a : ℝ) (n : ℕ) (x : ℝ) :
+    HasDerivAt (wellPsi a n)
+      (Real.sqrt (2 / a) * ((n : ℝ) * π / a) * Real.cos ((n : ℝ) * π / a * x)) x := by
+  have h := (((hasDerivAt_id x).const_mul ((n : ℝ) * π / a)).sin).const_mul
+    (Real.sqrt (2 / a))
+  convert h using 1 <;> first | rfl | (funext y; simp [wellPsi, id]) | (simp only [id, mul_one]; ring)
+
+theorem hasDerivAt_wellPsi_deriv (a : ℝ) (n : ℕ) (x : ℝ) :
+    HasDerivAt (fun y => Real.sqrt (2 / a) * ((n : ℝ) * π / a) * Real.cos ((n : ℝ) * π / a * y))
+      (-(Real.sqrt (2 / a) * ((n : ℝ) * π / a) ^ 2 * Real.sin ((n : ℝ) * π / a * x))) x := by
+  have h := ((((hasDerivAt_id x).const_mul ((n : ℝ) * π / a)).cos).const_mul
+    (Real.sqrt (2 / a) * ((n : ℝ) * π / a)))
+  convert h using 1 <;> first | rfl | (simp only [id, mul_one]; ring) | (simp [id]; ring)
+
+/-- Griffiths Eq. (2.28)/(2.31): the complex infinite-well state solves the time-independent
+Schrödinger equation with `V = 0` inside the well and energy `Eₙ = n² E₁`
+(`Ĥ ψₙ = Eₙ ψₙ`, with `E₁ = π²ħ²/(2ma²)`). -/
+theorem wellPsiC_TISE {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) (n : ℕ) :
+    Quantum.TISE ħ m (fun _ => 0) (wellPsiC a n) ((n : ℝ) ^ 2 * E1 ħ m a) := by
+  intro x
+  have hd : deriv (wellPsiC a n) = fun y => ((Real.sqrt (2 / a) * ((n : ℝ) * π / a)
+      * Real.cos ((n : ℝ) * π / a * y) : ℝ) : ℂ) := by
+    funext y
+    exact (hasDerivAt_wellPsi a n y).ofReal_comp.deriv
+  have hdd : deriv (deriv (wellPsiC a n)) x = ((-(Real.sqrt (2 / a) * ((n : ℝ) * π / a) ^ 2
+      * Real.sin ((n : ℝ) * π / a * x)) : ℝ) : ℂ) := by
+    rw [hd]
+    exact (hasDerivAt_wellPsi_deriv a n x).ofReal_comp.deriv
+  unfold Quantum.hamiltonian
+  rw [hdd]
+  simp only [wellPsiC, wellPsi, E1]
+  push_cast
+  field_simp
+  ring
+
+/-- Griffiths §5.1 (Example 5.1 context): the two-particle product state is an eigenstate of
+`Ĥ₁ + Ĥ₂`, with energy `Eₙ₁ + Eₙ₂` (inside the well, `V = 0`). -/
+theorem psi2_energy {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) (n₁ n₂ : ℕ) (x₁ x₂ : ℝ) :
+    Quantum.hamiltonian ħ m (fun _ => 0) (wellPsiC a n₁) x₁ * wellPsiC a n₂ x₂
+      + wellPsiC a n₁ x₁ * Quantum.hamiltonian ħ m (fun _ => 0) (wellPsiC a n₂) x₂
+    = (((n₁ : ℝ) ^ 2 + (n₂ : ℝ) ^ 2) * E1 ħ m a : ℝ) * psi2 a n₁ n₂ x₁ x₂ := by
+  have h1 := wellPsiC_TISE (ħ := ħ) hm ha n₁ x₁
+  have h2 := wellPsiC_TISE (ħ := ħ) hm ha n₂ x₂
+  rw [h1, h2]
+  unfold psi2 wellPsiC
+  push_cast
+  ring
+
+/-- Griffiths Problem 5.9(a), level structure: the spatial energies `(n₁² + n₂²) E₁` of the
+four lowest-energy spatial configurations `{1,1}, {1,2}, {2,2}, {1,3}` are `2E₁, 5E₁, 8E₁,
+10E₁`. -/
+theorem spatial_energies (ħ m a : ℝ) :
+    (((1 : ℝ) ^ 2 + (1 : ℝ) ^ 2) * E1 ħ m a = 2 * E1 ħ m a) ∧
+    (((1 : ℝ) ^ 2 + (2 : ℝ) ^ 2) * E1 ħ m a = 5 * E1 ħ m a) ∧
+    (((2 : ℝ) ^ 2 + (2 : ℝ) ^ 2) * E1 ħ m a = 8 * E1 ħ m a) ∧
+    (((1 : ℝ) ^ 2 + (3 : ℝ) ^ 2) * E1 ħ m a = 10 * E1 ħ m a) := by
+  refine ⟨by ring, by ring, by ring, by ring⟩
+
+/-- The spatial state `(ψ₁₂ ± ψ₂₁)/√2` of the `{1,2}` configuration; the sign `+` is
+symmetric and `−` antisymmetric under exchange. -/
+def sym12 (a : ℝ) (x₁ x₂ : ℝ) : ℂ := (psi2 a 1 2 x₁ x₂ + psi2 a 2 1 x₁ x₂) * invSqrt2
+def anti12 (a : ℝ) (x₁ x₂ : ℝ) : ℂ := (psi2 a 1 2 x₁ x₂ - psi2 a 2 1 x₁ x₂) * invSqrt2
+
+end Problem5_9
+
+/-! ### Problem 5.9 (continued): exchange parities and spin-1 Clebsch–Gordan states -/
+
+namespace Problem5_9
+
+open Real
+
+/-- Exchange relation for a product of a spatial factor with parity `ε` and a spin factor
+with parity `ε'` (`ε ε' = −1`), for spins in `Fin n`. -/
+theorem exchange_of_parities {X : Type*} {n : ℕ} (ψ : X → X → ℂ) (χ : Fin n → Fin n → ℂ)
+    (ε ε' : ℂ) (hψ : ∀ r₁ r₂, ψ r₂ r₁ = ε * ψ r₁ r₂) (hχ : ∀ s t, χ t s = ε' * χ s t)
+    (hεε : ε * ε' = -1) (r₁ r₂ : X) (s₁ s₂ : Fin n) :
+    ψ r₁ r₂ * χ s₁ s₂ = -(ψ r₂ r₁ * χ s₂ s₁) := by
+  rw [hψ r₁ r₂, hχ s₁ s₂]
+  linear_combination (ψ r₁ r₂ * χ s₁ s₂) * hεε
+
+/-- Symmetric spatial factor with antisymmetric spin factor gives an antisymmetric product. -/
+theorem exchange_sym_anti {X : Type*} {n : ℕ} (ψ : X → X → ℂ)
+    (hψ : ∀ r₁ r₂, ψ r₂ r₁ = ψ r₁ r₂) (χ : Fin n → Fin n → ℂ) (hχ : Griffiths.Ch5.IsAntiSpin χ)
+    (r₁ r₂ : X) (s₁ s₂ : Fin n) :
+    ψ r₁ r₂ * χ s₁ s₂ = -(ψ r₂ r₁ * χ s₂ s₁) :=
+  exchange_of_parities ψ χ 1 (-1) (fun a b => by rw [hψ a b, one_mul])
+    (fun s t => by rw [hχ s t]; ring) (by norm_num) r₁ r₂ s₁ s₂
+
+/-- Antisymmetric spatial factor with symmetric spin factor gives an antisymmetric product. -/
+theorem exchange_anti_sym {X : Type*} {n : ℕ} (ψ : X → X → ℂ)
+    (hψ : ∀ r₁ r₂, ψ r₂ r₁ = -ψ r₁ r₂) (χ : Fin n → Fin n → ℂ) (hχ : Griffiths.Ch5.IsSymSpin χ)
+    (r₁ r₂ : X) (s₁ s₂ : Fin n) :
+    ψ r₁ r₂ * χ s₁ s₂ = -(ψ r₂ r₁ * χ s₂ s₁) :=
+  exchange_of_parities ψ χ (-1) 1 (fun a b => by rw [hψ a b, neg_one_mul])
+    (fun s t => by rw [hχ s t]; ring) (by norm_num) r₁ r₂ s₁ s₂
+
+/-- Problem 5.9(a), ground configuration `{1,1}` (energy `2E₁`, degeneracy 1): `ψ₁₁` is
+symmetric, so it pairs with the singlet to give an antisymmetric state (Eq. 5.29). -/
+theorem ground_state_eq529 (a : ℝ) :
+    ∀ r₁ r₂ s₁ s₂, psi2 a 1 1 r₁ r₂ * Griffiths.Ch5.singletSpin s₁ s₂ =
+      -(psi2 a 1 1 r₂ r₁ * Griffiths.Ch5.singletSpin s₂ s₁) :=
+  exchange_sym_anti _ (fun r₁ r₂ => by unfold psi2; ring) _ Griffiths.Ch5.singlet_isAntiSpin
+
+/-- Problem 5.9(a), configuration `{1,2}` (energy `5E₁`): the symmetric spatial state
+`(ψ₁₂ + ψ₂₁)/√2` pairs with the singlet (one state). -/
+theorem sym12_singlet_eq529 (a : ℝ) :
+    ∀ r₁ r₂ s₁ s₂, sym12 a r₁ r₂ * Griffiths.Ch5.singletSpin s₁ s₂ =
+      -(sym12 a r₂ r₁ * Griffiths.Ch5.singletSpin s₂ s₁) :=
+  exchange_sym_anti _ (fun r₁ r₂ => by unfold sym12 psi2; ring) _ Griffiths.Ch5.singlet_isAntiSpin
+
+/-- Problem 5.9(a), configuration `{1,2}` (energy `5E₁`): the antisymmetric spatial state
+`(ψ₁₂ − ψ₂₁)/√2` pairs with each of the three triplet spin states (three states). -/
+theorem anti12_triplets_eq529 (a : ℝ) :
+    (∀ r₁ r₂ s₁ s₂, anti12 a r₁ r₂ * Griffiths.Ch5.triplet1Spin s₁ s₂ =
+      -(anti12 a r₂ r₁ * Griffiths.Ch5.triplet1Spin s₂ s₁)) ∧
+    (∀ r₁ r₂ s₁ s₂, anti12 a r₁ r₂ * Griffiths.Ch5.triplet0Spin s₁ s₂ =
+      -(anti12 a r₂ r₁ * Griffiths.Ch5.triplet0Spin s₂ s₁)) ∧
+    (∀ r₁ r₂ s₁ s₂, anti12 a r₁ r₂ * Griffiths.Ch5.tripletM1Spin s₁ s₂ =
+      -(anti12 a r₂ r₁ * Griffiths.Ch5.tripletM1Spin s₂ s₁)) := by
+  obtain ⟨h1, h0, hm⟩ := Griffiths.Ch5.triplet_isSymSpin
+  exact ⟨exchange_anti_sym _ (fun r₁ r₂ => by unfold anti12 psi2; ring) _ h1,
+    exchange_anti_sym _ (fun r₁ r₂ => by unfold anti12 psi2; ring) _ h0,
+    exchange_anti_sym _ (fun r₁ r₂ => by unfold anti12 psi2; ring) _ hm⟩
+
+/-! #### Spin 1 (Problem 5.9(b)) -/
+
+/-- `1/√6` as a complex coefficient. -/
+def inv6 : ℂ := ((1 / Real.sqrt 6 : ℝ) : ℂ)
+
+/-- `1/√3` as a complex coefficient. -/
+def inv3 : ℂ := ((1 / Real.sqrt 3 : ℝ) : ℂ)
+
+/-- Spin-1 two-particle states `|j, m⟩` as coefficient matrices `χ s₁ s₂` (Clebsch–Gordan
+coefficients, Griffiths §4.4.3), with index `0 ↔ m = +1`, `1 ↔ m = 0`, `2 ↔ m = −1`. -/
+def cgJ2M2 : Fin 3 → Fin 3 → ℂ := ![![1, 0, 0], ![0, 0, 0], ![0, 0, 0]]
+def cgJ2M1 : Fin 3 → Fin 3 → ℂ := ![![0, invSqrt2, 0], ![invSqrt2, 0, 0], ![0, 0, 0]]
+def cgJ2M0 : Fin 3 → Fin 3 → ℂ := ![![0, 0, inv6], ![0, 2 * inv6, 0], ![inv6, 0, 0]]
+def cgJ2Mm1 : Fin 3 → Fin 3 → ℂ := ![![0, 0, 0], ![0, 0, invSqrt2], ![0, invSqrt2, 0]]
+def cgJ2Mm2 : Fin 3 → Fin 3 → ℂ := ![![0, 0, 0], ![0, 0, 0], ![0, 0, 1]]
+def cgJ1M1 : Fin 3 → Fin 3 → ℂ := ![![0, invSqrt2, 0], ![-invSqrt2, 0, 0], ![0, 0, 0]]
+def cgJ1M0 : Fin 3 → Fin 3 → ℂ := ![![0, 0, invSqrt2], ![0, 0, 0], ![-invSqrt2, 0, 0]]
+def cgJ1Mm1 : Fin 3 → Fin 3 → ℂ := ![![0, 0, 0], ![0, 0, invSqrt2], ![0, -invSqrt2, 0]]
+def cgJ0M0 : Fin 3 → Fin 3 → ℂ := ![![0, 0, inv3], ![0, -inv3, 0], ![inv3, 0, 0]]
+
+/-- The five `j = 2` spin-1 states are symmetric under exchange. -/
+theorem cg_j2_sym : Griffiths.Ch5.IsSymSpin cgJ2M2 ∧ Griffiths.Ch5.IsSymSpin cgJ2M1 ∧
+    Griffiths.Ch5.IsSymSpin cgJ2M0 ∧ Griffiths.Ch5.IsSymSpin cgJ2Mm1 ∧
+    Griffiths.Ch5.IsSymSpin cgJ2Mm2 := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> intro s t <;> fin_cases s <;> fin_cases t <;>
+    simp [cgJ2M2, cgJ2M1, cgJ2M0, cgJ2Mm1, cgJ2Mm2]
+
+/-- The three `j = 1` spin-1 states are antisymmetric under exchange. -/
+theorem cg_j1_anti : Griffiths.Ch5.IsAntiSpin cgJ1M1 ∧ Griffiths.Ch5.IsAntiSpin cgJ1M0 ∧
+    Griffiths.Ch5.IsAntiSpin cgJ1Mm1 := by
+  refine ⟨?_, ?_, ?_⟩ <;> intro s t <;> fin_cases s <;> fin_cases t <;>
+    simp [cgJ1M1, cgJ1M0, cgJ1Mm1]
+
+/-- The `j = 0` spin-1 state is symmetric under exchange. -/
+theorem cg_j0_sym : Griffiths.Ch5.IsSymSpin cgJ0M0 := by
+  intro s t
+  fin_cases s <;> fin_cases t <;> simp [cgJ0M0, inv3]
+
+/-- Problem 5.9(b), ground configuration of spin-1 particles `{1,1}` (energy `2E₁`):
+`ψ₁₁` (symmetric) combines with each of the three antisymmetric `j = 1` spin states, giving
+three antisymmetric states (degeneracy 3). -/
+theorem spin1_ground_eq529 (a : ℝ) :
+    (∀ r₁ r₂ s₁ s₂, psi2 a 1 1 r₁ r₂ * cgJ1M1 s₁ s₂ = -(psi2 a 1 1 r₂ r₁ * cgJ1M1 s₂ s₁)) ∧
+    (∀ r₁ r₂ s₁ s₂, psi2 a 1 1 r₁ r₂ * cgJ1M0 s₁ s₂ = -(psi2 a 1 1 r₂ r₁ * cgJ1M0 s₂ s₁)) ∧
+    (∀ r₁ r₂ s₁ s₂, psi2 a 1 1 r₁ r₂ * cgJ1Mm1 s₁ s₂ = -(psi2 a 1 1 r₂ r₁ * cgJ1Mm1 s₂ s₁)) := by
+  obtain ⟨h1, h0, hm⟩ := cg_j1_anti
+  exact ⟨exchange_sym_anti _ (fun r₁ r₂ => by unfold psi2; ring) _ h1,
+    exchange_sym_anti _ (fun r₁ r₂ => by unfold psi2; ring) _ h0,
+    exchange_sym_anti _ (fun r₁ r₂ => by unfold psi2; ring) _ hm⟩
+
+/-- Problem 5.9(b), configuration `{1,2}` (energy `5E₁`): the antisymmetric spatial state
+`(ψ₁₂ − ψ₂₁)/√2` combines with the six symmetric spin-1 states (`j = 0`: one; `j = 2`: five),
+giving six antisymmetric states. -/
+theorem spin1_5E1_eq529 (a : ℝ) :
+    (∀ r₁ r₂ s₁ s₂, anti12 a r₁ r₂ * cgJ0M0 s₁ s₂ = -(anti12 a r₂ r₁ * cgJ0M0 s₂ s₁)) ∧
+    (∀ r₁ r₂ s₁ s₂, anti12 a r₁ r₂ * cgJ2M2 s₁ s₂ = -(anti12 a r₂ r₁ * cgJ2M2 s₂ s₁)) ∧
+    (∀ r₁ r₂ s₁ s₂, anti12 a r₁ r₂ * cgJ2M1 s₁ s₂ = -(anti12 a r₂ r₁ * cgJ2M1 s₂ s₁)) ∧
+    (∀ r₁ r₂ s₁ s₂, anti12 a r₁ r₂ * cgJ2M0 s₁ s₂ = -(anti12 a r₂ r₁ * cgJ2M0 s₂ s₁)) ∧
+    (∀ r₁ r₂ s₁ s₂, anti12 a r₁ r₂ * cgJ2Mm1 s₁ s₂ = -(anti12 a r₂ r₁ * cgJ2Mm1 s₂ s₁)) ∧
+    (∀ r₁ r₂ s₁ s₂, anti12 a r₁ r₂ * cgJ2Mm2 s₁ s₂ = -(anti12 a r₂ r₁ * cgJ2Mm2 s₂ s₁)) := by
+  obtain ⟨h2a, h2b, h2c, h2d, h2e⟩ := cg_j2_sym
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    first
+    | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti12 psi2; ring) _ cg_j0_sym
+    | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti12 psi2; ring) _ h2a
+    | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti12 psi2; ring) _ h2b
+    | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti12 psi2; ring) _ h2c
+    | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti12 psi2; ring) _ h2d
+    | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti12 psi2; ring) _ h2e
+
+end Problem5_9
+
 end Griffiths.Ch5
