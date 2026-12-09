@@ -449,4 +449,50 @@ theorem eq7_34_eigen (c : ℝ) :
   · ext i; fin_cases i <;> simp [Matrix.mulVec, dotProduct, Fin.sum_univ_two]
   · ext i; fin_cases i <;> simp [Matrix.mulVec, dotProduct, Fin.sum_univ_two]
 
+/-! ## Problem 7.9: a particle on a ring with a "dimple" -/
+
+namespace Problem7_9
+
+/-- Griffiths Problem 7.9(a): `ψₙ(x) = L^{-1/2} e^{2πinx/L}` on the ring. -/
+def ringPsi (L : ℝ) (n : ℤ) (x : ℝ) : ℂ :=
+  ((1 / Real.sqrt L : ℝ) : ℂ) * Complex.exp (2 * Real.pi * Complex.I * (n : ℂ) * (x : ℂ) / (L : ℂ))
+
+/-- The energy `Eₙ = (2/m)(nπħ/L)²` of Problem 7.9(a). -/
+def ringEnergy (ħ m L : ℝ) (n : ℤ) : ℝ := (2 / m) * ((n : ℝ) * Real.pi * ħ / L) ^ 2
+
+/-- Derivative of the ring state (auxiliary). -/
+theorem ringPsi_hasDerivAt (L : ℝ) (n : ℤ) (x : ℝ) :
+    HasDerivAt (fun y => ringPsi L n y)
+      (2 * Real.pi * Complex.I * (n : ℂ) / (L : ℂ) * ringPsi L n x) x := by
+  have h0 : HasDerivAt (fun y : ℝ => (y : ℂ)) 1 x := (hasDerivAt_id x).ofReal_comp
+  have h1 : HasDerivAt (fun y : ℝ => 2 * Real.pi * Complex.I * (n : ℂ) * (y : ℂ) / (L : ℂ))
+      (2 * Real.pi * Complex.I * (n : ℂ) / (L : ℂ)) x := by
+    have := (h0.const_mul (2 * Real.pi * Complex.I * (n : ℂ))).div_const (L : ℂ)
+    simpa [mul_one] using this
+  have h2 := (h1.cexp).const_mul ((1 / Real.sqrt L : ℝ) : ℂ)
+  unfold ringPsi
+  refine h2.congr_deriv ?_
+  ring
+
+/-- Griffiths Problem 7.9(a): `ψₙ` solves `−(ħ²/2m) ψₙ'' = Eₙ ψₙ` with `Eₙ = (2/m)(nπħ/L)²`. -/
+theorem problem7_9a_eigen {ħ m L : ℝ} (hm : m ≠ 0) (n : ℤ) (x : ℝ) :
+    -(ħ : ℂ) ^ 2 / (2 * (m : ℂ)) * deriv (deriv (fun y => ringPsi L n y)) x =
+      (ringEnergy ħ m L n : ℂ) * ringPsi L n x := by
+  have hd : deriv (fun y => ringPsi L n y) = fun y =>
+      2 * Real.pi * Complex.I * (n : ℂ) / (L : ℂ) * ringPsi L n y := by
+    funext y; exact (ringPsi_hasDerivAt L n y).deriv
+  have h2 := ((ringPsi_hasDerivAt L n x).const_mul (2 * Real.pi * Complex.I * (n : ℂ) / (L : ℂ)))
+  rw [hd, h2.deriv]
+  have key : (2 * Real.pi * Complex.I * (n : ℂ) / (L : ℂ)) *
+      ((2 * Real.pi * Complex.I * (n : ℂ) / (L : ℂ)) * ringPsi L n x) =
+      -((2 * Real.pi * (n : ℂ) / (L : ℂ)) ^ 2) * ringPsi L n x := by
+    linear_combination ((2 * Real.pi * (n : ℂ) / (L : ℂ)) ^ 2 * ringPsi L n x) * Complex.I_sq
+  rw [key]
+  unfold ringEnergy
+  push_cast
+  have hm' : (m : ℂ) ≠ 0 := by exact_mod_cast hm
+  field_simp
+
+end Problem7_9
+
 end Griffiths.Ch7
