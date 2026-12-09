@@ -263,4 +263,247 @@ def freeParticle_momentumWF_statement : Prop :=
       ∀ p : ℝ, momentumWF ħ (fun x => freeParticleWF φ ħ m x t) p =
         freeParticleMomentumWF φ ħ m p t
 
+
+/-! ## 4. Example 3.4 (delta-function well) and the tail integral -/
+
+section DeltaWell
+
+/-- Griffiths Eq. (2.132) (bound-state energy of the delta well `V = −αδ(x)`):
+`E = −mα²/(2ħ²)`. -/
+def deltaEnergy (ħ m α : ℝ) : ℝ := -(m * α ^ 2) / (2 * ħ ^ 2)
+
+/-- Griffiths Example 3.4: the bound state of the delta well (Eq. 2.132),
+`Ψ(x,t) = (√(mα)/ħ) e^{−mα|x|/ħ²} e^{−iEt/ħ}`. -/
+def deltaWellWF (ħ m α : ℝ) (x t : ℝ) : ℂ :=
+  ((Real.sqrt (m * α) / ħ : ℝ) : ℂ) * ((Real.exp (-(m * α * |x|) / ħ ^ 2) : ℝ) : ℂ) *
+    cexp (-(I * ((deltaEnergy ħ m α * t / ħ : ℝ) : ℂ)))
+
+/-- The Fourier integral of a two-sided exponential:
+`∫ e^{−iqx} e^{−κ|x|} dx = 2κ/(κ² + q²)` for `κ > 0`. -/
+lemma fourier_exp_abs (κ q : ℝ) (hκ : 0 < κ) :
+    ∫ x : ℝ, cexp (-(I * ((q : ℂ) * x))) * ((Real.exp (-κ * |x|) : ℝ) : ℂ)
+      = ((2 * κ / (κ ^ 2 + q ^ 2) : ℝ) : ℂ) := by
+  set F : ℝ → ℂ := fun x => cexp (-(I * ((q : ℂ) * x))) * ((Real.exp (-κ * |x|) : ℝ) : ℂ)
+    with hF
+  have hFpos : EqOn F (fun x : ℝ => cexp (((-κ : ℝ) - I * q : ℂ) * x)) (Ioi 0) := by
+    intro x hx
+    simp only [hF, Set.mem_Ioi] at hx ⊢
+    rw [abs_of_pos hx, Complex.ofReal_exp, ← Complex.exp_add]
+    congr 1
+    push_cast
+    ring
+  have hFneg : EqOn (fun x : ℝ => F (-x)) (fun x : ℝ => cexp (((-κ : ℝ) + I * q : ℂ) * x))
+      (Ioi 0) := by
+    intro x hx
+    simp only [hF, Set.mem_Ioi] at hx ⊢
+    rw [abs_neg, abs_of_pos hx, Complex.ofReal_exp, ← Complex.exp_add]
+    congr 1
+    push_cast
+    ring
+  have hre : ((-κ : ℝ) - I * q : ℂ).re < 0 := by simp; linarith
+  have hre' : ((-κ : ℝ) + I * q : ℂ).re < 0 := by simp; linarith
+  have hIoi : ∫ x in Ioi (0 : ℝ), F x = -1 / (((-κ : ℝ) - I * q : ℂ)) := by
+    rw [setIntegral_congr_fun measurableSet_Ioi hFpos,
+      integral_exp_mul_complex_Ioi hre 0]
+    simp
+  have hIic : ∫ x in Iic (0 : ℝ), F x = -1 / (((-κ : ℝ) + I * q : ℂ)) := by
+    have h := integral_comp_neg_Ioi (0 : ℝ) F
+    simp only [neg_zero] at h
+    rw [← h, setIntegral_congr_fun measurableSet_Ioi hFneg,
+      integral_exp_mul_complex_Ioi hre' 0]
+    simp
+  have hIntIoi : IntegrableOn F (Ioi 0) :=
+    (integrableOn_exp_mul_complex_Ioi hre 0).congr_fun hFpos.symm measurableSet_Ioi
+  have hIntIic : IntegrableOn F (Iic 0) := by
+    refine Integrable.mono' (g := fun x : ℝ => Real.exp (κ * x))
+      (integrableOn_exp_mul_Iic hκ 0) ?_ ?_
+    · exact (by fun_prop : Continuous F).aestronglyMeasurable
+    · refine (ae_restrict_iff' measurableSet_Iic).mpr (Eventually.of_forall fun x hx => ?_)
+      have hx' : x ≤ 0 := hx
+      have hnorm : ‖F x‖ = Real.exp (κ * x) := by
+        simp [hF, Complex.norm_exp, abs_of_nonpos hx']
+      exact hnorm.le
+  have hsplit : ∫ x : ℝ, F x = (∫ x in Iic (0 : ℝ), F x) + ∫ x in Ioi (0 : ℝ), F x :=
+    (intervalIntegral.integral_Iic_add_Ioi hIntIic hIntIoi).symm
+  rw [hsplit, hIic, hIoi]
+  have hA : (-(κ : ℂ) + I * q) ≠ 0 := by
+    intro h; have := congrArg Complex.re h; simp at this; linarith
+  have hB : (-(κ : ℂ) - I * q) ≠ 0 := by
+    intro h; have := congrArg Complex.re h; simp at this; linarith
+  have hAB : (-(κ : ℂ) + I * q) * (-(κ : ℂ) - I * q) = (κ : ℂ) ^ 2 + (q : ℂ) ^ 2 := by
+    linear_combination (-(q : ℂ) ^ 2) * Complex.I_sq
+  push_cast
+  rw [div_add_div _ _ hA hB, hAB]
+  congr 1 <;> ring
+
+/-- The tail integral of the Lorentzian-squared density:
+`∫_{p₀}^∞ (2/π) p₀³/(p²+p₀²)² dp = 1/4 − 1/(2π)` (Example 3.4). -/
+lemma tail_integral (p0 : ℝ) (hp0 : 0 < p0) :
+    ∫ p in Ioi p0, (2 / Real.pi) * p0 ^ 3 / (p ^ 2 + p0 ^ 2) ^ 2 = 1 / 4 - 1 / (2 * Real.pi) := by
+  set F : ℝ → ℝ := fun p => (1 / Real.pi) * (p * p0 / (p ^ 2 + p0 ^ 2) + Real.arctan (p / p0))
+    with hF
+  have hD : ∀ p : ℝ, HasDerivAt F ((2 / Real.pi) * p0 ^ 3 / (p ^ 2 + p0 ^ 2) ^ 2) p := by
+    intro p
+    have hden : p ^ 2 + p0 ^ 2 ≠ 0 := by positivity
+    have h1 : HasDerivAt (fun p : ℝ => p * p0 / (p ^ 2 + p0 ^ 2))
+        ((1 * p0 * (p ^ 2 + p0 ^ 2) - p * p0 * (2 * p)) / (p ^ 2 + p0 ^ 2) ^ 2) p := by
+      have hn : HasDerivAt (fun p : ℝ => p * p0) (1 * p0) p := (hasDerivAt_id p).mul_const p0
+      have hd : HasDerivAt (fun p : ℝ => p ^ 2 + p0 ^ 2) (2 * p) p := by
+        simpa using ((hasDerivAt_pow 2 p).add_const (p0 ^ 2))
+      exact hn.div hd hden
+    have h2 : HasDerivAt (fun p : ℝ => Real.arctan (p / p0)) (1 / (1 + (p / p0) ^ 2) * (1 / p0)) p := by
+      have := ((hasDerivAt_id p).div_const p0).arctan
+      simpa using this
+    have := ((h1.add h2).const_mul (1 / Real.pi))
+    convert this using 1
+    have hp0' : p0 ≠ 0 := hp0.ne'
+    have hpi : Real.pi ≠ 0 := Real.pi_ne_zero
+    field_simp
+    ring
+  have hcont : ∀ p : ℝ, 0 ≤ (2 / Real.pi) * p0 ^ 3 / (p ^ 2 + p0 ^ 2) ^ 2 := fun p => by positivity
+  have hlim1 : Tendsto (fun p : ℝ => p * p0 / (p ^ 2 + p0 ^ 2)) atTop (𝓝 0) := by
+    refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds
+      (by simpa using (tendsto_inv_atTop_zero.const_mul p0)) ?_ ?_
+    · filter_upwards [eventually_ge_atTop (0 : ℝ)] with p hp
+      positivity
+    · filter_upwards [eventually_gt_atTop (0 : ℝ)] with p hp
+      rw [show p0 * p⁻¹ = p0 / p by ring, div_le_div_iff₀ (by positivity) hp]
+      nlinarith [sq_nonneg p, hp0, mul_pos hp0 hp]
+  have hlim2 : Tendsto (fun p : ℝ => Real.arctan (p / p0)) atTop (𝓝 (Real.pi / 2)) :=
+    (Real.tendsto_arctan_atTop.mono_right nhdsWithin_le_nhds).comp
+      (tendsto_id.atTop_div_const hp0)
+  have hFlim : Tendsto F atTop (𝓝 (1 / 2)) := by
+    have := ((hlim1.add hlim2).const_mul (1 / Real.pi))
+    convert this using 2
+    field_simp
+    simp
+  have hIntegral := integral_Ioi_of_hasDerivAt_of_tendsto
+    (f := F) (f' := fun p => (2 / Real.pi) * p0 ^ 3 / (p ^ 2 + p0 ^ 2) ^ 2) (a := p0) (m := 1 / 2)
+    (hD p0).continuousAt.continuousWithinAt (fun p _ => hD p)
+    (integrableOn_Ioi_deriv_of_nonneg (hD p0).continuousAt.continuousWithinAt
+      (fun p _ => hD p) (fun p _ => hcont p) hFlim) hFlim
+  rw [hIntegral]
+  have hF0 : F p0 = 1 / (2 * Real.pi) + 1 / 4 := by
+    simp only [hF]
+    rw [div_self hp0.ne', show p0 ^ 2 + p0 ^ 2 = 2 * p0 ^ 2 by ring]
+    have : p0 * p0 / (2 * p0 ^ 2) = 1 / 2 := by rw [div_eq_iff (by positivity)]; ring
+    rw [this, Real.arctan_one]
+    field_simp
+  rw [hF0]
+  ring
+
+/-- Griffiths Eq. (3.54) for Example 3.4 (the momentum-space wave function in closed form):
+`Φ(p,t) = √(2/π) p₀^{3/2} e^{−iEt/ħ}/(p² + p₀²)` with `p₀ = mα/ħ`. Here `p₀^{3/2}` is written
+`p₀ √p₀`. -/
+def deltaMomentumWF (ħ m α : ℝ) (p t : ℝ) : ℂ :=
+  ((Real.sqrt (2 / Real.pi) * ((m * α / ħ) * Real.sqrt (m * α / ħ)) /
+      (p ^ 2 + (m * α / ħ) ^ 2) : ℝ) : ℂ) *
+    cexp (-(I * ((deltaEnergy ħ m α * t / ħ : ℝ) : ℂ)))
+
+/-- Real identity behind Example 3.4: the prefactors and the Fourier integral combine to
+`√(2/π) p₀^{3/2}/(p² + p₀²)`. -/
+lemma key_real (ħ mα p : ℝ) (hħ : 0 < ħ) (hmα : 0 < mα) :
+    (1 / Real.sqrt (2 * Real.pi * ħ)) *
+      ((Real.sqrt mα / ħ) * (2 * (mα / ħ ^ 2) / ((mα / ħ ^ 2) ^ 2 + (p / ħ) ^ 2)))
+    = Real.sqrt (2 / Real.pi) * ((mα / ħ) * Real.sqrt (mα / ħ)) / (p ^ 2 + (mα / ħ) ^ 2) := by
+  have hp0pos : 0 < mα / ħ := div_pos hmα hħ
+  have h1 : mα / ħ ^ 2 = (mα / ħ) / ħ := by field_simp
+  have hmα' : mα = (mα / ħ) * ħ := by field_simp
+  have hsq : Real.sqrt mα = Real.sqrt (mα / ħ) * Real.sqrt ħ := by
+    rw [← Real.sqrt_mul hp0pos.le ħ]
+    exact congrArg Real.sqrt hmα'
+  rw [h1, hsq]
+  generalize hp0 : mα / ħ = p0 at hp0pos ⊢
+  rw [Real.sqrt_div (by norm_num : (0 : ℝ) ≤ 2), Real.sqrt_mul (by positivity : (0 : ℝ) ≤ 2 * Real.pi) ħ,
+    Real.sqrt_mul (by norm_num : (0 : ℝ) ≤ 2) Real.pi]
+  have hs : Real.sqrt ħ * Real.sqrt ħ = ħ := Real.mul_self_sqrt hħ.le
+  have hr : Real.sqrt p0 * Real.sqrt p0 = p0 := Real.mul_self_sqrt hp0pos.le
+  have hc : Real.sqrt 2 * Real.sqrt 2 = 2 := Real.mul_self_sqrt (by norm_num)
+  have hd : Real.sqrt Real.pi * Real.sqrt Real.pi = Real.pi := Real.mul_self_sqrt Real.pi_pos.le
+  have hsp : 0 < Real.sqrt ħ := Real.sqrt_pos.mpr hħ
+  have hdp : 0 < Real.sqrt Real.pi := Real.sqrt_pos.mpr Real.pi_pos
+  have hcp : 0 < Real.sqrt 2 := Real.sqrt_pos.mpr (by norm_num)
+  generalize Real.sqrt p0 = r at *
+  generalize Real.sqrt ħ = s at *
+  generalize Real.sqrt 2 = c at *
+  generalize Real.sqrt Real.pi = d at *
+  subst hs
+  subst hr
+  field_simp
+  have hc2 : c ^ 2 = 2 := by rw [sq]; exact hc
+  rw [hc2]
+  ring
+
+/-- Griffiths Example 3.4: the momentum-space wave function of the delta-function bound state. -/
+lemma deltaWell_momentumWF (ħ m α : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hα : 0 < α) (p t : ℝ) :
+    momentumWF ħ (fun x => deltaWellWF ħ m α x t) p = deltaMomentumWF ħ m α p t := by
+  have hmα : 0 < m * α := mul_pos hm hα
+  have hκ : 0 < m * α / ħ ^ 2 := by positivity
+  unfold momentumWF deltaWellWF deltaMomentumWF
+  have hint : ∀ x : ℝ,
+      cexp (-(I * ((p : ℂ) * x / ħ))) *
+          (((Real.sqrt (m * α) / ħ : ℝ) : ℂ) * ((Real.exp (-(m * α * |x|) / ħ ^ 2) : ℝ) : ℂ) *
+            cexp (-(I * ((deltaEnergy ħ m α * t / ħ : ℝ) : ℂ))))
+        = (((Real.sqrt (m * α) / ħ : ℝ) : ℂ) * cexp (-(I * ((deltaEnergy ħ m α * t / ħ : ℝ) : ℂ)))) *
+          (cexp (-(I * (((p / ħ : ℝ) : ℂ) * x))) * ((Real.exp (-(m * α / ħ ^ 2) * |x|) : ℝ) : ℂ)) := by
+    intro x
+    have e1 : (p : ℂ) * x / ħ = ((p / ħ : ℝ) : ℂ) * x := by push_cast; ring
+    have e2 : -(m * α * |x|) / ħ ^ 2 = -(m * α / ħ ^ 2) * |x| := by ring
+    rw [e1, e2]
+    ring
+  have hI : ∫ x : ℝ, cexp (-(I * ((p : ℂ) * x / ħ))) *
+          (((Real.sqrt (m * α) / ħ : ℝ) : ℂ) * ((Real.exp (-(m * α * |x|) / ħ ^ 2) : ℝ) : ℂ) *
+            cexp (-(I * ((deltaEnergy ħ m α * t / ħ : ℝ) : ℂ))))
+        = (((Real.sqrt (m * α) / ħ : ℝ) : ℂ) * cexp (-(I * ((deltaEnergy ħ m α * t / ħ : ℝ) : ℂ)))) *
+          ∫ x : ℝ, cexp (-(I * (((p / ħ : ℝ) : ℂ) * x))) * ((Real.exp (-(m * α / ħ ^ 2) * |x|) : ℝ) : ℂ) := by
+    rw [← integral_const_mul]
+    exact integral_congr_ae (Eventually.of_forall hint)
+  rw [hI, fourier_exp_abs (m * α / ħ ^ 2) (p / ħ) hκ]
+  have hphase : cexp (-(I * ((deltaEnergy ħ m α * t / ħ : ℝ) : ℂ))) = cexp (-(I * ((deltaEnergy ħ m α * t / ħ : ℝ) : ℂ))) := rfl
+  have R := key_real ħ (m * α) p hħ hmα
+  have R' : ((1 / Real.sqrt (2 * Real.pi * ħ) : ℝ) : ℂ) *
+      (((Real.sqrt (m * α) / ħ : ℝ) : ℂ) * ((2 * (m * α / ħ ^ 2) / ((m * α / ħ ^ 2) ^ 2 + (p / ħ) ^ 2) : ℝ) : ℂ))
+      = ((Real.sqrt (2 / Real.pi) * ((m * α / ħ) * Real.sqrt (m * α / ħ)) /
+          (p ^ 2 + (m * α / ħ) ^ 2) : ℝ) : ℂ) := by
+    exact_mod_cast R
+  linear_combination (cexp (-(I * ((deltaEnergy ħ m α * t / ħ : ℝ) : ℂ)))) * R'
+
+/-- Griffiths Example 3.4: the probability that a momentum measurement yields `p > p₀ = mα/ħ`
+is `1/4 − 1/(2π) ≈ 0.0908`. -/
+theorem deltaWell_probability (ħ m α : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hα : 0 < α) (t : ℝ) :
+    ∫ p in Ioi (m * α / ħ), momentumDensity ħ (fun x => deltaWellWF ħ m α x t) p
+      = 1 / 4 - 1 / (2 * Real.pi) := by
+  have hp0 : 0 < m * α / ħ := div_pos (mul_pos hm hα) hħ
+  have hdens : ∀ p : ℝ, momentumDensity ħ (fun x => deltaWellWF ħ m α x t) p
+      = (2 / Real.pi) * (m * α / ħ) ^ 3 / (p ^ 2 + (m * α / ħ) ^ 2) ^ 2 := by
+    intro p
+    unfold momentumDensity
+    rw [deltaWell_momentumWF ħ m α hħ hm hα p t]
+    unfold deltaMomentumWF
+    have hphase : ‖cexp (-(I * ((deltaEnergy ħ m α * t / ħ : ℝ) : ℂ)))‖ = 1 := by
+      have : -(I * ((deltaEnergy ħ m α * t / ħ : ℝ) : ℂ))
+          = (((-(deltaEnergy ħ m α * t / ħ)) : ℝ) : ℂ) * I := by push_cast; ring
+      rw [this, Complex.norm_exp_ofReal_mul_I]
+    rw [norm_mul, hphase, mul_one, Complex.norm_real, Real.norm_eq_abs, sq_abs]
+    simp only [div_pow, mul_pow]
+    rw [Real.sq_sqrt (by positivity : (0 : ℝ) ≤ 2 / Real.pi), Real.sq_sqrt hp0.le]
+    ring
+  have hset : ∫ p in Ioi (m * α / ħ), momentumDensity ħ (fun x => deltaWellWF ħ m α x t) p
+      = ∫ p in Ioi (m * α / ħ), (2 / Real.pi) * (m * α / ħ) ^ 3 / (p ^ 2 + (m * α / ħ) ^ 2) ^ 2 :=
+    setIntegral_congr_fun measurableSet_Ioi (fun p _ => hdens p)
+  rw [hset, tail_integral _ hp0]
+
+/-- Numerical value of Example 3.4: `1/4 − 1/(2π)` lies in `(0.09084, 0.09085)`, i.e. `0.0908`. -/
+theorem deltaWell_probability_numeric :
+    0.09084 < 1 / 4 - 1 / (2 * Real.pi) ∧ 1 / 4 - 1 / (2 * Real.pi) < 0.09085 := by
+  have hpi1 := Real.pi_gt_d4
+  have hpi2 := Real.pi_lt_d4
+  have h1 : 1 / (2 * Real.pi) < 1 / (2 * 3.1415) :=
+    one_div_lt_one_div_of_lt (by norm_num) (by linarith)
+  have h2 : 1 / (2 * 3.1416) < 1 / (2 * Real.pi) :=
+    one_div_lt_one_div_of_lt (by positivity) (by linarith)
+  constructor <;> norm_num at h1 h2 ⊢ <;> linarith
+
+end DeltaWell
+
 end Griffiths.Ch3
