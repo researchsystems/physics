@@ -305,4 +305,99 @@ theorem problem1_9_a (A a m ħ t : ℝ) (hA : 0 < A) (ha : 0 < a) (hm : 0 < m) (
     rw [hsq]
     exact (mul_inv_eq_one₀ hs.ne').mpr rfl
 
+/-! ### Problem 1.9(c): expectation values -/
+
+/-- `gaussPsi` is even in `x`. -/
+theorem gaussPsi_neg (A a m ħ x t : ℝ) : gaussPsi A a m ħ (-x) t = gaussPsi A a m ħ x t := by
+  simp [gaussPsi]
+
+/-- The density `|Ψ|² = A² e^{−bx²}` of Problem 1.9 is integrable (`b = 2am/ħ > 0`). -/
+theorem integrable_density_gaussPsi (A a m ħ t : ℝ) (hA : 0 ≤ A) (hb : 0 < 2 * a * m / ħ) :
+    Integrable (fun x : ℝ => probDensity (gaussPsi A a m ħ) x t) := by
+  simp_rw [probDensity_gaussPsi A a m ħ hA]
+  exact (integrable_exp_neg_mul_sq hb).const_mul _
+
+/-- `x² |Ψ|²` is integrable (`b = 2am/ħ > 0`). -/
+theorem integrable_sq_density_gaussPsi (A a m ħ t : ℝ) (hA : 0 ≤ A) (hb : 0 < 2 * a * m / ħ) :
+    Integrable (fun x : ℝ => x ^ 2 * probDensity (gaussPsi A a m ħ) x t) := by
+  simp_rw [probDensity_gaussPsi A a m ħ hA]
+  have hfun : (fun x : ℝ => x ^ 2 * (A ^ 2 * Real.exp (-(2 * a * m / ħ) * x ^ 2)))
+      = fun x : ℝ => A ^ 2 * (x ^ 2 * Real.exp (-(2 * a * m / ħ) * x ^ 2)) := by
+    funext x; ring
+  rw [hfun]
+  exact (integrable_sq_mul_exp hb).const_mul _
+
+/-- `∫ x² |Ψ|² dx = ⟨x²⟩ = 1/(2b) = ħ/(4am)` for a normalized Problem 1.9 state. -/
+theorem integral_sq_density_gaussPsi (A a m ħ t : ℝ) (hA : 0 < A) (ha : 0 < a) (hm : 0 < m)
+    (hħ : 0 < ħ) (hnorm : IsNormalizedAt (gaussPsi A a m ħ) t) :
+    ∫ x : ℝ, x ^ 2 * probDensity (gaussPsi A a m ħ) x t = 1 / (2 * (2 * a * m / ħ)) := by
+  have hb : 0 < 2 * a * m / ħ := by positivity
+  have hN : A ^ 2 * √(π / (2 * a * m / ħ)) = 1 := by
+    rw [← integral_density_gaussPsi A a m ħ t hA.le]
+    exact hnorm
+  simp_rw [probDensity_gaussPsi A a m ħ hA.le]
+  have hfun : (fun x : ℝ => x ^ 2 * (A ^ 2 * Real.exp (-(2 * a * m / ħ) * x ^ 2)))
+      = fun x : ℝ => A ^ 2 * (x ^ 2 * Real.exp (-(2 * a * m / ħ) * x ^ 2)) := by
+    funext x; ring
+  rw [hfun, integral_const_mul, integral_sq_mul_exp hb]
+  calc A ^ 2 * (√(π / (2 * a * m / ħ)) / (2 * (2 * a * m / ħ)))
+      = (A ^ 2 * √(π / (2 * a * m / ħ))) / (2 * (2 * a * m / ħ)) := by ring
+    _ = 1 / (2 * (2 * a * m / ħ)) := by rw [hN]
+
+/-- Griffiths Problem 1.9(c): for a normalized Problem 1.9 state at time `t`,
+`⟨x⟩ = 0`, `⟨x²⟩ = ħ/(4am)`, `⟨p⟩ = 0`, `⟨p²⟩ = ħam`. -/
+theorem problem1_9_c (A a m ħ t : ℝ) (hA : 0 < A) (ha : 0 < a) (hm : 0 < m) (hħ : 0 < ħ)
+    (hnorm : IsNormalizedAt (gaussPsi A a m ħ) t) :
+    expectX (gaussPsi A a m ħ) t = 0 ∧
+    expectX2 (gaussPsi A a m ħ) t = ħ / (4 * a * m) ∧
+    expectP ħ (gaussPsi A a m ħ) t = 0 ∧
+    expectP2 ħ (gaussPsi A a m ħ) t = ((ħ * a * m : ℝ) : ℂ) := by
+  have hb : 0 < 2 * a * m / ħ := by positivity
+  have hI0 : ∫ x : ℝ, probDensity (gaussPsi A a m ħ) x t = 1 := hnorm
+  have hI2 := integral_sq_density_gaussPsi A a m ħ t hA ha hm hħ hnorm
+  have hint0 := integrable_density_gaussPsi A a m ħ t hA.le hb
+  have hint2 := integrable_sq_density_gaussPsi A a m ħ t hA.le hb
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · -- ⟨x⟩ = 0 by oddness of x |Ψ|²
+    unfold expectX
+    have hodd : ∀ x : ℝ, (fun y : ℝ => y * probDensity (gaussPsi A a m ħ) y t) (-x)
+        = -(fun y : ℝ => y * probDensity (gaussPsi A a m ħ) y t) x := by
+      intro x
+      simp only [probDensity_gaussPsi A a m ħ hA.le, neg_sq, neg_mul]
+    have h1 := integral_neg_eq_self (fun y : ℝ => y * probDensity (gaussPsi A a m ħ) y t) volume
+    simp only [hodd, integral_neg] at h1
+    exact self_eq_neg.mp h1.symm
+  · unfold expectX2
+    rw [hI2]
+    field_simp
+    ring
+  · -- ⟨p⟩ = 0 by oddness of −iħ Ψ* ∂Ψ/∂x
+    unfold expectP
+    have hodd : ∀ x : ℝ, (fun y : ℝ => conj (gaussPsi A a m ħ y t) * (-I * ħ * pdx (gaussPsi A a m ħ) y t)) (-x)
+        = -(fun y : ℝ => conj (gaussPsi A a m ħ y t) * (-I * ħ * pdx (gaussPsi A a m ħ) y t)) x := by
+      intro x
+      simp only [pdx_gaussPsi, gaussPsi_neg, Complex.ofReal_neg]
+      ring
+    have h1 := integral_neg_eq_self
+      (fun y : ℝ => conj (gaussPsi A a m ħ y t) * (-I * ħ * pdx (gaussPsi A a m ħ) y t)) volume
+    simp only [hodd, integral_neg] at h1
+    exact self_eq_neg.mp h1.symm
+  · -- ⟨p²⟩ = ħ a m
+    unfold expectP2
+    have hpt : ∀ x : ℝ, conj (gaussPsi A a m ħ x t) * (-((ħ : ℂ) ^ 2) * pdx2 (gaussPsi A a m ħ) x t)
+        = (((-(ħ ^ 2) * (4 * (a * m / ħ) ^ 2)) * (x ^ 2 * probDensity (gaussPsi A a m ħ) x t)
+          + (2 * ħ ^ 2 * (a * m / ħ)) * probDensity (gaussPsi A a m ħ) x t : ℝ) : ℂ) := by
+      intro x
+      rw [pdx2_gaussPsi]
+      unfold probDensity
+      push_cast
+      rw [Complex.normSq_eq_conj_mul_self]
+      ring
+    simp only [hpt]
+    rw [integral_complex_ofReal, integral_add ((hint2).const_mul _) (hint0.const_mul _),
+      integral_const_mul, integral_const_mul, hI0, hI2]
+    congr 1
+    field_simp
+    ring
+
 end Griffiths.Ch1
