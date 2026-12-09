@@ -160,7 +160,11 @@ theorem normSq_stat_phase (ħ E t : ℝ) : normSq (exp (-I * E * t / ħ)) = 1 :=
   rw [h, Complex.norm_exp_ofReal_mul_I]
   norm_num
 
-/-- The phase factor in polar form: `e^{−iEt/ħ} = cos(Et/ħ) − i sin(Et/ħ)`. -/
+/-- The phase factor in polar form: `e^{−iEt/ħ} = cos(Et/ħ) − i sin(Et/ħ)`.
+
+ERRATUM CANDIDATE: Griffiths p. 26, footnote 3, writes `φ(t) = cos(Et/ħ) + i sin(Et/ħ)` as an
+equivalent form of `φ(t) = e^{−iEt/ħ}`. The sign of the sine term must be minus; the
+formalisation below (`exp_phase_eq`) is the corrected identity, checked by the Lean proof. -/
 theorem exp_phase_eq (ħ E t : ℝ) :
     exp (-I * E * t / ħ) = ((Real.cos (E * t / ħ) : ℝ) : ℂ) - ((Real.sin (E * t / ħ) : ℝ) : ℂ) * I := by
   have h1 : -I * (E : ℂ) * (t : ℂ) / (ħ : ℂ) = (((-(E * t / ħ)) : ℝ) : ℂ) * I := by
