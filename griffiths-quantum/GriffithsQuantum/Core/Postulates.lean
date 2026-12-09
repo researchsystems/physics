@@ -71,9 +71,27 @@ theorem prob_nonneg (ψ : H) (n : ι) : 0 ≤ Q.prob ψ n := by
   unfold prob
   positivity
 
+/-- Auxiliary: `⟨Ψ|f_n⟩ ⟨f_n|Ψ⟩ = |⟨f_n|Ψ⟩|²` (a product of a conjugate pair). -/
+private theorem term_eq_norm_sq_aux {ι : Type*} (b : HilbertBasis ι ℂ H) (ψ : H) (i : ι) :
+    ⟪ψ, b i⟫_ℂ * ⟪b i, ψ⟫_ℂ = ((‖⟪b i, ψ⟫_ℂ‖ ^ 2 : ℝ) : ℂ) := by
+  rw [← inner_conj_symm ψ (b i), mul_comm, Complex.mul_conj, Complex.normSq_eq_norm_sq]
+
+/-- Auxiliary: Parseval's identity for a unit vector in a Hilbert basis,
+`Σ |⟨f_i|Ψ⟩|² = ‖Ψ‖² = 1`. -/
+private theorem hasSum_norm_sq_inner_aux {ι : Type*} (b : HilbertBasis ι ℂ H) (ψ : H)
+    (hψ : ‖ψ‖ = 1) : HasSum (fun i => ‖⟪b i, ψ⟫_ℂ‖ ^ 2) 1 := by
+  have h := b.hasSum_inner_mul_inner ψ ψ
+  have h1 : ⟪ψ, ψ⟫_ℂ = 1 := by
+    rw [inner_self_eq_norm_sq_to_K, hψ]; simp
+  rw [h1] at h
+  have h2 : (fun i => ⟪ψ, b i⟫_ℂ * ⟪b i, ψ⟫_ℂ) = fun i => ((‖⟪b i, ψ⟫_ℂ‖ ^ 2 : ℝ) : ℂ) := by
+    funext i; exact term_eq_norm_sq_aux b ψ i
+  rw [h2, ← Complex.ofReal_one] at h
+  exact Complex.hasSum_ofReal.mp h
+
 /-- The probabilities sum to one (Griffiths Eq. 3.49). -/
-theorem hasSum_prob (ψ : State H) : HasSum (fun n => Q.prob ψ.vec n) 1 := by
-  sorry
+theorem hasSum_prob (ψ : State H) : HasSum (fun n => Q.prob ψ.vec n) 1 :=
+  hasSum_norm_sq_inner_aux Q.basis ψ.vec ψ.norm_eq_one
 
 /-- The expansion `Ψ = Σ c_n f_n` (Griffiths Eq. 3.45). -/
 theorem hasSum_coeff_smul (ψ : H) : HasSum (fun n => Q.coeff ψ n • Q.basis n) ψ := by
