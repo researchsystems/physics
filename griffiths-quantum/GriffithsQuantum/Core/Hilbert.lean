@@ -41,7 +41,10 @@ def expect (Q : H →ₗ[ℂ] H) (ψ : H) : ℂ := ⟪ψ, Q ψ⟫_ℂ
 §3.2.1). -/
 theorem expect_im_eq_zero {Q : H →ₗ[ℂ] H} (hQ : IsHermitian Q) (ψ : H) :
     (expect Q ψ).im = 0 := by
-  sorry
+  have h1 : ⟪ψ, Q ψ⟫_ℂ = ⟪Q ψ, ψ⟫_ℂ := hQ ψ ψ
+  have h2 : (starRingEnd ℂ) ⟪ψ, Q ψ⟫_ℂ = ⟪ψ, Q ψ⟫_ℂ :=
+    (inner_conj_symm (Q ψ) ψ).trans h1.symm
+  exact Complex.conj_eq_iff_im.mp h2
 
 /-- The deviation `(Q̂ − ⟨Q⟩) Ψ`. -/
 def deviation (Q : H →ₗ[ℂ] H) (ψ : H) : H := Q ψ - expect Q ψ • ψ
