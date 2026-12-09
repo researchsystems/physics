@@ -926,4 +926,85 @@ theorem integral_sin_mul_cos {a k : ℝ} (hk : k ≠ 0) {n : ℕ} (hka : k * a =
   rw [hsA]
   simp
 
+theorem sin_arg_eq (a : ℝ) (n : ℕ) (x : ℝ) : (n : ℝ) * π * x / a = (n * π / a) * x := by ring
+
+/-- Griffiths Problem 2.4: `⟨x⟩ = a/2` in the `n`th stationary state. -/
+theorem problem2_4_meanX {a : ℝ} (ha : 0 < a) {n : ℕ} (hn : 0 < n) :
+    ∫ x in (0 : ℝ)..a, x * Complex.normSq (wellState a n x) = a / 2 := by
+  have hk : (n : ℝ) * π / a ≠ 0 :=
+    div_ne_zero (mul_ne_zero (by exact_mod_cast hn.ne') Real.pi_ne_zero) ha.ne'
+  have hka : (n : ℝ) * π / a * a = n * π := by field_simp
+  have hfun : ∀ x : ℝ, x * Complex.normSq (wellState a n x)
+      = (2 / a) * (x * Real.sin ((n : ℝ) * π / a * x) ^ 2) := by
+    intro x
+    rw [normSq_wellState a ha n x, sin_arg_eq]
+    ring
+  rw [intervalIntegral.integral_congr (fun x _ => hfun x), intervalIntegral.integral_const_mul,
+    integral_x_sin_sq hk hka]
+  field_simp
+  norm_num
+
+/-- Griffiths Problem 2.4: `⟨x²⟩ = a²/3 − a²/(2n²π²)` in the `n`th stationary state. -/
+theorem problem2_4_meanX2 {a : ℝ} (ha : 0 < a) {n : ℕ} (hn : 0 < n) :
+    ∫ x in (0 : ℝ)..a, x ^ 2 * Complex.normSq (wellState a n x)
+      = a ^ 2 / 3 - a ^ 2 / (2 * n ^ 2 * π ^ 2) := by
+  have hk : (n : ℝ) * π / a ≠ 0 :=
+    div_ne_zero (mul_ne_zero (by exact_mod_cast hn.ne') Real.pi_ne_zero) ha.ne'
+  have hka : (n : ℝ) * π / a * a = n * π := by field_simp
+  have hfun : ∀ x : ℝ, x ^ 2 * Complex.normSq (wellState a n x)
+      = (2 / a) * (x ^ 2 * Real.sin ((n : ℝ) * π / a * x) ^ 2) := by
+    intro x
+    rw [normSq_wellState a ha n x, sin_arg_eq]
+    ring
+  rw [intervalIntegral.integral_congr (fun x _ => hfun x), intervalIntegral.integral_const_mul,
+    integral_x2_sin_sq hk hka]
+  have hn0 : (n : ℝ) ≠ 0 := by exact_mod_cast hn.ne'
+  field_simp
+  ring
+
+/-- The derivative of the stationary state: `ψₙ'(x) = √(2/a) (nπ/a) cos(nπx/a)`. -/
+theorem wellState_hasDerivAt (a : ℝ) (n : ℕ) (x : ℝ) :
+    HasDerivAt (wellState a n)
+      (((Real.sqrt (2 / a) : ℝ) : ℂ) * (((n * π / a) * Real.cos ((n * π / a) * x) : ℝ) : ℂ)) x := by
+  have hs : HasDerivAt (fun y : ℝ => ((Real.sin ((n * π / a) * y) : ℝ) : ℂ))
+      ((((n * π / a) * Real.cos ((n * π / a) * x)) : ℝ) : ℂ) x := by
+    have h := ((Real.hasDerivAt_sin ((n * π / a) * x)).comp x
+      ((hasDerivAt_id' x).const_mul (n * π / a))).ofReal_comp
+    exact h.congr_deriv (by congr 1; ring)
+  have hfun : wellState a n = fun y : ℝ =>
+      ((Real.sqrt (2 / a) : ℝ) : ℂ) * ((Real.sin ((n * π / a) * y) : ℝ) : ℂ) := by
+    funext y
+    unfold wellState
+    rw [sin_arg_eq]
+  rw [hfun]
+  exact hs.const_mul _
+
+/-- The momentum operator on a stationary state: `p̂ ψₙ = −iħ ψₙ'`. -/
+theorem pOp_wellState (ħ a : ℝ) (n : ℕ) (x : ℝ) :
+    Quantum.pOp ħ (wellState a n) x
+      = (-I * ħ) * (((Real.sqrt (2 / a) : ℝ) : ℂ) * (((n * π / a) * Real.cos ((n * π / a) * x) : ℝ) : ℂ)) := by
+  unfold Quantum.pOp
+  rw [(wellState_hasDerivAt a n x).deriv]
+
+/-- Griffiths Problem 2.4: `⟨p⟩ = 0` in the `n`th stationary state. -/
+theorem problem2_4_meanP {ħ a : ℝ} (ha : 0 < a) {n : ℕ} (hn : 0 < n) :
+    ∫ x in (0 : ℝ)..a, conj (wellState a n x) * Quantum.pOp ħ (wellState a n) x = 0 := by
+  have hk : (n : ℝ) * π / a ≠ 0 :=
+    div_ne_zero (mul_ne_zero (by exact_mod_cast hn.ne') Real.pi_ne_zero) ha.ne'
+  have hr : Real.sqrt (2 / a) * Real.sqrt (2 / a) = 2 / a := Real.mul_self_sqrt (by positivity)
+  have hfun : ∀ x : ℝ, conj (wellState a n x) * Quantum.pOp ħ (wellState a n) x
+      = (-I * ħ) * ((((2 / a) * ((n * π / a)) * (Real.sin ((n * π / a) * x) * Real.cos ((n * π / a) * x))) : ℝ) : ℂ) := by
+    intro x
+    rw [pOp_wellState]
+    unfold wellState
+    simp only [map_mul, Complex.conj_ofReal, Complex.ofReal_mul, sin_arg_eq]
+    have hr' : ((Real.sqrt (2 / a) : ℝ) : ℂ) * ((Real.sqrt (2 / a) : ℝ) : ℂ) = ((2 / a : ℝ) : ℂ) := by
+      rw [← Complex.ofReal_mul, hr]
+    linear_combination ((-I * ħ) * ((Real.sin ((n * π / a) * x) : ℂ) * ((n * π / a : ℝ) : ℂ) * (Real.cos ((n * π / a) * x) : ℂ))) * hr'
+  have hka : (n : ℝ) * π / a * a = n * π := by field_simp
+  rw [intervalIntegral.integral_congr (fun x _ => hfun x), intervalIntegral.integral_const_mul,
+    intervalIntegral.integral_ofReal, intervalIntegral.integral_const_mul,
+    integral_sin_mul_cos hk hka]
+  simp
+
 end Griffiths.Ch2
