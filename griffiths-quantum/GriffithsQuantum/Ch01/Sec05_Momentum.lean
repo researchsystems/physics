@@ -338,4 +338,69 @@ theorem eq_1_30_ddt_expectX (ħ m : ℝ) (V : ℝ → ℝ → ℝ) (Ψ : ℝ →
     simpa using h
   rw [hD, hfun, MeasureTheory.integral_neg, hre, MeasureTheory.integral_const_mul]
 
+/-- Griffiths Eq. (1.31): `d⟨x⟩/dt = −(iħ/m) ∫ Ψ* (∂Ψ/∂x) dx`. This follows from
+Eq. (1.30) by a second integration by parts, which drops the boundary term
+`Ψ* Ψ` at `±∞`; the resulting integral is purely imaginary, so the real derivative equals
+the complex expression. Hypotheses as in `eq_1_30_ddt_expectX`, plus `hρb`: `Ψ*Ψ → 0`
+at `±∞`. -/
+theorem eq_1_31_ddt_expectX (ħ m : ℝ) (V : ℝ → ℝ → ℝ) (Ψ : ℝ → ℝ → ℂ)
+    (hħ : ħ ≠ 0) (hm : m ≠ 0) (hS : SchrodingerEq ħ m V Ψ)
+    (hC : ∀ t, ContDiff ℝ 2 (fun y => Ψ y t))
+    (hdt : ∀ x t, DifferentiableAt ℝ (fun s => Ψ x s) t)
+    (hdiff : ∀ t, HasDerivAt (fun s => expectX Ψ s)
+      (∫ x, x * deriv (fun s => probDensity Ψ x s) t) t)
+    (hA : ∀ t, Integrable (fun y => conj (Ψ y t) * pdx Ψ y t))
+    (hK : ∀ t, Integrable (fun y => conj (pdx Ψ y t) * Ψ y t))
+    (hρb : ∀ t, Tendsto (fun y => conj (Ψ y t) * Ψ y t) atBot (𝓝 0) ∧
+      Tendsto (fun y => conj (Ψ y t) * Ψ y t) atTop (𝓝 0))
+    (hxJ' : ∀ t, Integrable (fun y => y * deriv (fun z => probCurrent ħ m Ψ z t) y))
+    (hxJb : ∀ t, Tendsto (fun y => y * probCurrent ħ m Ψ y t) atBot (𝓝 0) ∧
+      Tendsto (fun y => y * probCurrent ħ m Ψ y t) atTop (𝓝 0))
+    (t : ℝ) :
+    ((deriv (fun s => expectX Ψ s) t : ℝ) : ℂ)
+      = -(I * ħ / m) * ∫ x, conj (Ψ x t) * pdx Ψ x t := by
+  have h30 := eq_1_30_ddt_expectX ħ m V Ψ hħ hm hS hC hdt hdiff hA hK hxJ' hxJb t
+  have hvd : ∀ x, HasDerivAt (fun y => Ψ y t) (pdx Ψ x t) x := fun x =>
+    ((hC t).differentiable (by norm_num) x).hasDerivAt
+  have hAc : ∀ x, HasDerivAt (fun y => conj (Ψ y t)) (conj (pdx Ψ x t)) x := fun x =>
+    (hvd x).star
+  -- second integration by parts: `∫ Ψ* Ψ' = −∫ Ψ*' Ψ`
+  have hIBP2 : ∫ x, conj (Ψ x t) * pdx Ψ x t
+      = 0 - 0 - ∫ x, conj (pdx Ψ x t) * Ψ x t :=
+    MeasureTheory.integral_mul_deriv_eq_deriv_mul
+      (u := fun y => conj (Ψ y t)) (u' := fun y => conj (pdx Ψ y t))
+      (v := fun y => Ψ y t) (v' := fun y => pdx Ψ y t)
+      (fun x _ => hAc x) (fun x _ => hvd x) (hA t) (hK t) (hρb t).1 (hρb t).2
+  have hconj : conj (∫ x, conj (Ψ x t) * pdx Ψ x t) = ∫ x, conj (pdx Ψ x t) * Ψ x t := by
+    rw [← integral_conj]
+    congr 1
+    funext x
+    rw [map_mul, Complex.conj_conj]
+    ring
+  have hA0 : ∫ x, conj (Ψ x t) * pdx Ψ x t = -∫ x, conj (pdx Ψ x t) * Ψ x t := by
+    rw [hIBP2]
+    ring
+  set A := ∫ x, conj (Ψ x t) * pdx Ψ x t with hAdef
+  have hcA : conj A = -A := by
+    rw [hconj, hA0, neg_neg]
+  have hP2 : ∫ x, griffithsBracket Ψ x t = 2 * A := by
+    have hsub : ∫ x, griffithsBracket Ψ x t
+        = (∫ x, conj (Ψ x t) * pdx Ψ x t) - ∫ x, conj (pdx Ψ x t) * Ψ x t :=
+      MeasureTheory.integral_sub (hA t) (hK t)
+    rw [hsub, ← hAdef]
+    linear_combination (-1 : ℂ) * hA0
+  have hcI : conj ((I : ℂ) * ħ / m) = -(I * ħ / m) := by
+    rw [map_div₀, map_mul, Complex.conj_I, Complex.conj_ofReal, Complex.conj_ofReal]
+    ring
+  have hz : conj ((I * ħ / m) * A) = (I * ħ / m) * A := by
+    rw [map_mul, hcI, hcA]
+    ring
+  have hzre := Complex.conj_eq_iff_re.mp hz
+  have hc2 : (I * ħ / (2 * m)) * (2 * A) = (I * ħ / m) * A := by
+    ring
+  rw [h30, hP2]
+  push_cast
+  rw [hc2, hzre]
+  ring
+
 end Griffiths.Ch1
