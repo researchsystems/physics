@@ -185,6 +185,26 @@ theorem uncertainty_principle {A B : H →ₗ[ℂ] H} (hA : IsHermitian A) (hB :
 theorem heisenberg_uncertainty {X P : H →ₗ[ℂ] H} (hX : IsHermitian X) (hP : IsHermitian P)
     {ħ : ℝ} (hħ : 0 ≤ ħ) (hcomm : ⁅X, P⁆ = (I * ħ) • (1 : H →ₗ[ℂ] H)) {ψ : H} (hψ : ‖ψ‖ = 1) :
     ħ / 2 ≤ stdDev X ψ * stdDev P ψ := by
-  sorry
+  have hψψ : ⟪ψ, ψ⟫_ℂ = 1 := by
+    rw [inner_self_eq_norm_sq_to_K, hψ]; simp
+  have hexp : expect ⁅X, P⁆ ψ = I * (ħ : ℂ) := by
+    unfold expect
+    rw [hcomm, LinearMap.smul_apply, one_apply_eq_self, inner_smul_right, hψψ, mul_one]
+  have hre : (expect ⁅X, P⁆ ψ / (2 * I)).re = ħ / 2 := by
+    rw [hexp]
+    have h : I * (ħ : ℂ) / (2 * I) = ((ħ / 2 : ℝ) : ℂ) := by
+      field_simp
+      push_cast
+      ring
+    rw [h, Complex.ofReal_re]
+  have hkey := uncertainty_principle hX hP hψ
+  rw [hre] at hkey
+  have hvX : 0 ≤ variance X ψ := by unfold variance; positivity
+  have hvP : 0 ≤ variance P ψ := by unfold variance; positivity
+  have hsq : (ħ / 2) ^ 2 ≤ variance X ψ * variance P ψ := hkey
+  unfold stdDev
+  rw [← Real.sqrt_mul hvX]
+  apply Real.le_sqrt_of_sq_le
+  exact hsq
 
 end Quantum
