@@ -961,4 +961,212 @@ theorem problem4_4_orth_00_21 :
     rw [intervalIntegral.integral_const_mul, integral_exp_I_zero, mul_zero])]
   simp
 
+/-! ## 8. Problem 4.2: the cubical infinite well -/
+
+/-- One-dimensional factor `√(2/a) sin(nπx/a)` of the cubical stationary states. -/
+def cubeG (a : ℝ) (n : ℕ) (x : ℝ) : ℂ :=
+  ((Real.sqrt (2 / a) : ℝ) : ℂ) * ((Real.sin ((n * Real.pi / a) * x) : ℝ) : ℂ)
+
+/-- Griffiths Problem 4.2(a): the stationary states of the cubical well (zero outside the box,
+where the wall condition holds), `ψ = (2/a)^{3/2} sin(n₁πx/a) sin(n₂πy/a) sin(n₃πz/a)`. Since
+`(2/a)^{3/2} = (√(2/a))³`, this is the product of three factors `cubeG`. -/
+def cubeWave (a : ℝ) (n₁ n₂ n₃ : ℕ) : ℝ → ℝ → ℝ → ℂ :=
+  fun x y z => cubeG a n₁ x * cubeG a n₂ y * cubeG a n₃ z
+
+/-- Griffiths Problem 4.2(a): the energies `E = (π²ħ²/2ma²)(n₁² + n₂² + n₃²)`. -/
+def cubeEnergy (ħ m a : ℝ) (n₁ n₂ n₃ : ℕ) : ℝ :=
+  Real.pi ^ 2 * ħ ^ 2 / (2 * m * a ^ 2) * ((n₁ : ℝ) ^ 2 + (n₂ : ℝ) ^ 2 + (n₃ : ℝ) ^ 2)
+
+lemma hasDerivAt_cubeG (a : ℝ) (n : ℕ) (x : ℝ) :
+    HasDerivAt (cubeG a n)
+      (((Real.sqrt (2 / a) : ℝ) : ℂ)
+        * (((n * Real.pi / a) * Real.cos ((n * Real.pi / a) * x) : ℝ) : ℂ)) x := by
+  have h1 : HasDerivAt (fun t : ℝ => Real.sin ((n * Real.pi / a) * t))
+      (Real.cos ((n * Real.pi / a) * x) * ((n * Real.pi / a) * 1)) x :=
+    ((hasDerivAt_id' x).const_mul ((n : ℝ) * Real.pi / a)).sin
+  have h3 := (h1.ofReal_comp).const_mul ((Real.sqrt (2 / a) : ℝ) : ℂ)
+  unfold cubeG
+  convert h3 using 1
+  push_cast
+  ring
+
+/-- Second derivative of a cubical factor: `d²/dx² [√(2/a) sin(kx)] = −k² [√(2/a) sin(kx)]`
+with `k = nπ/a` (the 1D building block of Eq. (4.8) for Problem 4.2). -/
+lemma cubeG_second_deriv (a : ℝ) (n : ℕ) (x : ℝ) :
+    deriv (deriv (cubeG a n)) x = -(((n * Real.pi / a : ℝ) : ℂ) ^ 2) * cubeG a n x := by
+  have hd : deriv (cubeG a n) = fun t : ℝ => ((Real.sqrt (2 / a) : ℝ) : ℂ)
+      * (((n * Real.pi / a) * Real.cos ((n * Real.pi / a) * t) : ℝ) : ℂ) :=
+    funext fun t => (hasDerivAt_cubeG a n t).deriv
+  rw [hd]
+  have h1 : HasDerivAt (fun t : ℝ => Real.cos ((n * Real.pi / a) * t))
+      (-Real.sin ((n * Real.pi / a) * x) * ((n * Real.pi / a) * 1)) x :=
+    ((hasDerivAt_id' x).const_mul ((n : ℝ) * Real.pi / a)).cos
+  have h2 := ((h1.const_mul ((n : ℝ) * Real.pi / a)).ofReal_comp).const_mul
+    ((Real.sqrt (2 / a) : ℝ) : ℂ)
+  rw [h2.deriv]
+  unfold cubeG
+  push_cast
+  ring
+
+lemma dX_prod3 (g b c : ℝ → ℂ) :
+    dX (fun x y z => g x * b y * c z) = fun x y z => deriv g x * b y * c z := by
+  funext x y z
+  simp only [dX, deriv_mul_const_field]
+
+lemma dY_prod3 (g b c : ℝ → ℂ) :
+    dY (fun x y z => g x * b y * c z) = fun x y z => g x * deriv b y * c z := by
+  funext x y z
+  simp only [dY, deriv_mul_const_field, deriv_const_mul_field']
+
+lemma dZ_prod3 (g b c : ℝ → ℂ) :
+    dZ (fun x y z => g x * b y * c z) = fun x y z => g x * b y * deriv c z := by
+  funext x y z
+  simp only [dZ, deriv_const_mul_field']
+
+/-- The Cartesian Laplacian of a product of one-dimensional factors. -/
+lemma lap3_prod3 (g b c : ℝ → ℂ) :
+    lap3 (fun x y z => g x * b y * c z) = fun x y z =>
+      deriv (deriv g) x * b y * c z + g x * deriv (deriv b) y * c z
+        + g x * b y * deriv (deriv c) z := by
+  funext x y z
+  simp only [lap3, dX_prod3, dY_prod3, dZ_prod3]
+
+/-- Problem 4.2(a): `∇²ψ = −(k₁² + k₂² + k₃²) ψ` for the cubical stationary states,
+with `kᵢ = nᵢπ/a`. -/
+lemma lap3_cubeWave (a : ℝ) (n₁ n₂ n₃ : ℕ) :
+    lap3 (cubeWave a n₁ n₂ n₃) = fun x y z =>
+      (-(((n₁ : ℝ) * Real.pi / a) ^ 2 + ((n₂ : ℝ) * Real.pi / a) ^ 2
+          + ((n₃ : ℝ) * Real.pi / a) ^ 2 : ℝ) : ℂ) * cubeWave a n₁ n₂ n₃ x y z := by
+  have h := lap3_prod3 (cubeG a n₁) (cubeG a n₂) (cubeG a n₃)
+  funext x y z
+  have hw : cubeWave a n₁ n₂ n₃ = fun x y z => cubeG a n₁ x * cubeG a n₂ y * cubeG a n₃ z := rfl
+  rw [hw, h]
+  simp only [cubeG_second_deriv]
+  push_cast
+  ring
+
+/-- Griffiths Problem 4.2(a): each cubical state is a stationary state (Eq. 4.8, with `V = 0`
+inside the box) with energy `E = (π²ħ²/2ma²)(n₁²+n₂²+n₃²)`. -/
+theorem cubeWave_TISE (ħ m a : ℝ) (n₁ n₂ n₃ : ℕ) :
+    TISE3 ħ m (fun _ _ _ => 0) (cubeWave a n₁ n₂ n₃) (cubeEnergy ħ m a n₁ n₂ n₃) := by
+  intro x y z
+  rw [lap3_cubeWave]
+  simp only [cubeEnergy]
+  push_cast
+  ring
+
+/-- The wave function vanishes at the walls `x = 0` and `x = a` (boundary condition). -/
+lemma cubeG_wall (a : ℝ) (ha : 0 < a) (n : ℕ) :
+    cubeG a n 0 = 0 ∧ cubeG a n a = 0 := by
+  constructor
+  · simp [cubeG]
+  · have : (n * Real.pi / a) * a = (n : ℝ) * Real.pi := by
+      field_simp
+    unfold cubeG
+    rw [this, Real.sin_nat_mul_pi]
+    simp
+
+/-- `∫₀^a sin²(nπx/a) dx = a/2` for `n ≥ 1` (used in Problem 4.2(a) normalisation). -/
+lemma integral_sin_sq_cube (a : ℝ) (ha : 0 < a) (n : ℕ) (hn : 0 < n) :
+    ∫ x in (0 : ℝ)..a, Real.sin ((n * Real.pi / a) * x) ^ 2 = a / 2 := by
+  have hnr : (0 : ℝ) < n := by exact_mod_cast hn
+  set k : ℝ := (n : ℝ) * Real.pi / a with hk_def
+  have hk : 0 < k := by positivity
+  have hk0 : k ≠ 0 := hk.ne'
+  have hF : ∀ x ∈ Set.uIcc (0 : ℝ) a,
+      HasDerivAt (fun t : ℝ => t / 2 - Real.sin ((2 * k) * t) / (4 * k))
+        (Real.sin (k * x) ^ 2) x := by
+    intro x _
+    have h1 : HasDerivAt (fun t : ℝ => Real.sin ((2 * k) * t))
+        (Real.cos ((2 * k) * x) * ((2 * k) * 1)) x :=
+      ((hasDerivAt_id' x).const_mul (2 * k)).sin
+    have h2 := ((hasDerivAt_id' x).div_const 2).sub (h1.div_const (4 * k))
+    convert h2 using 1
+    have hc : Real.cos ((2 * k) * x) = 2 * Real.cos (k * x) ^ 2 - 1 := by
+      rw [show (2 * k) * x = 2 * (k * x) by ring]
+      exact Real.cos_two_mul _
+    rw [hc]
+    field_simp
+    linear_combination (8 : ℝ) * Real.sin_sq_add_cos_sq (k * x)
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hF
+    (by apply Continuous.intervalIntegrable; fun_prop)]
+  have hs : Real.sin ((2 * k) * a) = 0 := by
+    rw [show (2 * k) * a = ((2 * n : ℕ) : ℝ) * Real.pi by
+      rw [hk_def]; push_cast; field_simp]
+    exact Real.sin_nat_mul_pi _
+  rw [hs]
+  simp
+
+/-- The one-dimensional factor is normalised on `[0, a]`: `∫₀^a |√(2/a) sin(nπx/a)|² dx = 1`. -/
+lemma cubeG_normalized (a : ℝ) (ha : 0 < a) (n : ℕ) (hn : 0 < n) :
+    ∫ x in (0 : ℝ)..a, (starRingEnd ℂ) (cubeG a n x) * cubeG a n x = 1 := by
+  have hpt : ∀ x : ℝ, (starRingEnd ℂ) (cubeG a n x) * cubeG a n x
+      = (((2 / a) * Real.sin ((n * Real.pi / a) * x) ^ 2 : ℝ) : ℂ) := by
+    intro x
+    have hsq : ((Real.sqrt (2 / a) : ℝ) : ℂ) * ((Real.sqrt (2 / a) : ℝ) : ℂ)
+        = ((2 / a : ℝ) : ℂ) := by
+      rw [← Complex.ofReal_mul, Real.mul_self_sqrt (by positivity)]
+    unfold cubeG
+    rw [map_mul, Complex.conj_ofReal, Complex.conj_ofReal]
+    calc _ = (((Real.sqrt (2 / a) : ℝ) : ℂ) * ((Real.sqrt (2 / a) : ℝ) : ℂ))
+          * ((Real.sin ((n * Real.pi / a) * x) : ℝ) : ℂ) ^ 2 := by ring
+      _ = ((2 / a : ℝ) : ℂ) * ((Real.sin ((n * Real.pi / a) * x) : ℝ) : ℂ) ^ 2 := by rw [hsq]
+      _ = _ := by push_cast; ring
+  simp only [hpt]
+  rw [intervalIntegral.integral_ofReal]
+  have hI : ∫ x in (0 : ℝ)..a, (2 / a) * Real.sin ((n * Real.pi / a) * x) ^ 2 = 1 := by
+    rw [intervalIntegral.integral_const_mul, integral_sin_sq_cube a ha n hn]
+    field_simp
+  rw [hI]
+  simp
+
+/-- Griffiths Problem 4.2(a): the cubical stationary states are normalised,
+`∫₀^a∫₀^a∫₀^a |ψ|² dx dy dz = 1`. -/
+theorem cubeWave_normalized (a : ℝ) (ha : 0 < a) (n₁ n₂ n₃ : ℕ)
+    (h₁ : 0 < n₁) (h₂ : 0 < n₂) (h₃ : 0 < n₃) :
+    ∫ x in (0 : ℝ)..a, ∫ y in (0 : ℝ)..a, ∫ z in (0 : ℝ)..a,
+      (starRingEnd ℂ) (cubeWave a n₁ n₂ n₃ x y z) * cubeWave a n₁ n₂ n₃ x y z = 1 := by
+  have hpt : ∀ x y z : ℝ, (starRingEnd ℂ) (cubeWave a n₁ n₂ n₃ x y z)
+        * cubeWave a n₁ n₂ n₃ x y z
+      = ((starRingEnd ℂ) (cubeG a n₁ x) * cubeG a n₁ x)
+        * ((starRingEnd ℂ) (cubeG a n₂ y) * cubeG a n₂ y)
+        * ((starRingEnd ℂ) (cubeG a n₃ z) * cubeG a n₃ z) := by
+    intro x y z
+    simp only [cubeWave, map_mul]
+    ring
+  simp only [hpt]
+  simp only [intervalIntegral.integral_const_mul, intervalIntegral.integral_mul_const]
+  rw [cubeG_normalized a ha n₁ h₁, cubeG_normalized a ha n₂ h₂, cubeG_normalized a ha n₃ h₃]
+  norm_num
+
+/-! ### Problem 4.2(b),(c): the lowest levels and their degeneracies -/
+
+set_option maxRecDepth 8000 in
+/-- Griffiths Problem 4.2(b): the distinct energies (in units `π²ħ²/2ma²`) up to the 14th level.
+These are `E = 3, 6, 9, 11, 12, 14, 17, …, 27`; the first fourteen distinct values are listed.
+A triple with `n₁²+n₂²+n₃² ≤ 27` has every `nᵢ ≤ 5`, so the search over `{1,…,5}³` is complete. -/
+theorem cube_first_levels :
+    ((Finset.Icc 1 5 ×ˢ Finset.Icc 1 5 ×ˢ Finset.Icc 1 5).image
+        (fun t : ℕ × ℕ × ℕ => t.1 ^ 2 + t.2.1 ^ 2 + t.2.2 ^ 2)).filter (· ≤ 27)
+      = {3, 6, 9, 11, 12, 14, 17, 18, 19, 21, 22, 24, 26, 27} := by
+  decide
+
+set_option maxRecDepth 8000 in
+/-- Griffiths Problem 4.2(b): degeneracies of the energies `E₁,…,E₆ = 3, 6, 9, 11, 12, 14`
+(number of triples `(n₁, n₂, n₃)` with the given sum of squares) are `1, 3, 3, 3, 1, 6`. -/
+theorem cube_degeneracies_first_six :
+    [3, 6, 9, 11, 12, 14].map (fun v =>
+      ((Finset.Icc 1 5 ×ˢ Finset.Icc 1 5 ×ˢ Finset.Icc 1 5).filter
+        (fun t : ℕ × ℕ × ℕ => t.1 ^ 2 + t.2.1 ^ 2 + t.2.2 ^ 2 = v)).card)
+      = [1, 3, 3, 3, 1, 6] := by
+  decide
+
+set_option maxRecDepth 8000 in
+/-- Griffiths Problem 4.2(c): the fourteenth distinct energy is `E₁₄ = 27` (units `π²ħ²/2ma²`),
+and its degeneracy is 4: the states `(1,1,5)` (three orderings) and `(3,3,3)`. -/
+theorem cube_degeneracy_E14 :
+    ((Finset.Icc 1 5 ×ˢ Finset.Icc 1 5 ×ˢ Finset.Icc 1 5).filter
+      (fun t : ℕ × ℕ × ℕ => t.1 ^ 2 + t.2.1 ^ 2 + t.2.2 ^ 2 = 27)).card = 4 := by
+  decide
+
 end Griffiths.Ch4
