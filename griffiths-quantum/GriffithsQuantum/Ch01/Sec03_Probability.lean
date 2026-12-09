@@ -13,7 +13,7 @@ of the wave function relies on.
   `⟨f(j)⟩ = ∑ f(j) P(j)` (Eqs. 1.7–1.9), deviations `Δj` (Eq. 1.10), the
   variance `σ² = ⟨(Δj)²⟩` (Eq. 1.11), the identity `σ² = ⟨j²⟩ − ⟨j⟩²`
   (Eq. 1.12) and the inequality `⟨j²⟩ ≥ ⟨j⟩²` (Eq. 1.13).
-  The four "Questions" of §1.3.1 are formalised as well.
+  The five "Questions" of §1.3.1 are formalised as well.
 * §1.3.2 *Continuous variables*: probability densities `ρ(x)` (Eq. 1.14),
   interval probabilities `P_ab = ∫_a^b ρ` (Eq. 1.15), normalization (Eq. 1.16),
   averages (Eqs. 1.17–1.18) and the variance identity (Eq. 1.19).
@@ -76,12 +76,28 @@ theorem roomProb_sum : ∑' j : ℕ, roomProb j = 1 := by
   rw [tsum_div_const, roomTotal_eq]
   norm_num
 
+/-- Griffiths Eq. (1.6), general form: for any count function `N(j)` with nonzero total
+`N = ∑_j N(j)`, the probabilities `P(j) = N(j)/N` sum to one, `∑_j N(j)/N = 1`. -/
+theorem counts_div_total_sum {N : ℕ → ℝ} (hN : ∑' k, N k ≠ 0) :
+    ∑' j, N j / ∑' k, N k = 1 := by
+  rw [tsum_div_const, div_self hN]
+
+
 /-- Griffiths Eq. (1.9): average of `f(j)` with respect to a distribution `P`,
 `⟨f(j)⟩ = ∑_j f(j) P(j)`. -/
 def avgN (P : ℕ → ℝ) (f : ℕ → ℝ) : ℝ := ∑' j, f j * P j
 
 /-- Griffiths Eq. (1.7): the average age `⟨j⟩ = ∑_j j P(j)`. -/
 def meanN (P : ℕ → ℝ) : ℝ := avgN P (fun j => (j : ℝ))
+
+/-- Griffiths Eq. (1.7), general form: for any count function `N(j)` with total `N`,
+`∑_j j N(j)/N = ⟨j⟩ computed with P(j) = N(j)/N`. -/
+theorem meanN_eq_counts_general (N : ℕ → ℝ) :
+    ∑' j : ℕ, (j : ℝ) * N j / ∑' k, N k = meanN (fun j => N j / ∑' k, N k) := by
+  unfold meanN avgN
+  congr 1
+  ext j
+  simp [mul_div_assoc]
 
 /-- Griffiths Eq. (1.7), first form: `⟨j⟩ = ∑_j j N(j)/N`. -/
 theorem meanN_eq_counts :
@@ -166,9 +182,10 @@ theorem meanN_sq_le_avg_sq {P : ℕ → ℝ} (hP0 : ∀ j, 0 ≤ P j) (hP1 : ∑
   rw [varN_eq hP1 hP hjP hj2P] at hnn
   linarith
 
-/-- Griffiths Eq. (1.13), equality case: `⟨j²⟩ = ⟨j⟩²` forces `σ = 0`, so every
-age that occurs has the average value `⟨j⟩`. -/
-theorem varN_eq_zero_iff_of_pos {P : ℕ → ℝ} (hP0 : ∀ j, 0 ≤ P j)
+/-- Griffiths Eq. (1.13), equality case (one direction): if the spread vanishes,
+`σ² = 0` (equivalently `⟨j²⟩ = ⟨j⟩²` by Eq. 1.12), then every age `j` that occurs
+(`P j ≠ 0`) equals the average `⟨j⟩`. The converse is `varN_eq_zero_of_mean`. -/
+theorem eq_mean_of_varN_eq_zero {P : ℕ → ℝ} (hP0 : ∀ j, 0 ≤ P j)
     (hP : Summable P) (hjP : Summable (fun j : ℕ => (j : ℝ) * P j))
     (hj2P : Summable (fun j : ℕ => (j : ℝ) ^ 2 * P j)) (j : ℕ)
     (hpos : P j ≠ 0) :
@@ -194,6 +211,27 @@ theorem varN_eq_zero_iff_of_pos {P : ℕ → ℝ} (hP0 : ∀ j, 0 ≤ P j)
     · exact absurd h hpos
   unfold devN at hdev0
   linarith
+
+/-- Converse of `eq_mean_of_varN_eq_zero` (Eq. 1.13, equality case): if every age that
+occurs equals the average `⟨j⟩`, then the spread vanishes, `σ² = 0`. -/
+theorem varN_eq_zero_of_mean {P : ℕ → ℝ} (hP : ∀ j : ℕ, P j ≠ 0 → (j : ℝ) = meanN P) :
+    varN P = 0 := by
+  have hz : ∀ j : ℕ, devN P j ^ 2 * P j = 0 := by
+    intro j
+    by_cases hj : P j = 0
+    · simp [hj]
+    · have := hP j hj
+      simp [devN, this]
+  unfold varN avgN
+  simp [hz]
+
+/-- Griffiths Eq. (1.12), square-root form: `σ = √(⟨j²⟩ − ⟨j⟩²)`. -/
+theorem stdN_eq {P : ℕ → ℝ} (hP1 : ∑' j, P j = 1) (hP : Summable P)
+    (hjP : Summable (fun j : ℕ => (j : ℝ) * P j))
+    (hj2P : Summable (fun j : ℕ => (j : ℝ) ^ 2 * P j)) :
+    stdN P = Real.sqrt (avgN P (fun j => (j : ℝ) ^ 2) - meanN P ^ 2) := by
+  unfold stdN
+  rw [varN_eq hP1 hP hjP hj2P]
 
 /-- Griffiths Eq. (1.6) written as a special case of Eq. (1.9): `⟨1⟩ = ∑ P(j)`. -/
 theorem avgN_one (P : ℕ → ℝ) : avgN P (fun _ => 1) = ∑' j, P j := by
@@ -286,23 +324,29 @@ theorem babies_example :
 def probInterval (ρ : ℝ → ℝ) (a b : ℝ) : ℝ := ∫ x in a..b, ρ x
 
 /-- Griffiths Eq. (1.14): `ρ(x) dx` is the probability that the individual lies
-between `x` and `x + dx` (infinitesimal interval). Formally, for a continuous
-density, `P_{x, x+h} / h → ρ(x)` as `h → 0`. -/
-theorem probInterval_tendsto (ρ : ℝ → ℝ) (hρ : Continuous ρ) (x : ℝ) :
+between `x` and `x + dx` (infinitesimal interval). Formally, for a density that is
+locally integrable and continuous at `x` (the rock density of Example 1.2 is not
+continuous everywhere, so only pointwise continuity is assumed),
+`P_{x, x+h} / h → ρ(x)` as `h → 0`. -/
+theorem probInterval_tendsto (ρ : ℝ → ℝ) (hmeas : Measurable ρ)
+    (hloc : LocallyIntegrable ρ volume) {x : ℝ} (hcont : ContinuousAt ρ x) :
     Tendsto (fun h : ℝ => h⁻¹ * probInterval ρ x (x + h)) (𝓝[≠] 0) (𝓝 (ρ x)) := by
+  have hII : ∀ a b : ℝ, IntervalIntegrable ρ volume a b := fun a b =>
+    (hloc.integrableOn_isCompact isCompact_uIcc).intervalIntegrable
   have hF : HasDerivAt (fun u => ∫ t in (0 : ℝ)..u, ρ t) (ρ x) x :=
-    (hρ.integral_hasStrictDerivAt 0 x).hasDerivAt
+    intervalIntegral.integral_hasDerivAt_right (hII 0 x)
+      hmeas.stronglyMeasurable.stronglyMeasurableAtFilter hcont
   refine hF.tendsto_slope_zero.congr' ?_
   filter_upwards with h
   simp only [probInterval, smul_eq_mul]
-  rw [intervalIntegral.integral_interval_sub_left (hρ.intervalIntegrable 0 (x + h))
-    (hρ.intervalIntegrable 0 x)]
+  rw [intervalIntegral.integral_interval_sub_left (hII 0 (x + h)) (hII 0 x)]
 
-/-- Griffiths Eq. (1.15): additivity of interval probabilities, `P_ab + P_bc = P_ac`. -/
-theorem probInterval_add (ρ : ℝ → ℝ) (hρ : Continuous ρ) (a b c : ℝ) :
+/-- Griffiths Eq. (1.15): additivity of interval probabilities, `P_ab + P_bc = P_ac`,
+for any densities that are interval integrable on the two intervals. -/
+theorem probInterval_add (ρ : ℝ → ℝ) {a b c : ℝ} (hab : IntervalIntegrable ρ volume a b)
+    (hbc : IntervalIntegrable ρ volume b c) :
     probInterval ρ a b + probInterval ρ b c = probInterval ρ a c :=
-  intervalIntegral.integral_add_adjacent_intervals (hρ.intervalIntegrable _ _)
-    (hρ.intervalIntegrable _ _)
+  intervalIntegral.integral_add_adjacent_intervals hab hbc
 
 /-- Griffiths Eq. (1.15): a non-negative density gives non-negative probabilities. -/
 theorem probInterval_nonneg {ρ : ℝ → ℝ} (hρ0 : ∀ x, 0 ≤ ρ x) {a b : ℝ} (hab : a ≤ b) :
@@ -315,7 +359,9 @@ def IsNormalizedDensity (ρ : ℝ → ℝ) : Prop := ∫ x, ρ x = 1
 /-- Griffiths Eq. (1.17): the average position `⟨x⟩ = ∫ x ρ(x) dx`. -/
 def avgX (ρ : ℝ → ℝ) : ℝ := Quantum.Continuous.mean ρ (fun x => x)
 
-/-- Griffiths Eq. (1.18): the average of `f(x)`, `⟨f(x)⟩ = ∫ f(x) ρ(x) dx`. -/
+/-- Griffiths Eq. (1.18): the average of `f(x)`, `⟨f(x)⟩ = ∫ f(x) ρ(x) dx`. The book
+states this as a definition; here it is the Core definition `Quantum.Continuous.mean`
+restated, so the proof is `rfl`. -/
 theorem avg_eq_integral (ρ f : ℝ → ℝ) :
     Quantum.Continuous.mean ρ f = ∫ x, f x * ρ x := rfl
 
@@ -427,8 +473,8 @@ theorem rock_integral_upto {h c : ℝ} (hh : 0 < h) (hc : 0 ≤ c) (k : ℕ) :
   field_simp
   ring
 
-/-- Griffiths Example 1.2: the density `rockDensity` integrated against `x^k`
-(`MeasureTheory` form), `∫ f(x) ρ(x) dx = ∫_0^h f(x) · 1/(2√(hx)) dx`. -/
+/-- Griffiths Example 1.2: for any `f`, the Lebesgue integral of `f ρ` over `ℝ` (Eq. 1.18
+with the rock density) equals the interval integral `∫_0^h f(x) · 1/(2√(hx)) dx`. -/
 theorem integral_rock_eq_interval {h : ℝ} (hh : 0 < h) (f : ℝ → ℝ) :
     ∫ x, f x * rockDensity h x = ∫ x in (0 : ℝ)..h, f x * (1 / (2 * Real.sqrt (h * x))) := by
   have hfun : (fun x => f x * rockDensity h x)
@@ -455,8 +501,7 @@ theorem rock_normalized {h : ℝ} (hh : 0 < h) : ∫ x, rockDensity h x = 1 := b
   have hs : Real.sqrt h ≠ 0 := (Real.sqrt_pos.mpr hh).ne'
   field_simp
 
-/-- Griffiths Example 1.2 (Eq. 1.17): the average distance `⟨x⟩ = h/3`, which is less
-than `h/2`. Moment form `⟨x^k⟩ = h^k/(2k+1)`. -/
+/-- Griffiths Example 1.2: the moments of the rock density, `∫ x^k ρ(x) dx = h^k/(2k+1)`. -/
 theorem rock_moment {h : ℝ} (hh : 0 < h) (k : ℕ) :
     ∫ x, x ^ k * rockDensity h x = h ^ k / (2 * k + 1) := by
   rw [integral_rock_eq_interval hh (fun x => x ^ k), rock_integral_upto hh hh.le k]
@@ -467,10 +512,17 @@ theorem rock_moment {h : ℝ} (hh : 0 < h) (k : ℕ) :
   have hpos : (k : ℝ) + 1 / 2 ≠ 0 := by positivity
   field_simp
 
+/-- Griffiths Example 1.2 (Eq. 1.17): the average distance fallen is `⟨x⟩ = h/3`,
+i.e. `∫ x ρ(x) dx = h/3` for the rock density. -/
 theorem rock_average {h : ℝ} (hh : 0 < h) : ∫ x, x * rockDensity h x = h / 3 := by
   have := rock_moment hh 1
   norm_num at this
   exact this
+
+/-- Griffiths Example 1.2 (Eq. 1.17), in terms of `avgX`: `⟨x⟩ = h/3`. -/
+theorem avgX_rock {h : ℝ} (hh : 0 < h) : avgX (rockDensity h) = h / 3 := by
+  rw [avgX, avg_eq_integral]
+  exact rock_average hh
 
 /-- Griffiths Eq. (1.13), equality case: `⟨j²⟩ = ⟨j⟩²` if and only if `σ = 0`. -/
 theorem eq_1_13_iff {P : ℕ → ℝ} (hP1 : ∑' j, P j = 1) (hP : Summable P)
@@ -480,9 +532,11 @@ theorem eq_1_13_iff {P : ℕ → ℝ} (hP1 : ∑' j, P j = 1) (hP : Summable P)
   rw [varN_eq hP1 hP hjP hj2P]
   constructor <;> intro h <;> linarith
 
-/-- Griffiths Example 1.2: the average distance `h/3` is less than `h/2` (the midpoint
-of the fall), as the text anticipates. -/
-theorem rock_average_lt_half {h : ℝ} (hh : 0 < h) : h / 3 < h / 2 := by linarith
+/-- Griffiths Example 1.2: the average distance `⟨x⟩ = avgX (rockDensity h)` is less than
+`h/2` (the midpoint of the fall), as the text anticipates. -/
+theorem rock_average_lt_half {h : ℝ} (hh : 0 < h) : avgX (rockDensity h) < h / 2 := by
+  rw [avgX_rock hh]
+  linarith
 
 end Griffiths.Ch1
 
@@ -611,9 +665,10 @@ distance `x` more than one standard deviation from the average `⟨x⟩ = h/3`. 
 `{x | σ < |x − ⟨x⟩|}`; the answer is `1 − (√b − √a)/√h` with
 `a = h/3 − σ`, `b = h/3 + σ`. Numerically this is `≈ 0.393`. -/
 theorem b_probability {h : ℝ} (hh : 0 < h) :
-    ∫ x in {x : ℝ | rockSigma h < |x - h / 3|}, rockDensity h x
+    ∫ x in {x : ℝ | rockSigma h < |x - avgX (rockDensity h)|}, rockDensity h x
       = 1 - (Real.sqrt (h * (5 + 2 * Real.sqrt 5) / 15)
           - Real.sqrt (h * (5 - 2 * Real.sqrt 5) / 15)) / Real.sqrt h := by
+  rw [avgX_rock hh]
   have hσ : rockSigma h = 2 * h * Real.sqrt 5 / 15 := (a_stdDev hh).2
   have h5 : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
   have h5n : 0 ≤ Real.sqrt 5 := Real.sqrt_nonneg 5
@@ -651,7 +706,7 @@ theorem b_probability {h : ℝ} (hh : 0 < h) :
 /-- Equivalent form of Problem 1.2(b): `1 + √((5−2√5)/15) − √((5+2√5)/15)`, independent of
 the scale `h` (the answer is dimensionless). -/
 theorem b_probability_alt {h : ℝ} (hh : 0 < h) :
-    ∫ x in {x : ℝ | rockSigma h < |x - h / 3|}, rockDensity h x
+    ∫ x in {x : ℝ | rockSigma h < |x - avgX (rockDensity h)|}, rockDensity h x
       = 1 + Real.sqrt ((5 - 2 * Real.sqrt 5) / 15) - Real.sqrt ((5 + 2 * Real.sqrt 5) / 15) := by
   rw [b_probability hh, show h * (5 + 2 * Real.sqrt 5) / 15 = h * ((5 + 2 * Real.sqrt 5) / 15) by ring,
     show h * (5 - 2 * Real.sqrt 5) / 15 = h * ((5 - 2 * Real.sqrt 5) / 15) by ring,
@@ -677,7 +732,7 @@ theorem integrable_congr_fun {f g : ℝ → ℝ} (hf : Integrable f) (h : ∀ x,
 
 /-- The Gaussian integral centred at `a`: `∫ e^{−λ(x−a)²} dx = √(π/λ)` (used in
 Problem 1.3(a); the integral tables are inside the back cover of the book). -/
-theorem gauss_shift_integral (a : ℝ) {lam : ℝ} (hlam : 0 < lam) :
+theorem gauss_shift_integral (a : ℝ) {lam : ℝ} :
     ∫ x, Real.exp (-lam * (x - a) ^ 2) = Real.sqrt (Real.pi / lam) := by
   have h := integral_sub_right_eq_self (μ := volume) (fun y : ℝ => Real.exp (-lam * y ^ 2)) a
   rw [h]
@@ -687,7 +742,7 @@ theorem gauss_shift_integral (a : ℝ) {lam : ℝ} (hlam : 0 < lam) :
 theorem a_normalization {A a lam : ℝ} (hlam : 0 < lam) :
     IsNormalizedDensity (gaussDensity A a lam) ↔ A = Real.sqrt (lam / Real.pi) := by
   unfold IsNormalizedDensity gaussDensity
-  rw [integral_const_mul, gauss_shift_integral a hlam]
+  rw [integral_const_mul, gauss_shift_integral a]
   have hs : Real.sqrt (Real.pi / lam) ≠ 0 :=
     (Real.sqrt_pos.mpr (div_pos Real.pi_pos hlam)).ne'
   have key : Real.sqrt (lam / Real.pi) = (Real.sqrt (Real.pi / lam))⁻¹ := by
@@ -722,7 +777,7 @@ theorem gauss_second_moment {lam : ℝ} (hlam : 0 < lam) :
     convert h1 using 1
     have hl : lam ≠ 0 := hlam.ne'
     norm_num
-    field_simp <;> ring
+    field_simp
   have hI2 : Integrable (fun x : ℝ => x ^ 2 * Real.exp (-lam * x ^ 2)) := by
     have := integrable_rpow_mul_exp_neg_mul_sq hlam (s := 2) (by norm_num)
     simpa [Real.rpow_two] using this
@@ -756,8 +811,9 @@ theorem gauss_second_moment {lam : ℝ} (hlam : 0 < lam) :
   rw [L, R, integral_gaussian lam] at hparts
   linear_combination hparts
 
-/-- Griffiths Problem 1.3, helper: `∫ x e^{−λx²} dx` is the centred normalization
-integral of `A e^{−λx²}`, so `∫ A e^{−λx²} dx = 1` for a normalized Gaussian. -/
+/-- Griffiths Problem 1.3, helper: the centred normalization integral. If the Gaussian
+`A e^{−λ(x−a)²}` is normalized, then the centred integral `∫ A e^{−λx²} dx` equals `1`
+(translation invariance of the integral). -/
 theorem gauss_centred_normalized {A a lam : ℝ}
     (hnorm : IsNormalizedDensity (gaussDensity A a lam)) :
     ∫ x : ℝ, A * Real.exp (-lam * x ^ 2) = 1 := by
