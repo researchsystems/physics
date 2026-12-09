@@ -568,4 +568,179 @@ theorem spin1_5E1_eq529 (a : ℝ) :
 
 end Problem5_9
 
+/-! ### Problem 5.10: three spin-½ particles -/
+
+namespace Problem5_10
+
+/-- Problem 5.10(a) (the "bulldozer" argument): a three-spin-½ coefficient array
+`c s₁ s₂ s₃` (`χ = Σ c |s₁ s₂ s₃⟩`) that is antisymmetric under `1 ↔ 2` and under `2 ↔ 3`
+vanishes identically. Hence no completely antisymmetric three-spin-½ state exists. -/
+theorem no_antisymmetric_three_spin_half (c : Fin 2 → Fin 2 → Fin 2 → ℂ)
+    (h12 : ∀ a b d, c b a d = -c a b d) (h23 : ∀ a b d, c a d b = -c a b d) :
+    ∀ a b d, c a b d = 0 := by
+  have e000 := h12 0 0 0
+  have e111 := h12 1 1 1
+  have e001 := h12 0 0 1
+  have e011 := h23 0 1 1
+  have e010 := h23 0 0 1
+  have e100 := h12 0 1 0
+  have e101 := h12 1 0 1
+  have e110 := h23 1 0 1
+  have z000 : c 0 0 0 = 0 := by linear_combination (1 / 2 : ℂ) * e000
+  have z111 : c 1 1 1 = 0 := by linear_combination (1 / 2 : ℂ) * e111
+  have z001 : c 0 0 1 = 0 := by linear_combination (1 / 2 : ℂ) * e001
+  have z011 : c 0 1 1 = 0 := by linear_combination (1 / 2 : ℂ) * e011
+  have z010 : c 0 1 0 = 0 := by linear_combination e010 - z001
+  have z100 : c 1 0 0 = 0 := by linear_combination e100 - z010
+  have z101 : c 1 0 1 = 0 := by linear_combination e101 - z011
+  have z110 : c 1 1 0 = 0 := by linear_combination e110 - z101
+  intro a b d
+  fin_cases a <;> fin_cases b <;> fin_cases d <;>
+    simp [z000, z001, z010, z011, z100, z101, z110, z111]
+
+end Problem5_10
+
+/-! ### Problem 5.10(b),(c): the three-fermion ground state and its explicit form -/
+
+namespace Problem5_10b
+
+open Real
+
+/-- A single-particle spin-orbital `g(x) |σ⟩` evaluated at position `x` and spin `s`
+(`|σ⟩` the spin-½ basis ket, `0 = ↑`, `1 = ↓`). -/
+def spinOrb (g : ℝ → ℂ) (σ : Fin 2) (x : ℝ) (s : Fin 2) : ℂ :=
+  g x * (if s = σ then 1 else 0)
+
+/-- Slater determinant of three spin-orbitals `φ j = (g_j, σ_j)` for particles at
+positions `x i` with spins `s i`: rows are particles, columns are spin-orbitals
+(Problem 5.10(b) hint). -/
+def slaterDet (φ : Fin 3 → (ℝ → ℂ) × Fin 2) (x : Fin 3 → ℝ) (s : Fin 3 → Fin 2) : ℂ :=
+  Matrix.det (Matrix.of fun i j => spinOrb (φ j).1 (φ j).2 (x i) (s i))
+
+/-- A Slater determinant is completely antisymmetric under exchange of two particles
+(positions and spins together): `slaterDet φ (x∘τ) (s∘τ) = sgn(τ) slaterDet φ x s`. -/
+theorem slaterDet_comp (φ : Fin 3 → (ℝ → ℂ) × Fin 2) (x : Fin 3 → ℝ) (s : Fin 3 → Fin 2)
+    (τ : Equiv.Perm (Fin 3)) :
+    slaterDet φ (x ∘ τ) (s ∘ τ) = ((Equiv.Perm.sign τ : ℤ) : ℂ) * slaterDet φ x s := by
+  unfold slaterDet
+  have hM : (Matrix.of fun i j => spinOrb (φ j).1 (φ j).2 ((x ∘ τ) i) ((s ∘ τ) i)) =
+      (Matrix.of fun i j => spinOrb (φ j).1 (φ j).2 (x i) (s i)).submatrix τ id := by
+    ext i j
+    rfl
+  rw [hM, Matrix.det_permute]
+
+/-- Problem 5.10(b): exchanging particles 1 and 2 of a Slater determinant changes its sign. -/
+theorem slaterDet_swap01 (φ : Fin 3 → (ℝ → ℂ) × Fin 2) (x : Fin 3 → ℝ) (s : Fin 3 → Fin 2) :
+    slaterDet φ (x ∘ Equiv.swap 0 1) (s ∘ Equiv.swap 0 1) = -slaterDet φ x s := by
+  rw [slaterDet_comp, Equiv.Perm.sign_swap (by decide)]
+  push_cast
+  ring
+
+/-- Problem 5.10(b): the three-particle ground-state orbitals: two particles in `ψ₁` with
+opposite spins, and one in `ψ₂` (spin up), `φ = ((ψ₁,↑), (ψ₁,↓), (ψ₂,↑))`. -/
+def groundOrbitals (ψ₁ ψ₂ : ℝ → ℂ) : Fin 3 → (ℝ → ℂ) × Fin 2 := ![(ψ₁, 0), (ψ₁, 1), (ψ₂, 0)]
+
+/-- Problem 5.10(b): the all-in-`ψ₁` configuration vanishes: a spatial state `ψ₁` can hold only
+two spin states, so a determinant with three spin-orbitals built from `ψ₁` is zero. -/
+theorem all_in_psi1_vanishes (ψ₁ : ℝ → ℂ) (σ : Fin 2) (x : Fin 3 → ℝ) (s : Fin 3 → Fin 2) :
+    slaterDet ![(ψ₁, 0), (ψ₁, 1), (ψ₁, σ)] x s = 0 := by
+  unfold slaterDet
+  fin_cases σ
+  · apply Matrix.det_zero_of_column_eq (i := 0) (j := 2) (by decide)
+    intro k
+    unfold spinOrb
+    by_cases h : s k = 0 <;> simp [h]
+  · apply Matrix.det_zero_of_column_eq (i := 1) (j := 2) (by decide)
+    intro k
+    unfold spinOrb
+    by_cases h : s k = 1 <;> simp [h]
+
+/-- Problem 5.10(b): the ground-state energy `2E₁ + E₂` of three particles, with `E_n = n² E₁`
+(infinite square well; `E₁ = π²ħ²/(2ma²)`), namely `6E₁ = 3π²ħ²/(ma²)`. -/
+theorem ground_energy_value (ħ m a : ℝ) (hm : m ≠ 0) (ha : a ≠ 0) :
+    (1 ^ 2 + 1 ^ 2 + 2 ^ 2 : ℝ) * Problem5_9.E1 ħ m a = 3 * π ^ 2 * ħ ^ 2 / (m * a ^ 2) := by
+  unfold Problem5_9.E1
+  field_simp
+  ring
+
+/-- Problem 5.10(c): the two-particle singlet pair wave function `Φ(i,j)` of Eq. (5.35):
+`ψ₁(xᵢ) ψ₁(xⱼ) (|↑ᵢ↓ⱼ⟩ − |↓ᵢ↑ⱼ⟩)/√2` (spatial `n = 1` pair times the singlet). -/
+def pairPhi (g : ℝ → ℂ) (x₁ x₂ : ℝ) (s₁ s₂ : Fin 2) : ℂ :=
+  g x₁ * g x₂ * Griffiths.Ch5.singletSpin s₁ s₂
+
+/-- `Φ(i,j)` is antisymmetric under `i ↔ j` (used in Problem 5.10(c)). -/
+theorem pairPhi_comm (g : ℝ → ℂ) (x₁ x₂ : ℝ) (s₁ s₂ : Fin 2) :
+    pairPhi g x₂ x₁ s₂ s₁ = -pairPhi g x₁ x₂ s₁ s₂ := by
+  unfold pairPhi
+  rw [Griffiths.Ch5.singlet_isAntiSpin s₁ s₂]
+  ring
+
+/-- Problem 5.10(c): the single-particle factor `φ(i) = ψ₂(xᵢ) |↑⟩ᵢ` (n = 2 spin-up state). -/
+def phi1 (h : ℝ → ℂ) (x : ℝ) (s : Fin 2) : ℂ := h x * (if s = 0 then 1 else 0)
+
+/-- Problem 5.10(c): the combination
+`Φ(1,2) φ(3) − Φ(1,3) φ(2) + Φ(2,3) φ(1)` (before the factor `1/√3`). -/
+def threeSum (g h : ℝ → ℂ) (x : Fin 3 → ℝ) (s : Fin 3 → Fin 2) : ℂ :=
+  pairPhi g (x 0) (x 1) (s 0) (s 1) * phi1 h (x 2) (s 2)
+    - pairPhi g (x 0) (x 2) (s 0) (s 2) * phi1 h (x 1) (s 1)
+    + pairPhi g (x 1) (x 2) (s 1) (s 2) * phi1 h (x 0) (s 0)
+
+/-- Problem 5.10(c): the three-particle ground state equals the Slater determinant
+`D = slaterDet (ψ₁↑, ψ₁↓, ψ₂↑)` with `D = √2 · threeSum`, i.e. the properly normalized state
+`D/√6` equals `(1/√3)·threeSum`, the form stated in the problem. -/
+theorem slaterDet_eq_threeSum (g h : ℝ → ℂ) (x : Fin 3 → ℝ) (s : Fin 3 → Fin 2) :
+    slaterDet (groundOrbitals g h) x s = ((Real.sqrt 2 : ℝ) : ℂ) * threeSum g h x s := by
+  have h2 : ((Real.sqrt 2 : ℝ) : ℂ) ≠ 0 := by
+    exact_mod_cast (Real.sqrt_pos.mpr (by norm_num : (0:ℝ) < 2)).ne'
+  unfold slaterDet threeSum
+  rw [Matrix.det_fin_three]
+  simp only [groundOrbitals, spinOrb, pairPhi, phi1, Matrix.of_apply, Matrix.cons_val_zero,
+    Matrix.cons_val_one, Matrix.cons_val_two, Matrix.head_cons, Matrix.tail_cons]
+  generalize s 0 = s0
+  generalize s 1 = s1
+  generalize s 2 = s2
+  fin_cases s0 <;> fin_cases s1 <;> fin_cases s2 <;>
+    simp [Griffiths.Ch5.singletSpin, Griffiths.Ch5.invSqrt2] <;> field_simp <;> ring
+
+/-- Problem 5.10(c): the properly normalized three-particle ground state, `(1/√6) D`, equals
+`(1/√3) threeSum`, the form given in the problem. -/
+theorem normalized_eq_threeSum (g h : ℝ → ℂ) (x : Fin 3 → ℝ) (s : Fin 3 → Fin 2) :
+    ((1 / Real.sqrt 6 : ℝ) : ℂ) * slaterDet (groundOrbitals g h) x s =
+      ((1 / Real.sqrt 3 : ℝ) : ℂ) * threeSum g h x s := by
+  have h2 : ((Real.sqrt 2 : ℝ) : ℂ) ≠ 0 := by
+    exact_mod_cast (Real.sqrt_pos.mpr (by norm_num : (0:ℝ) < 2)).ne'
+  have h3 : ((Real.sqrt 3 : ℝ) : ℂ) ≠ 0 := by
+    exact_mod_cast (Real.sqrt_pos.mpr (by norm_num : (0:ℝ) < 3)).ne'
+  have h6 : Real.sqrt 6 = Real.sqrt 2 * Real.sqrt 3 := by
+    rw [← Real.sqrt_mul (by norm_num)]
+    norm_num
+  rw [slaterDet_eq_threeSum, h6]
+  push_cast
+  field_simp
+
+/-- Problem 5.10(c): `threeSum` is antisymmetric under `1 ↔ 2` (so the state is too). -/
+theorem threeSum_swap01 (g h : ℝ → ℂ) (x : Fin 3 → ℝ) (s : Fin 3 → Fin 2) :
+    threeSum g h (x ∘ Equiv.swap 0 1) (s ∘ Equiv.swap 0 1) = -threeSum g h x s := by
+  unfold threeSum
+  simp [Equiv.swap_apply_def]
+  linear_combination (phi1 h (x 2) (s 2)) * pairPhi_comm g (x 0) (x 1) (s 0) (s 1)
+
+/-- Problem 5.10(c): `threeSum` is antisymmetric under `2 ↔ 3`. -/
+theorem threeSum_swap12 (g h : ℝ → ℂ) (x : Fin 3 → ℝ) (s : Fin 3 → Fin 2) :
+    threeSum g h (x ∘ Equiv.swap 1 2) (s ∘ Equiv.swap 1 2) = -threeSum g h x s := by
+  unfold threeSum
+  simp [Equiv.swap_apply_def]
+  linear_combination (phi1 h (x 0) (s 0)) * pairPhi_comm g (x 1) (x 2) (s 1) (s 2)
+
+/-- Problem 5.10(c): `threeSum` is antisymmetric under `3 ↔ 1`. -/
+theorem threeSum_swap02 (g h : ℝ → ℂ) (x : Fin 3 → ℝ) (s : Fin 3 → Fin 2) :
+    threeSum g h (x ∘ Equiv.swap 0 2) (s ∘ Equiv.swap 0 2) = -threeSum g h x s := by
+  unfold threeSum
+  simp [Equiv.swap_apply_def]
+  linear_combination (phi1 h (x 0) (s 0)) * pairPhi_comm g (x 1) (x 2) (s 1) (s 2)
+    - phi1 h (x 1) (s 1) * pairPhi_comm g (x 0) (x 2) (s 0) (s 2)
+    + phi1 h (x 2) (s 2) * pairPhi_comm g (x 0) (x 1) (s 0) (s 1)
+
+end Problem5_10b
+
 end Griffiths.Ch5
