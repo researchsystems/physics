@@ -930,4 +930,75 @@ theorem exchange_expectation (σ : ℝ) (hσ : σ = 1 ∨ σ = -1) (A : ℂ) (ψ
   push_cast
   ring
 
+/-- Moments of a density, cast to `ℂ`: `↑(∫ xᵏ |ψ|²) = ∫ xᵏ |ψ|²` (as complex integrands). -/
+lemma cast_moment (ψ : ℝ → ℂ) (k : ℕ) :
+    ((∫ x : ℝ, x ^ k * normSq (ψ x) : ℝ) : ℂ) = ∫ x : ℝ, (x : ℂ) ^ k * ((normSq (ψ x) : ℝ) : ℂ) := by
+  have h : ∫ x : ℝ, (((x ^ k * normSq (ψ x)) : ℝ) : ℂ)
+      = ((∫ x : ℝ, x ^ k * normSq (ψ x) : ℝ) : ℂ) := integral_ofReal
+  rw [← h]
+  congr 1
+  funext x
+  push_cast
+  ring
+
+/-- First moment version of `cast_moment`. -/
+lemma cast_moment1 (ψ : ℝ → ℂ) :
+    ((∫ x : ℝ, x * normSq (ψ x) : ℝ) : ℂ) = ∫ x : ℝ, (x : ℂ) * ((normSq (ψ x) : ℝ) : ℂ) := by
+  have h : ∫ x : ℝ, (((x * normSq (ψ x)) : ℝ) : ℂ)
+      = ((∫ x : ℝ, x * normSq (ψ x) : ℝ) : ℂ) := integral_ofReal
+  rw [← h]
+  congr 1
+  funext x
+  push_cast
+  ring
+
+/-- Griffiths Eq. (5.23): for distinguishable particles in `ψa(x₁)ψb(x₂)` (Eq. 5.19),
+`⟨(x₁ − x₂)²⟩_d = ⟨x²⟩_a + ⟨x²⟩_b − 2⟨x⟩_a⟨x⟩_b`. Moments are integrable by explicit
+hypotheses. -/
+theorem eq5_23_distinguishable (ψa ψb : ℝ → ℂ)
+    (hna : ∫ x, normSq (ψa x) = 1) (hnb : ∫ x, normSq (ψb x) = 1)
+    (hX2a : Integrable (fun x : ℝ => x ^ 2 * normSq (ψa x)))
+    (hX1a : Integrable (fun x : ℝ => x * normSq (ψa x)))
+    (hX2b : Integrable (fun x : ℝ => x ^ 2 * normSq (ψb x)))
+    (hX1b : Integrable (fun x : ℝ => x * normSq (ψb x))) :
+    ∫ z : ℝ × ℝ, (z.1 - z.2) ^ 2 * (normSq (ψa z.1) * normSq (ψb z.2))
+      = (∫ x : ℝ, x ^ 2 * normSq (ψa x)) + (∫ x : ℝ, x ^ 2 * normSq (ψb x))
+        - 2 * ((∫ x : ℝ, x * normSq (ψa x)) * (∫ x : ℝ, x * normSq (ψb x))) := by
+  set Fa : ℝ → ℂ := fun x : ℝ => ((normSq (ψa x) : ℝ) : ℂ) with hFa
+  set Fb : ℝ → ℂ := fun x : ℝ => ((normSq (ψb x) : ℝ) : ℂ) with hFb
+  have hFaint : ∫ x, Fa x = 1 := by
+    have h : ∫ x, Fa x = ((∫ x, normSq (ψa x) : ℝ) : ℂ) := integral_ofReal
+    rw [h, hna]
+    simp
+  have hFbint : ∫ x, Fb x = 1 := by
+    have h : ∫ x, Fb x = ((∫ x, normSq (ψb x) : ℝ) : ℂ) := integral_ofReal
+    rw [h, hnb]
+    simp
+  have hIFa : Integrable Fa := (integrable_of_integral_one hna).ofReal
+  have hIFb : Integrable Fb := (integrable_of_integral_one hnb).ofReal
+  have hX1Fa : Integrable (fun x : ℝ => (x : ℂ) * Fa x) :=
+    integrable_congr_fun hX1a.ofReal (fun x => by simp [hFa])
+  have hX2Fa : Integrable (fun x : ℝ => (x : ℂ) ^ 2 * Fa x) :=
+    integrable_congr_fun hX2a.ofReal (fun x => by simp [hFa])
+  have hX1Fb : Integrable (fun x : ℝ => (x : ℂ) * Fb x) :=
+    integrable_congr_fun hX1b.ofReal (fun x => by simp [hFb])
+  have hX2Fb : Integrable (fun x : ℝ => (x : ℂ) ^ 2 * Fb x) :=
+    integrable_congr_fun hX2b.ofReal (fun x => by simp [hFb])
+  have q := sep_quad Fa Fb hIFa hX1Fa hX2Fa hIFb hX1Fb hX2Fb
+  have hLHS : ((∫ z : ℝ × ℝ, (z.1 - z.2) ^ 2 * (normSq (ψa z.1) * normSq (ψb z.2)) : ℝ) : ℂ)
+      = ∫ z : ℝ × ℝ, ((z.1 - z.2 : ℝ) : ℂ) ^ 2 * (Fa z.1 * Fb z.2) := by
+    have h : ∫ z : ℝ × ℝ, ((((z.1 - z.2) ^ 2 * (normSq (ψa z.1) * normSq (ψb z.2))) : ℝ) : ℂ)
+        = ((∫ z : ℝ × ℝ, (z.1 - z.2) ^ 2 * (normSq (ψa z.1) * normSq (ψb z.2)) : ℝ) : ℂ) :=
+      integral_ofReal
+    rw [← h]
+    congr 1
+    funext z
+    simp [hFa, hFb]
+  apply Complex.ofReal_injective
+  rw [hLHS, q.2, hFaint, hFbint]
+  simp only [Complex.ofReal_sub, Complex.ofReal_add, Complex.ofReal_mul, Complex.ofReal_ofNat]
+  rw [cast_moment ψa 2, cast_moment ψb 2, cast_moment1 ψa, cast_moment1 ψb]
+  simp only [hFa, hFb]
+  ring
+
 end Griffiths.Ch5.Problem5_4
