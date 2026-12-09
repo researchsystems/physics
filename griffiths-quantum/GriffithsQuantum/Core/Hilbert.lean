@@ -28,7 +28,11 @@ def IsHermitian (Q : H →ₗ[ℂ] H) : Prop := ∀ f g : H, ⟪f, Q g⟫_ℂ = 
 /-- Griffiths' notion of Hermitian coincides with Mathlib's
 `LinearMap.IsSymmetric`. -/
 theorem isHermitian_iff_isSymmetric (Q : H →ₗ[ℂ] H) : IsHermitian Q ↔ Q.IsSymmetric := by
-  sorry
+  constructor
+  · intro h x y
+    exact (h x y).symm
+  · intro h f g
+    exact (h f g).symm
 
 /-- Expectation value `⟨Q⟩ = ⟨Ψ|Q̂Ψ⟩` (Griffiths Eq. 3.21 / 3.114). -/
 def expect (Q : H →ₗ[ℂ] H) (ψ : H) : ℂ := ⟪ψ, Q ψ⟫_ℂ
