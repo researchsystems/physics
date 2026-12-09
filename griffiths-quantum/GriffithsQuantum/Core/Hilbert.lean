@@ -109,11 +109,25 @@ theorem eigenvectors_orthogonal {Q : H →ₗ[ℂ] H} (hQ : IsHermitian Q) {f g 
   have hne' : q' - q ≠ 0 := sub_ne_zero.mpr (Ne.symm hne)
   exact (mul_eq_zero.mp hsub).resolve_left hne'
 
+/-- Helper: the real part of `⟨[Â, B̂]⟩` vanishes for Hermitian `Â, B̂`, since the
+commutator of Hermitian operators is skew-Hermitian. -/
+private lemma expect_commutator_re_eq_zero {A B : H →ₗ[ℂ] H} (hA : IsHermitian A)
+    (hB : IsHermitian B) (ψ : H) : (expect ⁅A, B⁆ ψ).re = 0 := by
+  have hconj : (starRingEnd ℂ) (expect ⁅A, B⁆ ψ) = -expect ⁅A, B⁆ ψ := by
+    have h1 : expect ⁅A, B⁆ ψ = ⟪A ψ, B ψ⟫_ℂ - ⟪B ψ, A ψ⟫_ℂ := by
+      rw [expect, Ring.lie_def, LinearMap.sub_apply, mul_apply_eq_comp, mul_apply_eq_comp,
+        inner_sub_right, hA ψ (B ψ), hB ψ (A ψ)]
+    rw [h1, map_sub, inner_conj_symm, inner_conj_symm, neg_sub]
+  have := congrArg Complex.re hconj
+  simp only [Complex.conj_re, Complex.neg_re] at this
+  linarith
+
 /-- The quantity `⟨[Â, B̂]⟩ / (2i)` is real for Hermitian `Â, B̂`
 (Griffiths §3.5.1, footnote to Eq. 3.62). -/
 theorem expect_commutator_div_two_I_im {A B : H →ₗ[ℂ] H} (hA : IsHermitian A)
     (hB : IsHermitian B) (ψ : H) : (expect ⁅A, B⁆ ψ / (2 * I)).im = 0 := by
-  sorry
+  have hre := expect_commutator_re_eq_zero hA hB ψ
+  simp [Complex.div_im, hre]
 
 /-- **The generalized uncertainty principle** (Griffiths Eq. 3.62):
 `σ_A² σ_B² ≥ ((1/2i) ⟨[Â, B̂]⟩)²`. -/
