@@ -403,4 +403,38 @@ theorem eq_1_31_ddt_expectX (ħ m : ℝ) (V : ℝ → ℝ → ℝ) (Ψ : ℝ →
   rw [hc2, hzre]
   ring
 
+/-- Griffiths Eq. (1.32): the expectation value of velocity is `⟨v⟩ = d⟨x⟩/dt`
+(postulated in the book; here the definition). -/
+def expectVelocity (Ψ : ℝ → ℝ → ℂ) (t : ℝ) : ℝ := deriv (fun s => expectX Ψ s) t
+
+/-- Griffiths Eq. (1.33): `⟨p⟩ = m d⟨x⟩/dt = −iħ ∫ Ψ* (∂Ψ/∂x) dx`. Hypotheses as in
+`eq_1_31_ddt_expectX`. -/
+theorem eq_1_33_momentum (ħ m : ℝ) (V : ℝ → ℝ → ℝ) (Ψ : ℝ → ℝ → ℂ)
+    (hħ : ħ ≠ 0) (hm : m ≠ 0) (hS : SchrodingerEq ħ m V Ψ)
+    (hC : ∀ t, ContDiff ℝ 2 (fun y => Ψ y t))
+    (hdt : ∀ x t, DifferentiableAt ℝ (fun s => Ψ x s) t)
+    (hdiff : ∀ t, HasDerivAt (fun s => expectX Ψ s)
+      (∫ x, x * deriv (fun s => probDensity Ψ x s) t) t)
+    (hA : ∀ t, Integrable (fun y => conj (Ψ y t) * pdx Ψ y t))
+    (hK : ∀ t, Integrable (fun y => conj (pdx Ψ y t) * Ψ y t))
+    (hρb : ∀ t, Tendsto (fun y => conj (Ψ y t) * Ψ y t) atBot (𝓝 0) ∧
+      Tendsto (fun y => conj (Ψ y t) * Ψ y t) atTop (𝓝 0))
+    (hxJ' : ∀ t, Integrable (fun y => y * deriv (fun z => probCurrent ħ m Ψ z t) y))
+    (hxJb : ∀ t, Tendsto (fun y => y * probCurrent ħ m Ψ y t) atBot (𝓝 0) ∧
+      Tendsto (fun y => y * probCurrent ħ m Ψ y t) atTop (𝓝 0))
+    (t : ℝ) :
+    (m : ℂ) * ((expectVelocity Ψ t : ℝ) : ℂ) = expectP ħ Ψ t := by
+  have h31 := eq_1_31_ddt_expectX ħ m V Ψ hħ hm hS hC hdt hdiff hA hK hρb hxJ' hxJb t
+  have hm' : (m : ℂ) ≠ 0 := by exact_mod_cast hm
+  have hint : ∫ x, conj (Ψ x t) * (-I * ħ * pdx Ψ x t)
+      = (-I * ħ) * ∫ x, conj (Ψ x t) * pdx Ψ x t := by
+    rw [← integral_const_mul]
+    congr 1
+    funext x
+    ring
+  unfold expectP
+  unfold expectVelocity
+  rw [hint, h31]
+  field_simp
+
 end Griffiths.Ch1
