@@ -154,4 +154,47 @@ theorem sinCos_solves (k : ℝ) (A B : ℂ) (x : ℝ) :
   push_cast
   ring
 
+/-- Griffiths Eq. (2.25), direction "every solution": any (twice differentiable)
+solution of `ψ'' = −k²ψ` with `k ≠ 0` is `ψ(x) = ψ(0) cos kx + (ψ'(0)/k) sin kx`,
+i.e. `A sin kx + B cos kx` with `A = ψ'(0)/k`, `B = ψ(0)`. -/
+theorem general_solution (k : ℝ) (hk : k ≠ 0) (ψ : ℝ → ℂ) (hψ : Differentiable ℝ ψ)
+    (hψ' : Differentiable ℝ (deriv ψ))
+    (hode : ∀ x, deriv (deriv ψ) x = -((k : ℂ)) ^ 2 * ψ x) (x : ℝ) :
+    ψ x = ψ 0 * ((Real.cos (k * x) : ℝ) : ℂ)
+      + (deriv ψ 0 / (k : ℂ)) * ((Real.sin (k * x) : ℝ) : ℂ) := by
+  set p := deriv ψ with hpdef
+  have hp : ∀ y, HasDerivAt ψ (p y) y := fun y => (hψ y).hasDerivAt
+  have hq : ∀ y, HasDerivAt p (deriv p y) y := fun y => (hψ' y).hasDerivAt
+  have hplus : ∀ y, HasDerivAt (fun z => p z + I * k * ψ z) (I * k * (p y + I * k * ψ y)) y := by
+    intro y
+    have h := (hq y).add ((hp y).const_mul (I * (k : ℂ)))
+    convert h using 1
+    rw [hode y]
+    linear_combination ((k : ℂ) ^ 2 * ψ y) * I_sq
+  have hminus : ∀ y, HasDerivAt (fun z => p z - I * k * ψ z) ((-I * k) * (p y - I * k * ψ y)) y := by
+    intro y
+    have h := (hq y).sub ((hp y).const_mul (I * (k : ℂ)))
+    convert h using 1
+    rw [hode y]
+    linear_combination ((k : ℂ) ^ 2 * ψ y) * I_sq
+  have ePlus := exp_ode_solution (I * k) (fun z => p z + I * k * ψ z) hplus
+  have eMinus := exp_ode_solution (-I * k) (fun z => p z - I * k * ψ z) hminus
+  have a1 : exp (I * k * x) = exp (((k * x : ℝ) : ℂ) * I) := by congr 1; push_cast; ring
+  have a2 : exp (-I * k * x) = exp (-((k * x : ℝ) : ℂ) * I) := by congr 1; push_cast; ring
+  have hcos : ((Real.cos (k * x) : ℝ) : ℂ) = (exp (I * k * x) + exp (-I * k * x)) / 2 := by
+    rw [Complex.ofReal_cos, Complex.cos, a1, a2]
+  have hsin : ((Real.sin (k * x) : ℝ) : ℂ) = (exp (-I * k * x) - exp (I * k * x)) * I / 2 := by
+    rw [Complex.ofReal_sin, Complex.sin, a1, a2]
+  have eP := ePlus x
+  have eM := eMinus x
+  rw [hcos, hsin]
+  have hk0 : (k : ℂ) ≠ 0 := by exact_mod_cast hk
+  have key : 2 * I * k * ψ x = (p 0 + I * k * ψ 0) * exp (I * k * x)
+      - (p 0 - I * k * ψ 0) * exp (-I * k * x) := by
+    linear_combination eP - eM
+  have hk1 : (k : ℂ)⁻¹ * k = 1 := inv_mul_cancel₀ hk0
+  apply mul_left_cancel₀ (mul_ne_zero (mul_ne_zero two_ne_zero I_ne_zero) hk0)
+  linear_combination key - (p 0 * (exp (-I * k * x) - exp (I * k * x)) * I ^ 2) * hk1
+    - (p 0 * (exp (-I * k * x) - exp (I * k * x))) * I_sq
+
 end Griffiths.Ch2
