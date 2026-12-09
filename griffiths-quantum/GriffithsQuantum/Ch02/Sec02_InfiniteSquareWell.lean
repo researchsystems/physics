@@ -197,4 +197,58 @@ theorem general_solution (k : ℝ) (hk : k ≠ 0) (ψ : ℝ → ℂ) (hψ : Diff
   linear_combination key - (p 0 * (exp (-I * k * x) - exp (I * k * x)) * I ^ 2) * hk1
     - (p 0 * (exp (-I * k * x) - exp (I * k * x))) * I_sq
 
+/-! ## Boundary conditions and quantization (Eqs. 2.26–2.30) -/
+
+/-- Griffiths Eqs. (2.26)–(2.29): if `ψ = A sin kx + B cos kx` (with `A ≠ 0`, `k > 0`)
+vanishes at `x = 0` and `x = a`, then `B = 0` and `k = nπ/a` for some integer `n ≥ 1`. -/
+theorem boundary_quantization {a k : ℝ} (ha : 0 < a) (hk : 0 < k) {A B : ℂ} (hA : A ≠ 0)
+    (h0 : A * ((Real.sin (k * 0) : ℝ) : ℂ) + B * ((Real.cos (k * 0) : ℝ) : ℂ) = 0)
+    (ha0 : A * ((Real.sin (k * a) : ℝ) : ℂ) + B * ((Real.cos (k * a) : ℝ) : ℂ) = 0) :
+    B = 0 ∧ ∃ n : ℕ, 0 < n ∧ k = n * π / a := by
+  have hB : B = 0 := by
+    simp only [mul_zero, Real.sin_zero, Real.cos_zero, Complex.ofReal_zero, Complex.ofReal_one,
+      mul_one, zero_add] at h0
+    exact h0
+  refine ⟨hB, ?_⟩
+  subst hB
+  have hs : ((Real.sin (k * a) : ℝ) : ℂ) = 0 := by
+    simp only [zero_mul, add_zero] at ha0
+    exact (mul_eq_zero.mp ha0).resolve_left hA
+  have hs' : Real.sin (k * a) = 0 := by exact_mod_cast hs
+  obtain ⟨n, hn⟩ := Real.sin_eq_zero_iff.mp hs'
+  have hpos : 0 < k * a := mul_pos hk ha
+  have hnpos : (0 : ℝ) < n * π := by rw [hn]; exact hpos
+  have hn0 : 0 < n := by
+    have : (0 : ℝ) < n := by
+      by_contra hcon
+      push Not at hcon
+      nlinarith [Real.pi_pos]
+    exact_mod_cast this
+  lift n to ℕ using hn0.le
+  refine ⟨n, by exact_mod_cast hn0, ?_⟩
+  field_simp
+  have : (n : ℝ) * π = k * a := hn
+  linarith
+
+/-- Griffiths Eq. (2.30): the energy levels of the infinite square well,
+`Eₙ = n²π²ħ²/(2ma²)`. -/
+def energyLevel (ħ m a : ℝ) (n : ℕ) : ℝ := (n : ℝ) ^ 2 * π ^ 2 * ħ ^ 2 / (2 * m * a ^ 2)
+
+/-- Griffiths Eq. (2.30): `E = ħ²k²/2m`, so if `k = nπ/a` then `E = Eₙ`. -/
+theorem energy_eq_levelOfWaveNumber {ħ m a E : ℝ} (hħ : ħ ≠ 0) (hm : 0 < m) (ha : 0 < a)
+    (hE : 0 ≤ E) {n : ℕ} (hk : waveNumber ħ m E = n * π / a) : E = energyLevel ħ m a n := by
+  have hsq := waveNumber_sq (ħ := ħ) hm.le hE
+  rw [hk] at hsq
+  have ha0 : a ≠ 0 := ha.ne'
+  have e : ((n : ℝ) * π / a) ^ 2 * a ^ 2 = (n : ℝ) ^ 2 * π ^ 2 := by
+    field_simp
+  have e2 : 2 * m * E / ħ ^ 2 * ħ ^ 2 = 2 * m * E := div_mul_cancel₀ _ (pow_ne_zero 2 hħ)
+  have h2 : 2 * m * E * a ^ 2 = (n : ℝ) ^ 2 * π ^ 2 * ħ ^ 2 := by
+    calc 2 * m * E * a ^ 2 = (2 * m * E / ħ ^ 2 * ħ ^ 2) * a ^ 2 := by rw [e2]
+      _ = (((n : ℝ) * π / a) ^ 2 * ħ ^ 2) * a ^ 2 := by rw [← hsq]
+      _ = (n : ℝ) ^ 2 * π ^ 2 * ħ ^ 2 := by linear_combination ħ ^ 2 * e
+  unfold energyLevel
+  rw [eq_div_iff (by positivity)]
+  linear_combination h2
+
 end Griffiths.Ch2
