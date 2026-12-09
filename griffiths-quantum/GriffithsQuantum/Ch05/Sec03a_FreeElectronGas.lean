@@ -281,3 +281,231 @@ theorem boxMode_vanish_walls (lx ly lz : ℝ) (nx ny nz : ℕ) (hnx : 0 < nx) (h
   · simp [boxMode]
   · have hl : (nx : ℝ) * π / lx * lx = (nx : ℝ) * π := by field_simp
     simp only [boxMode, hl, Real.sin_nat_mul_pi, mul_zero, zero_mul]
+
+/-! ## The Fermi sphere, Fermi energy and total energy (Eqs. 5.51–5.57) -/
+
+/-- Griffiths Eq. (5.53): the free electron density `ρ = N d / V`. -/
+def freeDensity (N d V : ℝ) : ℝ := N * d / V
+
+/-- Griffiths Eq. (5.52): the Fermi wave vector `k_F = (3ρπ²)^{1/3}`. -/
+def fermiWaveVector (ρ : ℝ) : ℝ := (3 * ρ * π ^ 2) ^ ((1 : ℝ) / 3)
+
+/-- Griffiths Eq. (5.54): the Fermi energy `E_F = (ħ²/2m)(3ρπ²)^{2/3}`. -/
+def fermiEnergy (ħ m ρ : ℝ) : ℝ := ħ ^ 2 / (2 * m) * (3 * ρ * π ^ 2) ^ ((2 : ℝ) / 3)
+
+/-- Griffiths Eq. (5.52), counting form. The octant of the Fermi sphere,
+`(1/8)(4/3)π k_F³`, contains `N d / 2` states (two electrons per state), each occupying the volume
+`π³/V` (Eq. 5.51). Hence `k_F³ = 3 (N d / V) π²`. -/
+theorem fermi_counting {N d V kF : ℝ}
+    (h : 1 / 8 * (4 / 3 * π * kF ^ 3) = N * d / 2 * (π ^ 3 / V)) :
+    kF ^ 3 = 3 * (N * d / V) * π ^ 2 := by
+  have hπ : π ≠ 0 := pi_ne_zero
+  have key : π * kF ^ 3 = π * (3 * (N * d / V) * π ^ 2) := by
+    linear_combination 6 * h
+  exact mul_left_cancel₀ hπ key
+
+/-- Griffiths Eq. (5.52): `k_F³ = 3ρπ²` for the Fermi wave vector. -/
+theorem fermiWaveVector_cube {ρ : ℝ} (hρ : 0 ≤ ρ) :
+    fermiWaveVector ρ ^ 3 = 3 * ρ * π ^ 2 := by
+  unfold fermiWaveVector
+  rw [← Real.rpow_natCast, ← Real.rpow_mul (mul_nonneg (mul_nonneg (by norm_num) hρ)
+    (sq_nonneg π))]
+  norm_num
+
+/-- Griffiths Eq. (5.54): `E_F = ħ² k_F²/2m`. -/
+theorem fermiEnergy_eq_sq (ħ m ρ : ℝ) (hρ : 0 ≤ ρ) :
+    fermiEnergy ħ m ρ = ħ ^ 2 / (2 * m) * fermiWaveVector ρ ^ 2 := by
+  unfold fermiEnergy
+  congr 1
+  rw [fermiWaveVector, ← Real.rpow_natCast ((3 * ρ * π ^ 2) ^ ((1 : ℝ) / 3)) 2,
+    ← Real.rpow_mul (mul_nonneg (mul_nonneg (by norm_num) hρ) (sq_nonneg π))]
+  norm_num
+
+/-- Griffiths Eq. (5.55), shell count: the spin-degenerate number of states in a shell of
+thickness `dk` is `2 · (1/8)(4πk²dk) / (π³/V) = (V/π²) k² dk`. (Returns the coefficient of `dk`.) -/
+theorem shell_state_count {V k : ℝ} (hV : V ≠ 0) :
+    2 * (1 / 8 * (4 * π * k ^ 2)) / (π ^ 3 / V) = V / π ^ 2 * k ^ 2 := by
+  have hπ : π ≠ 0 := pi_ne_zero
+  field_simp
+  ring
+
+/-- Griffiths Eq. (5.55): the energy of the electrons in a shell of thickness `dk` is
+`dE = (ħ²k²/2m) · (V/π²)k² dk = (ħ²k²V/(2mπ²)) k² dk`. (Coefficient of `dk`.) -/
+theorem shell_energy_density (ħ m V k : ℝ) :
+    ħ ^ 2 * k ^ 2 / (2 * m) * (V / π ^ 2 * k ^ 2) = ħ ^ 2 * k ^ 2 * V / (2 * m * π ^ 2) * k ^ 2 := by
+  ring
+
+/-- Griffiths Eq. (5.56), integrand: the total energy of the filled states, as an integral of the
+shell energy `dE/dk = ħ²V k⁴/(2π²m)` over `0 ≤ k ≤ k_F`. -/
+def totalEnergy (ħ m V kF : ℝ) : ℝ := ∫ k in (0 : ℝ)..kF, ħ ^ 2 * V / (2 * π ^ 2 * m) * k ^ 4
+
+/-- Griffiths Eq. (5.56), first form: `E_tot = ħ² V k_F⁵ / (10π²m)`. -/
+theorem totalEnergy_eq (ħ m V kF : ℝ) :
+    totalEnergy ħ m V kF = ħ ^ 2 * V * kF ^ 5 / (10 * π ^ 2 * m) := by
+  unfold totalEnergy
+  rw [intervalIntegral.integral_const_mul, integral_pow]
+  simp only [zero_pow (by norm_num : (4 + 1 : ℕ) ≠ 0), sub_zero]
+  ring
+
+/-- Helper: `V · (V^{5/3})⁻¹ = V^{−2/3}` for `V > 0`. -/
+theorem vol_rpow {V : ℝ} (hV : 0 < V) :
+    V * (V ^ ((5 : ℝ) / 3))⁻¹ = V ^ (-(2 : ℝ) / 3) := by
+  have hp : 0 < V ^ ((5 : ℝ) / 3) := Real.rpow_pos_of_pos hV _
+  have h1 : V ^ (-(2 : ℝ) / 3) * V ^ ((5 : ℝ) / 3) = V := by
+    rw [← Real.rpow_add hV]
+    norm_num
+  calc V * (V ^ ((5 : ℝ) / 3))⁻¹ = (V ^ (-(2 : ℝ) / 3) * V ^ ((5 : ℝ) / 3)) *
+        (V ^ ((5 : ℝ) / 3))⁻¹ := by rw [h1]
+    _ = V ^ (-(2 : ℝ) / 3) := mul_inv_cancel_right₀ hp.ne' _
+
+/-- Helper: `k_F⁵ = (3π²Nd)^{5/3} (V^{5/3})⁻¹`. -/
+theorem fermiWaveVector_pow_five {N d V : ℝ} (hV : 0 < V) (hNd : 0 ≤ N * d) :
+    fermiWaveVector (freeDensity N d V) ^ 5 =
+      (3 * π ^ 2 * (N * d)) ^ ((5 : ℝ) / 3) * (V ^ ((5 : ℝ) / 3))⁻¹ := by
+  unfold fermiWaveVector freeDensity
+  have hx : 3 * (N * d / V) * π ^ 2 = (3 * π ^ 2 * (N * d)) * V⁻¹ := by ring
+  have h1 : (0 : ℝ) ≤ 3 * π ^ 2 * (N * d) := mul_nonneg (by positivity) hNd
+  have h2 : (0 : ℝ) ≤ 3 * (N * d / V) * π ^ 2 :=
+    mul_nonneg (mul_nonneg (by norm_num) (div_nonneg hNd hV.le)) (sq_nonneg π)
+  rw [← Real.rpow_natCast, ← Real.rpow_mul h2, hx, Real.mul_rpow h1 (inv_nonneg.mpr hV.le),
+    Real.inv_rpow hV.le]
+  norm_num
+
+/-- Griffiths Eq. (5.56), closed form in terms of `N d` and `V`:
+`E_tot = ħ² (3π² N d)^{5/3} V^{−2/3} / (10 π² m)`. -/
+theorem totalEnergy_closed (ħ m N d V : ℝ) (hV : 0 < V) (hNd : 0 ≤ N * d) :
+    totalEnergy ħ m V (fermiWaveVector (freeDensity N d V)) =
+      ħ ^ 2 * (3 * π ^ 2 * (N * d)) ^ ((5 : ℝ) / 3) * V ^ (-(2 : ℝ) / 3) / (10 * π ^ 2 * m) := by
+  rw [totalEnergy_eq, fermiWaveVector_pow_five hV hNd]
+  rw [show ħ ^ 2 * V * ((3 * π ^ 2 * (N * d)) ^ ((5 : ℝ) / 3) * (V ^ ((5 : ℝ) / 3))⁻¹) /
+      (10 * π ^ 2 * m) = ħ ^ 2 * (3 * π ^ 2 * (N * d)) ^ ((5 : ℝ) / 3) *
+        (V * (V ^ ((5 : ℝ) / 3))⁻¹) / (10 * π ^ 2 * m) by ring, vol_rpow hV]
+
+/-- Griffiths Eq. (5.57) (derivative step): for `E(V) = C V^{−2/3}`, `dE/dV = −(2/3) E / V`. -/
+theorem totalEnergy_deriv_V (C : ℝ) {V : ℝ} (hV : 0 < V) :
+    HasDerivAt (fun v => C * v ^ (-(2 : ℝ) / 3)) (-(2 / 3) * (C * V ^ (-(2 : ℝ) / 3)) / V) V := by
+  have h := (Real.hasDerivAt_rpow_const (x := V) (p := -(2 : ℝ) / 3) (Or.inl hV.ne')).const_mul C
+  convert h using 1
+  rw [Real.rpow_sub_one hV.ne']
+  field_simp
+
+/-- Griffiths Eq. (5.57): the degeneracy pressure `P = (2/3) E_tot / V` evaluated in the free
+electron model, `P = ħ² (3π²)^{2/3} ρ^{5/3} / (5m)`, for `ρ > 0`. -/
+theorem pressure_closed (ħ m ρ : ℝ) (hm : 0 < m) (hρ : 0 ≤ ρ) :
+    2 / 3 * (ħ ^ 2 * fermiWaveVector ρ ^ 5 / (10 * π ^ 2 * m)) =
+      ħ ^ 2 * (3 * π ^ 2) ^ ((2 : ℝ) / 3) * ρ ^ ((5 : ℝ) / 3) / (5 * m) := by
+  have hpos : 0 < 3 * π ^ 2 := by positivity
+  have h53 : (3 * π ^ 2) ^ ((5 : ℝ) / 3) = (3 * π ^ 2) ^ ((2 : ℝ) / 3) * (3 * π ^ 2) := by
+    rw [show (5 : ℝ) / 3 = 2 / 3 + 1 by norm_num, Real.rpow_add hpos, Real.rpow_one]
+  have hk5 : fermiWaveVector ρ ^ 5 = (3 * π ^ 2) ^ ((5 : ℝ) / 3) * ρ ^ ((5 : ℝ) / 3) := by
+    unfold fermiWaveVector
+    rw [← Real.rpow_natCast, ← Real.rpow_mul (mul_nonneg (mul_nonneg (by norm_num) hρ)
+      (sq_nonneg π)), show 3 * ρ * π ^ 2 = (3 * π ^ 2) * ρ by ring,
+      Real.mul_rpow hpos.le hρ]
+    norm_num
+  rw [hk5, h53]
+  have hπ : π ≠ 0 := pi_ne_zero
+  field_simp
+  ring
+
+/-! ## Problem 5.20 -/
+
+/-- Griffiths Problem 5.20: the average energy per free electron is `E_tot/(N d) = (3/5) E_F`.
+(The displayed answer in the book.) -/
+theorem problem5_20_average_energy {ħ m N d V : ℝ} (hm : 0 < m) (hV : 0 < V) (hNd : 0 < N * d) :
+    totalEnergy ħ m V (fermiWaveVector (freeDensity N d V)) / (N * d) =
+      3 / 5 * fermiEnergy ħ m (freeDensity N d V) := by
+  have hρ : 0 ≤ freeDensity N d V := (div_pos hNd hV).le
+  have hcube := fermiWaveVector_cube hρ
+  rw [totalEnergy_eq, fermiEnergy_eq_sq ħ m _ hρ]
+  have hNd' : N * d = freeDensity N d V * V := by
+    unfold freeDensity
+    field_simp
+  have h5 : fermiWaveVector (freeDensity N d V) ^ 5 =
+      fermiWaveVector (freeDensity N d V) ^ 2 * (3 * freeDensity N d V * π ^ 2) := by
+    rw [← hcube]
+    ring
+  rw [h5, hNd']
+  have hπ : π ≠ 0 := pi_ne_zero
+  have hρpos : freeDensity N d V ≠ 0 := by
+    intro h0
+    rw [h0, zero_mul] at hNd'
+    linarith
+  field_simp
+  ring
+
+/-! ## Problem 5.21: copper (closed forms) -/
+
+/-- Numerical constants used for the copper estimates of Problem 5.21, copied from
+`GriffithsQuantum.Core.Constants` (SI units): `ħ`, `m_e`, `e` (in J per eV), `k_B`, `c`. -/
+def hbarSI : ℝ := 1.054573e-34
+/-- Electron mass in kg (Core.Constants.electronMass). -/
+def electronMassSI : ℝ := 9.109e-31
+/-- One electron volt in joules (Core.Constants.eV). -/
+def eVSI : ℝ := 1.602e-19
+/-- Boltzmann constant in J/K (Core.Constants.boltzmann). -/
+def boltzmannSI : ℝ := 1.381e-23
+/-- Speed of light in m/s (Core.Constants.c). -/
+def lightSpeedSI : ℝ := 2.998e8
+
+/-- Griffiths Problem 5.21, setup: the free electron density of copper, with `d = 1` electron per
+atom, `ρ = (mass density / molar mass) · N_A` with mass density `8.96 g/cm³ = 8.96 × 10³ kg/m³`,
+molar mass `63.5 g/mol = 63.5 × 10⁻³ kg/mol`, and Avogadro's number `N_A`. -/
+def copperDensity : ℝ := 8.96e3 / 63.5e-3 * 6.02214076e23
+
+/-- Griffiths Problem 5.21(a): the Fermi energy of copper, `E_F = (ħ²/2m)(3ρπ²)^{2/3}`
+(Eq. 5.54) with `ρ = copperDensity` (in joules). -/
+def copperFermiEnergy : ℝ := fermiEnergy hbarSI electronMassSI copperDensity
+
+/-- Griffiths Problem 5.21(a), exact form: `E_F(copper) = (ħ²/2m)(3π²ρ)^{2/3}`. -/
+theorem copperFermiEnergy_closed :
+    copperFermiEnergy = hbarSI ^ 2 / (2 * electronMassSI) *
+      (3 * copperDensity * π ^ 2) ^ ((2 : ℝ) / 3) := rfl
+
+/-- Griffiths Problem 5.21(a), numerical value (statement only). The book's answer is
+`E_F ≈ 7.0 eV`; this proposition states the bounds `6.9 < E_F/eV < 7.2` for the closed form above.
+Not proved: it requires certified bounds on the real power `(3π²ρ)^{2/3}` and on `π`. -/
+def copper_EF_eV_statement : Prop := 6.9 < copperFermiEnergy / eVSI ∧ copperFermiEnergy / eVSI < 7.2
+
+/-- Griffiths Problem 5.21(b): the electron velocity `v_F` defined by `E_F = (1/2) m v²`,
+i.e. `v_F = ħ k_F / m` with `k_F = (3ρπ²)^{1/3}`. -/
+def copperVelocity : ℝ := hbarSI * fermiWaveVector copperDensity / electronMassSI
+
+/-- Griffiths Problem 5.21(b), hint identity: `E_F = (1/2) m v_F²` for the copper electrons. -/
+theorem copper_velocity_energy :
+    copperFermiEnergy = 1 / 2 * electronMassSI * copperVelocity ^ 2 := by
+  have hρ : 0 ≤ copperDensity := by unfold copperDensity; norm_num
+  unfold copperFermiEnergy copperVelocity
+  rw [fermiEnergy_eq_sq _ _ _ hρ]
+  have hm : electronMassSI ≠ 0 := by unfold electronMassSI; norm_num
+  field_simp
+
+/-- Griffiths Problem 5.21(b), nonrelativistic check (statement only): `v_F / c < 1/100`
+for copper, so the electrons are nonrelativistic (the book's value is about `1.6 × 10⁶ m/s`).
+Not proved: it is a numerical bound on a closed form involving real powers and `π`. -/
+def copper_nonrelativistic_statement : Prop := copperVelocity / lightSpeedSI < 1 / 100
+
+/-- Griffiths Problem 5.21(c): the Fermi temperature `T_F = E_F / k_B`. -/
+def copperFermiTemperature : ℝ := copperFermiEnergy / boltzmannSI
+
+/-- Griffiths Problem 5.21(c), identity: `k_B T_F = E_F`. -/
+theorem copper_fermi_temperature_identity : boltzmannSI * copperFermiTemperature = copperFermiEnergy := by
+  unfold copperFermiTemperature
+  have hk : boltzmannSI ≠ 0 := by unfold boltzmannSI; norm_num
+  field_simp
+
+/-- Griffiths Problem 5.21(c), comparison (statement only): the melting point of copper,
+`1356 K`, lies far below `T_F` (the book's value is about `8.2 × 10⁴ K`), so solid copper is cold.
+Not proved: it is a numerical bound. -/
+def copper_cold_statement : Prop := (1356 : ℝ) < copperFermiTemperature / 10 ∧
+  copperFermiTemperature > 1356
+
+/-- Griffiths Problem 5.21(d): the degeneracy pressure of copper in the electron gas model,
+`P = ħ²(3π²)^{2/3} ρ^{5/3} / (5m)` (Eq. 5.57), in closed form. -/
+theorem copper_degeneracy_pressure_closed :
+    2 / 3 * (hbarSI ^ 2 * fermiWaveVector copperDensity ^ 5 / (10 * π ^ 2 * electronMassSI)) =
+      hbarSI ^ 2 * (3 * π ^ 2) ^ ((2 : ℝ) / 3) * copperDensity ^ ((5 : ℝ) / 3) /
+        (5 * electronMassSI) := by
+  have hρ : 0 ≤ copperDensity := by unfold copperDensity; norm_num
+  have hm : 0 < electronMassSI := by unfold electronMassSI; norm_num
+  exact pressure_closed hbarSI electronMassSI copperDensity hm hρ
