@@ -1212,4 +1212,83 @@ theorem problem2_9 {ħ m a : ℝ} (ha : 0 < a) (hm : m ≠ 0) :
   field_simp
   ring
 
+/-- The integral of a function that is `f` on the left half `[0,a/2]` and `0` on the right
+half, over the whole well. -/
+theorem integral_ite_half {f : ℝ → ℝ} {a : ℝ} (ha : 0 ≤ a) :
+    ∫ x in (0 : ℝ)..a, (if x ≤ a / 2 then f x else 0) = ∫ x in (0 : ℝ)..a / 2, f x := by
+  have hind : (fun x : ℝ => if x ≤ a / 2 then f x else 0) = (Iic (a / 2)).indicator f := by
+    funext x
+    by_cases h : x ≤ a / 2 <;> simp [h, Set.indicator]
+  have hset : Ioc 0 a ∩ Iic (a / 2) = Ioc 0 (a / 2) := by
+    ext x
+    simp only [Set.mem_inter_iff, Set.mem_Ioc, Set.mem_Iic]
+    constructor
+    · rintro ⟨⟨h1, _⟩, h3⟩
+      exact ⟨h1, h3⟩
+    · rintro ⟨h1, h3⟩
+      exact ⟨⟨h1, by linarith⟩, h3⟩
+  rw [hind, intervalIntegral.integral_of_le ha, MeasureTheory.setIntegral_indicator measurableSet_Iic,
+    hset, intervalIntegral.integral_of_le (by linarith)]
+
+/-- `∫₀^b sin(cx) dx = (1 − cos(cb))/c` for `c ≠ 0`. -/
+theorem integral_sin_scaled {c : ℝ} (hc : c ≠ 0) (b : ℝ) :
+    ∫ x in (0 : ℝ)..b, Real.sin (c * x) = (1 - Real.cos (c * b)) / c := by
+  rw [intervalIntegral.integral_comp_mul_left Real.sin hc, integral_sin]
+  simp only [mul_zero, Real.cos_zero, smul_eq_mul]
+  ring
+
+/-- Griffiths Problem 2.8: the initial state `Ψ(x,0) = A` on `[0,a/2]`, `0` on `[a/2,a]`
+(with `A = √(2/a)`, which normalizes it). -/
+def prob28Psi0 (a x : ℝ) : ℂ := if x ≤ a / 2 then ((Real.sqrt (2 / a) : ℝ) : ℂ) else 0
+
+/-- Problem 2.8: the initial state of Problem 2.8 is normalized when `A = √(2/a)`. -/
+theorem problem2_8_normalized {a : ℝ} (ha : 0 < a) :
+    ∫ x in (0 : ℝ)..a, Complex.normSq (prob28Psi0 a x) = 1 := by
+  have hfun : ∀ x : ℝ, Complex.normSq (prob28Psi0 a x)
+      = (if x ≤ a / 2 then (2 / a : ℝ) else 0) := by
+    intro x
+    unfold prob28Psi0
+    split_ifs
+    · rw [Complex.normSq_ofReal, Real.mul_self_sqrt (div_nonneg (by norm_num) ha.le)]
+    · simp
+  have ha' : a ≠ 0 := ha.ne'
+  rw [intervalIntegral.integral_congr (fun x _ => hfun x), integral_ite_half ha.le,
+    intervalIntegral.integral_const]
+  simp only [smul_eq_mul, sub_zero]
+  field_simp
+
+/-- Griffiths Problem 2.8: the coefficient `c₁ = ∫ ψ₁* Ψ(x,0) dx = 2/π`. -/
+theorem problem2_8_c1 {a : ℝ} (ha : 0 < a) :
+    ∫ x in (0 : ℝ)..a, conj (wellState a 1 x) * prob28Psi0 a x = ((2 / π : ℝ) : ℂ) := by
+  have ha' : a ≠ 0 := ha.ne'
+  have hfun : ∀ x : ℝ, conj (wellState a 1 x) * prob28Psi0 a x
+      = ((if x ≤ a / 2 then (2 / a) * Real.sin (π * x / a) else 0 : ℝ) : ℂ) := by
+    intro x
+    have hc : ((2 / a : ℝ) : ℂ)
+        = ((Real.sqrt (2 / a) : ℝ) : ℂ) * ((Real.sqrt (2 / a) : ℝ) : ℂ) := by
+      rw [← Complex.ofReal_mul, Real.mul_self_sqrt (div_nonneg (by norm_num) ha.le)]
+    unfold wellState prob28Psi0
+    try simp only [Nat.cast_one, one_mul]
+    split_ifs with h
+    · simp only [map_mul, Complex.conj_ofReal, Complex.ofReal_mul, hc]
+      ring
+    · simp
+  rw [intervalIntegral.integral_congr (fun x _ => hfun x), intervalIntegral.integral_ofReal,
+    integral_ite_half ha.le]
+  have hπ : π ≠ 0 := Real.pi_ne_zero
+  have hc0 : π / a ≠ 0 := div_ne_zero hπ ha'
+  have hsin : ∫ x in (0 : ℝ)..a / 2, (2 / a) * Real.sin (π * x / a)
+      = (2 / a) * ∫ x in (0 : ℝ)..a / 2, Real.sin ((π / a) * x) := by
+    rw [← intervalIntegral.integral_const_mul]
+    refine intervalIntegral.integral_congr (fun x _ => ?_)
+    show (2 / a) * Real.sin (π * x / a) = (2 / a) * Real.sin ((π / a) * x)
+    rw [show π * x / a = π / a * x by ring]
+  rw [hsin, integral_sin_scaled hc0]
+  have hcos : Real.cos ((π / a) * (a / 2)) = 0 := by
+    have h2 : (π / a) * (a / 2) = π / 2 := by field_simp
+    rw [h2, Real.cos_pi_div_two]
+  rw [hcos, sub_zero]
+  congr 1
+  field_simp
+
 end Griffiths.Ch2
