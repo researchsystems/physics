@@ -129,12 +129,56 @@ theorem expect_commutator_div_two_I_im {A B : H →ₗ[ℂ] H} (hA : IsHermitian
   have hre := expect_commutator_re_eq_zero hA hB ψ
   simp [Complex.div_im, hre]
 
+/-- Helper: with `f = (Â − ⟨A⟩)Ψ` and `g = (B̂ − ⟨B⟩)Ψ`, the difference
+`⟨f|g⟩ − ⟨g|f⟩` equals `⟨[Â, B̂]⟩`. -/
+private lemma dev_inner_sub_conj {A B : H →ₗ[ℂ] H} (hA : IsHermitian A) (hB : IsHermitian B)
+    {ψ : H} (hψ : ‖ψ‖ = 1) :
+    ⟪deviation A ψ, deviation B ψ⟫_ℂ - (starRingEnd ℂ) ⟪deviation A ψ, deviation B ψ⟫_ℂ
+      = expect ⁅A, B⁆ ψ := by
+  have hψψ : ⟪ψ, ψ⟫_ℂ = 1 := by
+    rw [inner_self_eq_norm_sq_to_K, hψ]; simp
+  have hAψ' : ⟪A ψ, ψ⟫_ℂ = expect A ψ := (hA ψ ψ).symm
+  have hBψ' : ⟪B ψ, ψ⟫_ℂ = expect B ψ := (hB ψ ψ).symm
+  have hcomm : expect ⁅A, B⁆ ψ = ⟪ψ, A (B ψ)⟫_ℂ - ⟪ψ, B (A ψ)⟫_ℂ := by
+    rw [expect, Ring.lie_def, LinearMap.sub_apply, mul_apply_eq_comp, mul_apply_eq_comp,
+      inner_sub_right]
+  have hAB : ⟪ψ, A (B ψ)⟫_ℂ = ⟪A ψ, B ψ⟫_ℂ := hA ψ (B ψ)
+  have hBA : ⟪ψ, B (A ψ)⟫_ℂ = ⟪B ψ, A ψ⟫_ℂ := hB ψ (A ψ)
+  rw [hcomm, hAB, hBA]
+  unfold deviation
+  simp only [inner_sub_left, inner_sub_right, inner_smul_left, inner_smul_right, map_sub,
+    map_mul, Complex.conj_conj, inner_conj_symm, hψψ, hAψ', hBψ', mul_one]
+  have ha : (starRingEnd ℂ) (expect A ψ) = expect A ψ :=
+    Complex.conj_eq_iff_im.mpr (expect_im_eq_zero hA ψ)
+  have hb : (starRingEnd ℂ) (expect B ψ) = expect B ψ :=
+    Complex.conj_eq_iff_im.mpr (expect_im_eq_zero hB ψ)
+  have hψB : ⟪ψ, B ψ⟫_ℂ = expect B ψ := rfl
+  simp only [ha, hb, hψB]
+  ring
+
 /-- **The generalized uncertainty principle** (Griffiths Eq. 3.62):
 `σ_A² σ_B² ≥ ((1/2i) ⟨[Â, B̂]⟩)²`. -/
 theorem uncertainty_principle {A B : H →ₗ[ℂ] H} (hA : IsHermitian A) (hB : IsHermitian B)
     {ψ : H} (hψ : ‖ψ‖ = 1) :
     ((expect ⁅A, B⁆ ψ / (2 * I)).re) ^ 2 ≤ variance A ψ * variance B ψ := by
-  sorry
+  have hkey := dev_inner_sub_conj hA hB hψ
+  have h2I : (2 * I : ℂ) ≠ 0 := by simp
+  have hc : expect ⁅A, B⁆ ψ / (2 * I)
+      = (((⟪deviation A ψ, deviation B ψ⟫_ℂ).im : ℝ) : ℂ) := by
+    rw [← hkey, Complex.sub_conj, div_eq_iff h2I]
+    push_cast
+    ring
+  rw [hc, Complex.ofReal_re]
+  have h1 : |(⟪deviation A ψ, deviation B ψ⟫_ℂ).im|
+      ≤ ‖deviation A ψ‖ * ‖deviation B ψ‖ :=
+    (Complex.abs_im_le_norm _).trans (norm_inner_le_norm _ _)
+  have h2 : (⟪deviation A ψ, deviation B ψ⟫_ℂ).im ^ 2
+      ≤ (‖deviation A ψ‖ * ‖deviation B ψ‖) ^ 2 := by
+    rw [← sq_abs]
+    exact pow_le_pow_left₀ (abs_nonneg _) h1 2
+  rw [mul_pow] at h2
+  unfold variance
+  exact h2
 
 /-- **Heisenberg's uncertainty principle** (Griffiths Eqs. 1.40, 3.63): if
 `[x̂, p̂] = iħ` then `σ_x σ_p ≥ ħ/2`. -/
