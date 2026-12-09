@@ -725,4 +725,155 @@ theorem gauss_second_moment {lam : ℝ} (hlam : 0 < lam) :
   rw [L, R, integral_gaussian lam] at hparts
   linear_combination hparts
 
+/-- Griffiths Problem 1.3, helper: `∫ x e^{−λx²} dx` is the centred normalization
+integral of `A e^{−λx²}`, so `∫ A e^{−λx²} dx = 1` for a normalized Gaussian. -/
+theorem gauss_centred_normalized {A a lam : ℝ}
+    (hnorm : IsNormalizedDensity (gaussDensity A a lam)) :
+    ∫ x : ℝ, A * Real.exp (-lam * x ^ 2) = 1 := by
+  have h := integral_sub_right_eq_self (μ := volume)
+    (fun y : ℝ => A * Real.exp (-lam * y ^ 2)) a
+  rw [← h]
+  exact hnorm
+
+/-- Odd moment with amplitude: `∫ x·A e^{−λx²} dx = 0`. -/
+theorem gauss_odd_A (A lam : ℝ) : ∫ x : ℝ, x * (A * Real.exp (-lam * x ^ 2)) = 0 := by
+  have e : ∀ x : ℝ, x * (A * Real.exp (-lam * x ^ 2)) = A * (x * Real.exp (-lam * x ^ 2)) :=
+    fun x => by ring
+  simp_rw [e]
+  rw [integral_const_mul, gauss_odd_integral, mul_zero]
+
+/-- `x² e^{−λx²}` is integrable (`λ > 0`). -/
+theorem gauss_integrable_sq {lam : ℝ} (hlam : 0 < lam) :
+    Integrable (fun x : ℝ => x ^ 2 * Real.exp (-lam * x ^ 2)) := by
+  have := integrable_rpow_mul_exp_neg_mul_sq hlam (s := 2) (by norm_num)
+  simpa [Real.rpow_two] using this
+
+/-- The second moment with amplitude `A = √(λ/π)`: `∫ x² A e^{−λx²} dx = 1/(2λ)`. -/
+theorem gauss_sq_moment {A lam : ℝ} (hlam : 0 < lam) (hA : A = Real.sqrt (lam / Real.pi)) :
+    ∫ x : ℝ, x ^ 2 * (A * Real.exp (-lam * x ^ 2)) = 1 / (2 * lam) := by
+  have hprod : Real.sqrt (lam / Real.pi) * Real.sqrt (Real.pi / lam) = 1 := by
+    rw [← Real.sqrt_mul (div_nonneg hlam.le Real.pi_pos.le),
+      show lam / Real.pi * (Real.pi / lam) = 1 by field_simp, Real.sqrt_one]
+  have e : ∀ x : ℝ, x ^ 2 * (A * Real.exp (-lam * x ^ 2))
+      = A * (x ^ 2 * Real.exp (-lam * x ^ 2)) := fun x => by ring
+  simp_rw [e]
+  rw [integral_const_mul, gauss_second_moment hlam, hA]
+  linear_combination (1 / (2 * lam)) * hprod
+
+/-- Griffiths Problem 1.3(b): the average position `⟨x⟩ = a`. -/
+theorem b_mean {A a lam : ℝ} (hlam : 0 < lam)
+    (hnorm : IsNormalizedDensity (gaussDensity A a lam)) :
+    avgX (gaussDensity A a lam) = a := by
+  have hn := gauss_centred_normalized hnorm
+  have hI1 : Integrable (fun x : ℝ => x * (A * Real.exp (-lam * x ^ 2))) :=
+    integrable_congr_fun ((integrable_mul_exp_neg_mul_sq hlam).const_mul A)
+      (fun x => mul_left_comm A x _)
+  have hI0 : Integrable (fun x : ℝ => A * Real.exp (-lam * x ^ 2)) :=
+    (integrable_exp_neg_mul_sq hlam).const_mul A
+  have hshift := integral_sub_right_eq_self (μ := volume)
+    (fun y : ℝ => (y + a) * (A * Real.exp (-lam * y ^ 2))) a
+  have e1 : ∫ x : ℝ, x * gaussDensity A a lam x
+      = ∫ x : ℝ, (x - a + a) * (A * Real.exp (-lam * (x - a) ^ 2)) := by
+    congr 1
+    funext x
+    unfold gaussDensity
+    ring
+  have e2 : ∫ x : ℝ, (x + a) * (A * Real.exp (-lam * x ^ 2))
+      = (∫ x : ℝ, x * (A * Real.exp (-lam * x ^ 2)))
+        + a * ∫ x : ℝ, A * Real.exp (-lam * x ^ 2) := by
+    rw [← integral_const_mul, ← integral_add hI1 (hI0.const_mul a)]
+    congr 1
+    funext x
+    ring
+  show ∫ x : ℝ, x * gaussDensity A a lam x = a
+  rw [e1, hshift, e2, gauss_odd_A, hn]
+  ring
+
+/-- Griffiths Problem 1.3(b): the second moment `⟨x²⟩ = a² + 1/(2λ)`. -/
+theorem b_second_moment {A a lam : ℝ} (hlam : 0 < lam)
+    (hnorm : IsNormalizedDensity (gaussDensity A a lam)) :
+    Quantum.Continuous.mean (gaussDensity A a lam) (fun x => x ^ 2)
+      = a ^ 2 + 1 / (2 * lam) := by
+  have hA : A = Real.sqrt (lam / Real.pi) := (a_normalization hlam).mp hnorm
+  have hn := gauss_centred_normalized hnorm
+  have hI1 : Integrable (fun x : ℝ => x * (A * Real.exp (-lam * x ^ 2))) :=
+    integrable_congr_fun ((integrable_mul_exp_neg_mul_sq hlam).const_mul A)
+      (fun x => mul_left_comm A x _)
+  have hI2 : Integrable (fun x : ℝ => x ^ 2 * (A * Real.exp (-lam * x ^ 2))) :=
+    integrable_congr_fun ((gauss_integrable_sq hlam).const_mul A)
+      (fun x => mul_left_comm A (x ^ 2) _)
+  have hI0 : Integrable (fun x : ℝ => A * Real.exp (-lam * x ^ 2)) :=
+    (integrable_exp_neg_mul_sq hlam).const_mul A
+  have hshift := integral_sub_right_eq_self (μ := volume)
+    (fun y : ℝ => (y + a) ^ 2 * (A * Real.exp (-lam * y ^ 2))) a
+  have e1 : ∫ x : ℝ, x ^ 2 * gaussDensity A a lam x
+      = ∫ x : ℝ, (x - a + a) ^ 2 * (A * Real.exp (-lam * (x - a) ^ 2)) := by
+    congr 1
+    funext x
+    unfold gaussDensity
+    ring
+  have IB : Integrable (fun x : ℝ => (2 * a) * (x * (A * Real.exp (-lam * x ^ 2)))) :=
+    hI1.const_mul (2 * a)
+  have IC : Integrable (fun x : ℝ =>
+      x ^ 2 * (A * Real.exp (-lam * x ^ 2)) + (2 * a) * (x * (A * Real.exp (-lam * x ^ 2)))) :=
+    hI2.add IB
+  have ID : Integrable (fun x : ℝ => a ^ 2 * (A * Real.exp (-lam * x ^ 2))) :=
+    hI0.const_mul (a ^ 2)
+  have e2 : ∫ x : ℝ, (x + a) ^ 2 * (A * Real.exp (-lam * x ^ 2))
+      = (∫ x : ℝ, x ^ 2 * (A * Real.exp (-lam * x ^ 2)))
+        + 2 * a * (∫ x : ℝ, x * (A * Real.exp (-lam * x ^ 2)))
+        + a ^ 2 * ∫ x : ℝ, A * Real.exp (-lam * x ^ 2) := by
+    rw [← integral_const_mul, ← integral_const_mul, ← integral_add hI2 IB,
+      ← integral_add IC ID]
+    congr 1
+    funext x
+    ring
+  show ∫ x : ℝ, (fun y : ℝ => y ^ 2) x * gaussDensity A a lam x = a ^ 2 + 1 / (2 * lam)
+  simp only []
+  rw [e1, hshift, e2, gauss_odd_A, hn, gauss_sq_moment hlam hA]
+  ring
+
+/-- Griffiths Problem 1.3(b): the variance `σ² = 1/(2λ)`. -/
+theorem b_variance {A a lam : ℝ} (hlam : 0 < lam)
+    (hnorm : IsNormalizedDensity (gaussDensity A a lam)) :
+    Quantum.Continuous.variance (gaussDensity A a lam) (fun x => x) = 1 / (2 * lam) := by
+  have hA : A = Real.sqrt (lam / Real.pi) := (a_normalization hlam).mp hnorm
+  have hm : Quantum.Continuous.mean (gaussDensity A a lam) (fun x => x) = a :=
+    b_mean hlam hnorm
+  have hshift := integral_sub_right_eq_self (μ := volume)
+    (fun y : ℝ => y ^ 2 * (A * Real.exp (-lam * y ^ 2))) a
+  show ∫ x : ℝ, (x - Quantum.Continuous.mean (gaussDensity A a lam) (fun x => x)) ^ 2
+      * gaussDensity A a lam x = 1 / (2 * lam)
+  rw [hm]
+  have e1 : ∫ x : ℝ, (x - a) ^ 2 * gaussDensity A a lam x
+      = ∫ x : ℝ, (x - a) ^ 2 * (A * Real.exp (-lam * (x - a) ^ 2)) := rfl
+  rw [e1, hshift, gauss_sq_moment hlam hA]
+
+/-- Griffiths Problem 1.3(b): the standard deviation `σ = 1/√(2λ)`. -/
+theorem b_sigma {A a lam : ℝ} (hlam : 0 < lam)
+    (hnorm : IsNormalizedDensity (gaussDensity A a lam)) :
+    Real.sqrt (Quantum.Continuous.variance (gaussDensity A a lam) (fun x => x))
+      = 1 / Real.sqrt (2 * lam) := by
+  rw [b_variance hlam hnorm, one_div (2 * lam), Real.sqrt_inv, one_div]
+
+/-- Griffiths Problem 1.3(c) (sketch, qualitative features): the graph of `ρ` peaks at
+`x = a`, is symmetric about `a`, and is strictly positive (for `A > 0`). -/
+theorem c_shape {A a lam : ℝ} (hA : 0 < A) (hlam : 0 < lam) :
+    (∀ x, gaussDensity A a lam x ≤ gaussDensity A a lam a) ∧
+    (∀ d, gaussDensity A a lam (a + d) = gaussDensity A a lam (a - d)) ∧
+    (∀ x, 0 < gaussDensity A a lam x) := by
+  refine ⟨fun x => ?_, fun d => ?_, fun x => ?_⟩
+  · unfold gaussDensity
+    apply mul_le_mul_of_nonneg_left _ hA.le
+    rw [Real.exp_le_exp]
+    have h0 : -lam * (a - a) ^ 2 = 0 := by ring
+    rw [h0]
+    have := mul_nonneg hlam.le (sq_nonneg (x - a))
+    linarith
+  · have h1 : (a + d - a) ^ 2 = (a - d - a) ^ 2 := by ring
+    unfold gaussDensity
+    rw [h1]
+  · unfold gaussDensity
+    positivity
+
 end Griffiths.Ch1.Problem1_3
