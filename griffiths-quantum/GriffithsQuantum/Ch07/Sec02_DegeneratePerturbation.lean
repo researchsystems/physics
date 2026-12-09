@@ -641,4 +641,67 @@ theorem problem7_12d_first_order {V0 ε : ℝ} (hV : 0 ≤ V0) (hε : ε ^ 2 ≤
 
 end Problem7_12
 
+/-! ## Problem 7.11: delta-function bump in the infinite cubical well -/
+
+namespace Problem7_11
+
+/-- Stationary states of the infinite cubical well (Problem 4.2):
+`ψ_{nx ny nz}(x,y,z) = (2/a)^{3/2} sin(nxπx/a) sin(nyπy/a) sin(nzπz/a)`. -/
+def cube (a : ℝ) (nx ny nz : ℕ) (x y z : ℝ) : ℝ :=
+  (2 / a) * Real.sqrt (2 / a) * Real.sin (nx * Real.pi * x / a) *
+    Real.sin (ny * Real.pi * y / a) * Real.sin (nz * Real.pi * z / a)
+
+/-- Matrix element `⟨φ|H'|ψ⟩` for `H' = a³V₀ δ(x−a/4)δ(y−a/2)δ(z−3a/4)`: by the sifting
+property of the delta functions, `⟨φ|H'|ψ⟩ = a³V₀ φ(p) ψ(p)` with `p = (a/4, a/2, 3a/4)`. -/
+def deltaME (a V0 : ℝ) (φ ψ : ℝ → ℝ → ℝ → ℝ) : ℝ :=
+  a ^ 3 * V0 * φ (1 / 4 * a) (1 / 2 * a) (3 / 4 * a) * ψ (1 / 4 * a) (1 / 2 * a) (3 / 4 * a)
+
+/-- Auxiliary: the sine arguments at `p` reduce to `kπc` with `c ∈ {1/4, 1/2, 3/4}`. -/
+theorem sin_arg (a : ℝ) (ha : a ≠ 0) (k : ℕ) (c : ℝ) :
+    Real.sin (k * Real.pi * (c * a) / a) = Real.sin (k * Real.pi * c) := by
+  congr 1
+  field_simp
+
+/-- Auxiliary: the sine values needed at the point `p`. -/
+theorem sin_values :
+    Real.sin (Real.pi / 4) = Real.sqrt 2 / 2 ∧ Real.sin (Real.pi / 2) = 1 ∧
+    Real.sin (3 * Real.pi / 4) = Real.sqrt 2 / 2 ∧ Real.sin Real.pi = 0 ∧
+    Real.sin (3 * Real.pi / 2) = -1 := by
+  refine ⟨Real.sin_pi_div_four, Real.sin_pi_div_two, ?_, Real.sin_pi, ?_⟩
+  · rw [show 3 * Real.pi / 4 = Real.pi - Real.pi / 4 by ring, Real.sin_pi_sub, Real.sin_pi_div_four]
+  · rw [show 3 * Real.pi / 2 = Real.pi / 2 + Real.pi by ring, Real.sin_add_pi, Real.sin_pi_div_two]
+
+/-- Value of the eigenfunctions at the bump: `ψ(p) = g · sin(nxπ/4) sin(nyπ/2) sin(nz·3π/4)`
+with `g = (2/a)^{3/2}`. -/
+theorem cube_at_p {a : ℝ} (ha : a ≠ 0) (nx ny nz : ℕ) :
+    cube a nx ny nz (1 / 4 * a) (1 / 2 * a) (3 / 4 * a) =
+      (2 / a) * Real.sqrt (2 / a) * Real.sin (nx * Real.pi * (1 / 4)) *
+        Real.sin (ny * Real.pi * (1 / 2)) * Real.sin (nz * Real.pi * (3 / 4)) := by
+  unfold cube
+  rw [sin_arg a ha, sin_arg a ha, sin_arg a ha]
+
+/-- The squared prefactor: `g² = (2/a)³ · a³ / a³`, i.e. `g² = 8/a³`. -/
+theorem g_sq {a : ℝ} (ha : 0 < a) : ((2 / a) * Real.sqrt (2 / a)) ^ 2 = 8 / a ^ 3 := by
+  rw [mul_pow, Real.sq_sqrt (by positivity)]
+  field_simp
+  ring
+
+/-- Griffiths Problem 7.11: the ground state `ψ₁₁₁` has first-order correction `E¹ = 2V₀`. -/
+theorem problem7_11_ground {a V0 : ℝ} (ha : 0 < a) :
+    deltaME a V0 (cube a 1 1 1) (cube a 1 1 1) = 2 * V0 := by
+  obtain ⟨s1, s2, s3, -, -⟩ := sin_values
+  unfold deltaME
+  rw [cube_at_p ha.ne']
+  have e1 : ((1 : ℕ) : ℝ) * Real.pi * (1 / 4) = Real.pi / 4 := by push_cast; ring
+  have e2 : ((1 : ℕ) : ℝ) * Real.pi * (1 / 2) = Real.pi / 2 := by push_cast; ring
+  have e3 : ((1 : ℕ) : ℝ) * Real.pi * (3 / 4) = 3 * Real.pi / 4 := by push_cast; ring
+  rw [e1, e2, e3, s1, s2, s3]
+  have hg := g_sq ha
+  have h2 : Real.sqrt 2 ^ 2 = 2 := Real.sq_sqrt (by norm_num)
+  have hinv : a * a⁻¹ = 1 := mul_inv_cancel₀ ha.ne'
+  linear_combination (a ^ 3 * V0 * (Real.sqrt 2 ^ 2) ^ 2 / 16) * hg + (V0 * (Real.sqrt 2 ^ 2 + 2) / 2) * h2
+    + (V0 * (Real.sqrt 2 ^ 2) ^ 2 / 2 * ((a * a⁻¹) ^ 2 + a * a⁻¹ + 1)) * hinv
+
+end Problem7_11
+
 end Griffiths.Ch7
