@@ -277,4 +277,238 @@ theorem uN0_normalized {a : ℝ} (ha : 0 < a) (N : ℕ) (hN : 1 ≤ N) :
   field_simp
   ring
 
+/-! ### Spherical Bessel and Neumann functions (Eq. 4.46, Table 4.4) -/
+
+/-- The operator `(1/x) d/dx` appearing in Griffiths Eq. (4.46), acting on real functions. -/
+def invXDeriv (f : ℝ → ℝ) : ℝ → ℝ := fun x => (1 / x) * deriv f x
+
+/-- Griffiths Eq. (4.46): the spherical Bessel function of order ℓ,
+`j_ℓ(x) ≡ (−x)^ℓ (1/x · d/dx)^ℓ (sin x / x)`. -/
+def sphBesselJ (ℓ : ℕ) (x : ℝ) : ℝ := (-x) ^ ℓ * (invXDeriv^[ℓ] (fun y => sin y / y)) x
+
+/-- Griffiths Eq. (4.46): the spherical Neumann function of order ℓ,
+`n_ℓ(x) ≡ −(−x)^ℓ (1/x · d/dx)^ℓ (cos x / x)`. -/
+def sphNeumannN (ℓ : ℕ) (x : ℝ) : ℝ := -((-x) ^ ℓ * (invXDeriv^[ℓ] (fun y => cos y / y)) x)
+
+lemma hasDerivAt_sinc {x : ℝ} (hx : x ≠ 0) :
+    HasDerivAt (fun y => sin y / y) ((x * cos x - sin x) / x ^ 2) x := by
+  have h := (Real.hasDerivAt_sin x).div (hasDerivAt_id' x) hx
+  convert h using 1
+  ring
+
+lemma hasDerivAt_cosinc {x : ℝ} (hx : x ≠ 0) :
+    HasDerivAt (fun y => cos y / y) ((-x * sin x - cos x) / x ^ 2) x := by
+  have h := (Real.hasDerivAt_cos x).div (hasDerivAt_id' x) hx
+  convert h using 1
+  ring
+
+/-- Griffiths Eq. (4.46), ℓ = 0: `j_0(x) = sin x / x`. -/
+theorem sphBesselJ_zero (x : ℝ) : sphBesselJ 0 x = sin x / x := by
+  simp [sphBesselJ]
+
+/-- Griffiths Eq. (4.46), ℓ = 0 and Table 4.4: `n_0(x) = −cos x / x`. -/
+theorem sphNeumannN_zero (x : ℝ) : sphNeumannN 0 x = -(cos x / x) := by
+  simp [sphNeumannN]
+
+lemma invXDeriv_sinc {x : ℝ} (hx : x ≠ 0) :
+    invXDeriv (fun y => sin y / y) x = (x * cos x - sin x) / x ^ 3 := by
+  unfold invXDeriv
+  rw [(hasDerivAt_sinc hx).deriv]
+  field_simp
+
+lemma invXDeriv_cosinc {x : ℝ} (hx : x ≠ 0) :
+    invXDeriv (fun y => cos y / y) x = -(x * sin x + cos x) / x ^ 3 := by
+  unfold invXDeriv
+  rw [(hasDerivAt_cosinc hx).deriv]
+  field_simp
+  ring
+
+/-- Griffiths Eq. (4.46), ℓ = 1 (and Table 4.4): `j_1(x) = sin x / x² − cos x / x`, `x ≠ 0`. -/
+theorem sphBesselJ_one {x : ℝ} (hx : x ≠ 0) :
+    sphBesselJ 1 x = sin x / x ^ 2 - cos x / x := by
+  have h : (invXDeriv^[1] (fun y => sin y / y)) x = (x * cos x - sin x) / x ^ 3 := by
+    simp only [Function.iterate_one]
+    exact invXDeriv_sinc hx
+  simp only [sphBesselJ, h]
+  field_simp
+  ring
+
+/-- Griffiths Table 4.4 and Eq. (4.46), ℓ = 1: `n_1(x) = −cos x / x² − sin x / x`, `x ≠ 0`. -/
+theorem sphNeumannN_one {x : ℝ} (hx : x ≠ 0) :
+    sphNeumannN 1 x = -(cos x / x ^ 2) - sin x / x := by
+  have h : (invXDeriv^[1] (fun y => cos y / y)) x = -(x * sin x + cos x) / x ^ 3 := by
+    simp only [Function.iterate_one]
+    exact invXDeriv_cosinc hx
+  simp only [sphNeumannN, h]
+  field_simp
+  ring
+
+/-- The inner function of `j_2`: `(1/y) d/dy (sin y / y)` equals `(y cos y − sin y)/y³` near
+any `x ≠ 0`. -/
+lemma invXDeriv_sinc_eventually {x : ℝ} (hx : x ≠ 0) :
+    invXDeriv (fun y => sin y / y) =ᶠ[𝓝 x] (fun y => (y * cos y - sin y) / y ^ 3) := by
+  filter_upwards [isOpen_ne.mem_nhds hx] with y hy
+  have hy' : y ≠ 0 := hy
+  exact invXDeriv_sinc hy'
+
+/-- Derivative of `(y cos y − sin y)/y³` at `x ≠ 0`. -/
+lemma hasDerivAt_g1 {x : ℝ} (hx : x ≠ 0) :
+    HasDerivAt (fun y => (y * cos y - sin y) / y ^ 3)
+      ((3 * sin x - 3 * x * cos x - x ^ 2 * sin x) / x ^ 4) x := by
+  have hN : HasDerivAt (fun y => y * cos y - sin y) (-(x * sin x)) x := by
+    have h1 := (hasDerivAt_id' x).mul (Real.hasDerivAt_cos x)
+    have h2 := h1.sub (Real.hasDerivAt_sin x)
+    convert h2 using 1
+    ring
+  have h3 : HasDerivAt (fun y : ℝ => y ^ 3) (3 * x ^ 2) x := by
+    simpa using hasDerivAt_pow 3 x
+  have h := hN.div h3 (pow_ne_zero 3 hx)
+  convert h using 1
+  field_simp
+  ring
+
+/-- Griffiths Eq. (4.46), ℓ = 2 (and Table 4.4):
+`j_2(x) = (3 sin x − 3x cos x − x² sin x)/x³`, `x ≠ 0`. -/
+theorem sphBesselJ_two {x : ℝ} (hx : x ≠ 0) :
+    sphBesselJ 2 x = (3 * sin x - 3 * x * cos x - x ^ 2 * sin x) / x ^ 3 := by
+  have hdd : (invXDeriv^[2] (fun y => sin y / y)) x
+      = (1 / x) * ((3 * sin x - 3 * x * cos x - x ^ 2 * sin x) / x ^ 4) := by
+    show (1 / x) * deriv (invXDeriv (fun y => sin y / y)) x = _
+    rw [(invXDeriv_sinc_eventually hx).deriv_eq, (hasDerivAt_g1 hx).deriv]
+  simp only [sphBesselJ, hdd]
+  field_simp
+
+/-- Griffiths Eq. (4.46), ℓ = 2 and Problem 4.9: `n_2(x) = (x² cos x − 3x sin x − 3 cos x)/x³`,
+equivalently `−(3/x³ − 1/x) cos x − (3/x²) sin x`, `x ≠ 0`. -/
+theorem sphNeumannN_two {x : ℝ} (hx : x ≠ 0) :
+    sphNeumannN 2 x = (x ^ 2 * cos x - 3 * x * sin x - 3 * cos x) / x ^ 3 := by
+  have hcos_ev : invXDeriv (fun y => cos y / y) =ᶠ[𝓝 x]
+      (fun y => -(y * sin y + cos y) / y ^ 3) := by
+    filter_upwards [isOpen_ne.mem_nhds hx] with y hy
+    have hy' : y ≠ 0 := hy
+    exact invXDeriv_cosinc hy'
+  have hg : HasDerivAt (fun y => -(y * sin y + cos y) / y ^ 3)
+      (-(x ^ 2 * cos x - 3 * x * sin x - 3 * cos x) / x ^ 4) x := by
+    have hP : HasDerivAt (fun y => y * sin y + cos y) (x * cos x) x := by
+      have h1 := (hasDerivAt_id' x).mul (Real.hasDerivAt_sin x)
+      have h2 := h1.add (Real.hasDerivAt_cos x)
+      convert h2 using 1
+      ring
+    have h3 : HasDerivAt (fun y : ℝ => y ^ 3) (3 * x ^ 2) x := by
+      simpa using hasDerivAt_pow 3 x
+    have hP' : HasDerivAt (fun y => -(y * sin y + cos y)) (-(x * cos x)) x := hP.neg
+    have h := hP'.div h3 (pow_ne_zero 3 hx)
+    convert h using 1
+    field_simp
+    ring
+  have hdd : (invXDeriv^[2] (fun y => cos y / y)) x
+      = (1 / x) * (-(x ^ 2 * cos x - 3 * x * sin x - 3 * cos x) / x ^ 4) := by
+    show (1 / x) * deriv (invXDeriv (fun y => cos y / y)) x = _
+    rw [hcos_ev.deriv_eq, hg.deriv]
+  simp only [sphNeumannN, hdd]
+  field_simp
+
+/-- Griffiths Problem 4.9(a): the explicit `n_1` and `n_2`, `x ≠ 0` (see `sphNeumannN_one`,
+`sphNeumannN_two`). Small-`x` behaviour (Problem 4.9(b)): `x² n_1(x) → −1` and
+`x³ n_2(x) → −3`, so both blow up at the origin. -/
+theorem sphNeumannN_one_blowup :
+    Tendsto (fun x : ℝ => x ^ 2 * sphNeumannN 1 x) (𝓝[≠] 0) (𝓝 (-1)) := by
+  have h : Tendsto (fun x : ℝ => -cos x - x * sin x) (𝓝 0) (𝓝 (-1)) := by
+    have hc := (Real.continuous_cos.tendsto 0)
+    have hs := (Real.continuous_sin.tendsto 0)
+    have := (hc.neg).sub ((continuous_id.mul Real.continuous_sin).tendsto 0)
+    simpa using this
+  refine (h.mono_left nhdsWithin_le_nhds).congr' ?_
+  filter_upwards [self_mem_nhdsWithin] with x hx
+  have hx0 : x ≠ 0 := hx
+  rw [sphNeumannN_one hx0]
+  field_simp
+
+/-- Griffiths Problem 4.9(b): `x³ n_2(x) → −3` as `x → 0`. -/
+theorem sphNeumannN_two_blowup :
+    Tendsto (fun x : ℝ => x ^ 3 * sphNeumannN 2 x) (𝓝[≠] 0) (𝓝 (-3)) := by
+  have h : Tendsto (fun x : ℝ => -((3 - x ^ 2) * cos x + 3 * x * sin x)) (𝓝 0) (𝓝 (-3)) := by
+    have hc := Real.continuous_cos
+    have hs := Real.continuous_sin
+    have : Continuous (fun x : ℝ => -((3 - x ^ 2) * cos x + 3 * x * sin x)) := by fun_prop
+    have h0 := this.tendsto 0
+    simpa using h0
+  refine (h.mono_left nhdsWithin_le_nhds).congr' ?_
+  filter_upwards [self_mem_nhdsWithin] with x hx
+  have hx0 : x ≠ 0 := hx
+  rw [sphNeumannN_two hx0]
+  field_simp
+  ring
+
+/-! ### Problem 4.10(a): the ℓ = 1 radial solution -/
+
+/-- Auxiliary forms (Problem 4.10(a)): `s ↦ s · j_1(ks)` and its first and second derivatives,
+written in elementary functions for `s ≠ 0`. -/
+def j1Form (k s : ℝ) : ℝ := sin (k * s) / (k ^ 2 * s) - cos (k * s) / k
+
+/-- First derivative of `j1Form`. -/
+def j1Form' (k s : ℝ) : ℝ := (k * s * cos (k * s) - sin (k * s)) / (k ^ 2 * s ^ 2) + sin (k * s)
+
+/-- Second derivative of `j1Form`. -/
+def j1Form'' (k s : ℝ) : ℝ :=
+  (-(k ^ 2) * s ^ 2 * sin (k * s) - 2 * k * s * cos (k * s) + 2 * sin (k * s)) / (k ^ 2 * s ^ 3)
+    + k * cos (k * s)
+
+lemma hasDerivAt_j1Form {k s : ℝ} (hk : k ≠ 0) (hs : s ≠ 0) :
+    HasDerivAt (fun t : ℝ => j1Form k t) (j1Form' k s) s := by
+  have hl : HasDerivAt (fun t : ℝ => k * t) k s := by
+    simpa using (hasDerivAt_id s).const_mul k
+  have hden : HasDerivAt (fun t : ℝ => k ^ 2 * t) (k ^ 2) s := by
+    simpa using (hasDerivAt_id s).const_mul (k ^ 2)
+  have hq := (hl.sin).div hden (mul_ne_zero (pow_ne_zero 2 hk) hs)
+  have hc := (hl.cos).div_const k
+  have h := hq.sub hc
+  unfold j1Form j1Form'
+  convert h using 1
+  field_simp
+  ring
+
+lemma hasDerivAt_j1Form' {k s : ℝ} (hk : k ≠ 0) (hs : s ≠ 0) :
+    HasDerivAt (fun t : ℝ => j1Form' k t) (j1Form'' k s) s := by
+  have hl : HasDerivAt (fun t : ℝ => k * t) k s := by
+    simpa using (hasDerivAt_id s).const_mul k
+  have hN : HasDerivAt (fun t : ℝ => k * t * cos (k * t) - sin (k * t))
+      (k * cos (k * s) + k * s * (-sin (k * s) * k) - cos (k * s) * k) s := by
+    have h1 := hl.mul (hl.cos)
+    exact h1.sub (hl.sin)
+  have hD : HasDerivAt (fun t : ℝ => k ^ 2 * t ^ 2) (k ^ 2 * (2 * s)) s := by
+    have := (hasDerivAt_pow 2 s).const_mul (k ^ 2)
+    simpa using this
+  have hq := hN.div hD (mul_ne_zero (pow_ne_zero 2 hk) (pow_ne_zero 2 hs))
+  have hsn := hl.sin
+  have h := hq.add hsn
+  unfold j1Form' j1Form''
+  convert h using 1
+  field_simp
+  ring
+
+/-- Griffiths Problem 4.10(a): `u(r) = A r j_1(kr)` (with `V = 0`, ℓ = 1) satisfies the radial
+equation `u'' = [ℓ(ℓ+1)/r² − k²] u = (2/r² − k²) u`, for `k ≠ 0`, `r ≠ 0`. -/
+theorem problem4_10a {k : ℝ} (hk : k ≠ 0) {r : ℝ} (hr : r ≠ 0) :
+    deriv (deriv (fun s : ℝ => s * sphBesselJ 1 (k * s))) r
+      = (2 / r ^ 2 - k ^ 2) * (r * sphBesselJ 1 (k * r)) := by
+  have hkey : ∀ s : ℝ, s ≠ 0 → s * sphBesselJ 1 (k * s) = j1Form k s := by
+    intro s hs
+    have hks : k * s ≠ 0 := mul_ne_zero hk hs
+    rw [sphBesselJ_one hks]
+    unfold j1Form
+    field_simp
+  have hF : (fun s : ℝ => s * sphBesselJ 1 (k * s)) =ᶠ[𝓝 r] (fun t : ℝ => j1Form k t) := by
+    filter_upwards [isOpen_ne.mem_nhds hr] with s hs
+    exact hkey s hs
+  have hd1 : deriv (fun s : ℝ => s * sphBesselJ 1 (k * s)) =ᶠ[𝓝 r]
+      deriv (fun t : ℝ => j1Form k t) := hF.deriv
+  have hd2 : deriv (fun t : ℝ => j1Form k t) =ᶠ[𝓝 r] (fun t : ℝ => j1Form' k t) := by
+    filter_upwards [isOpen_ne.mem_nhds hr] with s hs
+    exact (hasDerivAt_j1Form hk hs).deriv
+  rw [hd1.deriv_eq, hd2.deriv_eq, (hasDerivAt_j1Form' hk hr).deriv, hkey r hr]
+  unfold j1Form j1Form''
+  field_simp
+  ring
+
 end Griffiths.Ch4
