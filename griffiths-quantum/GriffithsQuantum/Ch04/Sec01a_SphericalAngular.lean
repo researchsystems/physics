@@ -1169,4 +1169,201 @@ theorem cube_degeneracy_E14 :
       (fun t : ℕ × ℕ × ℕ => t.1 ^ 2 + t.2.1 ^ 2 + t.2.2 ^ 2 = 27)).card = 4 := by
   decide
 
+/-! ## 9. Problem 4.3: potentials for which a given function is a stationary state -/
+
+/-- The radial part of the spherical Laplacian (Eq. 4.13) for a function of `r` alone:
+`(1/r²) d/dr (r² df/dr)`. -/
+def lapRad (f : ℝ → ℂ) (r : ℝ) : ℂ :=
+  1 / (r : ℂ) ^ 2 * deriv (fun s : ℝ => (s : ℂ) ^ 2 * deriv f s) r
+
+/-- For a function of `r` alone, the spherical Laplacian of Eq. (4.13) reduces to `lapRad`. -/
+lemma lapSph_radial (f : ℝ → ℂ) (r θ φ : ℝ) :
+    lapSph (fun a _ _ => f a) r θ φ = lapRad f r := by
+  simp [lapSph, lapRad]
+
+lemma hasDerivAt_sq_ofReal (s : ℝ) :
+    HasDerivAt (fun t : ℝ => (t : ℂ) ^ 2) (2 * (s : ℂ)) s := by
+  have h := (hasDerivAt_pow 2 (s : ℂ)).comp_ofReal
+  convert h using 1
+  norm_num
+
+/-- If `f' = c f` then `∇²f = (c² + 2c/r) f` (radial). -/
+lemma lapRad_of_const (f : ℝ → ℂ) (c : ℂ) (hf : ∀ s : ℝ, HasDerivAt f (c * f s) s)
+    (r : ℝ) (hr : r ≠ 0) :
+    lapRad f r = (c ^ 2 + 2 * c / (r : ℂ)) * f r := by
+  have hfun : (fun s : ℝ => (s : ℂ) ^ 2 * deriv f s)
+      = fun s : ℝ => (s : ℂ) ^ 2 * (c * f s) :=
+    funext fun s : ℝ => by rw [(hf s).deriv]
+  have key : HasDerivAt (fun s : ℝ => (s : ℂ) ^ 2 * (c * f s))
+      (2 * (r : ℂ) * (c * f r) + (r : ℂ) ^ 2 * (c * (c * f r))) r :=
+    (hasDerivAt_sq_ofReal r).mul ((hf r).const_mul c)
+  have hrc : (r : ℂ) ≠ 0 := by exact_mod_cast hr
+  unfold lapRad
+  rw [hfun, key.deriv]
+  field_simp
+  ring
+
+/-- If `f' = −(2s/a²) f` (Gaussian) then `∇²f = (4r²/a⁴ − 6/a²) f`. -/
+lemma lapRad_of_gauss (f : ℝ → ℂ) (a : ℝ) (ha : a ≠ 0)
+    (hf : ∀ s : ℝ, HasDerivAt f (-(2 * (s : ℂ) / (a : ℂ) ^ 2) * f s) s) (r : ℝ) (hr : r ≠ 0) :
+    lapRad f r = (4 * (r : ℂ) ^ 2 / (a : ℂ) ^ 4 - 6 / (a : ℂ) ^ 2) * f r := by
+  have hfun : (fun s : ℝ => (s : ℂ) ^ 2 * deriv f s)
+      = fun s : ℝ => (s : ℂ) ^ 2 * (-(2 * (s : ℂ) / (a : ℂ) ^ 2) * f s) :=
+    funext fun s : ℝ => by rw [(hf s).deriv]
+  have h2 : HasDerivAt (fun s : ℝ => -(2 * (s : ℂ) / (a : ℂ) ^ 2)) (-(2 / (a : ℂ) ^ 2)) r := by
+    have := ((((hasDerivAt_id' r).ofReal_comp).const_mul (2 : ℂ)).div_const ((a : ℂ) ^ 2)).neg
+    convert this using 1
+    push_cast
+    ring
+  have key : HasDerivAt (fun s : ℝ => (s : ℂ) ^ 2 * (-(2 * (s : ℂ) / (a : ℂ) ^ 2) * f s))
+      (2 * (r : ℂ) * (-(2 * (r : ℂ) / (a : ℂ) ^ 2) * f r)
+        + (r : ℂ) ^ 2 * (-(2 / (a : ℂ) ^ 2) * f r
+          + -(2 * (r : ℂ) / (a : ℂ) ^ 2) * (-(2 * (r : ℂ) / (a : ℂ) ^ 2) * f r))) r :=
+    (hasDerivAt_sq_ofReal r).mul (h2.mul (hf r))
+  have hrc : (r : ℂ) ≠ 0 := by exact_mod_cast hr
+  have hac : (a : ℂ) ≠ 0 := by exact_mod_cast ha
+  unfold lapRad
+  rw [hfun, key.deriv]
+  field_simp
+  ring
+
+/-- Derivative of `A e^{−r/a}`. -/
+lemma hasDerivAt_exp_lin (A : ℂ) (a : ℝ) (s : ℝ) :
+    HasDerivAt (fun t : ℝ => A * Complex.exp (-(t : ℂ) / (a : ℂ)))
+      (-(1 / (a : ℂ)) * (A * Complex.exp (-(s : ℂ) / (a : ℂ)))) s := by
+  have h : HasDerivAt (fun z : ℂ => -z / (a : ℂ)) (-(1 / (a : ℂ))) (s : ℂ) := by
+    have := ((hasDerivAt_id' (s : ℂ)).neg).div_const (a : ℂ)
+    convert this using 1
+    ring
+  have h2 := ((h.cexp).const_mul A).comp_ofReal
+  convert h2 using 1
+  ring
+
+/-- Derivative of `A e^{−r²/a²}`. -/
+lemma hasDerivAt_exp_sq (A : ℂ) (a : ℝ) (s : ℝ) :
+    HasDerivAt (fun t : ℝ => A * Complex.exp (-(t : ℂ) ^ 2 / (a : ℂ) ^ 2))
+      (-(2 * (s : ℂ) / (a : ℂ) ^ 2) * (A * Complex.exp (-(s : ℂ) ^ 2 / (a : ℂ) ^ 2))) s := by
+  have h : HasDerivAt (fun z : ℂ => -z ^ 2 / (a : ℂ) ^ 2) (-(2 * (s : ℂ)) / (a : ℂ) ^ 2)
+      (s : ℂ) := by
+    have := ((hasDerivAt_pow 2 (s : ℂ)).neg).div_const ((a : ℂ) ^ 2)
+    convert this using 1
+    norm_num <;> ring
+  have h2 := ((h.cexp).const_mul A).comp_ofReal
+  convert h2 using 1
+  ring
+
+/-- Problem 4.3(a) (verification): `ψ = A e^{−r/a}` solves the spherical equation (Eq. 4.14)
+with `V(r) = −ħ²/(m a r)` and `E = −ħ²/(2ma²)`. -/
+theorem p4_3a_is_solution (ħ m a : ℝ) (A : ℂ) (ha : a ≠ 0) (hm : m ≠ 0) :
+    sphericalTISE ħ m (fun r => -(ħ ^ 2) / (m * a * r))
+      (fun r _ _ => A * Complex.exp (-(r : ℂ) / (a : ℂ))) (-(ħ ^ 2) / (2 * m * a ^ 2)) := by
+  intro r θ φ hr _ _
+  have hrc : (r : ℂ) ≠ 0 := by exact_mod_cast hr.ne'
+  have hac : (a : ℂ) ≠ 0 := by exact_mod_cast ha
+  have hmc : (m : ℂ) ≠ 0 := by exact_mod_cast hm
+  have hL := lapSph_radial (fun s : ℝ => A * Complex.exp (-(s : ℂ) / (a : ℂ))) r θ φ
+  rw [hL, lapRad_of_const _ (-(1 / (a : ℂ))) (hasDerivAt_exp_lin A a) r hr.ne']
+  push_cast
+  field_simp
+  ring
+
+/-- Problem 4.3(a) (uniqueness): if `ψ = A e^{−r/a}` solves the spherical equation for some
+potential `V(r) → 0` as `r → ∞`, then `E = −ħ²/(2ma²)` and `V(r) = −ħ²/(mar)`. -/
+theorem p4_3a_unique (ħ m a : ℝ) (A : ℂ) (hA : A ≠ 0) (ha : a ≠ 0) (hm : m ≠ 0)
+    {V : ℝ → ℝ} {E : ℝ} (hV : Tendsto V atTop (𝓝 0))
+    (hT : sphericalTISE ħ m V (fun r _ _ => A * Complex.exp (-(r : ℂ) / (a : ℂ))) E) :
+    E = -(ħ ^ 2 / (2 * m * a ^ 2)) ∧ ∀ r : ℝ, 0 < r → V r = -(ħ ^ 2 / (m * a * r)) := by
+  have hkey : ∀ r : ℝ, 0 < r → V r + ħ ^ 2 / (m * a) * r⁻¹ = E + ħ ^ 2 / (2 * m * a ^ 2) := by
+    intro r hr
+    have h := hT r (Real.pi / 2) 0 hr (by positivity) (by linarith [Real.pi_pos])
+    have hL := lapSph_radial (fun s : ℝ => A * Complex.exp (-(s : ℂ) / (a : ℂ))) r (Real.pi / 2) 0
+    rw [hL, lapRad_of_const _ (-(1 / (a : ℂ))) (hasDerivAt_exp_lin A a) r hr.ne'] at h
+    have hψ : A * Complex.exp (-(r : ℂ) / (a : ℂ)) ≠ 0 :=
+      mul_ne_zero (by exact_mod_cast hA) (Complex.exp_ne_zero _)
+    have h' : (V r : ℂ) = (E : ℂ) + (ħ : ℂ) ^ 2 / (2 * (m : ℂ))
+        * ((-(1 / (a : ℂ))) ^ 2 + 2 * (-(1 / (a : ℂ))) / (r : ℂ)) := by
+      apply mul_right_cancel₀ hψ
+      linear_combination h
+    have h'' : V r = E + ħ ^ 2 / (2 * m) * ((1 / a ^ 2) - 2 / (a * r)) := by
+      have : ((V r : ℝ) : ℂ) = ((E + ħ ^ 2 / (2 * m) * ((1 / a ^ 2) - 2 / (a * r)) : ℝ) : ℂ) := by
+        push_cast
+        rw [h']
+        ring
+      exact_mod_cast this
+    rw [h'']
+    ring
+  have hlim : Tendsto (fun r : ℝ => V r + ħ ^ 2 / (m * a) * r⁻¹) atTop (𝓝 0) := by
+    have h2 : Tendsto (fun r : ℝ => ħ ^ 2 / (m * a) * r⁻¹) atTop (𝓝 0) := by
+      simpa using (tendsto_inv_atTop_zero.const_mul (ħ ^ 2 / (m * a)))
+    simpa using hV.add h2
+  have hconst : Tendsto (fun _ : ℝ => E + ħ ^ 2 / (2 * m * a ^ 2)) atTop (𝓝 0) :=
+    hlim.congr' (by filter_upwards [eventually_gt_atTop 0] with r hr using hkey r hr)
+  have hc0 : E + ħ ^ 2 / (2 * m * a ^ 2) = 0 := tendsto_nhds_unique tendsto_const_nhds hconst
+  refine ⟨by linarith, fun r hr => ?_⟩
+  have e := hkey r hr
+  have e2 : V r = -(ħ ^ 2 / (m * a)) * r⁻¹ := by linarith
+  rw [e2]
+  ring
+
+/-- Problem 4.3(b) (verification): `ψ = A e^{−r²/a²}` solves the spherical equation (Eq. 4.14)
+with `V(r) = 2ħ²r²/(ma⁴)` and `E = 3ħ²/(ma²)`. -/
+theorem p4_3b_is_solution (ħ m a : ℝ) (A : ℂ) (ha : a ≠ 0) (hm : m ≠ 0) :
+    sphericalTISE ħ m (fun r => 2 * ħ ^ 2 * r ^ 2 / (m * a ^ 4))
+      (fun r _ _ => A * Complex.exp (-(r : ℂ) ^ 2 / (a : ℂ) ^ 2)) (3 * ħ ^ 2 / (m * a ^ 2)) := by
+  intro r θ φ hr _ _
+  have hrc : (r : ℂ) ≠ 0 := by exact_mod_cast hr.ne'
+  have hac : (a : ℂ) ≠ 0 := by exact_mod_cast ha
+  have hmc : (m : ℂ) ≠ 0 := by exact_mod_cast hm
+  have hL := lapSph_radial (fun s : ℝ => A * Complex.exp (-(s : ℂ) ^ 2 / (a : ℂ) ^ 2)) r θ φ
+  rw [hL, lapRad_of_gauss _ a ha (fun s => hasDerivAt_exp_sq A a s) r hr.ne']
+  push_cast
+  field_simp
+  ring
+
+/-- Problem 4.3(b) (uniqueness): if `ψ = A e^{−r²/a²}` solves the spherical equation with a
+potential satisfying `V(r) → 0` as `r → 0⁺` (i.e. `V(0) = 0`), then `E = 3ħ²/(ma²)` and
+`V(r) = 2ħ²r²/(ma⁴)`. -/
+theorem p4_3b_unique (ħ m a : ℝ) (A : ℂ) (hA : A ≠ 0) (ha : a ≠ 0) (hm : m ≠ 0)
+    {V : ℝ → ℝ} {E : ℝ} (hV0 : Tendsto V (𝓝[>] 0) (𝓝 0))
+    (hT : sphericalTISE ħ m V (fun r _ _ => A * Complex.exp (-(r : ℂ) ^ 2 / (a : ℂ) ^ 2)) E) :
+    E = 3 * ħ ^ 2 / (m * a ^ 2) ∧ ∀ r : ℝ, 0 < r → V r = 2 * ħ ^ 2 * r ^ 2 / (m * a ^ 4) := by
+  have hkey : ∀ r : ℝ, 0 < r →
+      V r = E + ħ ^ 2 / (2 * m) * (4 * r ^ 2 / a ^ 4 - 6 / a ^ 2) := by
+    intro r hr
+    have h := hT r (Real.pi / 2) 0 hr (by positivity) (by linarith [Real.pi_pos])
+    have hL := lapSph_radial (fun s : ℝ => A * Complex.exp (-(s : ℂ) ^ 2 / (a : ℂ) ^ 2)) r
+      (Real.pi / 2) 0
+    rw [hL, lapRad_of_gauss _ a ha (fun s => hasDerivAt_exp_sq A a s) r hr.ne'] at h
+    have hψ : A * Complex.exp (-(r : ℂ) ^ 2 / (a : ℂ) ^ 2) ≠ 0 :=
+      mul_ne_zero (by exact_mod_cast hA) (Complex.exp_ne_zero _)
+    have h' : (V r : ℂ) = (E : ℂ) + (ħ : ℂ) ^ 2 / (2 * (m : ℂ))
+        * (4 * (r : ℂ) ^ 2 / (a : ℂ) ^ 4 - 6 / (a : ℂ) ^ 2) := by
+      apply mul_right_cancel₀ hψ
+      linear_combination h
+    have h'' : ((V r : ℝ) : ℂ)
+        = ((E + ħ ^ 2 / (2 * m) * (4 * r ^ 2 / a ^ 4 - 6 / a ^ 2) : ℝ) : ℂ) := by
+      push_cast
+      rw [h']
+    exact_mod_cast h''
+  have hcont : Continuous (fun r : ℝ => E + ħ ^ 2 / (2 * m) * (4 * r ^ 2 / a ^ 4 - 6 / a ^ 2)) := by
+    fun_prop
+  have hlim : Tendsto (fun r : ℝ => E + ħ ^ 2 / (2 * m) * (4 * r ^ 2 / a ^ 4 - 6 / a ^ 2))
+      (𝓝[>] 0) (𝓝 (E + ħ ^ 2 / (2 * m) * (4 * 0 ^ 2 / a ^ 4 - 6 / a ^ 2))) :=
+    (hcont.tendsto 0).mono_left nhdsWithin_le_nhds
+  have hV' : Tendsto V (𝓝[>] 0) (𝓝 (E + ħ ^ 2 / (2 * m) * (4 * 0 ^ 2 / a ^ 4 - 6 / a ^ 2))) :=
+    hlim.congr' (eventually_nhdsWithin_of_forall fun r (hr : 0 < r) => (hkey r hr).symm)
+  have hz := tendsto_nhds_unique hV' hV0
+  have hE : E = 3 * ħ ^ 2 / (m * a ^ 2) := by
+    have e3 : 3 * ħ ^ 2 / (m * a ^ 2) = ħ ^ 2 / (2 * m) * (6 / a ^ 2) := by
+      field_simp
+      ring
+    have e4 : E + ħ ^ 2 / (2 * m) * (4 * 0 ^ 2 / a ^ 4 - 6 / a ^ 2)
+        = E - ħ ^ 2 / (2 * m) * (6 / a ^ 2) := by ring
+    rw [e3]
+    linarith [hz, e4]
+  refine ⟨hE, fun r hr => ?_⟩
+  rw [hkey r hr, hE]
+  field_simp
+  ring
+
 end Griffiths.Ch4
