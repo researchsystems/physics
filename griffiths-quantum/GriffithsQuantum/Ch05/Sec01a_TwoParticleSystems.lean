@@ -618,4 +618,110 @@ theorem normalization_boson (A : ℂ) (ψa ψb : ℝ → ℂ)
     linear_combination (1 / 2 : ℂ) * htot
   exact_mod_cast hc
 
+/-- Griffiths Problem 5.4(a), fermion case: the same normalization constant `|A|² = 1/2` for
+`ψ₋ = A[ψa(x₁)ψb(x₂) − ψb(x₁)ψa(x₂)]` (Eq. 5.21). -/
+theorem normalization_fermion (A : ℂ) (ψa ψb : ℝ → ℂ)
+    (hna : ∫ x, normSq (ψa x) = 1) (hnb : ∫ x, normSq (ψb x) = 1)
+    (hab : ∫ x, conj (ψa x) * ψb x = 0) (hI : Integrable (fun x => conj (ψa x) * ψb x))
+    (hnorm : ∫ z : ℝ × ℝ, normSq (Griffiths.Ch5.psiMinus A ψa ψb z.1 z.2) = 1) :
+    normSq A = 1 / 2 := by
+  set T : ℝ → ℂ := fun x => conj (ψa x) * ψb x with hT
+  set S : ℝ → ℂ := fun x => conj (ψb x) * ψa x with hS
+  have hSconj : S = fun x => conj (T x) := by
+    funext x
+    simp only [hS, hT, map_mul, conj_conj]
+    ring
+  have hTint : ∫ x, T x = 0 := hab
+  have hSint : ∫ x, S x = 0 := by
+    rw [hSconj, integral_conj, hTint, map_zero]
+  have hIS : Integrable S := by
+    rw [hSconj]
+    refine Integrable.mono' hI.norm
+      (Complex.continuous_conj.comp_aestronglyMeasurable hI.aestronglyMeasurable)
+      (ae_of_all _ fun x => by simp)
+  set Fa : ℝ → ℂ := fun x => ((normSq (ψa x) : ℝ) : ℂ) with hFa
+  set Fb : ℝ → ℂ := fun x => ((normSq (ψb x) : ℝ) : ℂ) with hFb
+  have hFaint : ∫ x, Fa x = 1 := by
+    have h : ∫ x, Fa x = ((∫ x, normSq (ψa x) : ℝ) : ℂ) := integral_ofReal
+    rw [h, hna]
+    simp
+  have hFbint : ∫ x, Fb x = 1 := by
+    have h : ∫ x, Fb x = ((∫ x, normSq (ψb x) : ℝ) : ℂ) := integral_ofReal
+    rw [h, hnb]
+    simp
+  have hIFa : Integrable Fa := (integrable_of_integral_one hna).ofReal
+  have hIFb : Integrable Fb := (integrable_of_integral_one hnb).ofReal
+  have key : ∀ z : ℝ × ℝ, ((normSq (Griffiths.Ch5.psiMinus A ψa ψb z.1 z.2) : ℝ) : ℂ)
+      = (normSq A : ℂ) * (Fa z.1 * Fb z.2 + Fb z.1 * Fa z.2 - T z.1 * S z.2 - S z.1 * T z.2) := by
+    intro z
+    rw [Complex.normSq_eq_conj_mul_self (z := Griffiths.Ch5.psiMinus A ψa ψb z.1 z.2)]
+    simp only [Griffiths.Ch5.psiMinus, hFa, hFb, hT, hS, Complex.normSq_eq_conj_mul_self,
+      map_mul, map_sub]
+    ring
+  have hint : ∫ z : ℝ × ℝ, ((normSq (Griffiths.Ch5.psiMinus A ψa ψb z.1 z.2) : ℝ) : ℂ) = 1 := by
+    have h : ∫ z : ℝ × ℝ, ((normSq (Griffiths.Ch5.psiMinus A ψa ψb z.1 z.2) : ℝ) : ℂ)
+        = ((∫ z : ℝ × ℝ, normSq (Griffiths.Ch5.psiMinus A ψa ψb z.1 z.2) : ℝ) : ℂ) := integral_ofReal
+    rw [h, hnorm]
+    simp
+  have hcongr : (fun z : ℝ × ℝ => ((normSq (Griffiths.Ch5.psiMinus A ψa ψb z.1 z.2) : ℝ) : ℂ))
+      = fun z : ℝ × ℝ => (normSq A : ℂ) *
+          (Fa z.1 * Fb z.2 + Fb z.1 * Fa z.2 - T z.1 * S z.2 - S z.1 * T z.2) :=
+    funext key
+  have h1 := integrable_sep_prod Fa Fb hIFa hIFb
+  have h2 := integrable_sep_prod Fb Fa hIFb hIFa
+  have h3 := integrable_sep_prod T S hI hIS
+  have h4 := integrable_sep_prod S T hIS hI
+  have hsum : ∫ z : ℝ × ℝ, (Fa z.1 * Fb z.2 + Fb z.1 * Fa z.2 - T z.1 * S z.2 - S z.1 * T z.2)
+      = 1 + 1 - 0 - 0 := by
+    have e1 : Integrable (fun z : ℝ × ℝ => Fa z.1 * Fb z.2 + Fb z.1 * Fa z.2) := h1.add h2
+    have e2 : Integrable (fun z : ℝ × ℝ => Fa z.1 * Fb z.2 + Fb z.1 * Fa z.2 - T z.1 * S z.2) :=
+      e1.sub h3
+    rw [integral_sub e2 h4, integral_sub e1 h3, integral_add h1 h2,
+      integral_sep Fa Fb, integral_sep Fb Fa, integral_sep T S, integral_sep S T,
+      hFaint, hFbint, hTint, hSint]
+    ring
+  have htot : (normSq A : ℂ) * (1 + 1 - 0 - 0) = 1 := by
+    have h := hint
+    rw [hcongr, integral_const_mul, hsum] at h
+    exact h
+  have hc : (normSq A : ℂ) = ((1 / 2 : ℝ) : ℂ) := by
+    push_cast
+    linear_combination (1 / 2 : ℂ) * htot
+  exact_mod_cast hc
+
+/-- Griffiths Problem 5.4(b): if `ψa = ψb` (and it is normalized), then `ψ₊ = 2A ψa(x₁)ψa(x₂)`
+and normalization forces `|A|² = 1/4`, i.e. `A = 1/2` up to a phase. -/
+theorem normalization_same_state (A : ℂ) (ψa : ℝ → ℂ)
+    (hna : ∫ x, normSq (ψa x) = 1)
+    (hnorm : ∫ z : ℝ × ℝ, normSq (Griffiths.Ch5.psiPlus A ψa ψa z.1 z.2) = 1) :
+    normSq A = 1 / 4 := by
+  set Fa : ℝ → ℂ := fun x => ((normSq (ψa x) : ℝ) : ℂ) with hFa
+  have hFaint : ∫ x, Fa x = 1 := by
+    have h : ∫ x, Fa x = ((∫ x, normSq (ψa x) : ℝ) : ℂ) := integral_ofReal
+    rw [h, hna]
+    simp
+  have hIFa : Integrable Fa := (integrable_of_integral_one hna).ofReal
+  have key : ∀ z : ℝ × ℝ, ((normSq (Griffiths.Ch5.psiPlus A ψa ψa z.1 z.2) : ℝ) : ℂ)
+      = (normSq A : ℂ) * (4 * (Fa z.1 * Fa z.2)) := by
+    intro z
+    rw [Complex.normSq_eq_conj_mul_self (z := Griffiths.Ch5.psiPlus A ψa ψa z.1 z.2)]
+    simp only [Griffiths.Ch5.psiPlus, hFa, Complex.normSq_eq_conj_mul_self, map_mul, map_add]
+    ring
+  have hint : ∫ z : ℝ × ℝ, ((normSq (Griffiths.Ch5.psiPlus A ψa ψa z.1 z.2) : ℝ) : ℂ) = 1 := by
+    have h : ∫ z : ℝ × ℝ, ((normSq (Griffiths.Ch5.psiPlus A ψa ψa z.1 z.2) : ℝ) : ℂ)
+        = ((∫ z : ℝ × ℝ, normSq (Griffiths.Ch5.psiPlus A ψa ψa z.1 z.2) : ℝ) : ℂ) := integral_ofReal
+    rw [h, hnorm]
+    simp
+  have hcongr : (fun z : ℝ × ℝ => ((normSq (Griffiths.Ch5.psiPlus A ψa ψa z.1 z.2) : ℝ) : ℂ))
+      = fun z : ℝ × ℝ => (normSq A : ℂ) * (4 * (Fa z.1 * Fa z.2)) :=
+    funext key
+  have htot : (normSq A : ℂ) * (4 * 1) = 1 := by
+    have h := hint
+    rw [hcongr, integral_const_mul, integral_const_mul, integral_sep, hFaint] at h
+    linear_combination h
+  have hc : (normSq A : ℂ) = ((1 / 4 : ℝ) : ℂ) := by
+    push_cast
+    linear_combination (1 / 4 : ℂ) * htot
+  exact_mod_cast hc
+
 end Griffiths.Ch5.Problem5_4
