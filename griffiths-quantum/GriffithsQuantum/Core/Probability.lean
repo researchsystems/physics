@@ -65,7 +65,18 @@ def variance (ρ : ℝ → ℝ) (f : ℝ → ℝ) : ℝ := ∫ x, (f x - mean ρ
 theorem variance_eq {ρ f : ℝ → ℝ} (hρ : ∫ x, ρ x = 1) (hi0 : Integrable ρ)
     (hi1 : Integrable (fun x => f x * ρ x)) (hi2 : Integrable (fun x => f x ^ 2 * ρ x)) :
     variance ρ f = mean ρ (fun x => f x ^ 2) - mean ρ f ^ 2 := by
-  sorry
+  unfold variance mean
+  set m := ∫ x, f x * ρ x with hm
+  have h1 : ∀ x, (f x - m) ^ 2 * ρ x
+      = f x ^ 2 * ρ x - (2 * m) * (f x * ρ x) + m ^ 2 * ρ x := by
+    intro x; ring
+  simp_rw [h1]
+  have hA : Integrable (fun x => f x ^ 2 * ρ x - (2 * m) * (f x * ρ x)) :=
+    hi2.sub (hi1.const_mul _)
+  have hB : Integrable (fun x => m ^ 2 * ρ x) := hi0.const_mul _
+  rw [integral_add hA hB, integral_sub hi2 (hi1.const_mul _), integral_const_mul,
+    integral_const_mul, hρ, ← hm]
+  ring
 
 end Continuous
 
