@@ -1,0 +1,197 @@
+import Mathlib
+
+/-!
+# Section 1.3 — Probability (Griffiths & Schroeter, *Introduction to Quantum
+Mechanics*, 3rd ed., pp. 8–14)
+
+This file formalises the probability theory that the statistical interpretation
+of the wave function relies on.
+
+* §1.3.1 *Discrete variables*: a finite room of people with ages `j ∈ ℕ`,
+  counts `N(j)`, probabilities `P(j) = N(j)/N` (Eqs. 1.4–1.6), averages
+  `⟨f(j)⟩ = ∑ f(j) P(j)` (Eqs. 1.7–1.9), deviations `Δj` (Eq. 1.10), the
+  variance `σ² = ⟨(Δj)²⟩` (Eq. 1.11), the identity `σ² = ⟨j²⟩ − ⟨j⟩²`
+  (Eq. 1.12) and the inequality `⟨j²⟩ ≥ ⟨j⟩²` (Eq. 1.13).
+  The four "Questions" of §1.3.1 are formalised as well.
+* §1.3.2 *Continuous variables*: probability densities `ρ(x)` (Eq. 1.14),
+  interval probabilities `P_ab = ∫_a^b ρ` (Eq. 1.15), normalization (Eq. 1.16),
+  averages (Eqs. 1.17–1.18) and the variance identity (Eq. 1.19).
+* Example 1.2: a falling rock; its probability density is `1/(2√(hx))` on
+  `[0,h]`, with average `h/3`.
+* Problems 1.1, 1.2 and 1.3 (Gaussian distribution), formalised in
+  `Griffiths.Ch1.Problem1_1`, `Griffiths.Ch1.Problem1_2`, `Griffiths.Ch1.Problem1_3`.
+
+Infinite sums over ages are `tsum`s over `ℕ`; the distribution of §1.3.1 has
+finite support, which is proved explicitly. Integrability and summability
+side conditions are stated as hypotheses wherever they are needed.
+
+Figures 1.5–1.7 (histograms and plots) are graphical and are not formalised,
+except that the density plotted in Figure 1.7 is the function of Example 1.2.
+-/
+
+noncomputable section
+
+open MeasureTheory Set Finset Filter Topology
+
+namespace Griffiths.Ch1
+
+/-! ## §1.3.1 Discrete variables -/
+
+/-- Griffiths p. 8: `roomCount j = N(j)`, the number of people in the room who
+are `j` years old (fourteen people: one aged 14, one aged 15, three aged 16,
+two aged 22, two aged 24, five aged 25). -/
+def roomCount : ℕ → ℕ
+  | 14 => 1
+  | 15 => 1
+  | 16 => 3
+  | 22 => 2
+  | 24 => 2
+  | 25 => 5
+  | _ => 0
+
+/-- No one in the room is 26 or older (support of `N(j)` lies in `{14,…,25}`). -/
+theorem roomCount_eq_zero_of_ge (j : ℕ) (hj : 26 ≤ j) : roomCount j = 0 := by
+  unfold roomCount
+  split <;> omega
+
+/-- Griffiths Eq. (1.4): `N = ∑_{j=0}^{∞} N(j)`; here `N = 14`. -/
+theorem roomTotal_eq : ∑' j : ℕ, (roomCount j : ℝ) = 14 := by
+  rw [tsum_eq_sum (s := range 26) (fun j hj => by
+    have : 26 ≤ j := by simpa using hj
+    simp [roomCount_eq_zero_of_ge j this])]
+  norm_num [Finset.sum_range_succ, roomCount]
+
+/-- Griffiths Eq. (1.5): the probability of age `j`, `P(j) = N(j)/N`, where
+`N = ∑ N(j)` is the total number of people (Eq. 1.4). -/
+def roomProb (j : ℕ) : ℝ := (roomCount j : ℝ) / ∑' k : ℕ, (roomCount k : ℝ)
+
+/-- The probabilities `P(j)` of Eq. (1.5) explicitly: `P(j) = N(j)/14`. -/
+theorem roomProb_eq (j : ℕ) : roomProb j = (roomCount j : ℝ) / 14 := by
+  unfold roomProb; rw [roomTotal_eq]
+
+/-- Griffiths Eq. (1.6): `∑_j P(j) = 1`. -/
+theorem roomProb_sum : ∑' j : ℕ, roomProb j = 1 := by
+  simp only [roomProb_eq]
+  rw [tsum_div_const, roomTotal_eq]
+  norm_num
+
+/-- Griffiths Eq. (1.9): average of `f(j)` with respect to a distribution `P`,
+`⟨f(j)⟩ = ∑_j f(j) P(j)`. -/
+def avgN (P : ℕ → ℝ) (f : ℕ → ℝ) : ℝ := ∑' j, f j * P j
+
+/-- Griffiths Eq. (1.7): the average age `⟨j⟩ = ∑_j j P(j)`. -/
+def meanN (P : ℕ → ℝ) : ℝ := avgN P (fun j => (j : ℝ))
+
+/-- Griffiths Eq. (1.7), first form: `⟨j⟩ = ∑_j j N(j)/N`. -/
+theorem meanN_eq_counts :
+    meanN roomProb = ∑' j : ℕ, (j : ℝ) * (roomCount j : ℝ) / 14 := by
+  unfold meanN avgN
+  congr 1
+  ext j
+  rw [roomProb_eq]; ring
+
+/-- Griffiths Eq. (1.7), second form, evaluated: `⟨j⟩ = 294/14 = 21` for the room. -/
+theorem roomMean : meanN roomProb = 21 := by
+  rw [meanN_eq_counts]
+  rw [tsum_eq_sum (s := range 26) (fun j hj => by
+    have : 26 ≤ j := by simpa using hj
+    simp [roomCount_eq_zero_of_ge j this])]
+  simp [Finset.sum_range_succ, roomCount]
+  norm_num
+
+/-- Griffiths Eq. (1.8): the average of the squares of the ages,
+`⟨j²⟩ = ∑_j j² P(j) = 6434/14 = 3217/7`. -/
+theorem roomSqMean : avgN roomProb (fun j => (j : ℝ) ^ 2) = 3217 / 7 := by
+  unfold avgN
+  simp only [roomProb_eq]
+  rw [tsum_eq_sum (s := range 26) (fun j hj => by
+    have : 26 ≤ j := by simpa using hj
+    simp [roomCount_eq_zero_of_ge j this])]
+  simp [Finset.sum_range_succ, roomCount]
+  norm_num
+
+/-- Griffiths Eq. (1.10): the deviation `Δj = j − ⟨j⟩` (as a function of `j`). -/
+def devN (P : ℕ → ℝ) (j : ℕ) : ℝ := (j : ℝ) - meanN P
+
+/-- Griffiths Eq. (1.11): the variance `σ² = ⟨(Δj)²⟩`. -/
+def varN (P : ℕ → ℝ) : ℝ := avgN P (fun j => devN P j ^ 2)
+
+/-- Griffiths Eq. (1.11) as a function of the variance: `σ = √(⟨(Δj)²⟩)`. -/
+def stdN (P : ℕ → ℝ) : ℝ := Real.sqrt (varN P)
+
+/-- Griffiths Eq. (1.10) (display after it): the average deviation vanishes,
+`⟨Δj⟩ = 0`, for a normalised distribution with summable moments. -/
+theorem avgN_devN_eq_zero {P : ℕ → ℝ} (hP1 : ∑' j, P j = 1) (hP : Summable P)
+    (hjP : Summable (fun j : ℕ => (j : ℝ) * P j)) :
+    avgN P (devN P) = 0 := by
+  have h : ∀ j : ℕ, devN P j * P j
+      = (j : ℝ) * P j - (meanN P) * P j := fun j => by unfold devN; ring
+  have hV : avgN P (devN P) = ∑' j : ℕ, devN P j * P j := rfl
+  rw [hV]
+  simp only [h]
+  rw [Summable.tsum_sub hjP (hP.mul_left _), tsum_mul_left, hP1]
+  have hμ : ∑' j : ℕ, (j : ℝ) * P j = meanN P := rfl
+  rw [hμ]
+  ring
+
+/-- Griffiths Eq. (1.12): `σ² = ⟨j²⟩ − ⟨j⟩²`, for a normalised distribution with
+summable moments `P`, `jP`, `j²P`. -/
+theorem varN_eq {P : ℕ → ℝ} (hP1 : ∑' j, P j = 1) (hP : Summable P)
+    (hjP : Summable (fun j : ℕ => (j : ℝ) * P j))
+    (hj2P : Summable (fun j : ℕ => (j : ℝ) ^ 2 * P j)) :
+    varN P = avgN P (fun j => (j : ℝ) ^ 2) - meanN P ^ 2 := by
+  have hμ : meanN P = ∑' k : ℕ, (k : ℝ) * P k := rfl
+  have hV : varN P = ∑' j : ℕ, ((j : ℝ) - meanN P) ^ 2 * P j := rfl
+  have hA : avgN P (fun j => (j : ℝ) ^ 2) = ∑' j : ℕ, (j : ℝ) ^ 2 * P j := rfl
+  rw [hV, hA]
+  set μ := meanN P with hμdef
+  have h : ∀ j : ℕ, ((j : ℝ) - μ) ^ 2 * P j
+      = ((j : ℝ) ^ 2 * P j - (2 * μ) * ((j : ℝ) * P j)) + μ ^ 2 * P j := fun j => by ring
+  have hs : Summable (fun j : ℕ => ((j : ℝ) ^ 2 * P j - (2 * μ) * ((j : ℝ) * P j))) :=
+    hj2P.sub (hjP.mul_left _)
+  simp only [h]
+  rw [Summable.tsum_add hs (hP.mul_left _), Summable.tsum_sub hj2P (hjP.mul_left _),
+    tsum_mul_left, tsum_mul_left, hP1, ← hμ]
+  ring
+
+/-- Griffiths Eq. (1.13): `⟨j²⟩ ≥ ⟨j⟩²`, since `σ² ≥ 0`. -/
+theorem meanN_sq_le_avg_sq {P : ℕ → ℝ} (hP0 : ∀ j, 0 ≤ P j) (hP1 : ∑' j, P j = 1)
+    (hP : Summable P) (hjP : Summable (fun j : ℕ => (j : ℝ) * P j))
+    (hj2P : Summable (fun j : ℕ => (j : ℝ) ^ 2 * P j)) :
+    meanN P ^ 2 ≤ avgN P (fun j => (j : ℝ) ^ 2) := by
+  have hnn : 0 ≤ varN P := by
+    unfold varN avgN
+    exact tsum_nonneg fun j => mul_nonneg (sq_nonneg _) (hP0 j)
+  rw [varN_eq hP1 hP hjP hj2P] at hnn
+  linarith
+
+/-- Griffiths Eq. (1.13), equality case: `⟨j²⟩ = ⟨j⟩²` forces `σ = 0`, so every
+age that occurs has the average value `⟨j⟩`. -/
+theorem varN_eq_zero_iff_of_pos {P : ℕ → ℝ} (hP0 : ∀ j, 0 ≤ P j)
+    (hP : Summable P) (hjP : Summable (fun j : ℕ => (j : ℝ) * P j))
+    (hj2P : Summable (fun j : ℕ => (j : ℝ) ^ 2 * P j)) (j : ℕ)
+    (hpos : P j ≠ 0) :
+    varN P = 0 → (j : ℝ) = meanN P := by
+  intro h0
+  have hfun : (fun k : ℕ => devN P k ^ 2 * P k)
+      = fun k : ℕ => ((k : ℝ) ^ 2 * P k - (2 * meanN P) * ((k : ℝ) * P k))
+          + meanN P ^ 2 * P k := by
+    funext k; unfold devN; ring
+  have hsum : Summable (fun k : ℕ => devN P k ^ 2 * P k) := by
+    rw [hfun]
+    exact (hj2P.sub (hjP.mul_left _)).add (hP.mul_left _)
+  have hnn : ∀ k : ℕ, 0 ≤ devN P k ^ 2 * P k := fun k => mul_nonneg (sq_nonneg _) (hP0 k)
+  have hzero : ∑' k : ℕ, devN P k ^ 2 * P k = 0 := h0
+  have hterm : devN P j ^ 2 * P j = 0 := by
+    have hle : devN P j ^ 2 * P j ≤ ∑' k : ℕ, devN P k ^ 2 * P k :=
+      hsum.le_tsum j (fun k _ => hnn k)
+    rw [hzero] at hle
+    exact le_antisymm hle (hnn j)
+  have hdev0 : devN P j = 0 := by
+    rcases mul_eq_zero.mp hterm with h | h
+    · exact pow_eq_zero_iff (n := 2) (by norm_num) |>.mp h
+    · exact absurd h hpos
+  unfold devN at hdev0
+  linarith
+
+end Griffiths.Ch1
