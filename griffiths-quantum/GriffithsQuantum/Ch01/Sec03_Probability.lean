@@ -630,3 +630,99 @@ theorem b_probability_alt {h : ℝ} (hh : 0 < h) :
   ring
 
 end Griffiths.Ch1.Problem1_2
+
+namespace Griffiths.Ch1.Problem1_3
+
+open Griffiths.Ch1
+
+/-- Griffiths Problem 1.3: the Gaussian distribution `ρ(x) = A e^{−λ(x−a)²}`
+(`A`, `a`, `λ` are real constants; positivity of `λ` is assumed where needed). -/
+def gaussDensity (A a lam x : ℝ) : ℝ := A * Real.exp (-lam * (x - a) ^ 2)
+
+/-- Integrability helper: a function equal pointwise to an integrable one is integrable. -/
+theorem integrable_congr_fun {f g : ℝ → ℝ} (hf : Integrable f) (h : ∀ x, f x = g x) :
+    Integrable g :=
+  hf.congr (Filter.Eventually.of_forall h)
+
+/-- The Gaussian integral centred at `a`: `∫ e^{−λ(x−a)²} dx = √(π/λ)` (used in
+Problem 1.3(a); the integral tables are inside the back cover of the book). -/
+theorem gauss_shift_integral (a : ℝ) {lam : ℝ} (hlam : 0 < lam) :
+    ∫ x, Real.exp (-lam * (x - a) ^ 2) = Real.sqrt (Real.pi / lam) := by
+  have h := integral_sub_right_eq_self (μ := volume) (fun y : ℝ => Real.exp (-lam * y ^ 2)) a
+  rw [h]
+  exact integral_gaussian lam
+
+/-- Griffiths Problem 1.3(a): normalization (Eq. 1.16) holds iff `A = √(λ/π)`. -/
+theorem a_normalization {A a lam : ℝ} (hlam : 0 < lam) :
+    IsNormalizedDensity (gaussDensity A a lam) ↔ A = Real.sqrt (lam / Real.pi) := by
+  unfold IsNormalizedDensity gaussDensity
+  rw [integral_const_mul, gauss_shift_integral a hlam]
+  have hs : Real.sqrt (Real.pi / lam) ≠ 0 :=
+    (Real.sqrt_pos.mpr (div_pos Real.pi_pos hlam)).ne'
+  have key : Real.sqrt (lam / Real.pi) = (Real.sqrt (Real.pi / lam))⁻¹ := by
+    rw [← inv_div, Real.sqrt_inv]
+  rw [key]
+  constructor
+  · intro h
+    exact eq_inv_of_mul_eq_one_left h
+  · intro h
+    rw [h, inv_mul_cancel₀ hs]
+
+/-- The odd moment vanishes: `∫ y e^{−λy²} dy = 0`. -/
+theorem gauss_odd_integral (lam : ℝ) : ∫ y : ℝ, y * Real.exp (-lam * y ^ 2) = 0 := by
+  have h := integral_neg_eq_self (fun y : ℝ => y * Real.exp (-lam * y ^ 2)) volume
+  have h' : ∫ y : ℝ, (-y) * Real.exp (-lam * (-y) ^ 2)
+      = -∫ y : ℝ, y * Real.exp (-lam * y ^ 2) := by
+    rw [← integral_neg]
+    congr 1
+    funext y
+    rw [neg_sq]
+    ring
+  linarith
+
+/-- The second moment of the centred Gaussian (integration by parts):
+`∫ y² e^{−λy²} dy = (1/(2λ)) √(π/λ)`. -/
+theorem gauss_second_moment {lam : ℝ} (hlam : 0 < lam) :
+    ∫ y : ℝ, y ^ 2 * Real.exp (-lam * y ^ 2) = (1 / (2 * lam)) * Real.sqrt (Real.pi / lam) := by
+  have hv : ∀ y : ℝ, HasDerivAt (fun x : ℝ => -(1 / (2 * lam)) * Real.exp (-lam * x ^ 2))
+      (y * Real.exp (-lam * y ^ 2)) y := by
+    intro y
+    have h1 := (((hasDerivAt_pow 2 y).const_mul (-lam)).exp).const_mul (-(1 / (2 * lam)))
+    convert h1 using 1
+    have hl : lam ≠ 0 := hlam.ne'
+    norm_num
+    field_simp <;> ring
+  have hI2 : Integrable (fun x : ℝ => x ^ 2 * Real.exp (-lam * x ^ 2)) := by
+    have := integrable_rpow_mul_exp_neg_mul_sq hlam (s := 2) (by norm_num)
+    simpa [Real.rpow_two] using this
+  have hI1 : Integrable (fun x : ℝ => x * Real.exp (-lam * x ^ 2)) :=
+    integrable_mul_exp_neg_mul_sq hlam
+  have hI0 : Integrable (fun x : ℝ => Real.exp (-lam * x ^ 2)) := integrable_exp_neg_mul_sq hlam
+  have huv' : Integrable ((fun x : ℝ => x) * (fun x : ℝ => x * Real.exp (-lam * x ^ 2))) :=
+    integrable_congr_fun hI2 (fun x => by simp only [Pi.mul_apply]; ring)
+  have huv : Integrable ((fun x : ℝ => x) *
+      (fun x : ℝ => -(1 / (2 * lam)) * Real.exp (-lam * x ^ 2))) :=
+    integrable_congr_fun (hI1.const_mul (-(1 / (2 * lam))))
+      (fun x => by simp only [Pi.mul_apply]; ring)
+  have hu'v : Integrable ((fun _ : ℝ => (1 : ℝ)) *
+      (fun x : ℝ => -(1 / (2 * lam)) * Real.exp (-lam * x ^ 2))) :=
+    integrable_congr_fun (hI0.const_mul (-(1 / (2 * lam))))
+      (fun x => by simp only [Pi.mul_apply]; ring)
+  have hparts := integral_mul_deriv_eq_deriv_mul_of_integrable
+    (u := fun x : ℝ => x) (u' := fun _ : ℝ => (1 : ℝ))
+    (v := fun x : ℝ => -(1 / (2 * lam)) * Real.exp (-lam * x ^ 2))
+    (v' := fun x : ℝ => x * Real.exp (-lam * x ^ 2))
+    (fun x _ => hasDerivAt_id' x) (fun x _ => hv x) huv' hu'v huv
+  have L : ∫ x : ℝ, x * (x * Real.exp (-lam * x ^ 2))
+      = ∫ x : ℝ, x ^ 2 * Real.exp (-lam * x ^ 2) := by
+    congr 1
+    funext x
+    ring
+  have R : ∫ x : ℝ, 1 * (-(1 / (2 * lam)) * Real.exp (-lam * x ^ 2))
+      = -(1 / (2 * lam)) * ∫ x : ℝ, Real.exp (-lam * x ^ 2) := by
+    simp only [one_mul]
+    rw [integral_const_mul]
+  rw [L, R, integral_gaussian lam] at hparts
+  linear_combination hparts
+
+end Griffiths.Ch1.Problem1_3
