@@ -317,6 +317,100 @@ theorem babies_example :
     norm_num [Finset.sum_range_succ, babyProb]
   exact ⟨h1, by rw [h2]; norm_num⟩
 
+/-! ### Figure 1.6: same median, average, mode and size, different spread
+
+The left histogram has `N(4) = 1`, `N(5) = 8`, `N(6) = 1`; the right one has `N(j) = 1`
+for `j = 1,…,9` except `N(5) = 2` (read off the figure). -/
+
+/-- Figure 1.6, left histogram: `N(4)=1`, `N(5)=8`, `N(6)=1`, all other `N(j) = 0`. -/
+def fig16Left : ℕ → ℕ
+  | 4 => 1
+  | 5 => 8
+  | 6 => 1
+  | _ => 0
+
+/-- Figure 1.6, right histogram: `N(j) = 1` for `1 ≤ j ≤ 9`, except `N(5) = 2`. -/
+def fig16Right : ℕ → ℕ
+  | 5 => 2
+  | j => if 1 ≤ j ∧ j ≤ 9 then 1 else 0
+
+/-- The probabilities `P(j) = N(j)/N` with `N = 10` for a histogram `N`. -/
+def histP (N : ℕ → ℕ) (j : ℕ) : ℝ := (N j : ℝ) / 10
+
+theorem fig16Left_eq_zero (j : ℕ) (hj : 11 ≤ j) : fig16Left j = 0 := by
+  unfold fig16Left; split <;> omega
+
+theorem fig16Right_eq_zero (j : ℕ) (hj : 11 ≤ j) : fig16Right j = 0 := by
+  unfold fig16Right; split <;> (try split_ifs) <;> omega
+
+/-- Figure 1.6: both histograms contain `N = ∑_j N(j) = 10` people (Eq. 1.4). -/
+theorem fig16_total :
+    (∑' j, (fig16Left j : ℝ)) = 10 ∧ (∑' j, (fig16Right j : ℝ)) = 10 := by
+  constructor
+  · rw [tsum_eq_sum (s := range 11) (fun j hj => by
+      have : 11 ≤ j := by simpa using hj
+      simp [fig16Left_eq_zero j this])]
+    norm_num [Finset.sum_range_succ, fig16Left]
+  · rw [tsum_eq_sum (s := range 11) (fun j hj => by
+      have : 11 ≤ j := by simpa using hj
+      simp [fig16Right_eq_zero j this])]
+    norm_num [Finset.sum_range_succ, fig16Right]
+
+/-- Figure 1.6: both histograms have average age `⟨j⟩ = 5` (Eq. 1.7). -/
+theorem fig16_mean :
+    meanN (histP fig16Left) = 5 ∧ meanN (histP fig16Right) = 5 := by
+  constructor
+  · unfold meanN avgN
+    rw [tsum_eq_sum (s := range 11) (fun j hj => by
+      have : 11 ≤ j := by simpa using hj
+      simp [histP, fig16Left_eq_zero j this])]
+    norm_num [Finset.sum_range_succ, histP, fig16Left]
+  · unfold meanN avgN
+    rw [tsum_eq_sum (s := range 11) (fun j hj => by
+      have : 11 ≤ j := by simpa using hj
+      simp [histP, fig16Right_eq_zero j this])]
+    norm_num [Finset.sum_range_succ, histP, fig16Right]
+
+/-- Figure 1.6: the most probable value is `5` for both histograms (the largest count
+is `N(5)`, which is `8` on the left and `2` on the right). -/
+theorem fig16_mode :
+    (∀ j, fig16Left j ≤ fig16Left 5) ∧ (∀ j, fig16Right j ≤ fig16Right 5) := by
+  constructor
+  · intro j
+    show fig16Left j ≤ 8
+    unfold fig16Left; split <;> omega
+  · intro j
+    show fig16Right j ≤ 2
+    unfold fig16Right; split <;> (try split_ifs) <;> omega
+
+/-- Figure 1.6: both histograms have median `5`: fewer than half of the people are
+younger than `5`, and at least half are at most `5` (`N/2 = 5`). -/
+theorem fig16_median :
+    (2 * ∑ k ∈ range 5, fig16Left k < 10 ∧ 10 ≤ 2 * ∑ k ∈ range 6, fig16Left k) ∧
+    (2 * ∑ k ∈ range 5, fig16Right k < 10 ∧ 10 ≤ 2 * ∑ k ∈ range 6, fig16Right k) := by
+  constructor <;> norm_num [Finset.sum_range_succ, fig16Left, fig16Right]
+
+/-- Figure 1.6: the two histograms have the same median, average, most probable value
+and number of elements, but different standard deviations: `σ² = 1/5` on the left
+(sharp peak) and `σ² = 6` on the right (broad and flat). -/
+theorem fig16_variance :
+    varN (histP fig16Left) = 1 / 5 ∧ varN (histP fig16Right) = 6 := by
+  constructor
+  · have hm := (fig16_mean).1
+    unfold varN avgN
+    rw [tsum_eq_sum (s := range 11) (fun j hj => by
+      have : 11 ≤ j := by simpa using hj
+      simp [histP, fig16Left_eq_zero j this])]
+    simp only [devN, hm]
+    norm_num [Finset.sum_range_succ, histP, fig16Left]
+  · have hm := (fig16_mean).2
+    unfold varN avgN
+    rw [tsum_eq_sum (s := range 11) (fun j hj => by
+      have : 11 ≤ j := by simpa using hj
+      simp [histP, fig16Right_eq_zero j this])]
+    simp only [devN, hm]
+    norm_num [Finset.sum_range_succ, histP, fig16Right]
+
 /-! ## §1.3.2 Continuous variables -/
 
 /-- Griffiths Eq. (1.15): the probability that `x` lies between `a` and `b`,
