@@ -722,4 +722,76 @@ theorem sturm_real_zero {c a : ℝ} (hc : 0 ≤ c) (ha : 0 < a) (u : ℝ → ℝ
   have hsq : u x * u x = 0 := le_antisymm hGx (mul_self_nonneg (u x))
   exact mul_self_eq_zero.mp hsq
 
+/-- Real part of a complex derivative (for a function `ℝ → ℂ`). -/
+theorem hasDerivAt_re_of {f : ℝ → ℂ} {f' : ℂ} {x : ℝ} (h : HasDerivAt f f' x) :
+    HasDerivAt (fun y => (f y).re) f'.re x := by
+  exact Complex.reCLM.hasFDerivAt.comp_hasDerivAt x h
+
+/-- Imaginary part of a complex derivative (for a function `ℝ → ℂ`). -/
+theorem hasDerivAt_im_of {f : ℝ → ℂ} {f' : ℂ} {x : ℝ} (h : HasDerivAt f f' x) :
+    HasDerivAt (fun y => (f y).im) f'.im x := by
+  exact Complex.imCLM.hasFDerivAt.comp_hasDerivAt x h
+
+/-- Griffiths Problem 2.3: there is no acceptable (normalizable, i.e. vanishing at the walls)
+solution of the time-independent Schrödinger equation inside the infinite well with
+`E ≤ 0`: any `ψ` satisfying `InsideTISE` with `ψ(0) = ψ(a) = 0` is identically zero on
+`[0,a]`. -/
+theorem problem2_3 {ħ m a E : ℝ} (hħ : ħ ≠ 0) (hm : 0 < m) (ha : 0 < a) (hE : E ≤ 0)
+    (ψ : ℝ → ℂ) (hψ : Differentiable ℝ ψ) (hψ' : Differentiable ℝ (deriv ψ))
+    (hTISE : InsideTISE ħ m a E ψ) (h0 : ψ 0 = 0) (ha0 : ψ a = 0) :
+    ∀ x ∈ Icc (0 : ℝ) a, ψ x = 0 := by
+  set c : ℝ := -(2 * m * E / ħ ^ 2) with hcdef
+  have hc : 0 ≤ c := by
+    have : 2 * m * E / ħ ^ 2 ≤ 0 := by
+      have hpos : 0 ≤ 2 * m := by linarith
+      exact div_nonpos_of_nonpos_of_nonneg (mul_nonpos_of_nonneg_of_nonpos hpos hE) (sq_nonneg ħ)
+    linarith
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  have hmc : (m : ℂ) ≠ 0 := by exact_mod_cast hm.ne'
+  have hode : ∀ x ∈ Ioo 0 a, deriv (deriv ψ) x = (c : ℂ) * ψ x := by
+    intro x hx
+    have h := hTISE x hx
+    unfold Quantum.hamiltonian at h
+    simp only [Complex.ofReal_zero, zero_mul, add_zero] at h
+    have hD : deriv (deriv ψ) x = (-(2 * (m : ℂ)) / (ħ : ℂ) ^ 2) *
+        (-((ħ : ℂ) ^ 2 / (2 * m)) * deriv (deriv ψ) x) := by
+      field_simp
+    rw [hD, h, hcdef]
+    push_cast
+    field_simp
+  have hu : Differentiable ℝ (fun y => (ψ y).re) := fun y =>
+    (hasDerivAt_re_of (hψ y).hasDerivAt).differentiableAt
+  have hv : Differentiable ℝ (fun y => (ψ y).im) := fun y =>
+    (hasDerivAt_im_of (hψ y).hasDerivAt).differentiableAt
+  have hdu : deriv (fun y => (ψ y).re) = fun y => (deriv ψ y).re := by
+    funext y
+    exact (hasDerivAt_re_of (hψ y).hasDerivAt).deriv
+  have hdv : deriv (fun y => (ψ y).im) = fun y => (deriv ψ y).im := by
+    funext y
+    exact (hasDerivAt_im_of (hψ y).hasDerivAt).deriv
+  have hu' : Differentiable ℝ (deriv (fun y => (ψ y).re)) := by
+    rw [hdu]
+    exact fun y => (hasDerivAt_re_of (hψ' y).hasDerivAt).differentiableAt
+  have hv' : Differentiable ℝ (deriv (fun y => (ψ y).im)) := by
+    rw [hdv]
+    exact fun y => (hasDerivAt_im_of (hψ' y).hasDerivAt).differentiableAt
+  have hodeu : ∀ x ∈ Ioo 0 a, deriv (deriv (fun y => (ψ y).re)) x = c * (fun y => (ψ y).re) x := by
+    intro x hx
+    rw [hdu, (hasDerivAt_re_of (hψ' x).hasDerivAt).deriv]
+    have := congrArg Complex.re (hode x hx)
+    simpa [Complex.re_ofReal_mul] using this
+  have hodev : ∀ x ∈ Ioo 0 a, deriv (deriv (fun y => (ψ y).im)) x = c * (fun y => (ψ y).im) x := by
+    intro x hx
+    rw [hdv, (hasDerivAt_im_of (hψ' x).hasDerivAt).deriv]
+    have := congrArg Complex.im (hode x hx)
+    simpa [Complex.im_ofReal_mul] using this
+  have hre := sturm_real_zero hc ha (fun y => (ψ y).re) hu hu' hodeu
+    (by simp [h0]) (by simp [ha0])
+  have him := sturm_real_zero hc ha (fun y => (ψ y).im) hv hv' hodev
+    (by simp [h0]) (by simp [ha0])
+  intro x hx
+  apply Complex.ext
+  · simpa using hre x hx
+  · simpa using him x hx
+
 end Griffiths.Ch2
