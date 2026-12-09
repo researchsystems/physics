@@ -536,4 +536,50 @@ theorem ex22_coefficient {a : ℝ} (ha : 0 < a) {n : ℕ} (hn : 0 < n) :
   field_simp
   ring
 
+/-! ## Example 2.3: energy distribution of the state of Example 2.2 -/
+
+/-- The sum over odd integers: `∑_{j≥0} 1/(2j+1)^p = (1 − 2^{−p}) ∑_{n≥1} 1/n^p` for `p ≥ 2`. -/
+theorem tsum_odd_inv_pow {p : ℕ} (hp : 2 ≤ p) :
+    ∑' j : ℕ, 1 / (((2 * j + 1 : ℕ)) : ℝ) ^ p = (1 - 1 / 2 ^ p) * ∑' n : ℕ, 1 / (n : ℝ) ^ p := by
+  set f : ℕ → ℝ := fun n => 1 / (n : ℝ) ^ p with hfdef
+  have hS : Summable f := Real.summable_one_div_nat_pow.mpr (by omega)
+  have he : ∀ j : ℕ, f (2 * j) = (1 / 2 ^ p) * f j := by
+    intro j
+    simp only [hfdef]
+    push_cast
+    rw [mul_pow]
+    ring
+  have hE : Summable (fun k => f (2 * k)) := by
+    simp_rw [he]
+    exact hS.mul_left _
+  have hO : Summable (fun k => f (2 * k + 1)) :=
+    hS.comp_injective (i := fun k : ℕ => 2 * k + 1) (fun a b h => by simp only at h; omega)
+  have hsum := tsum_even_add_odd hE hO
+  have hEsum : ∑' k, f (2 * k) = (1 / 2 ^ p) * ∑' k, f k := by
+    simp_rw [he]
+    exact tsum_mul_left
+  have hOdd : ∑' k, f (2 * k + 1) = ∑' j : ℕ, 1 / (((2 * j + 1 : ℕ)) : ℝ) ^ p := by
+    rfl
+  rw [← hOdd]
+  rw [hEsum] at hsum
+  linarith
+
+/-- The value `∑_{n≥1} 1/n⁶ = π⁶/945` (from Mathlib's `hasSum_zeta_nat` with `B₆ = 1/42`). -/
+theorem tsum_inv_pow_six : ∑' n : ℕ, 1 / (n : ℝ) ^ 6 = π ^ 6 / 945 := by
+  have hb5 : bernoulli' 5 = 0 := by
+    rw [bernoulli'_def]
+    simp [Finset.sum_range_succ, bernoulli'_zero, bernoulli'_one, bernoulli'_two, bernoulli'_three,
+      bernoulli'_four, Nat.choose]
+    norm_num
+  have hb6 : bernoulli' 6 = 1 / 42 := by
+    rw [bernoulli'_def]
+    simp [Finset.sum_range_succ, bernoulli'_zero, bernoulli'_one, bernoulli'_two, bernoulli'_three,
+      bernoulli'_four, hb5, Nat.choose]
+    norm_num
+  have h := hasSum_zeta_nat (k := 3) (by norm_num)
+  rw [h.tsum_eq]
+  rw [bernoulli_eq_bernoulli'_of_ne_one (by norm_num : (2 * 3 : ℕ) ≠ 1), hb6]
+  norm_num
+  ring
+
 end Griffiths.Ch2
