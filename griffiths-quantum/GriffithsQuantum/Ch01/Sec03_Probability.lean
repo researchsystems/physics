@@ -26,8 +26,11 @@ Infinite sums over ages are `tsum`s over `ℕ`; the distribution of §1.3.1 has
 finite support, which is proved explicitly. Integrability and summability
 side conditions are stated as hypotheses wherever they are needed.
 
-Figures 1.5–1.7 (histograms and plots) are graphical and are not formalised,
-except that the density plotted in Figure 1.7 is the function of Example 1.2.
+Figure 1.6 (two histograms with the same `N`, mean, mode and median but different
+spread) is formalised from the histogram data (`fig16Left`, `fig16Right`).
+Figure 1.5 is graphical and is not formalised. Figure 1.7 plots the falling-rock
+density `rockDensity`; the properties the figure displays (strict decrease on
+`(0,h]`, the value `ρ(h) = 1/(2h)`) are proved.
 -/
 
 noncomputable section
@@ -243,6 +246,7 @@ theorem summable_roomProb_mul (f : ℕ → ℝ) : Summable (fun j : ℕ => f j *
     have : 26 ≤ j := by simpa using hj
     simp [roomProb_eq, roomCount_eq_zero_of_ge j this])
 
+/-- The room probabilities are summable (they have finite support). -/
 theorem summable_roomProb : Summable roomProb := by
   simpa using summable_roomProb_mul (fun _ => 1)
 
@@ -269,23 +273,106 @@ theorem question2 : (∀ j : ℕ, j ≠ 25 → roomCount j ≤ 3) ∧ roomProb 2
       rw [h25, roomProb_eq]
       linarith
 
-/-- Griffiths §1.3.1, Question 3: the median age is `23`: seven people are younger
-than `23` and seven are older, so the probability of a smaller result equals the
-probability of a larger result (each `1/2`). -/
-theorem question3 : (∑ j ∈ range 23, roomCount j = 7) ∧
-    (∑ j ∈ Ioc 23 26, roomCount j = 7) ∧
-    (∑ j ∈ range 23, roomProb j = 1 / 2) ∧ (∑ j ∈ Ioc 23 26, roomProb j = 1 / 2) := by
-  have h1 : ∑ j ∈ range 23, roomCount j = 7 := by
-    simp [Finset.sum_range_succ, roomCount]
-  have h2 : ∑ j ∈ Ioc 23 26, roomCount j = 7 := by
-    simp [Finset.sum_Ioc_succ_top, roomCount]
-  refine ⟨h1, h2, ?_, ?_⟩
-  · simp only [roomProb_eq, ← Finset.sum_div]
-    have : ∑ j ∈ range 23, (roomCount j : ℝ) = 7 := by exact_mod_cast h1
-    rw [this]; norm_num
-  · simp only [roomProb_eq, ← Finset.sum_div]
-    have : ∑ j ∈ Ioc 23 26, (roomCount j : ℝ) = 7 := by exact_mod_cast h2
-    rw [this]; norm_num
+/-- Griffiths §1.3.1 (Question 3, p. 9): the median `m` of a distribution `P` is the value
+for which the probability of a smaller result equals the probability of a larger
+result, `P(smaller) = P(larger)`. Both sides are full sums over `ℕ` (`tsum`s). -/
+def IsMedian (P : ℕ → ℝ) (m : ℕ) : Prop :=
+  ∑' j, (if j < m then P j else 0) = ∑' j, (if m < j then P j else 0)
+
+/-- For the room distribution (support in `{0,…,25}`), a sum of `roomProb` over all `j`
+can be truncated to `range 26`. -/
+private theorem roomProb_eq_zero_of_ge (j : ℕ) (hj : 26 ≤ j) : roomProb j = 0 := by
+  simp [roomProb_eq, roomCount_eq_zero_of_ge j hj]
+
+private theorem tsum_room_lt (m : ℕ) :
+    ∑' j, (if j < m then roomProb j else 0) = ∑ j ∈ range 26, (if j < m then roomProb j else 0) :=
+  tsum_eq_sum (s := range 26) (fun j hj => by
+    have : 26 ≤ j := by simpa using hj
+    simp [roomProb_eq_zero_of_ge j this])
+
+private theorem tsum_room_gt (m : ℕ) :
+    ∑' j, (if m < j then roomProb j else 0) = ∑ j ∈ range 26, (if m < j then roomProb j else 0) :=
+  tsum_eq_sum (s := range 26) (fun j hj => by
+    have : 26 ≤ j := by simpa using hj
+    simp [roomProb_eq_zero_of_ge j this])
+
+/-- Griffiths §1.3.1, Question 3: the median age is `23`. Seven people are younger than
+`23` and seven are older, so `P(younger) = P(older) = 1/2`. The sums are the full
+`tsum`s over all ages, and `IsMedian roomProb 23` is the book's definition of the median. -/
+theorem question3 : IsMedian roomProb 23 ∧
+    (∑' j, (if j < 23 then roomProb j else 0) = 1 / 2) ∧
+    (∑' j, (if 23 < j then roomProb j else 0) = 1 / 2) ∧
+    (∑ j ∈ range 23, roomCount j = 7) ∧
+    (∑' j, (if 23 < j then (roomCount j : ℝ) else 0) = 7) := by
+  have hL := tsum_room_lt 23
+  have hR := tsum_room_gt 23
+  have hsum : ∑ j ∈ range 26, (if j < 23 then roomProb j else 0) = 1 / 2 := by
+    simp [Finset.sum_range_succ, roomProb_eq, roomCount]; norm_num
+  have hsum' : ∑ j ∈ range 26, (if 23 < j then roomProb j else 0) = 1 / 2 := by
+    simp [Finset.sum_range_succ, roomProb_eq, roomCount]; norm_num
+  have hcount : ∑' j, (if 23 < j then (roomCount j : ℝ) else 0) = 7 := by
+    rw [tsum_eq_sum (s := range 26) (fun j hj => by
+      have : 26 ≤ j := by simpa using hj
+      simp [roomCount_eq_zero_of_ge j this])]
+    simp [Finset.sum_range_succ, roomCount]; norm_num
+  refine ⟨?_, ?_, ?_, ?_, hcount⟩
+  · unfold IsMedian
+    rw [hL, hR, hsum, hsum']
+  · rw [hL, hsum]
+  · rw [hR, hsum']
+  · simp [Finset.sum_range_succ, roomCount]
+
+/-- Finite check for the room counts: for `m < 26`, `m ≠ 23`, the count of people younger
+than `m` differs from the count of people older than `m`. -/
+private theorem room_nat_ne (m : ℕ) (hm : m < 26) (hne : m ≠ 23) :
+    ∑ j ∈ range 26, (if j < m then roomCount j else 0) ≠
+      ∑ j ∈ range 26, (if m < j then roomCount j else 0) := by
+  revert m
+  decide
+
+/-- Griffiths §1.3.1, Question 3 (uniqueness): the integer median of the room is
+exactly `23`: no other age `m` has `P(younger) = P(older)`. -/
+theorem question3_unique (m : ℕ) : IsMedian roomProb m ↔ m = 23 := by
+  constructor
+  · intro h
+    by_contra hne
+    unfold IsMedian at h
+    rw [tsum_room_lt m, tsum_room_gt m] at h
+    have hA : ∑ j ∈ range 26, (if j < m then roomProb j else 0) =
+        ((∑ j ∈ range 26, if j < m then roomCount j else 0 : ℕ) : ℝ) / 14 := by
+      rw [Nat.cast_sum, Finset.sum_div]
+      refine Finset.sum_congr rfl (fun j _ => ?_)
+      rw [roomProb_eq]; split_ifs <;> simp
+    have hB : ∑ j ∈ range 26, (if m < j then roomProb j else 0) =
+        ((∑ j ∈ range 26, if m < j then roomCount j else 0 : ℕ) : ℝ) / 14 := by
+      rw [Nat.cast_sum, Finset.sum_div]
+      refine Finset.sum_congr rfl (fun j _ => ?_)
+      rw [roomProb_eq]; split_ifs <;> simp
+    by_cases hm : 26 ≤ m
+    · have hL : ∑ j ∈ range 26, (if j < m then roomProb j else 0)
+          = ∑ j ∈ range 26, roomProb j :=
+        Finset.sum_congr rfl (fun j hj => by
+          have : j < m := by simp at hj; omega
+          simp [this])
+      have hR : ∑ j ∈ range 26, (if m < j then roomProb j else 0) = 0 :=
+        Finset.sum_eq_zero (fun j hj => by
+          have : ¬ m < j := by simp at hj; omega
+          simp [this])
+      rw [hL, hR] at h
+      have : ∑ j ∈ range 26, roomProb j = 1 := by
+        simp [Finset.sum_range_succ, roomProb_eq, roomCount]; norm_num
+      linarith
+    · push_neg at hm
+      rw [hA, hB] at h
+      have h' : ((∑ j ∈ range 26, if j < m then roomCount j else 0 : ℕ) : ℝ) =
+          ((∑ j ∈ range 26, if m < j then roomCount j else 0 : ℕ) : ℝ) := by linarith
+      exact room_nat_ne m hm hne (by exact_mod_cast h')
+  · rintro rfl
+    exact question3.1
+
+/-- Griffiths §1.3.1: nobody in the room is 21 or 23, so no one has the average age
+(`⟨j⟩ = 21`) or the median age (`23`) as a count. -/
+theorem room_no_21_23 : roomCount 21 = 0 ∧ roomCount 23 = 0 := ⟨rfl, rfl⟩
 
 /-- Griffiths §1.3.1, Question 4 (Eq. 1.7): the average age is `294/14 = 21`. -/
 theorem question4 : meanN roomProb = 21 := roomMean
@@ -295,10 +382,11 @@ theorem question4 : meanN roomProb = 21 := roomMean
 theorem question5 : avgN roomProb (fun j => (j : ℝ) ^ 2) = 6434 / 14 := by
   rw [roomSqMean]; norm_num
 
-/-- Griffiths §1.3.1, "babies" remark after Eq. (1.9): a room with two babies, aged `1`
-and `3`, has `⟨j²⟩ = 5` but `⟨j⟩² = 4`. -/
+/-- The "babies" distribution: probability `1/2` at age `1` and at age `3`, zero otherwise. -/
 def babyProb (j : ℕ) : ℝ := if j = 1 ∨ j = 3 then 1 / 2 else 0
 
+/-- Griffiths §1.3.1, "babies" remark after Eq. (1.9): a room with two babies, aged `1`
+and `3`, has `⟨j²⟩ = 5` but `⟨j⟩² = 4`. -/
 theorem babies_example :
     avgN babyProb (fun j => (j : ℝ) ^ 2) = 5 ∧ meanN babyProb ^ 2 = 4 := by
   have hz : ∀ j : ℕ, 4 ≤ j → babyProb j = 0 := fun j hj => by
@@ -337,9 +425,11 @@ def fig16Right : ℕ → ℕ
 /-- The probabilities `P(j) = N(j)/N` with `N = 10` for a histogram `N`. -/
 def histP (N : ℕ → ℕ) (j : ℕ) : ℝ := (N j : ℝ) / 10
 
+/-- Figure 1.6: the left histogram vanishes for `j ≥ 11`. -/
 theorem fig16Left_eq_zero (j : ℕ) (hj : 11 ≤ j) : fig16Left j = 0 := by
   unfold fig16Left; split <;> omega
 
+/-- Figure 1.6: the right histogram vanishes for `j ≥ 11`. -/
 theorem fig16Right_eq_zero (j : ℕ) (hj : 11 ≤ j) : fig16Right j = 0 := by
   unfold fig16Right; split <;> (try split_ifs) <;> omega
 
@@ -383,12 +473,31 @@ theorem fig16_mode :
     show fig16Right j ≤ 2
     unfold fig16Right; split <;> (try split_ifs) <;> omega
 
-/-- Figure 1.6: both histograms have median `5`: fewer than half of the people are
-younger than `5`, and at least half are at most `5` (`N/2 = 5`). -/
-theorem fig16_median :
-    (2 * ∑ k ∈ range 5, fig16Left k < 10 ∧ 10 ≤ 2 * ∑ k ∈ range 6, fig16Left k) ∧
-    (2 * ∑ k ∈ range 5, fig16Right k < 10 ∧ 10 ≤ 2 * ∑ k ∈ range 6, fig16Right k) := by
-  constructor <;> norm_num [Finset.sum_range_succ, fig16Left, fig16Right]
+/-- Figure 1.6, support lemma: the histogram probabilities vanish for `j ≥ 11`, so the
+`tsum`s below may be truncated to `range 11`. -/
+private theorem tsum_histP_lt (N : ℕ → ℕ) (hN : ∀ j, 11 ≤ j → N j = 0) (m : ℕ) :
+    ∑' j, (if j < m then histP N j else 0) = ∑ j ∈ range 11, (if j < m then histP N j else 0) :=
+  tsum_eq_sum (s := range 11) (fun j hj => by
+    have : 11 ≤ j := by simpa using hj
+    simp [histP, hN j this])
+
+private theorem tsum_histP_gt (N : ℕ → ℕ) (hN : ∀ j, 11 ≤ j → N j = 0) (m : ℕ) :
+    ∑' j, (if m < j then histP N j else 0) = ∑ j ∈ range 11, (if m < j then histP N j else 0) :=
+  tsum_eq_sum (s := range 11) (fun j hj => by
+    have : 11 ≤ j := by simpa using hj
+    simp [histP, hN j this])
+
+/-- Figure 1.6: both histograms have median `5` in the book's sense (Question 3):
+the probability of a smaller result equals the probability of a larger one. For the
+left histogram both are `1/10`; for the right histogram both are `4/10`. -/
+theorem fig16_median : IsMedian (histP fig16Left) 5 ∧ IsMedian (histP fig16Right) 5 := by
+  constructor
+  · unfold IsMedian
+    rw [tsum_histP_lt fig16Left fig16Left_eq_zero, tsum_histP_gt fig16Left fig16Left_eq_zero]
+    norm_num [Finset.sum_range_succ, histP, fig16Left]
+  · unfold IsMedian
+    rw [tsum_histP_lt fig16Right fig16Right_eq_zero, tsum_histP_gt fig16Right fig16Right_eq_zero]
+    norm_num [Finset.sum_range_succ, histP, fig16Right]
 
 /-- Figure 1.6: the two histograms have the same median, average, most probable value
 and number of elements, but different standard deviations: `σ² = 1/5` on the left
@@ -422,14 +531,14 @@ between `x` and `x + dx` (infinitesimal interval). Formally, for a density that 
 locally integrable and continuous at `x` (the rock density of Example 1.2 is not
 continuous everywhere, so only pointwise continuity is assumed),
 `P_{x, x+h} / h → ρ(x)` as `h → 0`. -/
-theorem probInterval_tendsto (ρ : ℝ → ℝ) (hmeas : Measurable ρ)
+theorem probInterval_tendsto (ρ : ℝ → ℝ)
     (hloc : LocallyIntegrable ρ volume) {x : ℝ} (hcont : ContinuousAt ρ x) :
     Tendsto (fun h : ℝ => h⁻¹ * probInterval ρ x (x + h)) (𝓝[≠] 0) (𝓝 (ρ x)) := by
   have hII : ∀ a b : ℝ, IntervalIntegrable ρ volume a b := fun a b =>
     (hloc.integrableOn_isCompact isCompact_uIcc).intervalIntegrable
   have hF : HasDerivAt (fun u => ∫ t in (0 : ℝ)..u, ρ t) (ρ x) x :=
     intervalIntegral.integral_hasDerivAt_right (hII 0 x)
-      hmeas.stronglyMeasurable.stronglyMeasurableAtFilter hcont
+      hloc.aestronglyMeasurable.stronglyMeasurableAtFilter hcont
   refine hF.tendsto_slope_zero.congr' ?_
   filter_upwards with h
   simp only [probInterval, smul_eq_mul]
@@ -465,30 +574,12 @@ theorem variance_eq_sq_sub {ρ : ℝ → ℝ} (hρ : IsNormalizedDensity ρ)
     (hi1 : Integrable (fun x => x * ρ x)) (hi2 : Integrable (fun x => x ^ 2 * ρ x)) :
     Quantum.Continuous.variance ρ (fun x => x) =
       Quantum.Continuous.mean ρ (fun x => x ^ 2) - Quantum.Continuous.mean ρ (fun x => x) ^ 2 := by
-  unfold IsNormalizedDensity at hρ
   have hi0 : Integrable ρ := by
     by_contra h
+    unfold IsNormalizedDensity at hρ
     rw [integral_undef h] at hρ
     norm_num at hρ
-  simp only [Quantum.Continuous.variance, Quantum.Continuous.mean]
-  have hpt : ∀ x : ℝ, (x - ∫ y, y * ρ y) ^ 2 * ρ x
-      = (x ^ 2 * ρ x - (2 * ∫ y, y * ρ y) * (x * ρ x)) + (∫ y, y * ρ y) ^ 2 * ρ x :=
-    fun x => by ring
-  simp_rw [hpt]
-  have e4 : ∫ x : ℝ, ((x ^ 2 * ρ x - (2 * ∫ y, y * ρ y) * (x * ρ x))
-      + (∫ y, y * ρ y) ^ 2 * ρ x)
-      = (∫ x : ℝ, (x ^ 2 * ρ x - (2 * ∫ y, y * ρ y) * (x * ρ x)))
-        + ∫ x : ℝ, (∫ y, y * ρ y) ^ 2 * ρ x :=
-    integral_add (hi2.sub (hi1.const_mul _)) (hi0.const_mul _)
-  have e1 : ∫ x : ℝ, (x ^ 2 * ρ x - (2 * ∫ y, y * ρ y) * (x * ρ x))
-      = (∫ x : ℝ, x ^ 2 * ρ x) - ∫ x : ℝ, (2 * ∫ y, y * ρ y) * (x * ρ x) :=
-    integral_sub hi2 (hi1.const_mul _)
-  have e2 : ∫ x : ℝ, (2 * ∫ y, y * ρ y) * (x * ρ x)
-      = (2 * ∫ y, y * ρ y) * ∫ x : ℝ, x * ρ x := integral_const_mul _ _
-  have e3 : ∫ x : ℝ, (∫ y, y * ρ y) ^ 2 * ρ x = (∫ y, y * ρ y) ^ 2 * ∫ x : ℝ, ρ x :=
-    integral_const_mul _ _
-  rw [e4, e1, e2, e3, hρ]
-  ring
+  exact Quantum.Continuous.variance_eq hρ hi0 (by simpa using hi1) (by simpa using hi2)
 
 /-! ## Example 1.2: a rock dropped from height `h` -/
 
@@ -707,6 +798,60 @@ theorem rock_average_lt_half {h : ℝ} (hh : 0 < h) : avgX (rockDensity h) < h /
   rw [avgX_rock hh]
   linarith
 
+/-- Figure 1.7 (dashed line): the density at the top of the fall is `ρ(h) = 1/(2h)`. -/
+theorem rockDensity_top {h : ℝ} (hh : 0 < h) : rockDensity h h = 1 / (2 * h) := by
+  rw [rockDensity, if_pos ⟨hh.le, le_rfl⟩, Real.sqrt_mul_self hh.le]
+
+/-- Figure 1.7: the rock density is strictly decreasing on `(0, h]`. -/
+theorem rockDensity_strictAntiOn {h : ℝ} (hh : 0 < h) :
+    StrictAntiOn (rockDensity h) (Ioc 0 h) := by
+  intro x hx y hy hxy
+  have hx0 : 0 < Real.sqrt (h * x) := Real.sqrt_pos.mpr (mul_pos hh hx.1)
+  simp only [rockDensity, if_pos (⟨hx.1.le, hx.2⟩ : 0 ≤ x ∧ x ≤ h),
+    if_pos (⟨hy.1.le, hy.2⟩ : 0 ≤ y ∧ y ≤ h)]
+  refine one_div_lt_one_div_of_lt ?_ ?_
+  · linarith
+  · have := Real.sqrt_lt_sqrt (mul_nonneg hh.le hx.1.le) (mul_lt_mul_of_pos_left hxy hh)
+    linarith
+
+/-- Example 1.2 remark (p. 13): the density can be infinite. `ρ(x) → +∞` as `x → 0⁺`,
+although a probability is always finite (`rock_prob_mem_unit`). -/
+theorem rockDensity_tendsto_top {h : ℝ} (hh : 0 < h) :
+    Tendsto (rockDensity h) (𝓝[>] 0) atTop := by
+  have hc : Continuous (fun x : ℝ => 2 * Real.sqrt (h * x)) := by fun_prop
+  have h0 : Tendsto (fun x : ℝ => 2 * Real.sqrt (h * x)) (𝓝[>] 0) (𝓝 0) := by
+    have hc0 : Tendsto (fun x : ℝ => 2 * Real.sqrt (h * x)) (𝓝 0) (𝓝 (2 * Real.sqrt (h * 0))) :=
+      hc.tendsto 0
+    have := hc0.mono_left (nhdsWithin_le_nhds (s := Ioi (0 : ℝ)))
+    simpa using this
+  have hpos : ∀ᶠ x in 𝓝[>] (0 : ℝ), 0 < 2 * Real.sqrt (h * x) := by
+    filter_upwards [self_mem_nhdsWithin] with x hx
+    have hx' : (0 : ℝ) < x := hx
+    have := Real.sqrt_pos.mpr (mul_pos hh hx')
+    linarith
+  have hg : Tendsto (fun x : ℝ => 2 * Real.sqrt (h * x)) (𝓝[>] 0) (𝓝[>] 0) :=
+    tendsto_nhdsWithin_iff.mpr ⟨h0, hpos⟩
+  have hinv := tendsto_inv_nhdsGT_zero.comp hg
+  refine hinv.congr' ?_
+  filter_upwards [Ioo_mem_nhdsGT hh] with x hx
+  simp only [Function.comp_apply]
+  rw [rockDensity, if_pos (⟨hx.1.le, hx.2.le⟩ : 0 ≤ x ∧ x ≤ h), one_div]
+
+/-- Example 1.2 remark: although the density is unbounded, every probability is finite:
+for `0 ≤ a ≤ b ≤ h`, `0 ≤ P_ab ≤ 1` (closed form `(√b − √a)/√h`). -/
+theorem rock_prob_mem_unit {h a b : ℝ} (hh : 0 < h) (ha : 0 ≤ a) (hab : a ≤ b) (hb : b ≤ h) :
+    0 ≤ probInterval (rockDensity h) a b ∧ probInterval (rockDensity h) a b ≤ 1 := by
+  unfold probInterval
+  rw [rock_integral_interval hh ha hab hb]
+  have hsh : 0 < Real.sqrt h := Real.sqrt_pos.mpr hh
+  have h1 : Real.sqrt a ≤ Real.sqrt b := Real.sqrt_le_sqrt hab
+  have h2 : Real.sqrt b ≤ Real.sqrt h := Real.sqrt_le_sqrt hb
+  have h0 : 0 ≤ Real.sqrt a := Real.sqrt_nonneg a
+  constructor
+  · exact div_nonneg (by linarith) hsh.le
+  · rw [div_le_one hsh]
+    linarith
+
 end Griffiths.Ch1
 
 namespace Griffiths.Ch1.Problem1_1
@@ -872,7 +1017,7 @@ open Griffiths.Ch1
 def gaussDensity (A a lam x : ℝ) : ℝ := A * Real.exp (-lam * (x - a) ^ 2)
 
 /-- Integrability helper: a function equal pointwise to an integrable one is integrable. -/
-theorem integrable_congr_fun {f g : ℝ → ℝ} (hf : Integrable f) (h : ∀ x, f x = g x) :
+private theorem integrable_congr_fun {f g : ℝ → ℝ} (hf : Integrable f) (h : ∀ x, f x = g x) :
     Integrable g :=
   hf.congr (Filter.Eventually.of_forall h)
 
@@ -1125,5 +1270,70 @@ theorem c_shape {A a lam : ℝ} (hA : 0 < A) (hlam : 0 < lam) :
     rw [h1]
   · unfold gaussDensity
     positivity
+
+/-- Griffiths Problem 1.3(c): the density also decays to zero as `x → −∞` (`λ > 0`). -/
+theorem c_decay_atBot (A a : ℝ) {lam : ℝ} (hlam : 0 < lam) :
+    Tendsto (gaussDensity A a lam) atBot (𝓝 0) := by
+  have h1 : Tendsto (fun x : ℝ => -x + a) atBot atTop :=
+    tendsto_neg_atBot_atTop.atTop_add tendsto_const_nhds
+  have h2 : Tendsto (fun x : ℝ => (x - a) ^ 2) atBot atTop :=
+    ((tendsto_pow_atTop two_ne_zero).comp h1).congr (fun x => by
+      simp only [Function.comp_apply]; ring)
+  have h3 : Tendsto (fun x : ℝ => -lam * (x - a) ^ 2) atBot atBot :=
+    h2.const_mul_atTop_of_neg (by linarith)
+  have h4 := (Real.tendsto_exp_atBot.comp h3).const_mul A
+  unfold gaussDensity
+  simpa using h4
+
+/-- Griffiths Problem 1.3(c): on the left of the peak `ρ` is strictly increasing,
+`ρ` is increasing on `(−∞, a]`. -/
+theorem c_strictMonoOn_Iic {A a lam : ℝ} (hA : 0 < A) (hlam : 0 < lam) :
+    StrictMonoOn (gaussDensity A a lam) (Iic a) := by
+  intro x hx y hy hxy
+  have hx' : x ≤ a := hx
+  have hy' : y ≤ a := hy
+  have h2 : 0 < 2 * a - x - y := by linarith
+  have h1 : (y - a) ^ 2 < (x - a) ^ 2 := by
+    nlinarith [mul_pos (sub_pos.mpr hxy) h2]
+  unfold gaussDensity
+  refine mul_lt_mul_of_pos_left ?_ hA
+  apply Real.exp_lt_exp.mpr
+  linarith [mul_lt_mul_of_pos_left h1 hlam]
+
+/-- Griffiths Problem 1.3(c): on the right of the peak `ρ` is strictly decreasing,
+on `[a, ∞)`. -/
+theorem c_strictAntiOn_Ici {A a lam : ℝ} (hA : 0 < A) (hlam : 0 < lam) :
+    StrictAntiOn (gaussDensity A a lam) (Ici a) := by
+  intro x hx y hy hxy
+  have hx' : a ≤ x := hx
+  have h2 : 0 < x + y - 2 * a := by linarith
+  have h1 : (x - a) ^ 2 < (y - a) ^ 2 := by
+    nlinarith [mul_pos (sub_pos.mpr hxy) h2]
+  unfold gaussDensity
+  refine mul_lt_mul_of_pos_left ?_ hA
+  apply Real.exp_lt_exp.mpr
+  linarith [mul_lt_mul_of_pos_left h1 hlam]
+
+/-- Griffiths Problem 1.3(c): the inflection points lie at `x = a ± σ`, where
+`σ = 1/√(2λ)`; there `ρ = A e^{−1/2}`. -/
+theorem c_at_sigma {A a lam : ℝ} (hlam : 0 < lam) :
+    gaussDensity A a lam (a + 1 / Real.sqrt (2 * lam)) = A * Real.exp (-1 / 2) ∧
+    gaussDensity A a lam (a - 1 / Real.sqrt (2 * lam)) = A * Real.exp (-1 / 2) := by
+  have hs : (1 / Real.sqrt (2 * lam)) ^ 2 = 1 / (2 * lam) := by
+    rw [div_pow, one_pow, Real.sq_sqrt (by linarith)]
+  have key : lam * (1 / Real.sqrt (2 * lam)) ^ 2 = 1 / 2 := by
+    rw [hs]
+    field_simp
+  constructor
+  · have e : (a + 1 / Real.sqrt (2 * lam) - a) ^ 2 = (1 / Real.sqrt (2 * lam)) ^ 2 := by ring
+    unfold gaussDensity
+    rw [e]
+    congr 2
+    linear_combination (-1 : ℝ) * key
+  · have e : (a - 1 / Real.sqrt (2 * lam) - a) ^ 2 = (1 / Real.sqrt (2 * lam)) ^ 2 := by ring
+    unfold gaussDensity
+    rw [e]
+    congr 2
+    linear_combination (-1 : ℝ) * key
 
 end Griffiths.Ch1.Problem1_3
