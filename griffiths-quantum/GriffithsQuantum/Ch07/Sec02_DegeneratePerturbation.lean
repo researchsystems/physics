@@ -400,4 +400,53 @@ theorem problem7_10_slopes {ħ ω : ℝ} :
     · funext ε; simp only [exactE, Pi.add_apply]; ring
     · norm_num; ring
 
+/-- Griffiths Example 7.4: the reflection `D` about the 45° diagonal, `(Df)(x,y) = f(y,x)`. -/
+def swapXY (f : ℝ → ℝ → ℂ) : ℝ → ℝ → ℂ := fun x y => f y x
+
+/-- Griffiths Example 7.4: the rotation `R(π)`, `(R f)(x,y) = f(−x,−y)`. -/
+def rotPi (f : ℝ → ℝ → ℂ) : ℝ → ℝ → ℂ := fun x y => f (-x) (-y)
+
+/-- Griffiths Example 7.4: `D ψₐ⁰ = ψ_b⁰` and `D ψ_b⁰ = ψₐ⁰` (Eq. 7.19 states). -/
+theorem example7_4_swap (κ : ℝ) :
+    swapXY (psiA κ) = psiB κ ∧ swapXY (psiB κ) = psiA κ := by
+  constructor
+  · funext x y; simp only [swapXY, psiA, psiB]; push_cast; ring
+  · funext x y; simp only [swapXY, psiA, psiB]; push_cast; ring
+
+/-- Griffiths Example 7.4: `D(ψₐ⁰ + ψ_b⁰) = +(ψₐ⁰ + ψ_b⁰)` and
+`D(−ψₐ⁰ + ψ_b⁰) = −(−ψₐ⁰ + ψ_b⁰)` (Eq. 7.39): the combinations `ψ±⁰ = ±ψₐ⁰ + ψ_b⁰` are
+eigenstates of `D` with eigenvalues `±1`. -/
+theorem example7_4_eigen_D (κ : ℝ) :
+    swapXY (fun x y => psiA κ x y + psiB κ x y) = (fun x y => psiA κ x y + psiB κ x y) ∧
+    swapXY (fun x y => -psiA κ x y + psiB κ x y) = (fun x y => -(-psiA κ x y + psiB κ x y)) := by
+  constructor
+  · funext x y; simp only [swapXY, psiA, psiB]; push_cast; ring
+  · funext x y; simp only [swapXY, psiA, psiB]; push_cast; ring
+
+/-- Griffiths Example 7.4: `R(π) ψₐ⁰ = −ψₐ⁰` and `R(π) ψ_b⁰ = −ψ_b⁰` (parity of the
+oscillator profiles: `ψ₀` even, `ψ₁` odd). -/
+theorem example7_4_rotPi (κ : ℝ) :
+    rotPi (psiA κ) = (fun x y => -psiA κ x y) ∧ rotPi (psiB κ) = (fun x y => -psiB κ x y) := by
+  constructor
+  · funext x y
+    simp only [rotPi, psiA, osc0, osc1]
+    rw [neg_sq, neg_sq]
+    push_cast
+    ring
+  · funext x y
+    simp only [rotPi, psiB, osc0, osc1]
+    rw [neg_sq, neg_sq]
+    push_cast
+    ring
+
+/-- Griffiths Eq. (7.34) and Example 7.3: the matrix `W = c[[0,1],[1,0]]` with `c = εħω/2`
+satisfies `W (1,1) = c (1,1)` and `W (−1,1) = −c (−1,1)`, so `(1,±1)/√2` are the
+normalized eigenvectors with eigenvalues `±c`. -/
+theorem eq7_34_eigen (c : ℝ) :
+    (!![(0 : ℂ), c; c, 0]).mulVec ![1, 1] = (c : ℂ) • ![1, 1] ∧
+    (!![(0 : ℂ), c; c, 0]).mulVec ![-1, 1] = (-(c : ℂ)) • ![-1, 1] := by
+  constructor
+  · ext i; fin_cases i <;> simp [Matrix.mulVec, dotProduct, Fin.sum_univ_two]
+  · ext i; fin_cases i <;> simp [Matrix.mulVec, dotProduct, Fin.sum_univ_two]
+
 end Griffiths.Ch7
