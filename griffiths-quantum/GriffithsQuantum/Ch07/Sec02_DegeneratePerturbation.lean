@@ -564,6 +564,81 @@ theorem eigen_block (V0 ε t : ℝ) (ht : t ^ 2 - t - ε ^ 2 = 0) :
   · simp [Hmat, Matrix.mulVec, dotProduct, Fin.sum_univ_three] <;> ring
   · simp [Hmat, Matrix.mulVec, dotProduct, Fin.sum_univ_three] <;> linear_combination (-V0) * ht
 
+/-- Auxiliary: two-sided bound for `s = √(1+4ε²)`, `|ε| ≤ 1`. -/
+theorem sqrt_bounds {ε : ℝ} (hε : ε ^ 2 ≤ 1) :
+    1 + 2 * ε ^ 2 - 2 * ε ^ 4 ≤ Real.sqrt (1 + 4 * ε ^ 2) ∧
+      Real.sqrt (1 + 4 * ε ^ 2) ≤ 1 + 2 * ε ^ 2 := by
+  have hD : (0 : ℝ) ≤ 1 + 4 * ε ^ 2 := by positivity
+  have hs2 : Real.sqrt (1 + 4 * ε ^ 2) ^ 2 = 1 + 4 * ε ^ 2 := Real.sq_sqrt hD
+  have hs0 : 0 ≤ Real.sqrt (1 + 4 * ε ^ 2) := Real.sqrt_nonneg _
+  constructor
+  · by_contra h
+    push_neg at h
+    have hq0 : 0 ≤ 1 + 2 * ε ^ 2 - 2 * ε ^ 4 := by nlinarith [sq_nonneg ε]
+    have : (1 + 2 * ε ^ 2 - 2 * ε ^ 4) ^ 2 > Real.sqrt (1 + 4 * ε ^ 2) ^ 2 := by
+      nlinarith
+    nlinarith [sq_nonneg ε, mul_nonneg (pow_nonneg (sq_nonneg ε) 3) (by nlinarith : (0:ℝ) ≤ 2 - ε ^ 2)]
+  · nlinarith [sq_nonneg ε, sq_nonneg (ε ^ 2)]
+
+/-- Problem 7.12(b): the exact eigenvalues `λ₋ = V₀(3 − s)/2` and `λ₊ = V₀(3 + s)/2`,
+`s = √(1+4ε²)`, satisfy, for `|ε| ≤ 1`:
+`0 ≤ λ₋ − V₀(1 − ε²) ≤ V₀ε⁴` and `−V₀ε⁴ ≤ λ₊ − V₀(2 + ε²) ≤ 0`, i.e. they agree with
+the second-order expansions `V₀(1 − ε²)` and `V₀(2 + ε²)` up to `O(ε⁴)`. -/
+theorem problem7_12b_expansion {V0 ε : ℝ} (hV : 0 ≤ V0) (hε : ε ^ 2 ≤ 1) :
+    0 ≤ V0 * ((3 - Real.sqrt (1 + 4 * ε ^ 2)) / 2) - V0 * (1 - ε ^ 2) ∧
+    V0 * ((3 - Real.sqrt (1 + 4 * ε ^ 2)) / 2) - V0 * (1 - ε ^ 2) ≤ V0 * ε ^ 4 ∧
+    -(V0 * ε ^ 4) ≤ V0 * ((3 + Real.sqrt (1 + 4 * ε ^ 2)) / 2) - V0 * (2 + ε ^ 2) ∧
+    V0 * ((3 + Real.sqrt (1 + 4 * ε ^ 2)) / 2) - V0 * (2 + ε ^ 2) ≤ 0 := by
+  obtain ⟨hlo, hhi⟩ := sqrt_bounds hε
+  have h4 : 0 ≤ V0 * ε ^ 4 := by positivity
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · nlinarith
+  · nlinarith
+  · nlinarith
+  · nlinarith
+
+/-- Problem 7.12(b): the exact eigenvectors `(0, ε, t±)` with `t± = (1 ∓ s)/2`, i.e.
+`λ = V₀(1 + t)`, are `(0,ε,t)` for `t² − t − ε² = 0` (which `t±` satisfy). -/
+theorem problem7_12b_exact (V0 ε : ℝ) :
+    (Hmat V0 ε).mulVec ![0, ε, (1 - Real.sqrt (1 + 4 * ε ^ 2)) / 2] =
+      (V0 * (1 + (1 - Real.sqrt (1 + 4 * ε ^ 2)) / 2)) • ![0, ε, (1 - Real.sqrt (1 + 4 * ε ^ 2)) / 2] ∧
+    (Hmat V0 ε).mulVec ![0, ε, (1 + Real.sqrt (1 + 4 * ε ^ 2)) / 2] =
+      (V0 * (1 + (1 + Real.sqrt (1 + 4 * ε ^ 2)) / 2)) • ![0, ε, (1 + Real.sqrt (1 + 4 * ε ^ 2)) / 2] := by
+  have hs2 : Real.sqrt (1 + 4 * ε ^ 2) ^ 2 = 1 + 4 * ε ^ 2 := Real.sq_sqrt (by positivity)
+  constructor
+  · apply eigen_block
+    linear_combination hs2 / 4
+  · apply eigen_block
+    linear_combination hs2 / 4
+
+/-- Problem 7.12(c): the matrix element coupling the nondegenerate state `e₃` (energy `2V₀`)
+to `e₂` (energy `V₀`) is `V₀ε`; the second-order shift is `|V₀ε|²/(2V₀ − V₀) = V₀ε²`,
+matching the exact `λ₊ ≈ V₀(2 + ε²)`. -/
+theorem problem7_12c_second_order {V0 ε : ℝ} (hV : V0 ≠ 0) :
+    (V0 * ε) ^ 2 / (2 * V0 - V0) = V0 * ε ^ 2 := by
+  have : 2 * V0 - V0 ≠ 0 := by intro h; apply hV; linarith
+  field_simp
+  ring
+
+/-- Problem 7.12(c),(d): the perturbation `H' = H(ε) − H(0)` has matrix elements
+`H'₁₁ = −V₀ε` and `H'₂₂ = H'₁₂ = H'₃₃ = 0`, `H'₂₃ = V₀ε` (first-order degenerate block
+`W = diag(−V₀ε, 0)` on `{e₁, e₂}`). -/
+theorem problem7_12d_matrix (V0 ε : ℝ) :
+    (Hmat V0 ε - Hmat V0 0) 0 0 = -(V0 * ε) ∧ (Hmat V0 ε - Hmat V0 0) 1 1 = 0 ∧
+    (Hmat V0 ε - Hmat V0 0) 0 1 = 0 ∧ (Hmat V0 ε - Hmat V0 0) 2 2 = 0 ∧
+    (Hmat V0 ε - Hmat V0 0) 1 2 = V0 * ε := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> simp [Hmat] <;> ring
+
+/-- Problem 7.12(d): the first-order corrections to the two degenerate levels `V₀` are the
+eigenvalues `−V₀ε` and `0` of `W = diag(−V₀ε, 0)`: the exact `λ₋` deviates from `V₀` by at
+most `2V₀ε²` (no first-order term), and `V₀(1−ε)` has slope `−V₀`. -/
+theorem problem7_12d_first_order {V0 ε : ℝ} (hV : 0 ≤ V0) (hε : ε ^ 2 ≤ 1) :
+    |V0 * ((3 - Real.sqrt (1 + 4 * ε ^ 2)) / 2) - V0| ≤ 2 * V0 * ε ^ 2 := by
+  obtain ⟨h1, h2, _, _⟩ := problem7_12b_expansion hV hε
+  have h4 : ε ^ 4 ≤ ε ^ 2 := by nlinarith [sq_nonneg ε]
+  rw [abs_le]
+  constructor <;> nlinarith [mul_le_mul_of_nonneg_left h4 hV, sq_nonneg ε]
+
 end Problem7_12
 
 end Griffiths.Ch7
