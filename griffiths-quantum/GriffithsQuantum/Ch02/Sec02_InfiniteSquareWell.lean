@@ -1291,4 +1291,9 @@ theorem problem2_8_c1 {a : ℝ} (ha : 0 < a) :
   congr 1
   field_simp
 
+/-- Griffiths Problem 2.8: the probability of measuring `E₁` is `|c₁|² = 4/π²`. -/
+theorem problem2_8_probability : Complex.normSq ((2 / π : ℝ) : ℂ) = 4 / π ^ 2 := by
+  rw [Complex.normSq_ofReal]
+  ring
+
 end Griffiths.Ch2
