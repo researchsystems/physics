@@ -378,4 +378,47 @@ def wellCompleteness_statement (a : ℝ) : Prop :=
             (∫ y in (0 : ℝ)..a, conj (wellState a n y) * f y) * wellState a n x‖ ^ 2)
       Filter.atTop (nhds 0)
 
+/-! ## Time dependence (Eqs. 2.38–2.39) -/
+
+/-- Griffiths Eq. (2.30)–(2.31): `ψₙ` satisfies the time-independent Schrödinger
+equation with `V = 0` and energy `Eₙ` on the whole real line (the sine function is
+used on all of ℝ; the well boundary conditions are separate). -/
+theorem wellState_TISE {ħ m a : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (ha : a ≠ 0) (n : ℕ) :
+    Quantum.TISE ħ m (fun _ => 0) (wellState a n) (energyLevel ħ m a n) := by
+  intro x
+  have hfun : wellState a n = fun y : ℝ =>
+      ((Real.sqrt (2 / a) : ℝ) : ℂ) * ((Real.sin ((n * π / a) * y) : ℝ) : ℂ)
+        + 0 * ((Real.cos ((n * π / a) * y) : ℝ) : ℂ) := by
+    funext y
+    simp only [wellState, zero_mul, add_zero, show ∀ z : ℝ, (n : ℝ) * π * z / a = (n * π / a) * z
+      from fun z => by ring]
+  have hdd : deriv (deriv (wellState a n)) x = -((n * π / a : ℝ) : ℂ) ^ 2 * wellState a n x := by
+    rw [hfun, sinCos_solves]
+  unfold Quantum.hamiltonian
+  rw [hdd]
+  have hEc : ((energyLevel ħ m a n : ℝ) : ℂ)
+      = (ħ : ℂ) ^ 2 * ((n * π / a : ℝ) : ℂ) ^ 2 / (2 * m) := by
+    unfold energyLevel
+    have ha' : (a : ℂ) ≠ 0 := by exact_mod_cast ha
+    have hm' : (m : ℂ) ≠ 0 := by exact_mod_cast hm
+    push_cast
+    field_simp
+  rw [hEc]
+  simp only [Complex.ofReal_zero, zero_mul, add_zero]
+  have hm' : (m : ℂ) ≠ 0 := by exact_mod_cast hm
+  field_simp
+
+/-- Griffiths Eq. (2.38): the stationary states `Ψₙ(x,t) = ψₙ(x) e^{−iEₙt/ħ}` of the
+infinite square well solve the time-dependent Schrödinger equation (with `V = 0`
+on the well). -/
+theorem wellStationary_solves {ħ m a : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (ha : a ≠ 0) (n : ℕ) :
+    Quantum.SchrodingerEq ħ m (fun _ _ => 0)
+      (Quantum.stationaryState ħ (energyLevel ħ m a n) (wellState a n)) := by
+  have hcd : ContDiff ℝ 2 (wellState a n) := by
+    have hsin : ContDiff ℝ 2 (fun x : ℝ => Real.sin (n * π * x / a)) := by fun_prop
+    have hc : ContDiff ℝ 2 (fun x : ℝ => ((Real.sin (n * π * x / a) : ℝ) : ℂ)) :=
+      Complex.ofRealCLM.contDiff.comp hsin
+    exact contDiff_const.mul hc
+  exact Quantum.stationaryState_solves hħ hcd (wellState_TISE hħ hm ha n)
+
 end Griffiths.Ch2
