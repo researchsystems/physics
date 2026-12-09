@@ -115,4 +115,43 @@ theorem exp_ode_solution (c : ℂ) (h : ℝ → ℂ) (hd : ∀ x, HasDerivAt h (
     _ = exp (c * x) * h 0 := by rw [hx]
     _ = h 0 * exp (c * x) := mul_comm _ _
 
+/-- Griffiths Eq. (2.25), converse direction: every `A sin kx + B cos kx` solves
+`ψ'' = −k²ψ`. -/
+theorem sinCos_solves (k : ℝ) (A B : ℂ) (x : ℝ) :
+    deriv (deriv (fun y : ℝ => A * ((Real.sin (k * y) : ℝ) : ℂ) + B * ((Real.cos (k * y) : ℝ) : ℂ))) x
+      = -((k : ℂ)) ^ 2 * (A * ((Real.sin (k * x) : ℝ) : ℂ) + B * ((Real.cos (k * x) : ℝ) : ℂ)) := by
+  have hs0 : ∀ y : ℝ, HasDerivAt (fun z : ℝ => ((Real.sin (k * z) : ℝ) : ℂ))
+      (((k * Real.cos (k * y)) : ℝ) : ℂ) y := by
+    intro y
+    have h := ((Real.hasDerivAt_sin (k * y)).comp y ((hasDerivAt_id y).const_mul k)).ofReal_comp
+    exact h.congr_deriv (by congr 1; ring)
+  have hc0 : ∀ y : ℝ, HasDerivAt (fun z : ℝ => ((Real.cos (k * z) : ℝ) : ℂ))
+      (((-k) * Real.sin (k * y) : ℝ) : ℂ) y := by
+    intro y
+    have h := ((Real.hasDerivAt_cos (k * y)).comp y ((hasDerivAt_id y).const_mul k)).ofReal_comp
+    exact h.congr_deriv (by congr 1; ring)
+  have hcosC : ∀ c y : ℝ, HasDerivAt (fun z : ℝ => ((c * Real.cos (k * z) : ℝ) : ℂ))
+      (((c * (-(k * Real.sin (k * y)))) : ℝ) : ℂ) y := by
+    intro c y
+    have h := (((Real.hasDerivAt_cos (k * y)).comp y ((hasDerivAt_id y).const_mul k)).const_mul c).ofReal_comp
+    exact h.congr_deriv (by congr 1; ring)
+  have hsinC : ∀ c y : ℝ, HasDerivAt (fun z : ℝ => ((c * Real.sin (k * z) : ℝ) : ℂ))
+      (((c * (k * Real.cos (k * y))) : ℝ) : ℂ) y := by
+    intro c y
+    have h := (((Real.hasDerivAt_sin (k * y)).comp y ((hasDerivAt_id y).const_mul k)).const_mul c).ofReal_comp
+    exact h.congr_deriv (by congr 1; ring)
+  have hD : deriv (fun y : ℝ => A * ((Real.sin (k * y) : ℝ) : ℂ) + B * ((Real.cos (k * y) : ℝ) : ℂ))
+      = fun y => A * (((k * Real.cos (k * y)) : ℝ) : ℂ) + B * (((-k) * Real.sin (k * y) : ℝ) : ℂ) := by
+    funext y
+    exact (((hs0 y).const_mul A).add ((hc0 y).const_mul B)).deriv
+  rw [hD]
+  have h2 : HasDerivAt (fun y : ℝ => A * (((k * Real.cos (k * y)) : ℝ) : ℂ)
+      + B * (((-k) * Real.sin (k * y) : ℝ) : ℂ))
+      (A * (((k * (-(k * Real.sin (k * x)))) : ℝ) : ℂ)
+        + B * ((((-k) * (k * Real.cos (k * x))) : ℝ) : ℂ)) x :=
+    ((hcosC k x).const_mul A).add ((hsinC (-k) x).const_mul B)
+  rw [h2.deriv]
+  push_cast
+  ring
+
 end Griffiths.Ch2
