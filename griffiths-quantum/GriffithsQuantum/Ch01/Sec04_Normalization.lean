@@ -261,3 +261,509 @@ theorem normalized_preserved {ħ m : ℝ} {V : ℝ → ℝ → ℝ} {Ψ : ℝ �
   exact (hconst t 0).trans h0
 
 end Griffiths.Ch1
+
+/-! ## Helper integrals used in Problems 1.4 and 1.5 -/
+
+namespace Griffiths.Ch1.Helpers
+
+/-- `∫_0^c (A x / c)² dx = A² c / 3`. -/
+theorem integral_sq_linear {A c : ℝ} (hc : 0 < c) :
+    ∫ x in (0 : ℝ)..c, (A * x / c) ^ 2 = A ^ 2 * c / 3 := by
+  have e : (fun x : ℝ => (A * x / c) ^ 2) = fun x => (A ^ 2 / c ^ 2) * x ^ 2 := by
+    funext x; ring
+  rw [e, intervalIntegral.integral_const_mul, integral_pow]
+  have hc' : c ≠ 0 := ne_of_gt hc
+  (try field_simp) <;> (try norm_num) <;> (try ring)
+
+/-- `∫_0^c (b − u)(A u / c)² du = A² (b c/3 − c²/4)`. -/
+theorem integral_weighted_sq {A b c : ℝ} (hc : c ≠ 0) :
+    ∫ u in (0 : ℝ)..c, (b - u) * (A * u / c) ^ 2 = A ^ 2 * (b * c / 3 - c ^ 2 / 4) := by
+  have e : (fun u : ℝ => (b - u) * (A * u / c) ^ 2)
+      = fun u => (A ^ 2 / c ^ 2) * (b * u ^ 2 - u ^ 3) := by
+    funext u; (try field_simp) <;> (try ring)
+  rw [e, intervalIntegral.integral_const_mul,
+    intervalIntegral.integral_sub
+      (by apply Continuous.intervalIntegrable; fun_prop)
+      (by apply Continuous.intervalIntegrable; fun_prop),
+    intervalIntegral.integral_const_mul, integral_pow, integral_pow]
+  (try field_simp) <;> (try norm_num) <;> (try ring)
+
+/-- An interval integrable function on a degenerate interval. -/
+theorem intervalIntegrable_degenerate (g : ℝ → ℝ) (a : ℝ) :
+    IntervalIntegrable g volume a a := by
+  rw [intervalIntegrable_iff]
+  simp
+
+/-- Integrability from an equality with a continuous function on a nondegenerate interval. -/
+theorem intervalIntegrable_of_eqOn {g p : ℝ → ℝ} {c d : ℝ} (hp : Continuous p)
+    (heq : Set.EqOn g p (Set.uIcc c d)) : IntervalIntegrable g volume c d :=
+  (hp.continuousOn.congr heq).intervalIntegrable
+
+/-- Splitting a normalization-type integral over `ℝ` at `a ≤ b`, for a function vanishing
+outside `(0, b]`. -/
+theorem integral_split {g : ℝ → ℝ} {a b : ℝ} (ha : 0 < a) (hab : a ≤ b)
+    (hzero : ∀ x, x ∉ Set.Ioc 0 b → g x = 0)
+    (h1 : IntervalIntegrable g volume 0 a) (h2 : IntervalIntegrable g volume a b) :
+    ∫ x, g x = (∫ x in (0 : ℝ)..a, g x) + ∫ x in a..b, g x := by
+  rw [intervalIntegral.integral_add_adjacent_intervals h1 h2,
+    intervalIntegral.integral_of_le (by linarith : (0 : ℝ) ≤ b)]
+  exact (setIntegral_eq_integral_of_forall_compl_eq_zero hzero).symm
+
+end Griffiths.Ch1.Helpers
+
+/-! ## Problem 1.4 -/
+
+namespace Griffiths.Ch1.Problem1_4
+
+open Griffiths.Ch1.Helpers Quantum
+
+/-- Griffiths Problem 1.4: at `t = 0`, `Ψ(x,0) = A x/a` for `0 ≤ x ≤ a`,
+`A(b−x)/(b−a)` for `a ≤ x ≤ b`, and `0` otherwise (`A, a, b` positive). At `x = a` both
+branches equal `A`, so `Ψ` is continuous. -/
+def psi (A a b : ℝ) (x : ℝ) : ℂ :=
+  if 0 ≤ x ∧ x ≤ a then ((A * x / a : ℝ) : ℂ)
+  else if a < x ∧ x ≤ b then ((A * (b - x) / (b - a) : ℝ) : ℂ)
+  else 0
+
+/-- The real density `|Ψ(x,0)|²` of Problem 1.4. -/
+def dens (A a b : ℝ) (x : ℝ) : ℝ :=
+  if 0 ≤ x ∧ x ≤ a then (A * x / a) ^ 2
+  else if a < x ∧ x ≤ b then (A * (b - x) / (b - a)) ^ 2
+  else 0
+
+/-- `|Ψ|²` computed from the complex wave function equals `dens`. -/
+theorem normSq_psi (A a b x : ℝ) : normSq (psi A a b x) = dens A a b x := by
+  unfold psi dens
+  split_ifs
+  · rw [Complex.normSq_ofReal, sq]
+  · rw [Complex.normSq_ofReal, sq]
+  · exact Complex.normSq_zero
+
+/-- Griffiths Problem 1.4, density via Core: `|Ψ(x,0)|²` for the time-independent state. -/
+theorem probDensity_psi (A a b x : ℝ) :
+    probDensity (fun y _ => psi A a b y) x 0 = dens A a b x :=
+  normSq_psi A a b x
+
+theorem dens_first {A a b x : ℝ} (h0 : 0 ≤ x) (ha : x ≤ a) :
+    dens A a b x = (A * x / a) ^ 2 := by
+  unfold dens; rw [if_pos ⟨h0, ha⟩]
+
+theorem dens_second {A a b x : ℝ} (hax : a < x) (hxb : x ≤ b) :
+    dens A a b x = (A * (b - x) / (b - a)) ^ 2 := by
+  unfold dens
+  rw [if_neg (fun h => absurd h.2 (not_le.mpr hax)), if_pos ⟨hax, hxb⟩]
+
+theorem dens_outside {A a b x : ℝ} (ha : 0 < a) (hx : x ∉ Set.Ioc 0 b)
+    (hab : a ≤ b) : dens A a b x = 0 := by
+  unfold dens
+  split_ifs with h1 h2
+  · have hx0 : x = 0 := by
+      rcases eq_or_lt_of_le h1.1 with h | h
+      · exact h.symm
+      · exact absurd ⟨h, by linarith [h1.2]⟩ hx
+    rw [hx0]; simp
+  · exact absurd ⟨by linarith [h2.1], h2.2⟩ hx
+  · rfl
+
+theorem dens_eq_second_on {A a b : ℝ} (ha : 0 < a) (hab : a < b) :
+    Set.EqOn (dens A a b) (fun x => (A * (b - x) / (b - a)) ^ 2) (Set.uIcc a b) := by
+  intro x hx
+  rw [Set.uIcc_of_le hab.le] at hx
+  rcases eq_or_lt_of_le hx.1 with h | h
+  · rw [← h, dens_first ha.le le_rfl]
+    have h1 : A * a / a = A := by field_simp
+    have h2 : A * (b - a) / (b - a) = A := by
+      have : b - a ≠ 0 := by linarith
+      field_simp
+    dsimp only
+    rw [h1, h2]
+  · exact dens_second h hx.2
+
+/-- `∫_0^a |Ψ|² dx = A² a / 3` (the probability `P(0 ≤ x ≤ a)` times normalization). -/
+theorem integral_dens_first {A a b : ℝ} (ha : 0 < a) :
+    ∫ x in (0 : ℝ)..a, dens A a b x = A ^ 2 * a / 3 := by
+  have heq : Set.EqOn (dens A a b) (fun x => (A * x / a) ^ 2) (Set.uIcc 0 a) := by
+    intro x hx
+    rw [Set.uIcc_of_le ha.le] at hx
+    exact dens_first hx.1 hx.2
+  rw [intervalIntegral.integral_congr heq, integral_sq_linear ha]
+
+/-- `∫_a^b |Ψ|² dx = A² (b−a) / 3`. -/
+theorem integral_dens_second {A a b : ℝ} (ha : 0 < a) (hab : a ≤ b) :
+    ∫ x in a..b, dens A a b x = A ^ 2 * (b - a) / 3 := by
+  rcases eq_or_lt_of_le hab with h | h
+  · subst h; simp
+  · rw [intervalIntegral.integral_congr (dens_eq_second_on ha h)]
+    have hcomp : ∫ x in a..b, (A * (b - x) / (b - a)) ^ 2
+        = ∫ x in (0 : ℝ)..(b - a), (A * x / (b - a)) ^ 2 := by
+      have := intervalIntegral.integral_comp_sub_left
+        (f := fun u : ℝ => (A * u / (b - a)) ^ 2) (a := a) (b := b) b
+      simpa [sub_self] using this
+    rw [hcomp, integral_sq_linear (sub_pos.mpr h)]
+
+/-- `∫_ℝ |Ψ|² dx = A² b / 3` (for `0 < a ≤ b`). This is the normalization integral. -/
+theorem integral_dens {A a b : ℝ} (ha : 0 < a) (hab : a ≤ b) :
+    ∫ x, dens A a b x = A ^ 2 * b / 3 := by
+  have h1 : IntervalIntegrable (dens A a b) volume 0 a := by
+    apply intervalIntegrable_of_eqOn (p := fun x => (A * x / a) ^ 2) (by fun_prop)
+    intro x hx
+    rw [Set.uIcc_of_le ha.le] at hx
+    exact dens_first hx.1 hx.2
+  have h2 : IntervalIntegrable (dens A a b) volume a b := by
+    rcases eq_or_lt_of_le hab with h | h
+    · subst h; exact intervalIntegrable_degenerate _ _
+    · exact intervalIntegrable_of_eqOn (p := fun x => (A * (b - x) / (b - a)) ^ 2)
+        (by fun_prop) (dens_eq_second_on ha h)
+  rw [integral_split ha hab (fun x hx => dens_outside ha hx hab) h1 h2,
+    integral_dens_first ha, integral_dens_second ha hab]
+  ring
+
+/-- Griffiths Problem 1.4(a): `Ψ(x,0)` is normalized iff `A = √(3/b)` (taking `A > 0`). -/
+theorem normalized_iff {A a b : ℝ} (hA : 0 < A) (ha : 0 < a) (hab : a ≤ b) :
+    IsNormalizedAt (fun y _ => psi A a b y) 0 ↔ A = Real.sqrt (3 / b) := by
+  have hb : 0 < b := lt_of_lt_of_le ha hab
+  have hfun : (fun x => probDensity (fun y _ => psi A a b y) x 0) = dens A a b :=
+    funext fun x => probDensity_psi A a b x
+  unfold IsNormalizedAt
+  rw [hfun, integral_dens ha hab]
+  constructor
+  · intro h
+    have hA2 : A ^ 2 = 3 / b := by
+      rw [eq_div_iff hb.ne']
+      linarith
+    rw [← hA2, Real.sqrt_sq hA.le]
+  · intro h
+    rw [h, Real.sq_sqrt (by positivity)]
+    field_simp
+
+/-- Griffiths Problem 1.4(b), sketch: the graph of `Ψ(x,0)` is continuous at the junctions
+and vanishes at the ends. (The sketch itself is graphical; only these values are formalised.) -/
+theorem sketch_values {A a b : ℝ} (ha : 0 < a) (hab : a < b) :
+    psi A a b a = (A : ℂ) ∧ psi A a b 0 = 0 ∧ psi A a b b = 0 := by
+  refine ⟨?_, ?_, ?_⟩
+  · unfold psi
+    rw [if_pos ⟨ha.le, le_rfl⟩]
+    congr 1
+    field_simp
+  · unfold psi
+    rw [if_pos ⟨le_rfl, ha.le⟩]
+    simp
+  · unfold psi
+    rw [if_neg (fun h => absurd h.2 (not_le.mpr hab)), if_pos ⟨hab, le_rfl⟩]
+    simp
+
+/-- Griffiths Problem 1.4(c): the density `|Ψ(x,0)|²` is maximal at `x = a`, where it equals
+`A²`. So the particle is most likely to be found near `x = a`. -/
+theorem most_likely {A a b : ℝ} (hA : 0 < A) (ha : 0 < a) (hab : a ≤ b) (x : ℝ) :
+    dens A a b x ≤ dens A a b a := by
+  have hda : dens A a b a = A ^ 2 := by
+    rw [dens_first ha.le le_rfl]
+    field_simp
+  rw [hda]
+  by_cases h1 : 0 ≤ x ∧ x ≤ a
+  · rw [dens_first h1.1 h1.2]
+    have ht : x / a ≤ 1 := (div_le_one ha).mpr h1.2
+    have ht0 : 0 ≤ x / a := div_nonneg h1.1 ha.le
+    have ht2 : (x / a) ^ 2 ≤ 1 := by nlinarith
+    have e : A * x / a = A * (x / a) := by ring
+    rw [e, mul_pow]
+    have := mul_le_mul_of_nonneg_left ht2 (sq_nonneg A)
+    linarith
+  · by_cases h2 : a < x ∧ x ≤ b
+    · rw [dens_second h2.1 h2.2]
+      have hba : 0 < b - a := by linarith [h2.1, h2.2]
+      have ht : (b - x) / (b - a) ≤ 1 := (div_le_one hba).mpr (by linarith [h2.1])
+      have ht0 : 0 ≤ (b - x) / (b - a) := div_nonneg (by linarith [h2.2]) hba.le
+      have ht2 : ((b - x) / (b - a)) ^ 2 ≤ 1 := by nlinarith
+      have e : A * (b - x) / (b - a) = A * ((b - x) / (b - a)) := by ring
+      rw [e, mul_pow]
+      have := mul_le_mul_of_nonneg_left ht2 (sq_nonneg A)
+      linarith
+    · unfold dens
+      rw [if_neg h1, if_neg h2]
+      positivity
+
+/-- `P(x ≤ a)`: the probability of finding the particle to the left of `a`, equal to
+`∫_{−∞}^{a} |Ψ|² dx = A² a / 3` (Griffiths Problem 1.4(d)). -/
+theorem prob_left_formula {A a b : ℝ} (ha : 0 < a) (hab : a ≤ b) :
+    ∫ x in Set.Iic a, dens A a b x = A ^ 2 * a / 3 := by
+  have hz : ∀ x, x ∉ Set.Ioc 0 a → (Set.Iic a).indicator (dens A a b) x = 0 := by
+    intro x hx
+    by_cases hxa : x ∈ Set.Iic a
+    · rw [Set.indicator_of_mem hxa]
+      apply dens_outside ha _ (hab)
+      intro hb
+      exact hx ⟨hb.1, Set.mem_Iic.mp hxa⟩
+    · simp [hxa]
+  rw [← MeasureTheory.integral_indicator measurableSet_Iic,
+    ← setIntegral_eq_integral_of_forall_compl_eq_zero hz,
+    ← intervalIntegral.integral_of_le ha.le]
+  have heq : Set.EqOn ((Set.Iic a).indicator (dens A a b)) (fun x => (A * x / a) ^ 2)
+      (Set.uIcc 0 a) := by
+    intro x hx
+    rw [Set.uIcc_of_le ha.le] at hx
+    rw [Set.indicator_of_mem (Set.mem_Iic.mpr hx.2)]
+    exact dens_first hx.1 hx.2
+  rw [intervalIntegral.integral_congr heq, integral_sq_linear ha]
+
+/-- Griffiths Problem 1.4(d), normalized: `P(x < a) = a/b`. Checks: `b = a` gives `1`
+(all of the particle lies to the left of `a`), and `b = 2a` gives `1/2`. -/
+theorem prob_left_normalized {A a b : ℝ} (ha : 0 < a) (hab : a ≤ b)
+    (hnorm : A ^ 2 * b / 3 = 1) : ∫ x in Set.Iic a, dens A a b x = a / b := by
+  have hb : 0 < b := lt_of_lt_of_le ha hab
+  rw [prob_left_formula ha hab]
+  have hA2 : A ^ 2 = 3 / b := by
+    rw [eq_div_iff hb.ne']
+    linarith
+  rw [hA2]
+  field_simp
+
+/-- Griffiths Problem 1.4(d), limiting case `b = a`: the whole normalized particle lies to
+the left of `a`, so `P(x < a) = 1`. -/
+theorem prob_left_b_eq_a {A a : ℝ} (ha : 0 < a) (hnorm : A ^ 2 * a / 3 = 1) :
+    ∫ x in Set.Iic a, dens A a a x = 1 := by
+  rw [prob_left_normalized ha le_rfl (by linarith [hnorm]), div_self ha.ne']
+
+/-- Griffiths Problem 1.4(d), limiting case `b = 2a`: `P(x < a) = 1/2`. -/
+theorem prob_left_b_eq_two_a {A a : ℝ} (ha : 0 < a) (hnorm : A ^ 2 * (2 * a) / 3 = 1) :
+    ∫ x in Set.Iic a, dens A a (2 * a) x = 1 / 2 := by
+  rw [prob_left_normalized ha (by linarith) hnorm]
+  all_goals (try field_simp)
+  all_goals (try ring)
+
+/-- `∫_0^c x (A x / c)² dx`-type integral used for `⟨x⟩`: `∫_0^a x (A x/a)² dx = A² a²/4`. -/
+theorem integral_cubic {A a : ℝ} (ha : 0 < a) :
+    ∫ x in (0 : ℝ)..a, x * (A * x / a) ^ 2 = A ^ 2 * a ^ 2 / 4 := by
+  have e : (fun x : ℝ => x * (A * x / a) ^ 2) = fun x => (A ^ 2 / a ^ 2) * x ^ 3 := by
+    funext x
+    (try field_simp) <;> (try ring)
+  rw [e, intervalIntegral.integral_const_mul, integral_pow]
+  have ha' : a ≠ 0 := ha.ne'
+  (try field_simp) <;> (try norm_num) <;> (try ring)
+
+/-- The second-piece weighted integral: `∫_a^b x (A(b−x)/(b−a))² dx = A² (b(b−a)/3 − (b−a)²/4)`. -/
+theorem integral_weighted_second {A a b : ℝ} (hab : a ≤ b) :
+    ∫ x in a..b, x * (A * (b - x) / (b - a)) ^ 2
+      = A ^ 2 * (b * (b - a) / 3 - (b - a) ^ 2 / 4) := by
+  rcases eq_or_lt_of_le hab with h | h
+  · subst h; simp
+  · have hcomp : ∫ x in a..b, x * (A * (b - x) / (b - a)) ^ 2
+        = ∫ u in (0 : ℝ)..(b - a), (b - u) * (A * u / (b - a)) ^ 2 := by
+      have := intervalIntegral.integral_comp_sub_left
+        (f := fun u : ℝ => (b - u) * (A * u / (b - a)) ^ 2) (a := a) (b := b) b
+      simpa [sub_sub_cancel, sub_self] using this
+    rw [hcomp, integral_weighted_sq (sub_ne_zero.mpr h.ne')]
+
+/-- Griffiths Problem 1.4(e): `⟨x⟩ = ∫ x |Ψ(x,0)|² dx = A²(a²/4 + b(b−a)/3 − (b−a)²/4)`. -/
+theorem expect_x_formula {A a b : ℝ} (ha : 0 < a) (hab : a ≤ b) :
+    ∫ x, x * dens A a b x = A ^ 2 * a ^ 2 / 4 + A ^ 2 * (b * (b - a) / 3 - (b - a) ^ 2 / 4) := by
+  have h1 : IntervalIntegrable (fun x => x * dens A a b x) volume 0 a := by
+    apply intervalIntegrable_of_eqOn (p := fun x => x * (A * x / a) ^ 2) (by fun_prop)
+    intro x hx
+    rw [Set.uIcc_of_le ha.le] at hx
+    show x * dens A a b x = x * (A * x / a) ^ 2
+    rw [dens_first hx.1 hx.2]
+  have h2 : IntervalIntegrable (fun x => x * dens A a b x) volume a b := by
+    rcases eq_or_lt_of_le hab with h | h
+    · subst h; exact intervalIntegrable_degenerate _ _
+    · apply intervalIntegrable_of_eqOn (p := fun x => x * (A * (b - x) / (b - a)) ^ 2)
+        (by fun_prop)
+      intro x hx
+      show x * dens A a b x = x * (A * (b - x) / (b - a)) ^ 2
+      rw [dens_eq_second_on ha h hx]
+  have hzero : ∀ x, x ∉ Set.Ioc 0 b → x * dens A a b x = 0 := by
+    intro x hx
+    rw [dens_outside ha hx hab, mul_zero]
+  rw [integral_split ha hab hzero h1 h2]
+  have e1 : ∫ x in (0 : ℝ)..a, x * dens A a b x = A ^ 2 * a ^ 2 / 4 := by
+    have heq : Set.EqOn (fun x => x * dens A a b x) (fun x => x * (A * x / a) ^ 2)
+        (Set.uIcc 0 a) := by
+      intro x hx
+      rw [Set.uIcc_of_le ha.le] at hx
+      show x * dens A a b x = x * (A * x / a) ^ 2
+      rw [dens_first hx.1 hx.2]
+    rw [intervalIntegral.integral_congr heq, integral_cubic ha]
+  have e2 : ∫ x in a..b, x * dens A a b x
+      = A ^ 2 * (b * (b - a) / 3 - (b - a) ^ 2 / 4) := by
+    rcases eq_or_lt_of_le hab with h | h
+    · subst h; simp
+    · have heq : Set.EqOn (fun x => x * dens A a b x)
+          (fun x => x * (A * (b - x) / (b - a)) ^ 2) (Set.uIcc a b) := by
+        intro x hx
+        show x * dens A a b x = x * (A * (b - x) / (b - a)) ^ 2
+        rw [dens_eq_second_on ha h hx]
+      rw [intervalIntegral.integral_congr heq, integral_weighted_second hab]
+  rw [e1, e2]
+
+/-- Griffiths Problem 1.4(e), normalized: `⟨x⟩ = (b + 2a)/4`. Checks: for `b = a` this
+gives `3a/4`, which is the direct value for `Ψ = A x/a` on `[0,a]`. -/
+theorem expect_x_normalized {A a b : ℝ} (ha : 0 < a) (hab : a ≤ b)
+    (hnorm : A ^ 2 * b / 3 = 1) : ∫ x, x * dens A a b x = (b + 2 * a) / 4 := by
+  have hb : 0 < b := lt_of_lt_of_le ha hab
+  rw [expect_x_formula ha hab]
+  have hA2 : A ^ 2 = 3 / b := by
+    rw [eq_div_iff hb.ne']
+    linarith
+  rw [hA2]
+  field_simp
+  ring
+
+end Griffiths.Ch1.Problem1_4
+
+/-! ## Problem 1.5 -/
+
+namespace Griffiths.Ch1.Problem1_5
+
+open Griffiths.Ch1.Helpers Quantum MeasureTheory Set
+
+/-- Griffiths Problem 1.5: `Ψ(x,t) = A e^{−λ|x|} e^{−iωt}` (`A, λ, ω` positive). -/
+def psi (A lam ω : ℝ) (x t : ℝ) : ℂ :=
+  ((A * Real.exp (-lam * |x|) : ℝ) : ℂ) * Complex.exp (-I * (ω : ℂ) * (t : ℂ))
+
+/-- The probability density `|Ψ|² = A² e^{−2λ|x|}` is time independent. -/
+theorem probDensity_psi (A lam ω x t : ℝ) :
+    probDensity (psi A lam ω) x t = A ^ 2 * Real.exp (-(2 * lam) * |x|) := by
+  unfold probDensity psi
+  have hexp : Complex.normSq (Complex.exp (-I * (ω : ℂ) * (t : ℂ))) = 1 := by
+    rw [show -I * (ω : ℂ) * (t : ℂ) = (((-(ω * t)) : ℝ) : ℂ) * I by push_cast; ring,
+      Complex.normSq_eq_norm_sq, Complex.norm_exp_ofReal_mul_I]
+    norm_num
+  rw [Complex.normSq_mul, hexp, mul_one, Complex.normSq_ofReal]
+  rw [show -(2 * lam) * |x| = (-lam * |x|) + (-lam * |x|) by ring, Real.exp_add]
+  ring
+
+/-- `∫_ℝ e^{−2λ|x|} dx = 1/λ`. -/
+theorem integral_exp_abs {lam : ℝ} (hl : 0 < lam) :
+    ∫ x : ℝ, Real.exp (-(2 * lam) * |x|) = 1 / lam := by
+  have h := integral_comp_abs (f := fun u : ℝ => Real.exp (-(2 * lam) * u))
+  rw [h, integral_exp_mul_Ioi (by linarith) 0]
+  have : lam ≠ 0 := hl.ne'
+  all_goals (try simp)
+  all_goals (try field_simp)
+  all_goals (try ring)
+
+/-- `∫_0^∞ u² e^{−cu} du = 2/c³` (for `c > 0`), via the Gamma-function integral. -/
+theorem moment2 {c : ℝ} (hc : 0 < c) :
+    ∫ u in Ioi (0 : ℝ), u ^ 2 * Real.exp (-c * u) = 2 / c ^ 3 := by
+  have h := integral_rpow_mul_exp_neg_mul_rpow (p := 1) (q := 2) (b := c)
+    one_pos (by norm_num) hc
+  simp only [Real.rpow_one, Real.rpow_two] at h
+  rw [h]
+  rw [show (-((2 : ℝ) + 1)) / 1 = -((3 : ℕ) : ℝ) by norm_num, Real.rpow_neg hc.le,
+    Real.rpow_natCast, show ((2 : ℝ) + 1) / 1 = ((2 : ℕ) : ℝ) + 1 by norm_num,
+    Real.Gamma_nat_eq_factorial]
+  have hc' : c ≠ 0 := hc.ne'
+  (try field_simp) <;> (try norm_num [Nat.factorial]) <;> (try ring)
+
+/-- `∫_ℝ x² e^{−2λ|x|} dx = 1/(2λ³)`. -/
+theorem integral_sq_exp_abs {lam : ℝ} (hl : 0 < lam) :
+    ∫ x : ℝ, x ^ 2 * Real.exp (-(2 * lam) * |x|) = 1 / (2 * lam ^ 3) := by
+  have h := integral_comp_abs (f := fun u : ℝ => u ^ 2 * Real.exp (-(2 * lam) * u))
+  have e : ∫ x : ℝ, x ^ 2 * Real.exp (-(2 * lam) * |x|)
+      = ∫ x : ℝ, |x| ^ 2 * Real.exp (-(2 * lam) * |x|) := by
+    simp only [sq_abs]
+  rw [e, h, moment2 (c := 2 * lam) (by linarith)]
+  have : lam ≠ 0 := hl.ne'
+  (try field_simp) <;> (try ring)
+
+/-- Griffiths Problem 1.5(a): `Ψ` is normalized iff `A = √λ`. -/
+theorem normalized_iff {A lam ω : ℝ} (hA : 0 < A) (hl : 0 < lam) :
+    IsNormalizedAt (psi A lam ω) 0 ↔ A = Real.sqrt lam := by
+  unfold IsNormalizedAt
+  simp only [probDensity_psi]
+  rw [MeasureTheory.integral_const_mul, integral_exp_abs hl]
+  constructor
+  · intro h
+    have hA2 : A ^ 2 = lam := by
+      field_simp at h
+      linarith
+    rw [← hA2, Real.sqrt_sq hA.le]
+  · intro h
+    rw [h, Real.sq_sqrt hl.le]
+    field_simp
+
+/-- `⟨x⟩ = ∫ x |Ψ|² dx = 0` (Griffiths Problem 1.5(b)), by symmetry of `|Ψ|²`. -/
+theorem expectX_eq_zero (A lam ω t : ℝ) :
+    Quantum.expectX (psi A lam ω) t = 0 := by
+  unfold Quantum.expectX
+  simp only [probDensity_psi]
+  have h : ∫ x : ℝ, (-x) * (A ^ 2 * Real.exp (-(2 * lam) * |-x|))
+      = ∫ x : ℝ, x * (A ^ 2 * Real.exp (-(2 * lam) * |x|)) :=
+    MeasureTheory.integral_neg_eq_self (fun x : ℝ => x * (A ^ 2 * Real.exp (-(2 * lam) * |x|))) volume
+  have e2 : ∫ x : ℝ, (-x) * (A ^ 2 * Real.exp (-(2 * lam) * |-x|))
+      = -∫ x : ℝ, x * (A ^ 2 * Real.exp (-(2 * lam) * |x|)) := by
+    rw [← MeasureTheory.integral_neg]
+    congr 1
+    funext x
+    rw [abs_neg]
+    ring
+  linarith
+
+/-- `⟨x²⟩ = ∫ x² |Ψ|² dx = 1/(2λ²)` (Griffiths Problem 1.5(b)), with `A² = λ`. -/
+theorem expectX2_eq {A lam ω t : ℝ} (hl : 0 < lam) (hA2 : A ^ 2 = lam) :
+    ∫ x, x ^ 2 * probDensity (psi A lam ω) x t = 1 / (2 * lam ^ 2) := by
+  simp only [probDensity_psi]
+  have e : (fun x : ℝ => x ^ 2 * (A ^ 2 * Real.exp (-(2 * lam) * |x|)))
+      = fun x => A ^ 2 * (x ^ 2 * Real.exp (-(2 * lam) * |x|)) := by
+    funext x; ring
+  rw [e, MeasureTheory.integral_const_mul, integral_sq_exp_abs hl, hA2]
+  have : lam ≠ 0 := hl.ne'
+  all_goals (try field_simp)
+  all_goals (try ring)
+
+/-- The standard deviation `σ = √(⟨x²⟩ − ⟨x⟩²) = 1/(√2 λ)` (Griffiths Problem 1.5(c)). -/
+theorem stdDev_eq {lam : ℝ} (hl : 0 < lam) :
+    Real.sqrt (1 / (2 * lam ^ 2)) * (2 * lam) = Real.sqrt 2 := by
+  rw [← Real.sqrt_sq (by linarith : (0 : ℝ) ≤ 2 * lam),
+    ← Real.sqrt_mul (by positivity : (0 : ℝ) ≤ 1 / (2 * lam ^ 2))]
+  congr 1
+  have : lam ≠ 0 := hl.ne'
+  all_goals (try field_simp)
+  all_goals (try ring)
+
+/-- Tail integral over `|x| > σ` (for `σ > 0`): `∫_{|x|>σ} |Ψ|² dx = (A²/λ) e^{−2λσ}`. -/
+theorem prob_outside_formula {A lam ω : ℝ} (hl : 0 < lam) {σ : ℝ} (hσ : 0 < σ) :
+    ∫ x in {x : ℝ | σ < |x|}, probDensity (psi A lam ω) x 0
+      = A ^ 2 / lam * Real.exp (-(2 * lam) * σ) := by
+  have hS : MeasurableSet {x : ℝ | σ < |x|} :=
+    measurableSet_lt measurable_const continuous_abs.measurable
+  have hind : (fun x : ℝ => ({x : ℝ | σ < |x|}).indicator
+      (fun y => probDensity (psi A lam ω) y 0) x)
+      = fun x => (Ioi σ).indicator (fun y => probDensity (psi A lam ω) y 0) |x| := by
+    funext x
+    simp only [Set.indicator_apply, Set.mem_setOf_eq, Set.mem_Ioi, probDensity_psi, abs_abs]
+  rw [← MeasureTheory.integral_indicator hS, hind]
+  have hc := integral_comp_abs (f := (Ioi σ).indicator
+    (fun y => probDensity (psi A lam ω) y 0))
+  rw [hc]
+  rw [MeasureTheory.setIntegral_indicator measurableSet_Ioi]
+  rw [Set.inter_eq_right.mpr (Set.Ioi_subset_Ioi hσ.le)]
+  have hcongr : ∫ u in Ioi σ, probDensity (psi A lam ω) u 0
+      = ∫ u in Ioi σ, A ^ 2 * Real.exp (-(2 * lam) * u) := by
+    apply MeasureTheory.setIntegral_congr_fun measurableSet_Ioi
+    intro u hu
+    simp only [probDensity_psi]
+    rw [abs_of_pos (show 0 < u from lt_trans hσ hu)]
+  rw [hcongr, MeasureTheory.integral_const_mul, integral_exp_mul_Ioi (by linarith) σ]
+  have : lam ≠ 0 := hl.ne'
+  (try field_simp) <;> (try ring)
+
+/-- Griffiths Problem 1.5(c): the probability of finding the particle outside
+`⟨x⟩ ± σ = ±σ` is `e^{−√2}`. -/
+theorem prob_outside_standard {A lam ω : ℝ} (hl : 0 < lam)
+    (hnorm : A = Real.sqrt lam) :
+    ∫ x in {x : ℝ | Real.sqrt (1 / (2 * lam ^ 2)) < |x|}, probDensity (psi A lam ω) x 0
+      = Real.exp (-Real.sqrt 2) := by
+  have hσ : 0 < Real.sqrt (1 / (2 * lam ^ 2)) := Real.sqrt_pos.mpr (by positivity)
+  rw [prob_outside_formula hl hσ]
+  have hA2 : A ^ 2 = lam := by
+    rw [hnorm, Real.sq_sqrt hl.le]
+  rw [hA2]
+  have hexp : -(2 * lam) * Real.sqrt (1 / (2 * lam ^ 2)) = -Real.sqrt 2 := by
+    have := stdDev_eq hl
+    linarith
+  rw [hexp]
+  have : lam ≠ 0 := hl.ne'
+  (try field_simp)
+
+end Griffiths.Ch1.Problem1_5
