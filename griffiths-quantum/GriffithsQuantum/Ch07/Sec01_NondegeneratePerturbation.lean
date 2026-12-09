@@ -197,4 +197,268 @@ theorem secondOrder_energy {ι : Type*} [Fintype ι] [DecidableEq ι]
 
 end General
 
+/-! ## 2. The infinite square well (Example 7.1, Problems 7.1–7.7) -/
+
+section Well
+
+/-- Unperturbed infinite-well eigenfunction `ψₙ⁰(x) = √(2/a) sin(nπx/a)` on
+`[0,a]`, Griffiths Eq. (2.31). -/
+def wellPsi (a : ℝ) (n : ℕ) (x : ℝ) : ℝ := Real.sqrt (2 / a) * Real.sin (n * π * x / a)
+
+/-- Unperturbed energies `Eₙ⁰ = n²π²ħ²/(2ma²)`, Griffiths Eq. (2.23). -/
+def wellE (ħ mass a : ℝ) (n : ℕ) : ℝ := (n : ℝ) ^ 2 * π ^ 2 * ħ ^ 2 / (2 * mass * a ^ 2)
+
+/-- The energy scale `K = π²ħ²/(2ma²)`, so that `Eₙ⁰ = n² K`. -/
+def wellK (ħ mass a : ℝ) : ℝ := π ^ 2 * ħ ^ 2 / (2 * mass * a ^ 2)
+
+theorem wellE_eq (ħ mass a : ℝ) (n : ℕ) :
+    wellE ħ mass a n = (n : ℝ) ^ 2 * wellK ħ mass a := by
+  unfold wellE wellK; ring
+
+/-- `∫₀^a sin²(nπx/a) dx = a/2` for `n ≥ 1` (used for the normalization in Eq. 2.30). -/
+theorem integral_sin_sq_full_well (a : ℝ) (ha : 0 < a) (n : ℕ) (hn : 1 ≤ n) :
+    ∫ x in (0:ℝ)..a, Real.sin (n * π * x / a) ^ 2 = a / 2 := by
+  have hn' : (0:ℝ) < n := by exact_mod_cast hn
+  have hc : (n:ℝ) * π / a ≠ 0 :=
+    div_ne_zero (mul_ne_zero hn'.ne' Real.pi_pos.ne') ha.ne'
+  have hfun : (fun x : ℝ => Real.sin (n * π * x / a) ^ 2)
+      = fun x => Real.sin ((n:ℝ) * π / a * x) ^ 2 := by
+    funext x; congr 2; ring
+  have hca : (n:ℝ) * π / a * a = n * π := by field_simp
+  rw [hfun, intervalIntegral.integral_comp_mul_left (fun u : ℝ => Real.sin u ^ 2) hc,
+    integral_sin_sq, mul_zero, Real.sin_zero, Real.cos_zero, hca, Real.sin_nat_mul_pi]
+  have hc' : (n:ℝ) * π / a ≠ 0 := hc
+  rw [smul_eq_mul]
+  field_simp
+  ring
+
+/-- `∫₀^{a/2} sin²(nπx/a) dx = a/4` for `n ≥ 1` (half the well). -/
+theorem integral_sin_sq_half_well (a : ℝ) (ha : 0 < a) (n : ℕ) (hn : 1 ≤ n) :
+    ∫ x in (0:ℝ)..(a / 2), Real.sin (n * π * x / a) ^ 2 = a / 4 := by
+  have hn' : (0:ℝ) < n := by exact_mod_cast hn
+  have hc : (n:ℝ) * π / a ≠ 0 :=
+    div_ne_zero (mul_ne_zero hn'.ne' Real.pi_pos.ne') ha.ne'
+  have hfun : (fun x : ℝ => Real.sin (n * π * x / a) ^ 2)
+      = fun x => Real.sin ((n:ℝ) * π / a * x) ^ 2 := by
+    funext x; congr 2; ring
+  have hca : (n:ℝ) * π / a * (a / 2) = n * π / 2 := by field_simp
+  have hsc : Real.sin (n * π / 2) * Real.cos (n * π / 2) = 0 := by
+    have h2 := Real.sin_two_mul (n * π / 2)
+    rw [show 2 * ((n:ℝ) * π / 2) = (n:ℝ) * π by ring, Real.sin_nat_mul_pi] at h2
+    linarith
+  rw [hfun, intervalIntegral.integral_comp_mul_left (fun u : ℝ => Real.sin u ^ 2) hc,
+    integral_sin_sq, mul_zero, Real.sin_zero, Real.cos_zero, hca, hsc, smul_eq_mul]
+  field_simp
+  ring
+
+/-- For the well eigenfunction, `ψₙ⁰(x)·V₀·ψₙ⁰(x) = V₀ (2/a) sin²(nπx/a)`. -/
+theorem wellPsi_V_wellPsi (a V0 : ℝ) (ha : 0 < a) (n : ℕ) (x : ℝ) :
+    wellPsi a n x * (V0 * wellPsi a n x) = V0 * (2 / a) * Real.sin (n * π * x / a) ^ 2 := by
+  have h2 : Real.sqrt (2 / a) * Real.sqrt (2 / a) = 2 / a :=
+    Real.mul_self_sqrt (by positivity)
+  unfold wellPsi
+  linear_combination (V0 * Real.sin (n * π * x / a) ^ 2) * h2
+
+/-- Griffiths Example 7.1 (constant perturbation over the whole well, `H' = V₀`):
+the first-order energy correction is `E¹ₙ = ∫₀ᵃ ψₙ⁰ V₀ ψₙ⁰ dx = V₀` for every
+`n ≥ 1`. -/
+theorem example71_full_well (a V0 : ℝ) (ha : 0 < a) (n : ℕ) (hn : 1 ≤ n) :
+    ∫ x in (0:ℝ)..a, wellPsi a n x * (V0 * wellPsi a n x) = V0 := by
+  simp only [wellPsi_V_wellPsi a V0 ha n]
+  rw [intervalIntegral.integral_const_mul, integral_sin_sq_full_well a ha n hn]
+  field_simp
+
+/-- Griffiths Example 7.1 (constant perturbation over half the well, `H' = V₀`
+on `[0,a/2]`): `E¹ₙ = (2V₀/a) ∫₀^{a/2} sin²(nπx/a) dx = V₀/2` for every `n ≥ 1`. -/
+theorem example71_half_well (a V0 : ℝ) (ha : 0 < a) (n : ℕ) (hn : 1 ≤ n) :
+    ∫ x in (0:ℝ)..(a / 2), wellPsi a n x * (V0 * wellPsi a n x) = V0 / 2 := by
+  simp only [wellPsi_V_wellPsi a V0 ha n]
+  rw [intervalIntegral.integral_const_mul, integral_sin_sq_half_well a ha n hn]
+  field_simp
+  ring
+
+/-- Value of `ψₙ⁰(a/2)`: `ψₙ⁰(a/2) = √(2/a) sin(nπ/2)`. -/
+theorem wellPsi_half (a : ℝ) (ha : 0 < a) (n : ℕ) :
+    wellPsi a n (a / 2) = Real.sqrt (2 / a) * Real.sin (n * π / 2) := by
+  unfold wellPsi
+  congr 2
+  field_simp
+
+/-- `sin²(nπ/2)` is `1` for odd `n` and `0` for even `n`. -/
+theorem sin_sq_nat_half (n : ℕ) :
+    Real.sin (n * π / 2) ^ 2 = if Odd n then 1 else 0 := by
+  rcases Nat.even_or_odd n with ⟨k, rfl⟩ | ⟨k, rfl⟩
+  · have h : ((k + k : ℕ) : ℝ) * π / 2 = (k:ℝ) * π := by push_cast; ring
+    rw [h, Real.sin_nat_mul_pi, if_neg (Nat.not_odd_iff_even.mpr ⟨k, rfl⟩)]
+    norm_num
+  · have h : ((2 * k + 1 : ℕ) : ℝ) * π / 2 = (k:ℝ) * π + π / 2 := by push_cast; ring
+    rw [h, Real.sin_add_pi_div_two, if_pos (odd_two_mul_add_one k)]
+    have h1 := Real.sin_sq_add_cos_sq ((k:ℝ) * π)
+    rw [Real.sin_nat_mul_pi] at h1
+    linear_combination h1
+
+/-- Sifting value of the delta-bump perturbation `H' = α δ(x − a/2)` in the
+state `ψₙ⁰`: `⟨ψₙ⁰|H'|ψₙ⁰⟩ = α|ψₙ⁰(a/2)|²` (Griffiths Eq. 7.9 with the sifting
+property of δ). -/
+def deltaBumpE1 (α a : ℝ) (n : ℕ) : ℝ := α * wellPsi a n (a / 2) ^ 2
+
+/-- Griffiths Problem 7.1(a): the first-order energy correction for the delta
+bump is `2α/a` for odd `n` and `0` for even `n` (so even levels are not
+perturbed, since their wavefunctions vanish at the centre of the well). -/
+theorem problem71a (α a : ℝ) (ha : 0 < a) (n : ℕ) :
+    deltaBumpE1 α a n = if Odd n then 2 * α / a else 0 := by
+  unfold deltaBumpE1
+  rw [wellPsi_half a ha, mul_pow, Real.sq_sqrt (by positivity), sin_sq_nat_half]
+  split_ifs <;> ring
+
+/-- Matrix element `⟨ψₘ⁰|H'|ψₙ⁰⟩ = α ψₘ⁰(a/2) ψₙ⁰(a/2)` for the delta bump
+(sifting property). -/
+def deltaME (α a : ℝ) (m n : ℕ) : ℝ := α * wellPsi a m (a / 2) * wellPsi a n (a / 2)
+
+/-- The first-order coefficient `cₘ = ⟨ψₘ⁰|H'|ψ₁⁰⟩/(E₁⁰ − Eₘ⁰)` of Griffiths
+Eq. (7.12) for the ground state `n = 1` and the delta bump. -/
+def deltaCoeff (ħ mass α a : ℝ) (m : ℕ) : ℝ :=
+  deltaME α a m 1 / (wellE ħ mass a 1 - wellE ħ mass a m)
+
+/-- `⟨ψₘ⁰|αδ(x−a/2)|ψ₁⁰⟩ = (2α/a) sin(mπ/2)`. -/
+theorem deltaME_one (α a : ℝ) (ha : 0 < a) (m : ℕ) :
+    deltaME α a m 1 = 2 * α / a * Real.sin (m * π / 2) := by
+  unfold deltaME
+  rw [wellPsi_half a ha, wellPsi_half a ha, Nat.cast_one, one_mul, Real.sin_pi_div_two]
+  have h2 : Real.sqrt (2 / a) * Real.sqrt (2 / a) = 2 / a :=
+    Real.mul_self_sqrt (by positivity)
+  linear_combination (α * Real.sin (m * π / 2)) * h2
+
+/-- Griffiths Problem 7.1(b): the first three nonzero terms of the first-order
+correction to the ground state, `ψ₁¹ = Σ_m cₘ ψₘ⁰`, are `m = 3, 5, 7` with
+`c₃ = α/(4aK)`, `c₅ = −α/(12aK)`, `c₇ = α/(24aK)`, where `K = π²ħ²/(2ma²)`
+(so `E₁⁰ = K`). All even-`m` coefficients vanish. -/
+theorem problem71b (ħ mass α a : ℝ) (ha : 0 < a) (hK : wellK ħ mass a ≠ 0) :
+    deltaCoeff ħ mass α a 3 = α / (4 * a * wellK ħ mass a) ∧
+    deltaCoeff ħ mass α a 5 = -α / (12 * a * wellK ħ mass a) ∧
+    deltaCoeff ħ mass α a 7 = α / (24 * a * wellK ħ mass a) ∧
+    ∀ j : ℕ, deltaCoeff ħ mass α a (2 * j) = 0 := by
+  have s3 : Real.sin (((3:ℕ):ℝ) * π / 2) = -1 := by
+    rw [show ((3:ℕ):ℝ) * π / 2 = π / 2 + π by push_cast; ring, Real.sin_add_pi,
+      Real.sin_pi_div_two]
+  have s5 : Real.sin (((5:ℕ):ℝ) * π / 2) = 1 := by
+    rw [show ((5:ℕ):ℝ) * π / 2 = π / 2 + 2 * π by push_cast; ring, Real.sin_add_two_pi,
+      Real.sin_pi_div_two]
+  have s7 : Real.sin (((7:ℕ):ℝ) * π / 2) = -1 := by
+    rw [show ((7:ℕ):ℝ) * π / 2 = (π / 2 + π) + 2 * π by push_cast; ring,
+      Real.sin_add_two_pi, Real.sin_add_pi, Real.sin_pi_div_two]
+  have hden : ∀ m : ℕ, wellE ħ mass a 1 - wellE ħ mass a m
+      = (1 - (m:ℝ) ^ 2) * wellK ħ mass a := by
+    intro m; rw [wellE_eq, wellE_eq]; push_cast; ring
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · unfold deltaCoeff
+    rw [deltaME_one _ _ ha, hden, s3]
+    have : (1 - ((3:ℕ):ℝ) ^ 2) = -8 := by norm_num
+    rw [this]
+    field_simp
+    ring
+  · unfold deltaCoeff
+    rw [deltaME_one _ _ ha, hden, s5]
+    have : (1 - ((5:ℕ):ℝ) ^ 2) = -24 := by norm_num
+    rw [this]
+    field_simp
+    ring
+  · unfold deltaCoeff
+    rw [deltaME_one _ _ ha, hden, s7]
+    have : (1 - ((7:ℕ):ℝ) ^ 2) = -48 := by norm_num
+    rw [this]
+    field_simp
+    ring
+  · intro j
+    unfold deltaCoeff
+    rw [deltaME_one _ _ ha, show ((2 * j : ℕ) : ℝ) * π / 2 = (j:ℝ) * π by push_cast; ring,
+      Real.sin_nat_mul_pi, mul_zero, zero_div]
+
+end Well
+
+/-! ## 3. Problem 7.4(a): exact eigenvalues of the two-level system -/
+
+/-- Mean of the diagonal entries of the two-level matrix `H = H⁰ + λH'`
+(`H⁰ = diag(Eₐ⁰, E_b⁰)`, `H'_{aa} = Vₐₐ`, `H'_{bb} = V_bb`). -/
+def twoLevelS (Ea Eb Vaa Vbb lam : ℝ) : ℝ := (Ea + Eb + lam * (Vaa + Vbb)) / 2
+
+/-- Half-splitting of the two-level eigenvalues:
+`R = √(((Eₐ − E_b) + λ(Vₐₐ − V_bb))²/4 + λ²|V_ab|²)`. -/
+def twoLevelR (Ea Eb Vaa Vbb lam : ℝ) (Vab : ℂ) : ℝ :=
+  Real.sqrt (((Ea - Eb + lam * (Vaa - Vbb)) / 2) ^ 2 + lam ^ 2 * ‖Vab‖ ^ 2)
+
+/-- Griffiths Problem 7.4(a): the exact energies of the two-level system are
+`E± = S ± R`. Here we prove that each `E = S + sR` with `s = ±1` is a root of the
+characteristic polynomial `det(H − E) = (Eₐ + λVₐₐ − E)(E_b + λV_bb − E) − λ²|V_ab|²`. -/
+theorem problem74a_eigen (Ea Eb Vaa Vbb lam : ℝ) (Vab : ℂ) (s : ℝ) (hs : s ^ 2 = 1) :
+    (Ea + lam * Vaa - (twoLevelS Ea Eb Vaa Vbb lam + s * twoLevelR Ea Eb Vaa Vbb lam Vab)) *
+      (Eb + lam * Vbb - (twoLevelS Ea Eb Vaa Vbb lam + s * twoLevelR Ea Eb Vaa Vbb lam Vab)) -
+      lam ^ 2 * ‖Vab‖ ^ 2 = 0 := by
+  have hR : twoLevelR Ea Eb Vaa Vbb lam Vab ^ 2
+      = ((Ea - Eb + lam * (Vaa - Vbb)) / 2) ^ 2 + lam ^ 2 * ‖Vab‖ ^ 2 := by
+    unfold twoLevelR
+    rw [Real.sq_sqrt (by positivity)]
+  unfold twoLevelS
+  generalize twoLevelR Ea Eb Vaa Vbb lam Vab = R at hR ⊢
+  linear_combination (R ^ 2) * hs + hR
+
+/-! ## 4. Problem 7.6: charged oscillator in a weak field -/
+
+/-- An odd real function has zero integral over `ℝ` (`g(−x) = −g(x)`). -/
+theorem integral_odd_eq_zero (g : ℝ → ℝ) (hg : ∀ x, g (-x) = -g x) :
+    ∫ x, g x = 0 := by
+  have h := MeasureTheory.integral_neg_eq_self g MeasureTheory.volume
+  simp only [hg, MeasureTheory.integral_neg] at h
+  linarith
+
+/-- Griffiths Problem 7.6(a), first-order part: for a wavefunction of definite
+parity (`ψ(−x) = ±ψ(x)`), the first-order energy correction for `H' = −qEx`,
+namely `⟨ψ|H'|ψ⟩ = ∫ (−qEx)|ψ(x)|² dx`, vanishes (Eq. 7.9). -/
+theorem problem76a_first_order_zero (q E : ℝ) (ψ : ℝ → ℂ)
+    (hpar : (∀ x, ψ (-x) = ψ x) ∨ (∀ x, ψ (-x) = -ψ x)) :
+    ∫ x, (-(q * E) * x) * Complex.normSq (ψ x) = 0 := by
+  apply integral_odd_eq_zero
+  intro x
+  have h : Complex.normSq (ψ (-x)) = Complex.normSq (ψ x) := by
+    rcases hpar with h | h
+    · rw [h x]
+    · rw [h x, Complex.normSq_neg]
+  show (-(q * E) * -x) * Complex.normSq (ψ (-x)) = -((-(q * E) * x) * Complex.normSq (ψ x))
+  rw [h]
+  ring
+
+/-- Griffiths Problem 7.6(b): completing the square,
+`½mω²x² − qEx = ½mω²(x − c)² − (qE)²/(2mω²)` with `c = qE/(mω²)`. -/
+theorem problem76b_complete_square (mass ω q E x : ℝ) (hmass : mass ≠ 0) (hω : ω ≠ 0) :
+    1 / 2 * mass * ω ^ 2 * x ^ 2 - q * E * x
+      = 1 / 2 * mass * ω ^ 2 * (x - q * E / (mass * ω ^ 2)) ^ 2
+        - (q * E) ^ 2 / (2 * mass * ω ^ 2) := by
+  field_simp
+  ring
+
+/-- Griffiths Problem 7.6(b): the exact spectrum. If `ψ` is a solution of the
+oscillator equation with energy `E` (potential `½mω²y²`), then the translated
+function `x ↦ ψ(x − c)`, `c = qE/(mω²)`, solves the Schrödinger equation with the
+tilted potential `½mω²x² − qEx` and energy `E − (qE)²/(2mω²)`. Hence the exact
+energies are `Eₙ = (n+½)ħω − (qE)²/(2mω²)`. -/
+theorem problem76b_shifted_tise (ħ mass ω q E En : ℝ) (hmass : mass ≠ 0) (hω : ω ≠ 0)
+    (ψ : ℝ → ℂ) (hψ : TISE ħ mass (fun y => 1 / 2 * mass * ω ^ 2 * y ^ 2) ψ En) :
+    TISE ħ mass (fun x => 1 / 2 * mass * ω ^ 2 * x ^ 2 - q * E * x)
+      (fun x => ψ (x - q * E / (mass * ω ^ 2)))
+      (En - (q * E) ^ 2 / (2 * mass * ω ^ 2)) := by
+  intro x
+  obtain ⟨c, hc⟩ : ∃ c : ℝ, c = q * E / (mass * ω ^ 2) := ⟨_, rfl⟩
+  rw [← hc]
+  have h1 : deriv (fun y => ψ (y - c)) = fun y => deriv ψ (y - c) := by
+    funext y; exact deriv_comp_sub_const (f := ψ) (a := c) (x := y)
+  have h2 : deriv (deriv (fun y => ψ (y - c))) x = deriv (deriv ψ) (x - c) := by
+    rw [h1]; exact deriv_comp_sub_const (f := deriv ψ) (a := c) (x := x)
+  have hψx := hψ (x - c)
+  have hV := problem76b_complete_square mass ω q E x hmass hω
+  rw [← hc] at hV
+  simp only [hamiltonian] at hψx ⊢
+  rw [h2, hV]
+  push_cast at hψx ⊢
+  linear_combination hψx
+
 end Griffiths.Ch7
