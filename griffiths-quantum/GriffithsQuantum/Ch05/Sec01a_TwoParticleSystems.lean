@@ -379,3 +379,145 @@ theorem example51_product_TISE2 {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) (n�
   simpa using h
 
 end Griffiths.Ch5
+
+namespace Griffiths.Ch5.Problem5_1
+
+/-! ## Problem 5.1 (one-dimensional coordinates)
+
+The centre of mass `R = (m₁x₁ + m₂x₂)/(m₁+m₂)` and relative coordinate `r = x₁ − x₂`.
+The identities below are the algebraic core of Problem 5.1(a)–(c). -/
+
+/-- Griffiths Problem 5.1(a): the inverse relations `x₁ = R + (μ/m₁) r`, `x₂ = R − (μ/m₂) r`. -/
+theorem inverse_coordinates (m₁ m₂ x₁ x₂ : ℝ) (h₁ : m₁ ≠ 0) (h₂ : m₂ ≠ 0)
+    (hs : m₁ + m₂ ≠ 0) :
+    x₁ = (m₁ * x₁ + m₂ * x₂) / (m₁ + m₂) + (Griffiths.Ch5.reducedMass m₁ m₂ / m₁) * (x₁ - x₂) ∧
+    x₂ = (m₁ * x₁ + m₂ * x₂) / (m₁ + m₂) - (Griffiths.Ch5.reducedMass m₁ m₂ / m₂) * (x₁ - x₂) := by
+  unfold Griffiths.Ch5.reducedMass
+  constructor
+  · field_simp
+    ring
+  · field_simp
+    ring
+
+/-- Griffiths Problem 5.1(a): the chain-rule coefficients `μ/m₂` and `μ/m₁` appearing in
+`∂/∂x₁ = (μ/m₂) ∂/∂R + ∂/∂r` and `∂/∂x₂ = (μ/m₁) ∂/∂R − ∂/∂r`, i.e. `∂R/∂x₁ = m₁/M`
+and `∂R/∂x₂ = m₂/M`, `∂r/∂x₁ = 1`, `∂r/∂x₂ = −1`. -/
+theorem chain_coefficients (m₁ m₂ : ℝ) (h₁ : m₁ ≠ 0) (h₂ : m₂ ≠ 0) (hs : m₁ + m₂ ≠ 0) :
+    Griffiths.Ch5.reducedMass m₁ m₂ / m₂ = m₁ / (m₁ + m₂) ∧
+    Griffiths.Ch5.reducedMass m₁ m₂ / m₁ = m₂ / (m₁ + m₂) := by
+  unfold Griffiths.Ch5.reducedMass
+  constructor
+  · field_simp
+  · field_simp
+
+/-- Griffiths Problem 5.1(b): the coefficients of the transformed kinetic operator
+`−(ħ²/2m₁)∇₁² − (ħ²/2m₂)∇₂²` with `∇₁ = (μ/m₂)∇_R + ∇_r`, `∇₂ = (μ/m₁)∇_R − ∇_r`:
+the coefficient of `∇_R²` is `1/(m₁+m₂)` (so `−ħ²/2(m₁+m₂)`), the cross term vanishes, and
+the coefficient of `∇_r²` is `1/μ` (so `−ħ²/2μ`). -/
+theorem kinetic_coefficients (m₁ m₂ : ℝ) (h₁ : m₁ ≠ 0) (h₂ : m₂ ≠ 0) (hs : m₁ + m₂ ≠ 0) :
+    (1 / m₁) * (Griffiths.Ch5.reducedMass m₁ m₂ / m₂) ^ 2
+        + (1 / m₂) * (Griffiths.Ch5.reducedMass m₁ m₂ / m₁) ^ 2 = 1 / (m₁ + m₂) ∧
+    (1 / m₁) * (2 * (Griffiths.Ch5.reducedMass m₁ m₂ / m₂))
+        - (1 / m₂) * (2 * (Griffiths.Ch5.reducedMass m₁ m₂ / m₁)) = 0 ∧
+    1 / m₁ + 1 / m₂ = 1 / Griffiths.Ch5.reducedMass m₁ m₂ := by
+  unfold Griffiths.Ch5.reducedMass
+  refine ⟨?_, ?_, ?_⟩
+  · field_simp
+  · field_simp
+    ring
+  · field_simp
+    ring
+
+/-- Griffiths Problem 5.1(c): separation of variables `ψ(R,r) = ψ_R(R) ψ_r(r)`. `ψ_R`
+solves the free one-particle equation with the total mass `M = m₁ + m₂` and energy `E_R`;
+`ψ_r` solves the one-particle equation with the reduced mass `μ`, potential `V(r)` and
+energy `E_r`. Then the product solves the two-body equation with `E = E_R + E_r`.
+(One-dimensional version: the three-dimensional argument is identical, with the
+Laplacians of Problem 5.1(b).) -/
+theorem separation_51c {ħ M μ E_R E_r : ℝ} (V : ℝ → ℝ) (ψR ψr : ℝ → ℂ)
+    (hR : Quantum.TISE ħ M (fun _ => 0) ψR E_R) (hr : Quantum.TISE ħ μ V ψr E_r) :
+    Griffiths.Ch5.TISE2 ħ M μ (fun _ r => V r) (fun R r => ψR R * ψr r) (E_R + E_r) := by
+  have h := Griffiths.Ch5.product_TISE2 (fun _ => 0) V ψR ψr hR hr
+  simpa using h
+
+end Griffiths.Ch5.Problem5_1
+
+namespace Griffiths.Ch5.Problem5_2
+
+/-! ## Problem 5.2: reduced-mass corrections -/
+
+/-- Griffiths Problem 5.2(a): the percent error from using `m` for `μ` in the binding
+energy (which is proportional to the mass in Eq. 4.77) is `100 (m − μ)/μ = 100 m/M`
+with `M` the nuclear mass; the exact identity is `(m − μ)/μ = m/M`. -/
+theorem percent_error_identity (m M : ℝ) (hm : 0 < m) (hM : 0 < M) :
+    (m - Griffiths.Ch5.reducedMass m M) / Griffiths.Ch5.reducedMass m M = m / M := by
+  unfold Griffiths.Ch5.reducedMass
+  have hs : m + M ≠ 0 := by positivity
+  field_simp
+  ring
+
+/-- Griffiths Problem 5.2(a) numerical value: with `M_p/m_e = 1836.15`, the percent error is
+`100/1836.15 ≈ 0.054 %` (two significant digits). -/
+theorem percent_error_numeric : (0.0544 : ℝ) < 100 / 1836.15 ∧ 100 / 1836.15 < (0.0545 : ℝ) := by
+  norm_num
+
+/-- Wavelength of the spectral line `n → k` for a hydrogen-like atom with reduced mass `μ`
+and Rydberg constant `R` (for mass `m`): `λ = 1/((μ/m) R (1/k² − 1/n²))`. -/
+def rydWavelength (R μ m n k : ℝ) : ℝ := 1 / ((μ / m) * R * (1 / k ^ 2 - 1 / n ^ 2))
+
+/-- Griffiths Problem 5.2(b)–(d) (closed form): the wavelength scales inversely with the
+reduced mass, `λ(μ) = (m/μ) λ(m)`. This is the exact content behind the hydrogen,
+deuterium, positronium and muonic-hydrogen comparisons (their numerical values are
+not formalised). -/
+theorem rydWavelength_scaling (R μ m n k : ℝ) (hm : m ≠ 0) :
+    rydWavelength R μ m n k = (m / μ) * rydWavelength R m m n k := by
+  unfold rydWavelength
+  rw [div_self hm]
+  simp only [one_mul, one_div, mul_inv, inv_div]
+  ring
+
+/-- Griffiths Problem 5.2(c): positronium has `μ = m/2` (the positron and electron have
+equal masses), so its binding energy, proportional to `μ`, is half the hydrogen value. -/
+theorem positronium_reduced_mass (m : ℝ) (hm : m ≠ 0) :
+    Griffiths.Ch5.reducedMass m m = m / 2 := by
+  unfold Griffiths.Ch5.reducedMass
+  have h2 : m + m ≠ 0 := by
+    intro h
+    apply hm
+    linarith
+  field_simp
+  ring
+
+end Griffiths.Ch5.Problem5_2
+
+namespace Griffiths.Ch5.Problem5_3
+
+/-! ## Problem 5.3: HCl isotope splitting -/
+
+/-- Reduced mass of H–Cl with mass of the chlorine nucleus `mCl` (in units of the H mass). -/
+def hclReducedMass (mCl : ℝ) : ℝ := Griffiths.Ch5.reducedMass 1 mCl
+
+/-- Exact ratio of the reduced masses of `H³⁵Cl` and `H³⁷Cl` (masses in amu): `1330/1332`. -/
+theorem reduced_mass_ratio :
+    hclReducedMass 35 / hclReducedMass 37 = 1330 / 1332 := by
+  unfold hclReducedMass Griffiths.Ch5.reducedMass
+  norm_num
+
+/-- Griffiths Problem 5.3: for the harmonic-oscillator model `ω = √(k/μ)` with the same `k`,
+the fractional splitting `(ν₃₅ − ν₃₇)/ν₃₅ = 1 − √(μ₃₇/μ₃₅)`... more precisely
+`1 − ω₃₇/ω₃₅ = 1 − √(μ₃₅/μ₃₇) = 1 − √(1330/1332)`, which lies in `[7.51, 7.52) × 10⁻⁴`. -/
+theorem splitting_bounds :
+    (751 / 1000000 : ℝ) ≤ 1 - Real.sqrt (1330 / 1332) ∧
+    1 - Real.sqrt (1330 / 1332) < (752 / 1000000 : ℝ) := by
+  constructor
+  · have h : Real.sqrt (1330 / 1332) ≤ (999249 / 1000000 : ℝ) := by
+      rw [Real.sqrt_le_left]
+      · norm_num
+      · norm_num
+    linarith
+  · have h : (999248 / 1000000 : ℝ) < Real.sqrt (1330 / 1332) := by
+      rw [Real.lt_sqrt (by norm_num)]
+      norm_num
+    linarith
+
+end Griffiths.Ch5.Problem5_3
