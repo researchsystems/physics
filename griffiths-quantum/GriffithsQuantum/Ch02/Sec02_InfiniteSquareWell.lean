@@ -89,4 +89,30 @@ theorem insideTISE_iff_waveNumber {ħ m a E : ℝ} (hħ : ħ ≠ 0) (hm : 0 < m)
     field_simp at h ⊢
     linear_combination (-1 : ℂ) * h
 
+/-! ## General solution of `ψ'' = −k²ψ` (Eq. 2.25) -/
+
+/-- Auxiliary: a complex function with `h' = c h` equals `h(0) e^{cx}`. -/
+theorem exp_ode_solution (c : ℂ) (h : ℝ → ℂ) (hd : ∀ x, HasDerivAt h (c * h x) x) :
+    ∀ x, h x = h 0 * exp (c * x) := by
+  set g : ℝ → ℂ := fun y => exp (-c * (y : ℂ)) * h y with hgdef
+  have hg : ∀ x, HasDerivAt g 0 x := by
+    intro x
+    have h1 : HasDerivAt (fun y : ℝ => exp (-c * (y : ℂ)))
+        (exp (-c * (x : ℂ)) * (-c * 1)) x :=
+      (((hasDerivAt_id x).ofReal_comp).const_mul (-c)).cexp
+    have h2 := h1.mul (hd x)
+    convert h2 using 1
+    ring
+  have hconst : ∀ x, g x = g 0 := fun x =>
+    is_const_of_deriv_eq_zero (fun y => (hg y).differentiableAt)
+      (fun y => (hg y).deriv) x 0
+  intro x
+  have hx := hconst x
+  simp only [hgdef, ofReal_zero, mul_zero, Complex.exp_zero, one_mul] at hx
+  have hcancel : c * (x : ℂ) + -c * (x : ℂ) = 0 := by ring
+  calc h x = exp (c * x) * (exp (-c * (x : ℂ)) * h x) := by
+        rw [← mul_assoc, ← Complex.exp_add, hcancel, Complex.exp_zero, one_mul]
+    _ = exp (c * x) * h 0 := by rw [hx]
+    _ = h 0 * exp (c * x) := mul_comm _ _
+
 end Griffiths.Ch2
