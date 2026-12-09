@@ -101,7 +101,13 @@ orthogonal (Griffiths §3.3.1, Theorem 2). -/
 theorem eigenvectors_orthogonal {Q : H →ₗ[ℂ] H} (hQ : IsHermitian Q) {f g : H} {q q' : ℂ}
     (hf : Q f = q • f) (hg : Q g = q' • g) (hq : q.im = 0) (hne : q ≠ q') :
     ⟪f, g⟫_ℂ = 0 := by
-  sorry
+  have h1 : ⟪f, Q g⟫_ℂ = ⟪Q f, g⟫_ℂ := hQ f g
+  rw [hg, inner_smul_right, hf, inner_smul_left] at h1
+  have hc : (starRingEnd ℂ) q = q := Complex.conj_eq_iff_im.mpr hq
+  rw [hc] at h1
+  have hsub : (q' - q) * ⟪f, g⟫_ℂ = 0 := by linear_combination h1
+  have hne' : q' - q ≠ 0 := sub_ne_zero.mpr (Ne.symm hne)
+  exact (mul_eq_zero.mp hsub).resolve_left hne'
 
 /-- The quantity `⟨[Â, B̂]⟩ / (2i)` is real for Hermitian `Â, B̂`
 (Griffiths §3.5.1, footnote to Eq. 3.62). -/
