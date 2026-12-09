@@ -1169,4 +1169,131 @@ theorem radial_p2_hermitian_718 (ħ : ℝ) {f g : ℝ → ℝ} (hf : ContDiff �
     field_simp
   rw [e1, e2, ← mul_sub, radial_green_718 hf hg a b]
 
+/-! ## Problem 7.18(b): the fourth power `p̂⁴` (radial, away from the origin) -/
+
+/-- Radial Laplacian on real radial functions, `(1/r²) d/dr (r² df/dr)` (Griffiths Eq. 4.13). -/
+def radLapR (f : ℝ → ℝ) (r : ℝ) : ℝ := deriv (fun s : ℝ => s ^ 2 * deriv f s) r / r ^ 2
+
+/-- Griffiths Problem 7.18(b), the part of `∇⁴ e^{−kr} = (−4k³/r + k⁴) e^{−kr} + 8πk δ³(r)`
+away from the origin: for `r > 0`, `(radial ∇²)² e^{−kr} = (k⁴ − 4k³/r) e^{−kr}`. (The
+`δ³(r)` term is supported at the origin and is not formalised; it is a distributional
+statement.) -/
+theorem laplacian_sq_exp_718 {k r : ℝ} (hr : 0 < r) :
+    radLapR (radLapR (fun s => Real.exp (-k * s))) r
+      = (k ^ 4 - 4 * k ^ 3 / r) * Real.exp (-k * r) := by
+  have hF : ∀ s : ℝ, HasDerivAt (fun t : ℝ => Real.exp (-k * t)) (Real.exp (-k * s) * (-k)) s := by
+    intro s
+    have h1 : HasDerivAt (fun t : ℝ => -k * t) (-k) s := by
+      simpa using (hasDerivAt_id s).const_mul (-k)
+    exact h1.exp
+  have hdF : ∀ s : ℝ, deriv (fun t : ℝ => Real.exp (-k * t)) s = Real.exp (-k * s) * (-k) :=
+    fun s => (hF s).deriv
+  -- first application: radLapR F = (k² − 2k/s) e^{−ks} for s > 0
+  have L1 : ∀ s : ℝ, 0 < s →
+      radLapR (fun t : ℝ => Real.exp (-k * t)) s = (k ^ 2 - 2 * k / s) * Real.exp (-k * s) := by
+    intro s hs
+    have hs0 : s ≠ 0 := ne_of_gt hs
+    have hfun : (fun t : ℝ => t ^ 2 * deriv (fun u : ℝ => Real.exp (-k * u)) t)
+        = fun t : ℝ => (-k * t ^ 2) * Real.exp (-k * t) := by
+      funext t
+      rw [hdF t]
+      ring
+    have hd : HasDerivAt (fun t : ℝ => t ^ 2 * deriv (fun u : ℝ => Real.exp (-k * u)) t)
+        ((k ^ 2 * s ^ 2 - 2 * k * s) * Real.exp (-k * s)) s := by
+      rw [hfun]
+      have h2 : HasDerivAt (fun t : ℝ => -k * t ^ 2) (-k * (2 * s)) s := by
+        simpa using (hasDerivAt_pow 2 s).const_mul (-k)
+      have h3 := h2.mul (hF s)
+      convert h3 using 1
+      ring
+    unfold radLapR
+    rw [hd.deriv]
+    field_simp
+  -- derivative of H(s) = (k² − 2k/s) e^{−ks} for s > 0
+  have hH : ∀ s : ℝ, 0 < s → HasDerivAt (fun t : ℝ => (k ^ 2 - 2 * k / t) * Real.exp (-k * t))
+      ((2 * k / s ^ 2 - k ^ 3 + 2 * k ^ 2 / s) * Real.exp (-k * s)) s := by
+    intro s hs
+    have hs0 : s ≠ 0 := ne_of_gt hs
+    have h4 : HasDerivAt (fun t : ℝ => k ^ 2 - 2 * k / t) (2 * k / s ^ 2) s := by
+      have h5 := ((hasDerivAt_inv hs0).const_mul (2 * k)).const_sub (k ^ 2)
+      convert h5 using 1
+      · funext t
+        ring
+      · field_simp
+    have h6 := h4.mul (hF s)
+    convert h6 using 1
+    field_simp
+    ring
+  -- radLapR F agrees with H on (0, ∞)
+  have hG : (fun t : ℝ => radLapR (fun u : ℝ => Real.exp (-k * u)) t)
+      =ᶠ[nhds r] fun t : ℝ => (k ^ 2 - 2 * k / t) * Real.exp (-k * t) := by
+    filter_upwards [Ioi_mem_nhds hr] with t ht
+    exact L1 t ht
+  have hGd := hG.deriv
+  have hGG : (fun t : ℝ => t ^ 2 * deriv (fun u : ℝ => radLapR (fun v : ℝ => Real.exp (-k * v)) u) t)
+      =ᶠ[nhds r] fun t : ℝ => t ^ 2 * deriv (fun u : ℝ => (k ^ 2 - 2 * k / u) * Real.exp (-k * u)) t := by
+    filter_upwards [hGd] with t ht
+    rw [ht]
+  have hval1 : deriv (fun t : ℝ => t ^ 2 * deriv (fun u : ℝ => radLapR (fun v : ℝ => Real.exp (-k * v)) u) t) r
+      = deriv (fun t : ℝ => t ^ 2 * deriv (fun u : ℝ => (k ^ 2 - 2 * k / u) * Real.exp (-k * u)) t) r :=
+    hGG.deriv_eq
+  -- second derivative: s² H'(s) = e^{−ks} (2k − k³s² + 2k²s) for s > 0
+  have hQ : (fun t : ℝ => t ^ 2 * deriv (fun u : ℝ => (k ^ 2 - 2 * k / u) * Real.exp (-k * u)) t)
+      =ᶠ[nhds r] fun t : ℝ => Real.exp (-k * t) * (2 * k - k ^ 3 * t ^ 2 + 2 * k ^ 2 * t) := by
+    filter_upwards [Ioi_mem_nhds hr] with t ht
+    have ht0 : t ≠ 0 := ne_of_gt ht
+    rw [(hH t ht).deriv]
+    field_simp
+  have hQd : deriv (fun t : ℝ => t ^ 2 * deriv (fun u : ℝ => (k ^ 2 - 2 * k / u) * Real.exp (-k * u)) t) r
+      = deriv (fun t : ℝ => Real.exp (-k * t) * (2 * k - k ^ 3 * t ^ 2 + 2 * k ^ 2 * t)) r :=
+    hQ.deriv_eq
+  have hQ' : HasDerivAt (fun t : ℝ => Real.exp (-k * t) * (2 * k - k ^ 3 * t ^ 2 + 2 * k ^ 2 * t))
+      (Real.exp (-k * r) * (k ^ 4 * r ^ 2 - 4 * k ^ 3 * r)) r := by
+    have a1 : HasDerivAt (fun t : ℝ => 2 * k - k ^ 3 * t ^ 2) (-(k ^ 3 * (2 * r))) r := by
+      have h := ((hasDerivAt_pow 2 r).const_mul (k ^ 3)).const_sub (2 * k)
+      convert h using 1
+      norm_num
+    have a2 : HasDerivAt (fun t : ℝ => 2 * k ^ 2 * t) (2 * k ^ 2) r := by
+      simpa using (hasDerivAt_id r).const_mul (2 * k ^ 2)
+    have hp : HasDerivAt (fun t : ℝ => 2 * k - k ^ 3 * t ^ 2 + 2 * k ^ 2 * t)
+        (-(k ^ 3 * (2 * r)) + 2 * k ^ 2) r := a1.add a2
+    have hm := (hF r).mul hp
+    convert hm using 1
+    ring
+  rw [show radLapR (radLapR (fun s => Real.exp (-k * s))) r
+      = deriv (fun s : ℝ => s ^ 2 * deriv (fun t : ℝ => radLapR (fun u : ℝ => Real.exp (-k * u)) t) s) r
+        / r ^ 2 from rfl]
+  rw [hval1, hQd, hQ'.deriv]
+  field_simp
+
+/-! ## Problem 7.19 (statement only): commutators of `L·S` -/
+
+/-- Angular momentum relations for vector operators `L`, `S` on `H` (Griffiths Eqs. 4.99,
+4.134): `[L_i, L_j] = iħ ε_{ijk} L_k` and `[S_i, S_j] = iħ ε_{ijk} S_k`, with `[L_i, S_j] = 0`.
+Written out for the three independent pairs. -/
+def AngMomRelations (H : Type) [NormedAddCommGroup H] [InnerProductSpace ℂ H] (ħ : ℝ)
+    (L S : Fin 3 → (H →ₗ[ℂ] H)) : Prop :=
+  ⁅L 0, L 1⁆ = (Complex.I * ħ) • L 2 ∧ ⁅L 1, L 2⁆ = (Complex.I * ħ) • L 0 ∧
+    ⁅L 2, L 0⁆ = (Complex.I * ħ) • L 1 ∧
+  ⁅S 0, S 1⁆ = (Complex.I * ħ) • S 2 ∧ ⁅S 1, S 2⁆ = (Complex.I * ħ) • S 0 ∧
+    ⁅S 2, S 0⁆ = (Complex.I * ħ) • S 1 ∧
+  ∀ i j, ⁅L i, S j⁆ = 0
+
+/-- Griffiths Problem 7.19 (statement only): with the angular momentum relations, the
+commutators of `L·S` with `L`, `S`, `J`, `L²`, `S²`, `J²` are
+(a) `[L·S, L_k] = iħ (L×S)_k`, (b) `[L·S, S_k] = iħ (S×L)_k`, (c) `[L·S, J_k] = 0`,
+(d) `[L·S, L²] = 0`, (e) `[L·S, S²] = 0`, (f) `[L·S, J²] = 0`. Here
+`(A×B)_k = A_{k+1} B_{k+2} − A_{k+2} B_{k+1}` (indices mod 3). The proof is an algebraic
+computation from the commutation relations and is not formalised here. -/
+def problem719_statement (H : Type) [NormedAddCommGroup H] [InnerProductSpace ℂ H] : Prop :=
+  ∀ (ħ : ℝ) (L S : Fin 3 → (H →ₗ[ℂ] H)), AngMomRelations H ħ L S →
+    (∀ k : Fin 3, ⁅opDot L S, L k⁆ = (Complex.I * ħ) •
+        (L (k + 1) * S (k + 2) - L (k + 2) * S (k + 1))) ∧
+    (∀ k : Fin 3, ⁅opDot L S, S k⁆ = (Complex.I * ħ) •
+        (S (k + 1) * L (k + 2) - S (k + 2) * L (k + 1))) ∧
+    (∀ k : Fin 3, ⁅opDot L S, L k + S k⁆ = 0) ∧
+    ⁅opDot L S, opDot L L⁆ = 0 ∧
+    ⁅opDot L S, opDot S S⁆ = 0 ∧
+    ⁅opDot L S, opDot (totalJ L S) (totalJ L S)⁆ = 0
+
 end Griffiths.Ch7
