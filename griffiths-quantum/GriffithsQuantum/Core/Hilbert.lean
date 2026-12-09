@@ -81,7 +81,8 @@ theorem variance_eq {Q : H →ₗ[ℂ] H} (hQ : IsHermitian Q) {ψ : H} (hψ : �
 eigenvector of `Q` with eigenvalue `⟨Q⟩` (Griffiths §3.2.2, Eq. 3.29). -/
 theorem variance_eq_zero_iff {Q : H →ₗ[ℂ] H} (ψ : H) :
     variance Q ψ = 0 ↔ Q ψ = expect Q ψ • ψ := by
-  sorry
+  unfold variance deviation
+  rw [pow_eq_zero_iff two_ne_zero, norm_eq_zero, sub_eq_zero]
 
 /-- The eigenvalues of a Hermitian operator are real (Griffiths §3.3.1,
 Theorem 1). -/
