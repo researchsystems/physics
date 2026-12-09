@@ -285,4 +285,229 @@ theorem ip_inner_product_axioms {a b : ℝ} (hab : a ≤ b) :
    fun f _ => ⟨_, ip_self_eq_ofReal f, ip_self_nonneg hab f⟩,
    fun f hf => ip_self_eq_zero_iff hab hf⟩
 
+/-! ### Schwarz inequality (Eq. (3.7)) -/
+
+/-- Griffiths Eq. (3.7): the integral Schwarz inequality
+`|∫ₐᵇ f* g dx| ≤ √(∫ₐᵇ |f|² dx) · √(∫ₐᵇ |g|² dx)` for square-integrable `f, g`.
+Proof: Hölder's inequality with exponents `(2, 2)` applied to `|f|, |g|`. -/
+theorem schwarz {a b : ℝ} (hab : a ≤ b) {f g : ℝ → ℂ} (hf : InHilbert a b f)
+    (hg : InHilbert a b g) :
+    ‖ip a b f g‖ ≤ Real.sqrt (∫ x in a..b, ‖f x‖ ^ 2) * Real.sqrt (∫ x in a..b, ‖g x‖ ^ 2) := by
+  have hF : MemLp (fun x => ‖f x‖) (ENNReal.ofReal 2) (volume.restrict (Ioc a b)) := by
+    rw [ENNReal.ofReal_ofNat]
+    exact (memLp_two_iff_integrable_sq hf.1.norm).2 hf.2
+  have hG : MemLp (fun x => ‖g x‖) (ENNReal.ofReal 2) (volume.restrict (Ioc a b)) := by
+    rw [ENNReal.ofReal_ofNat]
+    exact (memLp_two_iff_integrable_sq hg.1.norm).2 hg.2
+  have hH := integral_mul_le_Lp_mul_Lq_of_nonneg (μ := volume.restrict (Ioc a b)) (p := 2) (q := 2)
+    Real.HolderConjugate.two_two (Eventually.of_forall fun x => norm_nonneg (f x))
+    (Eventually.of_forall fun x => norm_nonneg (g x)) hF hG
+  simp only [Real.rpow_two] at hH
+  rw [← Real.sqrt_eq_rpow, ← Real.sqrt_eq_rpow] at hH
+  have hnorm : ‖ip a b f g‖ ≤ ∫ x in Ioc a b, ‖f x‖ * ‖g x‖ := by
+    unfold ip
+    rw [intervalIntegral.integral_of_le hab]
+    refine (MeasureTheory.norm_integral_le_integral_norm _).trans (le_of_eq ?_)
+    have e : (fun x => ‖conj (f x) * g x‖) = fun x => ‖f x‖ * ‖g x‖ := by
+      funext x
+      simp [norm_mul]
+    rw [e]
+  rw [intervalIntegral.integral_of_le hab, intervalIntegral.integral_of_le hab]
+  exact hnorm.trans hH
+
+/-! ### Orthonormal and complete sets (Eqs. (3.10)–(3.12)) -/
+
+/-- Griffiths Eq. (3.10): the functions `f₁, f₂, …` (indexed from `1`, as in the book) are
+orthonormal on `(a, b]`: each lies in Hilbert space and `⟨f_m|f_n⟩ = δ_{mn}`. -/
+def IsOrthonormal (a b : ℝ) (f : ℕ → ℝ → ℂ) : Prop :=
+  (∀ n, 1 ≤ n → InHilbert a b (f n)) ∧
+    ∀ m n : ℕ, 1 ≤ m → 1 ≤ n → ip a b (f m) (f n) = if m = n then 1 else 0
+
+/-- Partial expansion `∑_{n=1}^{N} c_n f_n` as a function. -/
+def partialSum (f : ℕ → ℝ → ℂ) (c : ℕ → ℂ) (N : ℕ) : ℝ → ℂ :=
+  fun x => ∑ n ∈ Finset.Icc 1 N, c n * f n x
+
+/-- Griffiths Eq. (3.11): the orthonormal set `{f_n}` is complete on `(a, b]` if every `g` in
+Hilbert space is expanded as `g = ∑_{n=1}^∞ c_n f_n`. The equality in Hilbert space is taken as
+convergence of the partial sums in the mean square, `∫ₐᵇ |g − ∑_{n=1}^N c_n f_n|² dx → 0`
+(functions that differ on a set of measure zero are identified, see footnote 6). -/
+def IsComplete (a b : ℝ) (f : ℕ → ℝ → ℂ) : Prop :=
+  ∀ g : ℝ → ℂ, InHilbert a b g → ∃ c : ℕ → ℂ,
+    Tendsto (fun N : ℕ => ∫ x in a..b, ‖g x - partialSum f c N x‖ ^ 2) atTop (𝓝 0)
+
+/-- The partial sums of an orthonormal-type expansion are in Hilbert space. -/
+theorem inHilbert_partialSum {a b : ℝ} {f : ℕ → ℝ → ℂ} (hf : ∀ n, 1 ≤ n → InHilbert a b (f n))
+    (c : ℕ → ℂ) (N : ℕ) : InHilbert a b (partialSum f c N) :=
+  inHilbert_finset_sum c _ (fun n hn => hf n (Finset.mem_Icc.1 hn).1)
+
+/-- Inner product of `f` with a finite sum: `⟨f|∑ c_n f_n⟩ = ∑ c_n ⟨f|f_n⟩`. -/
+theorem ip_finset_sum {a b : ℝ} (hab : a ≤ b) {f : ℝ → ℂ} (c : ℕ → ℂ) (g : ℕ → ℝ → ℂ)
+    (s : Finset ℕ) (hf : InHilbert a b f) (hs : ∀ n ∈ s, InHilbert a b (g n)) :
+    ip a b f (fun x => ∑ n ∈ s, c n * g n x) = ∑ n ∈ s, c n * ip a b f (g n) := by
+  simp only [ip]
+  have h : (fun x => conj (f x) * ∑ n ∈ s, c n * g n x) =
+      fun x => ∑ n ∈ s, c n * (conj (f x) * g n x) := by
+    funext x
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl (fun n _ => ?_)
+    ring
+  rw [h, intervalIntegral.integral_finsetSum]
+  · refine Finset.sum_congr rfl (fun n _ => ?_)
+    rw [intervalIntegral.integral_const_mul]
+  · intro n hn
+    exact (intervalIntegrable_conj_mul hab hf (hs n hn)).const_mul (c n)
+
+/-- `⟨f|g − h⟩ = ⟨f|g⟩ − ⟨f|h⟩`. -/
+theorem ip_sub_right {a b : ℝ} (hab : a ≤ b) {f g h : ℝ → ℂ} (hf : InHilbert a b f)
+    (hg : InHilbert a b g) (hh : InHilbert a b h) :
+    ip a b f (g - h) = ip a b f g - ip a b f h := by
+  unfold ip
+  simp only [Pi.sub_apply, mul_sub]
+  exact intervalIntegral.integral_sub (intervalIntegrable_conj_mul hab hf hg)
+    (intervalIntegrable_conj_mul hab hf hh)
+
+/-- Griffiths Eqs. (3.11)–(3.12) (Fourier's trick): if the orthonormal set `{f_n}` is complete in
+the sense of Eq. (3.11), with expansion coefficients `c_n` of `g`, then `c_m = ⟨f_m|g⟩` for every
+`m ≥ 1`. This is the content of "Fourier's trick" (3.12): the coefficients are the inner products
+with the basis functions, proved here from the mean-square convergence of the expansion. -/
+theorem fourier_trick {a b : ℝ} (hab : a ≤ b) {f : ℕ → ℝ → ℂ} (horth : IsOrthonormal a b f)
+    {g : ℝ → ℂ} (hg : InHilbert a b g) {c : ℕ → ℂ}
+    (hc : Tendsto (fun N : ℕ => ∫ x in a..b, ‖g x - partialSum f c N x‖ ^ 2) atTop (𝓝 0))
+    {m : ℕ} (hm : 1 ≤ m) :
+    c m = ip a b (f m) g := by
+  have hfm : InHilbert a b (f m) := horth.1 m hm
+  -- for `N ≥ m` the partial sum has inner product `c m` with `f m`
+  have hS_ip : ∀ N, m ≤ N → ip a b (f m) (partialSum f c N) = c m := by
+    intro N hN
+    have hmem : m ∈ Finset.Icc 1 N := Finset.mem_Icc.2 ⟨hm, hN⟩
+    unfold partialSum
+    rw [ip_finset_sum hab c f _ hfm (fun n hn => horth.1 n (Finset.mem_Icc.1 hn).1)]
+    rw [Finset.sum_eq_single_of_mem m hmem (fun n hn hne => by
+      rw [horth.2 m n hm (Finset.mem_Icc.1 hn).1, if_neg (Ne.symm hne), mul_zero])]
+    rw [horth.2 m m hm hm, if_pos rfl, mul_one]
+  have hT : ∀ N, InHilbert a b (g - partialSum f c N) :=
+    fun N => inHilbert_sub hg (inHilbert_partialSum (fun n hn => horth.1 n hn) c N)
+  -- Schwarz inequality bounds `⟨f_m|g − S_N⟩`, and the mean-square error tends to zero
+  have hsqrt : Tendsto (fun N : ℕ => Real.sqrt (∫ x in a..b, ‖(g - partialSum f c N) x‖ ^ 2))
+      atTop (𝓝 0) := by
+    have := (Real.continuous_sqrt.tendsto 0).comp hc
+    rw [Real.sqrt_zero] at this
+    exact this
+  have hbound : Tendsto (fun N : ℕ => Real.sqrt (∫ x in a..b, ‖f m x‖ ^ 2) *
+      Real.sqrt (∫ x in a..b, ‖(g - partialSum f c N) x‖ ^ 2)) atTop (𝓝 0) := by
+    have := hsqrt.const_mul (Real.sqrt (∫ x in a..b, ‖f m x‖ ^ 2))
+    rw [mul_zero] at this
+    exact this
+  have hT0 : Tendsto (fun N : ℕ => ip a b (f m) (g - partialSum f c N)) atTop (𝓝 0) :=
+    squeeze_zero_norm (fun N => schwarz hab hfm (hT N)) hbound
+  -- eventually `⟨f_m|g − S_N⟩ = ⟨f_m|g⟩ − c_m`
+  have hconst : Tendsto (fun _ : ℕ => ip a b (f m) g - c m) atTop (𝓝 0) := by
+    refine hT0.congr' ?_
+    filter_upwards [eventually_ge_atTop m] with N hN
+    rw [ip_sub_right hab hfm hg (inHilbert_partialSum (fun n hn => horth.1 n hn) c N),
+      hS_ip N hN]
+  have hD := tendsto_nhds_unique tendsto_const_nhds hconst
+  exact (sub_eq_zero.1 hD).symm
+
+/-! ### Problem 3.2 -/
+
+/-- If two functions agree on `(a, b]`, one is square-integrable on `(a, b]` iff the other is. -/
+theorem inHilbert_congr_Ioc {a b : ℝ} {f g : ℝ → ℂ} (h : ∀ x ∈ Ioc a b, f x = g x)
+    (hf : InHilbert a b f) : InHilbert a b g := by
+  obtain ⟨hm, hi⟩ := hf
+  have hae : f =ᵐ[volume.restrict (Ioc a b)] g := ae_restrict_of_forall_mem measurableSet_Ioc h
+  refine ⟨hm.congr hae, ?_⟩
+  refine hi.congr ?_
+  filter_upwards [hae] with x hx
+  simp [hx]
+
+/-- Griffiths Problem 3.2(a): for real `ν`, `f(x) = x^ν` lies in Hilbert space `L²(0,1)` if and
+only if `ν > -1/2` (since `|f|² = x^{2ν}` is integrable on `(0,1)` iff `2ν > -1`). -/
+theorem problem32a (ν : ℝ) :
+    InHilbert 0 1 (fun x : ℝ => ((x ^ ν : ℝ) : ℂ)) ↔ -1 / 2 < ν := by
+  have hmeas : AEStronglyMeasurable (fun x : ℝ => ((x ^ ν : ℝ) : ℂ)) (volume.restrict (Ioc 0 1)) :=
+    (Complex.measurable_ofReal.comp (measurable_id.pow_const ν)).aestronglyMeasurable
+  have hsq : ∀ x ∈ Ioc (0 : ℝ) 1, ‖((x ^ ν : ℝ) : ℂ)‖ ^ 2 = x ^ (2 * ν) := by
+    intro x hx
+    rw [Complex.norm_real, Real.norm_of_nonneg (Real.rpow_nonneg hx.1.le ν),
+      ← Real.rpow_natCast, ← Real.rpow_mul hx.1.le]
+    congr 1
+    push_cast
+    ring
+  have hiff : IntegrableOn (fun x : ℝ => ‖((x ^ ν : ℝ) : ℂ)‖ ^ 2) (Ioc 0 1) ↔
+      IntegrableOn (fun x : ℝ => x ^ (2 * ν)) (Ioc 0 1) :=
+    integrableOn_congr_fun hsq measurableSet_Ioc
+  have hset : IntegrableOn (fun x : ℝ => x ^ (2 * ν)) (Ioc 0 1) ↔
+      IntegrableOn (fun x : ℝ => x ^ (2 * ν)) (Ioo 0 1) :=
+    (integrableOn_congr_set_ae Ioo_ae_eq_Ioc).symm
+  have hrpow : IntegrableOn (fun x : ℝ => x ^ (2 * ν)) (Ioo 0 1) ↔ -1 < 2 * ν :=
+    intervalIntegral.integrableOn_Ioo_rpow_iff one_pos
+  have key : InHilbert 0 1 (fun x : ℝ => ((x ^ ν : ℝ) : ℂ)) ↔
+      IntegrableOn (fun x : ℝ => x ^ (2 * ν)) (Ioc 0 1) := by
+    constructor
+    · rintro ⟨_, h⟩
+      exact hiff.1 h
+    · intro h
+      exact ⟨hmeas, hiff.2 h⟩
+  rw [key, hset, hrpow]
+  constructor <;> intro h <;> linarith
+
+/-- Griffiths Problem 3.2(b): `f(x) = x^{1/2}` is in Hilbert space `L²(0,1)` (by 3.2(a)). -/
+theorem problem32b_f_mem : InHilbert 0 1 (fun x : ℝ => ((x ^ (1 / 2 : ℝ) : ℝ) : ℂ)) :=
+  (problem32a (1 / 2)).2 (by norm_num)
+
+/-- Griffiths Problem 3.2(b): `x f(x) = x^{3/2}` is in Hilbert space `L²(0,1)`. -/
+theorem problem32b_xf_mem : InHilbert 0 1 (fun x : ℝ => (x : ℂ) * ((x ^ (1 / 2 : ℝ) : ℝ) : ℂ)) := by
+  refine inHilbert_congr_Ioc (f := fun x : ℝ => ((x ^ (3 / 2 : ℝ) : ℝ) : ℂ)) ?_
+    ((problem32a (3 / 2)).2 (by norm_num))
+  intro x hx
+  have hx' : x ^ (3 / 2 : ℝ) = x * x ^ (1 / 2 : ℝ) := by
+    rw [show (3 / 2 : ℝ) = 1 / 2 + 1 by norm_num, Real.rpow_add hx.1, Real.rpow_one]
+    ring
+  show ((x ^ (3 / 2 : ℝ) : ℝ) : ℂ) = (x : ℂ) * ((x ^ (1 / 2 : ℝ) : ℝ) : ℂ)
+  rw [hx', Complex.ofReal_mul]
+
+/-- Griffiths Problem 3.2(b): the derivative `(d/dx) x^{1/2} = (1/2) x^{-1/2}` on `(0,1)`. -/
+theorem problem32b_deriv (x : ℝ) (hx : x ∈ Ioo (0 : ℝ) 1) :
+    HasDerivAt (fun y : ℝ => ((y ^ (1 / 2 : ℝ) : ℝ) : ℂ))
+      (((1 / 2 * x ^ (-1 / 2 : ℝ) : ℝ) : ℂ)) x := by
+  have h := (Real.hasDerivAt_rpow_const (p := (1 / 2 : ℝ)) (Or.inl hx.1.ne')).ofReal_comp
+  convert h using 2 <;> norm_num
+
+/-- Griffiths Problem 3.2(b): the derivative `(d/dx) x^{1/2} = (1/2) x^{-1/2}` is *not* in
+Hilbert space `L²(0,1)`: `|(d/dx) f|² = (1/4) x^{-1}` is not integrable on `(0,1)`. -/
+theorem problem32b_deriv_not_mem :
+    ¬ InHilbert 0 1 (fun x : ℝ => ((1 / 2 * x ^ (-1 / 2 : ℝ) : ℝ) : ℂ)) := by
+  rintro ⟨_, hi⟩
+  have hsq : ∀ x ∈ Ioc (0 : ℝ) 1,
+      ‖((1 / 2 * x ^ (-1 / 2 : ℝ) : ℝ) : ℂ)‖ ^ 2 = (1 / 4) * x ^ (-1 : ℝ) := by
+    intro x hx
+    have hnn : 0 ≤ 1 / 2 * x ^ (-1 / 2 : ℝ) :=
+      mul_nonneg (by norm_num) (Real.rpow_nonneg hx.1.le _)
+    rw [Complex.norm_real, Real.norm_of_nonneg hnn, mul_pow]
+    have hp : (x ^ (-1 / 2 : ℝ)) ^ 2 = x ^ (-1 : ℝ) := by
+      rw [← Real.rpow_natCast, ← Real.rpow_mul hx.1.le]
+      norm_num
+    rw [hp]
+    norm_num
+  have h1 : IntegrableOn (fun x : ℝ => x ^ (-1 : ℝ)) (Ioc 0 1) := by
+    have h4 : IntegrableOn (fun x : ℝ => 4 * ‖((1 / 2 * x ^ (-1 / 2 : ℝ) : ℝ) : ℂ)‖ ^ 2)
+        (Ioc 0 1) := hi.const_mul 4
+    refine (integrableOn_congr_fun (fun x hx => ?_) measurableSet_Ioc).1 h4
+    show 4 * ‖((1 / 2 * x ^ (-1 / 2 : ℝ) : ℝ) : ℂ)‖ ^ 2 = x ^ (-1 : ℝ)
+    rw [hsq x hx]
+    ring
+  have h2 : IntegrableOn (fun x : ℝ => x ^ (-1 : ℝ)) (Ioo 0 1) :=
+    (integrableOn_congr_set_ae Ioo_ae_eq_Ioc).2 h1
+  have h3 := (intervalIntegral.integrableOn_Ioo_rpow_iff (s := -1) one_pos).1 h2
+  norm_num at h3
+
+/-- Griffiths Problem 3.2(b) (summary): for `ν = 1/2`, `f ∈ L²(0,1)` and `x f(x) ∈ L²(0,1)`, but
+`(d/dx) f` is not in `L²(0,1)`. -/
+theorem problem32b :
+    InHilbert 0 1 (fun x : ℝ => ((x ^ (1 / 2 : ℝ) : ℝ) : ℂ)) ∧
+      InHilbert 0 1 (fun x : ℝ => (x : ℂ) * ((x ^ (1 / 2 : ℝ) : ℝ) : ℂ)) ∧
+      ¬ InHilbert 0 1 (fun x : ℝ => ((1 / 2 * x ^ (-1 / 2 : ℝ) : ℝ) : ℂ)) :=
+  ⟨problem32b_f_mem, problem32b_xf_mem, problem32b_deriv_not_mem⟩
+
 end Griffiths.Ch3
