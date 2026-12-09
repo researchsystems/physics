@@ -356,9 +356,10 @@ theorem variance_eq_sq_sub {ρ : ℝ → ℝ} (hρ : IsNormalizedDensity ρ)
 `ρ(x) = 1/(2√(hx))` for `0 ≤ x ≤ h` (and zero outside the range). -/
 def rockDensity (h x : ℝ) : ℝ := if 0 ≤ x ∧ x ≤ h then 1 / (2 * Real.sqrt (h * x)) else 0
 
-/-- Griffiths Example 1.2, derivation: with `x(t) = g t²/2` and flight time
-`T = √(2h/g)`, the probability `dt/T` of `(t, t + dt)` gives the density
-`(1/T)·(dt/dx) = (1/T)·(1/(g t))`, and this equals `1/(2√(hx))`. -/
+/-- Griffiths Example 1.2, derivation (algebraic part only): with `x(t) = g t²/2` and
+flight time `T = √(2h/g)`, the density `(1/T)·(dt/dx)` with `dt/dx = 1/(g t)` (inserted
+by hand here) equals `1/(2√(hx))`. The link between this formula and the motion is
+proved in `rock_density_eq_deriv`. -/
 theorem rock_density_from_motion {g h t : ℝ} (hg : 0 < g) (hh : 0 < h) (ht : 0 < t) :
     (1 / Real.sqrt (2 * h / g)) * (1 / (g * t)) =
       1 / (2 * Real.sqrt (h * (g * t ^ 2 / 2))) := by
@@ -369,6 +370,24 @@ theorem rock_density_from_motion {g h t : ℝ} (hg : 0 < g) (hh : 0 < h) (ht : 0
       field_simp
     exact (pow_left_inj₀ (by positivity) (by positivity) two_ne_zero).mp h1
   rw [one_div_mul_one_div, key]
+
+/-- Griffiths Example 1.2, derivation (derivative form): the inverse of the motion
+`x = g t²/2` is `t(x) = √(2x/g)`, and the cumulative probability
+`F(x) = t(x)/T = (1/√(2h/g))·√(2x/g)` (the fraction of the flight time spent before the
+rock has fallen `x`) has derivative `F'(x) = (1/T)·dt/dx = 1/(2√(hx))` on `(0, h]`,
+which is `rockDensity h x`. -/
+theorem rock_density_eq_deriv {g h x : ℝ} (hg : 0 < g) (hh : 0 < h) (hx : 0 < x)
+    (hxh : x ≤ h) :
+    HasDerivAt (fun y : ℝ => (1 / Real.sqrt (2 * h / g)) * Real.sqrt (2 * y / g))
+      (rockDensity h x) x := by
+  have h1 : HasDerivAt (fun y : ℝ => 2 * y / g) (2 / g) x := by
+    simpa using ((hasDerivAt_id x).const_mul 2).div_const g
+  convert (h1.sqrt (by positivity)).const_mul _ using 1
+  rw [rockDensity, if_pos ⟨hx.le, hxh⟩, Real.sqrt_div' _ hg.le, Real.sqrt_div' _ hg.le,
+    Real.sqrt_mul' _ hx.le, Real.sqrt_mul' _ hh.le]
+  field_simp
+  rw [Real.sqrt_mul (by norm_num : (0:ℝ) ≤ 2), Real.sq_sqrt hg.le]
+  linear_combination (g * Real.sqrt x) * Real.mul_self_sqrt (by norm_num : (0:ℝ) ≤ 2)
 
 /-- Pointwise form of the Example 1.2 density: for `x ≥ 0`,
 `x^k · 1/(2√(hx)) = (1/(2√h)) · x^(k − 1/2)`. -/
