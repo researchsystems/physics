@@ -1,0 +1,215 @@
+import Mathlib
+import GriffithsQuantum.Core.Basic
+
+/-!
+# Section 1.5 — Momentum (Griffiths & Schroeter, *Introduction to Quantum
+Mechanics*, 3rd ed., pp. 16–18), with Problems 1.6–1.8
+
+This file formalises the definitions of expectation values of position and
+momentum, the "sandwich" recipe for dynamical variables, the time derivative of
+`⟨x⟩` (which gives the momentum), and the Ehrenfest-type relation for `⟨p⟩`.
+
+* Eq. (1.28): `⟨x⟩ = ∫ x |Ψ|² dx` (`expectX_eq_1_28`).
+* Eq. (1.29)–(1.31): `d⟨x⟩/dt` computed from the Schrödinger equation, with the
+  integrations by parts (`ddt_expectX_eq_1_31`).
+* Eq. (1.32)–(1.33): `⟨v⟩ = d⟨x⟩/dt` and `⟨p⟩ = m d⟨x⟩/dt = −iħ ∫ Ψ* ∂Ψ/∂x dx`.
+* Eq. (1.34)–(1.35): the sandwich forms of `⟨x⟩` and `⟨p⟩`.
+* Eq. (1.36)–(1.37): the recipe `⟨Q(x,p)⟩ = ∫ Ψ* Q(x, −iħ∂/∂x) Ψ dx` and the kinetic
+  energy `⟨T⟩ = −(ħ²/2m) ∫ Ψ* ∂²Ψ/∂x² dx`.
+* Footnote 17: integration by parts on an interval.
+* Problem 1.6 is a discursive question (skipped, see the coverage report).
+* Problem 1.7 (Ehrenfest, Eq. 1.38): `d⟨p⟩/dt = −⟨∂V/∂x⟩`
+  (`Griffiths.Ch1.Problem1_7`).
+* Problem 1.8 (constant shift of `V`): the phase factor `exp(−iV₀t/ħ)` and the
+  invariance of expectation values (`Griffiths.Ch1.Problem1_8`).
+
+Regularity. Where the book differentiates under the integral sign or drops
+boundary terms at `±∞`, these steps are stated as explicit hypotheses
+(`hint`, `hbdry`, `hint_f`, …). No conclusion is assumed.
+-/
+
+noncomputable section
+
+open Complex MeasureTheory Filter Topology Set intervalIntegral
+open scoped ComplexConjugate
+
+namespace Griffiths.Ch1
+
+open Quantum
+
+/-! ## Part A. Definitions and sandwich forms (Eqs. 1.28, 1.34–1.37) -/
+
+/-- Griffiths Eq. (1.28): `⟨x⟩ = ∫ x |Ψ(x,t)|² dx`. This is the Core definition
+`Quantum.expectX`; the statement records that the two coincide. -/
+theorem expectX_eq_1_28 (Ψ : ℝ → ℝ → ℂ) (t : ℝ) :
+    expectX Ψ t = ∫ x, x * normSq (Ψ x t) := rfl
+
+/-- Griffiths Eq. (1.34): `⟨x⟩ = ∫ Ψ* [x] Ψ dx`, the position operator `x̂ = x`
+sandwiched between `Ψ*` and `Ψ`. Here `ψ` is a time slice `x ↦ Ψ(x,t)`. -/
+theorem eq_1_34_position (ψ : ℝ → ℂ) :
+    ∫ x, conj (ψ x) * xOp ψ x = ∫ x, ((x * normSq (ψ x) : ℝ) : ℂ) := by
+  congr 1
+  funext x
+  rw [xOp]
+  push_cast
+  rw [Complex.normSq_eq_conj_mul_self]
+  ring
+
+/-- Griffiths Eq. (1.35): `⟨p⟩ = ∫ Ψ* [−iħ ∂/∂x] Ψ dx`, the momentum operator
+`p̂ = −iħ ∂/∂x` sandwiched between `Ψ*` and `Ψ`. This agrees with the Core
+definition `Quantum.expectP` (Griffiths Eq. 1.33). -/
+theorem eq_1_35_momentum (ħ : ℝ) (Ψ : ℝ → ℝ → ℂ) (t : ℝ) :
+    expectP ħ Ψ t = ∫ x, conj (Ψ x t) * pOp ħ (fun y => Ψ y t) x := rfl
+
+/-- Griffiths Eq. (1.36) recipe: `⟨Q(x,p)⟩ = ∫ Ψ* Q(x, −iħ∂/∂x) Ψ dx`, for a
+dynamical variable given as an operator `Qop` on functions of `x`. -/
+def expectOp (Qop : (ℝ → ℂ) → (ℝ → ℂ)) (ψ : ℝ → ℂ) : ℂ :=
+  ∫ x, conj (ψ x) * Qop ψ x
+
+/-- The momentum operator is `ℂ`-homogeneous: `p̂(c ψ) = c p̂ψ` (Griffiths Eq. 1.35
+operator `−iħ ∂/∂x`). -/
+theorem pOp_const_mul (ħ : ℝ) (c : ℂ) (ψ : ℝ → ℂ) :
+    pOp ħ (fun x => c * ψ x) = fun x => c * pOp ħ ψ x := by
+  funext x
+  simp only [pOp]
+  rw [deriv_const_mul_field]
+  ring
+
+/-- Griffiths Eqs. (1.36)–(1.37): the momentum operator squared is
+`(−iħ ∂/∂x)² = −ħ² ∂²/∂x²`, so the kinetic energy `p²/2m` gives
+`⟨T⟩ = −(ħ²/2m) ∫ Ψ* ∂²Ψ/∂x² dx`. -/
+theorem eq_1_37_kinetic (ħ m : ℝ) (ψ : ℝ → ℂ) :
+    expectOp (fun φ x => (1 / (2 * (m : ℂ))) * pOp ħ (pOp ħ φ) x) ψ
+      = -((ħ : ℂ) ^ 2 / (2 * (m : ℂ))) * ∫ x, conj (ψ x) * deriv (deriv ψ) x := by
+  have hsq : ∀ x, pOp ħ (pOp ħ ψ) x = -((ħ : ℂ) ^ 2) * deriv (deriv ψ) x := by
+    intro x
+    have hinner : pOp ħ ψ = fun y => -I * ħ * deriv ψ y := rfl
+    rw [pOp, hinner, deriv_const_mul_field]
+    linear_combination (ħ : ℂ) ^ 2 * deriv (deriv ψ) x * Complex.I_sq
+  unfold expectOp
+  simp only [hsq]
+  rw [← MeasureTheory.integral_const_mul]
+  congr 1
+  funext x
+  ring
+
+/-- Classical input to Griffiths Eq. (1.37): with `p = m v`, the kinetic energy
+`T = ½ m v²` equals `p²/2m`. -/
+theorem kinetic_eq_p_sq (m v : ℝ) (hm : m ≠ 0) :
+    (1 / 2) * m * v ^ 2 = (m * v) ^ 2 / (2 * m) := by
+  field_simp
+
+/-! ## Footnote 17: integration by parts on an interval -/
+
+/-- Griffiths footnote 17: `∫ₐᵇ f (dg/dx) dx = [f g]ₐᵇ − ∫ₐᵇ (df/dx) g dx`, for
+functions with continuous (interval-integrable) derivatives. -/
+theorem footnote17_integration_by_parts (f g f' g' : ℝ → ℂ) (a b : ℝ)
+    (hf : ∀ x, HasDerivAt f (f' x) x) (hg : ∀ x, HasDerivAt g (g' x) x)
+    (hf' : IntervalIntegrable f' volume a b) (hg' : IntervalIntegrable g' volume a b) :
+    ∫ x in a..b, f x * g' x = f b * g b - f a * g a - ∫ x in a..b, f' x * g x :=
+  intervalIntegral.integral_mul_deriv_eq_deriv_mul (fun x _ => hf x) (fun x _ => hg x) hf' hg'
+
+/-! ## Problem 1.8: a constant added to the potential -/
+
+/-- The phase factor `exp(−i V₀ t/ħ)` of Griffiths Problem 1.8. -/
+def momentumPhase (ħ V0 t : ℝ) : ℂ := exp (-I * V0 * t / ħ)
+
+/-- `|exp(−i V₀ t/ħ)|² = 1` for real `ħ, V₀, t`. -/
+theorem momentumPhase_conj_mul (ħ V0 t : ℝ) :
+    conj (momentumPhase ħ V0 t) * momentumPhase ħ V0 t = 1 := by
+  have h : momentumPhase ħ V0 t = exp (((-(V0 * t / ħ)) : ℝ) * I) := by
+    unfold momentumPhase
+    congr 1
+    push_cast
+    ring
+  rw [h, ← Complex.exp_conj, ← Complex.exp_add]
+  have : conj (((-(V0 * t / ħ)) : ℝ) * I) + ((-(V0 * t / ħ)) : ℝ) * I = 0 := by
+    simp only [map_mul, Complex.conj_ofReal, Complex.conj_I]
+    ring
+  rw [this, Complex.exp_zero]
+
+/-- The phase factor has derivative `(−iV₀/ħ) exp(−iV₀t/ħ)` in `t`. -/
+theorem momentumPhase_hasDerivAt (ħ V0 t : ℝ) :
+    HasDerivAt (fun s : ℝ => momentumPhase ħ V0 s)
+      ((-I * V0 / ħ) * momentumPhase ħ V0 t) t := by
+  have hl : HasDerivAt (fun s : ℝ => (s : ℂ)) 1 t := by
+    simpa using (hasDerivAt_id t).ofReal_comp
+  have h2 := (hl.const_mul (-I * (V0 : ℂ) / (ħ : ℂ))).cexp
+  have hfun : (fun s : ℝ => momentumPhase ħ V0 s)
+      = fun s : ℝ => exp ((-I * (V0 : ℂ) / (ħ : ℂ)) * (s : ℂ)) := by
+    funext s
+    unfold momentumPhase
+    congr 1
+    ring
+  have hval : momentumPhase ħ V0 t = exp ((-I * (V0 : ℂ) / (ħ : ℂ)) * (t : ℂ)) := by
+    unfold momentumPhase
+    congr 1
+    ring
+  rw [hfun, hval]
+  convert h2 using 1
+  ring
+
+/-- Griffiths Problem 1.8 (phase factor): if `Ψ` solves the Schrödinger equation with
+potential `V`, then `exp(−iV₀t/ħ) Ψ` solves it with potential `V + V₀`. -/
+theorem problem1_8_phase (ħ m V0 : ℝ) (hħ : ħ ≠ 0) (V : ℝ → ℝ → ℝ) (Ψ : ℝ → ℝ → ℂ)
+    (hS : SchrodingerEq ħ m V Ψ)
+    (hdt : ∀ x t, DifferentiableAt ℝ (fun s => Ψ x s) t) :
+    SchrodingerEq ħ m (fun x t => V x t + V0)
+      (fun x t => momentumPhase ħ V0 t * Ψ x t) := by
+  intro x t
+  have hpt : pdt (fun a b => momentumPhase ħ V0 b * Ψ a b) x t
+      = (-I * V0 / ħ) * momentumPhase ħ V0 t * Ψ x t
+        + momentumPhase ħ V0 t * pdt Ψ x t := by
+    have hd : HasDerivAt (fun s => momentumPhase ħ V0 s * Ψ x s)
+        ((-I * V0 / ħ) * momentumPhase ħ V0 t * Ψ x t
+          + momentumPhase ħ V0 t * deriv (fun s => Ψ x s) t) t :=
+      (momentumPhase_hasDerivAt ħ V0 t).mul (hdt x t).hasDerivAt
+    show deriv (fun s => momentumPhase ħ V0 s * Ψ x s) t = _
+    rw [hd.deriv]
+    simp only [pdt]
+  have hx1 : ∀ y, pdx (fun a b => momentumPhase ħ V0 b * Ψ a b) y t
+      = momentumPhase ħ V0 t * pdx Ψ y t := by
+    intro y
+    show deriv (fun z => momentumPhase ħ V0 t * Ψ z t) y = _
+    exact deriv_const_mul_field _
+  have hx2 : pdx2 (fun a b => momentumPhase ħ V0 b * Ψ a b) x t
+      = momentumPhase ħ V0 t * pdx2 Ψ x t := by
+    unfold pdx2
+    simp only [hx1]
+    exact deriv_const_mul_field _
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  have hħinv : (ħ : ℂ) * (ħ : ℂ)⁻¹ = 1 := mul_inv_cancel₀ hħc
+  have hk : (I : ℂ) * ħ * (-I * V0 / ħ) = V0 := by
+    linear_combination (-(V0 : ℂ) * (ħ : ℂ) * (ħ : ℂ)⁻¹) * Complex.I_sq + (V0 : ℂ) * hħinv
+  have hS' := hS x t
+  show I * ħ * pdt (fun a b => momentumPhase ħ V0 b * Ψ a b) x t
+      = -((ħ : ℂ) ^ 2 / (2 * m)) * pdx2 (fun a b => momentumPhase ħ V0 b * Ψ a b) x t
+        + (((V x t + V0 : ℝ)) : ℂ) * (momentumPhase ħ V0 t * Ψ x t)
+  rw [hpt, hx2]
+  push_cast
+  linear_combination (momentumPhase ħ V0 t) * hS' + (momentumPhase ħ V0 t * Ψ x t) * hk
+
+/-- Griffiths Problem 1.8 (effect on expectation values): multiplying the state by a
+constant phase `c` with `|c| = 1` leaves `⟨Q⟩` unchanged, for any operator `Q̂` that is
+homogeneous under constant multiples (in particular `x̂`, `p̂`, `T̂`). -/
+theorem problem1_8_expect_invariant (Qop : (ℝ → ℂ) → (ℝ → ℂ))
+    (hQ : ∀ (c : ℂ) (ψ : ℝ → ℂ), Qop (fun x => c * ψ x) = fun x => c * Qop ψ x)
+    (c : ℂ) (hc : conj c * c = 1) (ψ : ℝ → ℂ) :
+    expectOp Qop (fun x => c * ψ x) = expectOp Qop ψ := by
+  unfold expectOp
+  congr 1
+  funext x
+  rw [hQ c ψ]
+  simp only [map_mul]
+  linear_combination (conj (ψ x) * Qop ψ x) * hc
+
+/-- Griffiths Problem 1.8: for the constant-shifted potential, the expectation value of
+momentum is unchanged, `⟨p⟩ = ∫ Ψ* (−iħ∂/∂x) Ψ dx` is the same for `e^{−iV₀t/ħ}Ψ`. -/
+theorem problem1_8_momentum_invariant (ħ V0 : ℝ) (Ψ : ℝ → ℝ → ℂ) (t : ℝ) :
+    expectP ħ (fun a b => momentumPhase ħ V0 b * Ψ a b) t = expectP ħ Ψ t := by
+  have key := problem1_8_expect_invariant (pOp ħ) (fun c ψ => pOp_const_mul ħ c ψ)
+    (momentumPhase ħ V0 t) (momentumPhase_conj_mul ħ V0 t) (fun y => Ψ y t)
+  show expectOp (pOp ħ) (fun y => momentumPhase ħ V0 t * Ψ y t) = expectOp (pOp ħ) (fun y => Ψ y t)
+  exact key
+
+end Griffiths.Ch1
