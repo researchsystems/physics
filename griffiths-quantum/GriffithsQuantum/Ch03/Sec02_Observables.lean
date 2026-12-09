@@ -273,6 +273,11 @@ theorem footnote8_matrix {n : ℕ} (T : Matrix (Fin n) (Fin n) ℂ) :
     simp only [Matrix.map_apply, Matrix.transpose_apply] at this
     rw [Matrix.conjTranspose_apply, this, Complex.star_def, Complex.conj_conj]
 
+/-- Griffiths Eq. (3.13) for momentum: `⟨p⟩ = ∫ Ψ* (−iħ ∂Ψ/∂x) dx = ⟨Ψ|p̂Ψ⟩`, matching the
+Core definition `Quantum.expectP` (time is a fixed parameter here). -/
+theorem eq3_13_momentum (ħ : ℝ) (Ψ : ℝ → ℝ → ℂ) (t : ℝ) :
+    expectP ħ Ψ t = l2inner (fun x => Ψ x t) (pOp ħ (fun x => Ψ x t)) := rfl
+
 /-! ## Calculus on `ℝ` (integration by parts; Griffiths Eq. 3.19) -/
 
 /-- Fundamental theorem on `ℝ`: an integrable derivative of a function that vanishes at
@@ -860,5 +865,140 @@ theorem problem3_6_eigenvalue {f : ℝ → ℂ} {q : ℂ} (hf : ContDiff ℝ 2 f
   rw [hr, hrn]
   linear_combination (n : ℂ) ^ 2 * I_sq
 
+
+/-- The functions `e_n(φ) = e^{inφ}` are `2π`-periodic for integer `n`. -/
+theorem periodic_exp_int (n : ℤ) :
+    Function.Periodic (fun y : ℝ => exp (I * (n : ℂ) * (y : ℂ))) (2 * π) := by
+  intro x
+  have e : I * (n : ℂ) * ((x + 2 * π : ℝ) : ℂ) = I * (n : ℂ) * (x : ℂ) + (n : ℂ) * (2 * π * I) := by
+    push_cast; ring
+  simp only
+  rw [e, Complex.exp_add, Complex.exp_int_mul_two_pi_mul_I, mul_one]
+
+/-- `e_n(φ) = e^{inφ}` is `C^∞` (in particular `C²`). -/
+theorem contDiff_exp_int (n : ℤ) :
+    ContDiff ℝ 2 (fun y : ℝ => exp (I * (n : ℂ) * (y : ℂ))) := by
+  have hl : ContDiff ℝ 2 (fun φ : ℝ => (φ : ℂ)) := Complex.ofRealCLM.contDiff
+  exact (contDiff_const.mul hl).cexp
+
+/-- **Problem 3.6** (eigenfunctions): `e_n(φ) = e^{inφ}` satisfies
+`d²e_n/dφ² = −n² e_n`, so `e_n` is an eigenfunction with eigenvalue `−n²`. -/
+theorem problem3_6_eigenfunction (n : ℤ) (φ : ℝ) :
+    deriv (deriv (fun y : ℝ => exp (I * (n : ℂ) * (y : ℂ)))) φ
+      = -(n : ℂ) ^ 2 * exp (I * (n : ℂ) * (φ : ℂ)) := by
+  have hl : ∀ t : ℝ, HasDerivAt (fun y : ℝ => exp (I * (n : ℂ) * (y : ℂ)))
+      (exp (I * (n : ℂ) * (t : ℂ)) * (I * (n : ℂ))) t := by
+    intro t
+    have hl' : HasDerivAt (fun y : ℝ => I * (n : ℂ) * (y : ℂ)) (I * (n : ℂ)) t := by
+      simpa using ((hasDerivAt_id t).ofReal_comp).const_mul (I * (n : ℂ))
+    exact hl'.cexp
+  have hd : deriv (fun y : ℝ => exp (I * (n : ℂ) * (y : ℂ)))
+      = fun t : ℝ => exp (I * (n : ℂ) * (t : ℂ)) * (I * (n : ℂ)) :=
+    funext fun t => (hl t).deriv
+  rw [hd, ((hl φ).mul_const (I * (n : ℂ))).deriv]
+  linear_combination (exp (I * (n : ℂ) * (φ : ℂ)) * (n : ℂ) ^ 2) * I_sq
+
+/-- **Problem 3.6** (degeneracy): for `n ≠ 0` the eigenfunctions `e^{inφ}` and `e^{−inφ}`
+share the eigenvalue `−n²` but are not proportional, so that eigenvalue is doubly
+degenerate. -/
+theorem problem3_6_degenerate (n : ℤ) (hn : n ≠ 0) :
+    ¬ ∃ c : ℂ, ∀ φ : ℝ,
+      exp (I * (n : ℂ) * (φ : ℂ)) = c * exp (I * ((-n : ℤ) : ℂ) * (φ : ℂ)) := by
+  rintro ⟨c, hc⟩
+  have hc1 : c = 1 := by
+    have h0 := hc 0
+    simpa using h0.symm
+  have hnR : (n : ℝ) ≠ 0 := by exact_mod_cast hn
+  have key : (n : ℝ) * (π / (2 * n)) = π / 2 := by
+    field_simp
+  have key' : (n : ℂ) * ((π / (2 * n) : ℝ) : ℂ) = ((π / 2 : ℝ) : ℂ) := by
+    rw [← Complex.ofReal_intCast, ← Complex.ofReal_mul, key]
+  have hE1 : exp (I * ((π / 2 : ℝ) : ℂ)) = I := by
+    rw [mul_comm, Complex.exp_mul_I, ← Complex.ofReal_cos, ← Complex.ofReal_sin,
+      Real.cos_pi_div_two, Real.sin_pi_div_two]
+    simp
+  have hz := hc ((π / (2 * n) : ℝ))
+  have lhs : exp (I * (n : ℂ) * (((π / (2 * n) : ℝ)) : ℂ)) = I := by
+    rw [mul_assoc, key', hE1]
+  have rhs : exp (I * ((-n : ℤ) : ℂ) * (((π / (2 * n) : ℝ)) : ℂ)) = -I := by
+    have : I * ((-n : ℤ) : ℂ) * (((π / (2 * n) : ℝ)) : ℂ)
+        = -(I * ((n : ℂ) * ((π / (2 * n) : ℝ) : ℂ))) := by
+      push_cast; ring
+    rw [this, Complex.exp_neg, key', hE1, Complex.inv_I]
+  rw [lhs, rhs, hc1, one_mul] at hz
+  have h2 : (2 : ℂ) * I = 0 := by linear_combination hz
+  exact (mul_ne_zero two_ne_zero I_ne_zero) h2
+
+/-- **Problem 3.6** (`n = 0`): the only `2π`-periodic `C²` solutions of `f'' = 0` are
+constants, so the eigenvalue `0` is nondegenerate. -/
+theorem problem3_6_zero_eigen {f : ℝ → ℂ} (hf : ContDiff ℝ 2 f)
+    (hper : Function.Periodic f (2 * π)) (heig : ∀ φ, deriv (deriv f) φ = 0) :
+    ∀ φ, f φ = f 0 := by
+  have hfd : Differentiable ℝ f := hf.differentiable (by norm_num)
+  have hf1 : Differentiable ℝ (deriv f) :=
+    (hf.deriv' : ContDiff ℝ 1 (deriv f)).differentiable (by norm_num)
+  have hc : ∀ φ, deriv f φ = deriv f 0 :=
+    fun φ => is_const_of_deriv_eq_zero hf1 (fun x => heig x) φ 0
+  set c : ℂ := deriv f 0 with hc_def
+  have hl : ∀ x : ℝ, HasDerivAt (fun y : ℝ => c * (y : ℂ)) c x := fun x => by
+    simpa using ((hasDerivAt_id x).ofReal_comp).const_mul c
+  have hconst := is_const_of_deriv_eq_zero
+    (fun x => ((hfd x).hasDerivAt.sub (hl x)).differentiableAt)
+    (fun x => by
+      rw [((hfd x).hasDerivAt.sub (hl x)).deriv, hc x, sub_self])
+  have hlin : ∀ φ : ℝ, f φ = f 0 + c * (φ : ℂ) := by
+    intro φ
+    have := hconst φ 0
+    simp only [Pi.sub_apply, Complex.ofReal_zero, mul_zero, sub_zero] at this
+    linear_combination this
+  have hper2 : f (2 * π) = f 0 := by simpa using hper 0
+  have hc0 : c = 0 := by
+    have h1 := hlin (2 * π)
+    rw [hper2] at h1
+    have h2 : c * ((2 * π : ℝ) : ℂ) = 0 := by linear_combination -h1
+    have h3 : ((2 * π : ℝ) : ℂ) ≠ 0 :=
+      Complex.ofReal_ne_zero.mpr (mul_ne_zero two_ne_zero Real.pi_ne_zero)
+    exact (mul_eq_zero.mp h2).resolve_right h3
+  intro φ
+  rw [hlin φ, hc0, zero_mul, add_zero]
+
+/-- **Problem 3.6** (spectrum): the eigenvalues of `d²/dφ²` on `2π`-periodic `C²`
+functions are exactly `{−n² : n ∈ ℤ} = {0, −1, −4, −9, …}`. -/
+theorem problem3_6_spectrum :
+    {q : ℂ | ∃ f : ℝ → ℂ, ContDiff ℝ 2 f ∧ Function.Periodic f (2 * π) ∧ f ≠ 0 ∧
+        ∀ φ, deriv (deriv f) φ = q * f φ} = Set.range (fun n : ℤ => -(n : ℂ) ^ 2) := by
+  ext q
+  constructor
+  · rintro ⟨f, hf, hper, hne, heig⟩
+    obtain ⟨n, hn⟩ := problem3_6_eigenvalue hf hper heig hne
+    exact ⟨n, hn.symm⟩
+  · rintro ⟨n, rfl⟩
+    refine ⟨fun y : ℝ => exp (I * (n : ℂ) * (y : ℂ)), contDiff_exp_int n, periodic_exp_int n, ?_,
+      fun φ => problem3_6_eigenfunction n φ⟩
+    intro h
+    have := congrFun h 0
+    simp at this
+
+/-! ## Eq. (3.24): the time-independent Schrödinger equation as an eigenvalue equation -/
+
+/-- Griffiths Eq. (3.24): `Ĥψ = Eψ` (as functions) is the time-independent Schrödinger
+equation `TISE`. -/
+theorem eq3_24_iff (ħ m : ℝ) (V : ℝ → ℝ) (ψ : ℝ → ℂ) (E : ℝ) :
+    TISE ħ m V ψ E ↔ hamiltonian ħ m V ψ = fun x => (E : ℂ) * ψ x :=
+  ⟨fun h => funext h, fun h x => congrFun h x⟩
+
+/-- Griffiths §3.2.2 remark after Eq. (3.24): the stationary state `ψ(x) e^{−iEt/ħ}` is still
+an eigenfunction of `Ĥ` with eigenvalue `E` at every fixed time `t`. -/
+theorem eq3_24_stationary (ħ m E : ℝ) (V : ℝ → ℝ) {ψ : ℝ → ℂ} (h : TISE ħ m V ψ E) (t : ℝ) :
+    hamiltonian ħ m V (fun x => stationaryState ħ E ψ x t)
+      = fun x => (E : ℂ) * stationaryState ħ E ψ x t := by
+  funext x
+  have hx := h x
+  unfold hamiltonian at hx ⊢
+  have hD : deriv (fun y => ψ y * exp (-I * (E : ℂ) * (t : ℂ) / (ħ : ℂ)))
+      = fun y => deriv ψ y * exp (-I * (E : ℂ) * (t : ℂ) / (ħ : ℂ)) :=
+    funext fun y => deriv_mul_const_field _
+  simp only [stationaryState, hD, deriv_mul_const_field]
+  linear_combination (exp (-I * (E : ℂ) * (t : ℂ) / (ħ : ℂ))) * hx
 
 end Griffiths.Ch3
