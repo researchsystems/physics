@@ -306,4 +306,76 @@ theorem integral_sin_mul_sin_mode {a : ℝ} (ha : 0 < a) {m n : ℕ} (hm : 0 < m
     rw [integral_cos_mode ha.ne' hne]
     simp [hmn]
 
+/-- Griffiths Eq. (2.34): the Kronecker delta. -/
+def kroneckerDelta (m n : ℕ) : ℂ := if m = n then 1 else 0
+
+/-- Griffiths Eq. (2.33): the stationary states are orthonormal,
+`∫₀ᵃ ψₘ(x)* ψₙ(x) dx = δₘₙ` for `m, n ≥ 1`. -/
+theorem wellState_orthonormal {a : ℝ} (ha : 0 < a) {m n : ℕ} (hm : 0 < m) (hn : 0 < n) :
+    ∫ x in (0 : ℝ)..a, conj (wellState a m x) * wellState a n x = kroneckerDelta m n := by
+  have hr : Real.sqrt (2 / a) * Real.sqrt (2 / a) = 2 / a := Real.mul_self_sqrt (by positivity)
+  have hfun : (fun x : ℝ => conj (wellState a m x) * wellState a n x) =
+      fun x => (((2 / a) * (Real.sin (m * π * x / a) * Real.sin (n * π * x / a)) : ℝ) : ℂ) := by
+    funext x
+    have hr' : ((Real.sqrt (2 / a) : ℝ) : ℂ) * ((Real.sqrt (2 / a) : ℝ) : ℂ) = ((2 / a : ℝ) : ℂ) := by
+      rw [← Complex.ofReal_mul, hr]
+    unfold wellState
+    rw [map_mul, Complex.conj_ofReal, Complex.conj_ofReal]
+    simp only [Complex.ofReal_mul]
+    linear_combination (((Real.sin (m * π * x / a) : ℝ) : ℂ) * ((Real.sin (n * π * x / a) : ℝ) : ℂ)) * hr'
+  rw [hfun, intervalIntegral.integral_ofReal, intervalIntegral.integral_const_mul,
+    integral_sin_mul_sin_mode ha hm hn]
+  unfold kroneckerDelta
+  split_ifs with hmn
+  · have ha' : (a : ℂ) ≠ 0 := by exact_mod_cast ha.ne'
+    push_cast
+    field_simp
+  · simp
+
+/-- Griffiths Eq. (2.36)–(2.37) (Fourier's trick), for a finite expansion
+`f(x) = ∑_{n=1}^{N} cₙ ψₙ(x)` on the well: `∫₀ᵃ ψₘ* f dx = cₘ` for `1 ≤ m ≤ N`. -/
+theorem fourier_trick_finite {a : ℝ} (ha : 0 < a) (N : ℕ) (c : ℕ → ℂ) (f : ℝ → ℂ)
+    (hf : ∀ x ∈ Icc (0 : ℝ) a, f x = ∑ n ∈ Finset.Icc 1 N, c n * wellState a n x)
+    {m : ℕ} (hm : 1 ≤ m) (hmN : m ≤ N) :
+    ∫ x in (0 : ℝ)..a, conj (wellState a m x) * f x = c m := by
+  have hcongr : ∫ x in (0 : ℝ)..a, conj (wellState a m x) * f x
+      = ∫ x in (0 : ℝ)..a, ∑ n ∈ Finset.Icc 1 N, c n * (conj (wellState a m x) * wellState a n x) := by
+    apply intervalIntegral.integral_congr
+    intro x hx
+    rw [Set.uIcc_of_le ha.le] at hx
+    simp only
+    rw [hf x hx, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun n _ => by ring
+  rw [hcongr]
+  have hint : ∀ n ∈ Finset.Icc 1 N, IntervalIntegrable
+      (fun x => c n * (conj (wellState a m x) * wellState a n x)) volume 0 a := by
+    intro n _
+    apply Continuous.intervalIntegrable
+    unfold wellState
+    fun_prop
+  rw [intervalIntegral.integral_finsetSum hint]
+  have hterm : ∀ n ∈ Finset.Icc 1 N,
+      ∫ x in (0 : ℝ)..a, c n * (conj (wellState a m x) * wellState a n x)
+        = c n * kroneckerDelta m n := by
+    intro n hn
+    rw [intervalIntegral.integral_const_mul]
+    rw [wellState_orthonormal ha (by omega) (by simp at hn; omega)]
+  rw [Finset.sum_congr rfl hterm]
+  unfold kroneckerDelta
+  have hmem : m ∈ Finset.Icc 1 N := Finset.mem_Icc.mpr ⟨hm, hmN⟩
+  simp only [mul_ite, mul_one, mul_zero, eq_comm (a := m)]
+  rw [Finset.sum_ite_eq' (Finset.Icc 1 N) m, if_pos hmem]
+
+/-- Griffiths Eq. (2.35) (completeness), stated in the precise mean-square sense:
+every `f` that is square integrable on `[0,a]` is approximated in `L²(0,a)` by its partial
+sums `∑_{n ≤ N} cₙ ψₙ` with `cₙ = ∫ ψₙ* f`. Statement only: the proof is Dirichlet's
+theorem / completeness of the sine basis, which is not in Mathlib. -/
+def wellCompleteness_statement (a : ℝ) : Prop :=
+  ∀ f : ℝ → ℂ, IntervalIntegrable (fun x => ‖f x‖ ^ 2) volume 0 a →
+    Filter.Tendsto
+      (fun N : ℕ => ∫ x in (0 : ℝ)..a,
+        ‖f x - ∑ n ∈ Finset.Icc 1 N,
+            (∫ y in (0 : ℝ)..a, conj (wellState a n y) * f y) * wellState a n x‖ ^ 2)
+      Filter.atTop (nhds 0)
+
 end Griffiths.Ch2
