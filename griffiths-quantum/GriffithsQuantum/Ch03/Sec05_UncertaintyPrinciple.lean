@@ -170,4 +170,82 @@ theorem canonical_commutator {ħ : ℝ} {ψ : ℝ → ℂ} (x : ℝ) (hψ : Diff
     (fun y => hasDerivAt_id' y) x hψ
   simpa using h
 
+
+/-! ## §3.5.1 Problem 3.15: the "your name" uncertainty principle -/
+
+/-- Griffiths Problem 3.15: for `[x̂, Ĥ] = (iħ/m) p̂` (the commutator computed in
+Problem 3.18(c)), `σ_x σ_H ≥ (ħ/2m) |⟨p⟩|`. Stated for Hermitian `x̂`, `Ĥ`, `p̂`
+on an abstract Hilbert space with normalized state. -/
+theorem problem3_15 {X Ham P : H →ₗ[ℂ] H} (hX : Quantum.IsHermitian X)
+    (hH : Quantum.IsHermitian Ham) (hP : Quantum.IsHermitian P) {ħ m : ℝ} (hħ : 0 ≤ ħ)
+    (hm : 0 < m) (hcomm : ⁅X, Ham⁆ = (I * ħ / m) • P) {ψ : H} (hψ : ‖ψ‖ = 1) :
+    ħ / (2 * m) * |(Quantum.expect P ψ).re| ≤ Quantum.stdDev X ψ * Quantum.stdDev Ham ψ := by
+  have hU := Quantum.uncertainty_principle hX hH hψ
+  rw [hcomm] at hU
+  have hexp : Quantum.expect ((I * ħ / m) • P) ψ = (I * ħ / m) * Quantum.expect P ψ := by
+    unfold Quantum.expect
+    rw [LinearMap.smul_apply, inner_smul_right]
+  rw [hexp] at hU
+  have him : (Quantum.expect P ψ).im = 0 := Quantum.expect_im_eq_zero hP ψ
+  obtain ⟨r, hr⟩ : ∃ r : ℝ, Quantum.expect P ψ = (r : ℂ) :=
+    ⟨(Quantum.expect P ψ).re, Complex.ext (by simp) (by simp [him])⟩
+  have hm0 : (m : ℂ) ≠ 0 := by exact_mod_cast hm.ne'
+  have hI : (I : ℂ) ≠ 0 := I_ne_zero
+  have key : (I * ħ / m) * Quantum.expect P ψ / (2 * I)
+      = ((ħ / (2 * m) * r : ℝ) : ℂ) := by
+    rw [hr]
+    push_cast
+    field_simp
+  rw [key, Complex.ofReal_re] at hU
+  have hvar : ∀ Q : H →ₗ[ℂ] H, 0 ≤ Quantum.variance Q ψ := fun Q => by
+    unfold Quantum.variance; positivity
+  have hsd : ∀ Q : H →ₗ[ℂ] H, Quantum.stdDev Q ψ ^ 2 = Quantum.variance Q ψ := fun Q => by
+    unfold Quantum.stdDev
+    exact Real.sq_sqrt (hvar Q)
+  have hs0 : 0 ≤ Quantum.stdDev X ψ * Quantum.stdDev Ham ψ :=
+    mul_nonneg (Real.sqrt_nonneg _) (Real.sqrt_nonneg _)
+  have hA : 0 ≤ ħ / (2 * m) * |(Quantum.expect P ψ).re| :=
+    mul_nonneg (div_nonneg hħ (by positivity)) (abs_nonneg _)
+  refine (sq_le_sq₀ hA hs0).mp ?_
+  have hsq : (ħ / (2 * m) * |(Quantum.expect P ψ).re|) ^ 2 = (ħ / (2 * m) * r) ^ 2 := by
+    rw [hr, mul_pow, mul_pow, sq_abs]
+    simp
+  rw [hsq, mul_pow (Quantum.stdDev X ψ) (Quantum.stdDev Ham ψ) 2, hsd X, hsd Ham]
+  exact hU
+
+/-! ## §3.5.2 The minimum-uncertainty wave packet (Eqs. 3.69, 3.70; Problem 3.17) -/
+
+/-- Griffiths Eq. (3.70) (with `ħ` restored, as printed):
+`Ψ(x) = A exp(−a(x − ⟨x⟩)²/(2ħ)) exp(i⟨p⟩x/ħ)`. -/
+def wavePacket (ħ a xbar pbar : ℝ) (A : ℂ) (x : ℝ) : ℂ :=
+  A * cexp (((-a * (x - xbar) ^ 2 / (2 * ħ) : ℝ) : ℂ))
+    * cexp (((pbar * x / ħ : ℝ) : ℂ) * I)
+
+/-- The derivative of the Gaussian wave packet of Eq. (3.70):
+`Ψ'(x) = Ψ(x) (−a(x − ⟨x⟩)/ħ + i⟨p⟩/ħ)`. -/
+theorem wavePacket_hasDerivAt {ħ : ℝ} (hħ : ħ ≠ 0) (a xbar pbar : ℝ) (A : ℂ) (x : ℝ) :
+    HasDerivAt (wavePacket ħ a xbar pbar A)
+      (wavePacket ħ a xbar pbar A x * (((-(a * (x - xbar)) / ħ : ℝ) : ℂ)
+        + ((pbar / ħ : ℝ) : ℂ) * I)) x := by
+  have hg : HasDerivAt (fun y : ℝ => ((-a * (y - xbar) ^ 2 / (2 * ħ) : ℝ) : ℂ))
+      ((-(a * (x - xbar)) / ħ : ℝ) : ℂ) x := by
+    have h0 : HasDerivAt (fun y : ℝ => -a * (y - xbar) ^ 2 / (2 * ħ))
+        (-a * (2 * (x - xbar) ^ (2 - 1) * 1) / (2 * ħ)) x :=
+      ((((hasDerivAt_id' x).sub_const xbar).pow 2).const_mul (-a)).div_const (2 * ħ)
+    refine (h0.ofReal_comp).congr_deriv ?_
+    congr 1
+    norm_num
+    field_simp
+  have hh : HasDerivAt (fun y : ℝ => ((pbar * y / ħ : ℝ) : ℂ) * I)
+      (((pbar / ħ : ℝ) : ℂ) * I) x := by
+    have h1 : HasDerivAt (fun y : ℝ => pbar * y / ħ) (pbar * 1 / ħ) x :=
+      ((hasDerivAt_id' x).const_mul pbar).div_const ħ
+    refine (h1.ofReal_comp.mul_const I).congr_deriv ?_
+    congr 2
+    ring
+  have hE := ((hg.cexp).const_mul A).mul hh.cexp
+  unfold wavePacket
+  refine hE.congr_deriv ?_
+  ring
+
 end Griffiths.Ch3
