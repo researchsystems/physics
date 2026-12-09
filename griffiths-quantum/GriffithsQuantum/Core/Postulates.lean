@@ -102,7 +102,22 @@ theorem hasSum_coeff_smul (ψ : H) : HasSum (fun n => Q.coeff ψ n • Q.basis n
 /-- `⟨Q⟩ = Σ q_n |c_n|²` (Griffiths Eq. 3.51), for a finite spectrum. -/
 theorem expect_eq_sum [Fintype ι] (ψ : H) :
     expect Q.op ψ = ∑ n, (Q.eigenvalue n : ℂ) * (Q.prob ψ n : ℂ) := by
-  sorry
+  have h := Q.basis.hasSum_inner_mul_inner ψ (Q.op ψ)
+  have hterm : ∀ i, ⟪ψ, Q.basis i⟫_ℂ * ⟪Q.basis i, Q.op ψ⟫_ℂ
+      = (Q.eigenvalue i : ℂ) * (Q.prob ψ i : ℂ) := by
+    intro i
+    have h1 : ⟪Q.basis i, Q.op ψ⟫_ℂ = (Q.eigenvalue i : ℂ) * ⟪Q.basis i, ψ⟫_ℂ := by
+      rw [Q.hermitian (Q.basis i) ψ, Q.eigen i, inner_smul_left, Complex.conj_ofReal]
+    have h2 : ⟪ψ, Q.basis i⟫_ℂ * ⟪Q.basis i, ψ⟫_ℂ
+        = ((‖⟪Q.basis i, ψ⟫_ℂ‖ ^ 2 : ℝ) : ℂ) :=
+      term_eq_norm_sq_aux Q.basis ψ i
+    rw [h1]
+    unfold prob coeff
+    linear_combination (Q.eigenvalue i : ℂ) * h2
+  have h3 : (fun i => ⟪ψ, Q.basis i⟫_ℂ * ⟪Q.basis i, Q.op ψ⟫_ℂ)
+      = fun i => (Q.eigenvalue i : ℂ) * (Q.prob ψ i : ℂ) := funext hterm
+  rw [h3] at h
+  exact h.unique (hasSum_fintype _)
 
 /-- **Postulate 4 (collapse).** After a measurement yielding `q_n`, the state
 is the eigenvector `f_n` (Griffiths §3.4). -/
