@@ -779,4 +779,289 @@ def expect_inv_r3_general_statement : Prop :=
     radExp R (fun r => 1 / r ^ 3)
       = 1 / ((ℓ : ℝ) * ((ℓ : ℝ) + 1 / 2) * ((ℓ : ℝ) + 1) * (n : ℝ) ^ 3 * bohrRadius e ε₀ ħ m ^ 3)
 
+/-! ## §7.3.2 Spin–orbit coupling (Eqs. 7.59–7.69; Problems 7.20, 7.21) -/
+
+/-- Dot product of two vectors in `ℝ³` (components indexed by `Fin 3`). -/
+def dot3 (u v : Fin 3 → ℝ) : ℝ := ∑ i, u i * v i
+
+/-- Griffiths Eq. (7.59): the energy of a magnetic dipole `μ` in a field `B`, `H = −μ·B`. -/
+def dipoleEnergy (μ B : Fin 3 → ℝ) : ℝ := -dot3 μ B
+
+/-- Griffiths Eq. (7.60): `B = μ₀I/(2r)` with `I = e/T` and `L = 2πmr²/T` gives
+`B = (1/4πε₀)(e/(m c² r³)) L`, using `μ₀ ε₀ c² = 1`. -/
+theorem magneticField_760 {μ0 ε0 c e m r T B I L : ℝ} (hμ : μ0 * ε0 * c ^ 2 = 1)
+    (hε : ε0 ≠ 0) (hc : c ≠ 0) (hm : m ≠ 0) (hr : r ≠ 0) (hT : T ≠ 0)
+    (hB : B = μ0 * I / (2 * r)) (hI : I = e / T) (hL : L = 2 * Real.pi * m * r ^ 2 / T) :
+    B = (1 / (4 * Real.pi * ε0)) * (e / (m * c ^ 2 * r ^ 3)) * L := by
+  subst hB hI hL
+  have hμ0 : μ0 = 1 / (ε0 * c ^ 2) := by
+    rw [eq_div_iff (mul_ne_zero hε (pow_ne_zero 2 hc))]
+    rw [← hμ]
+    ring
+  rw [hμ0]
+  field_simp
+  ring
+
+/-- Griffiths §7.3.2 (ring of charge): `μ = qπr²/T` and `S = 2πmr²/T`, so `μ = (q/2m) S`
+(Eq. 7.61); the gyromagnetic ratio `μ/S = q/2m` does not depend on `r`. -/
+theorem ring_gyromagnetic_761 {q m r T : ℝ} (hm : m ≠ 0) (hr : r ≠ 0) (hT : T ≠ 0) :
+    q * Real.pi * r ^ 2 / T = (q / (2 * m)) * (2 * Real.pi * m * r ^ 2 / T) := by
+  field_simp
+
+/-- Griffiths Eq. (7.62): the electron's magnetic moment is twice the classical value,
+`μ_e = 2 (q/2m) S` with `q = −e`, i.e. `μ_e = −(e/m) S`. -/
+theorem electron_moment_762 (e m S : ℝ) : (2 : ℝ) * ((-e) / (2 * m)) * S = -(e / m) * S := by
+  ring
+
+/-- Griffiths Eq. (7.63) (before the Thomas factor): `H_so = −μ_e·B` with `μ_e = −(e/m)S` and
+`B = (1/4πε₀)(e/(mc²r³)) L` equals `(e²/(4πε₀)) (1/(m²c²r³)) S·L`. -/
+theorem spinOrbit_H_763 {e ε0 m c r : ℝ} (S L μ B : Fin 3 → ℝ) (hm : m ≠ 0) (hc : c ≠ 0)
+    (hr : r ≠ 0) (hε : ε0 ≠ 0)
+    (hμ : ∀ i, μ i = -(e / m) * S i)
+    (hB : ∀ i, B i = (1 / (4 * Real.pi * ε0)) * (e / (m * c ^ 2 * r ^ 3)) * L i) :
+    dipoleEnergy μ B
+      = (e ^ 2 / (4 * Real.pi * ε0)) * (1 / (m ^ 2 * c ^ 2 * r ^ 3)) * dot3 S L := by
+  have hsum : ∑ i, μ i * B i
+      = -((e ^ 2 / (4 * Real.pi * ε0)) * (1 / (m ^ 2 * c ^ 2 * r ^ 3))) * ∑ i, S i * L i := by
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro i _
+    rw [hμ i, hB i]
+    field_simp
+  unfold dipoleEnergy dot3
+  unfold dot3 at hsum
+  rw [hsum]
+  ring
+
+/-- Griffiths Eq. (7.63): the Thomas precession factor `½` gives
+`H'_so = (e²/8πε₀) (1/(m²c²r³)) S·L`. -/
+theorem thomas_763 (e ε0 m c r : ℝ) (S L : Fin 3 → ℝ) :
+    (1 / 2) * ((e ^ 2 / (4 * Real.pi * ε0)) * (1 / (m ^ 2 * c ^ 2 * r ^ 3))) * dot3 S L
+      = (e ^ 2 / (8 * Real.pi * ε0)) * (1 / (m ^ 2 * c ^ 2 * r ^ 3)) * dot3 S L := by
+  ring
+
+section SpinOrbitOperators
+
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+
+/-- The "dot product" `A·B = Σᵢ Aᵢ Bᵢ` of two vector operators. -/
+def opDot (A B : Fin 3 → (H →ₗ[ℂ] H)) : H →ₗ[ℂ] H := ∑ i, A i * B i
+
+/-- Griffiths Eq. (7.64): the total angular momentum `J = L + S`. -/
+def totalJ (L S : Fin 3 → (H →ₗ[ℂ] H)) : Fin 3 → (H →ₗ[ℂ] H) := fun i => L i + S i
+
+/-- Griffiths Eq. (7.65) (first step): `J² = L² + S² + 2 L·S` when the components of `L` and
+`S` commute (they act on different degrees of freedom). -/
+theorem J2_expansion_765 (L S : Fin 3 → (H →ₗ[ℂ] H)) (hcomm : ∀ i j, L i * S j = S j * L i) :
+    opDot (totalJ L S) (totalJ L S) = opDot L L + opDot S S + (2 : ℂ) • opDot L S := by
+  have hsl : ∀ i, S i * L i = L i * S i := fun i => (hcomm i i).symm
+  rw [two_smul ℂ]
+  unfold opDot totalJ
+  simp only [Fin.sum_univ_three, add_mul, mul_add, hsl]
+  abel
+
+/-- Griffiths Eq. (7.65): `L·S = ½ (J² − L² − S²)`, in the form `2 L·S = J² − L² − S²`. -/
+theorem LS_from_J_765 (L S : Fin 3 → (H →ₗ[ℂ] H)) (hcomm : ∀ i j, L i * S j = S j * L i) :
+    (2 : ℂ) • opDot L S = opDot (totalJ L S) (totalJ L S) - opDot L L - opDot S S := by
+  rw [J2_expansion_765 L S hcomm]
+  abel
+
+/-- Griffiths Eq. (7.65) on eigenstates: if `ψ` is an eigenstate of `J²`, `L²`, `S²` with
+eigenvalues `cJ, cL, cS`, then `L·S ψ = ½ (cJ − cL − cS) ψ`. -/
+theorem LS_eigen_765 (L S : Fin 3 → (H →ₗ[ℂ] H)) (hcomm : ∀ i j, L i * S j = S j * L i)
+    {ψ : H} {cJ cL cS : ℂ}
+    (hJ : opDot (totalJ L S) (totalJ L S) ψ = cJ • ψ)
+    (hL : opDot L L ψ = cL • ψ) (hS : opDot S S ψ = cS • ψ) :
+    opDot L S ψ = ((cJ - cL - cS) / 2) • ψ := by
+  have h := congrArg (fun T : H →ₗ[ℂ] H => T ψ) (LS_from_J_765 L S hcomm)
+  simp only [LinearMap.smul_apply, LinearMap.sub_apply, hJ, hL, hS] at h
+  have h2 : (2 : ℂ) • opDot L S ψ = (cJ - cL - cS) • ψ := by
+    rw [h, sub_smul, sub_smul]
+  calc opDot L S ψ = (1 / 2 : ℂ) • ((2 : ℂ) • opDot L S ψ) := by
+        rw [smul_smul]
+        norm_num
+    _ = ((cJ - cL - cS) / 2) • ψ := by
+        rw [h2, smul_smul]
+        congr 1
+        ring
+
+end SpinOrbitOperators
+
+/-- Griffiths Eq. (7.65) eigenvalues: `L·S` has eigenvalues `(ħ²/2)[j(j+1) − ℓ(ℓ+1) − s(s+1)]`
+with `s = 1/2`. Here the arithmetic of the coefficient. -/
+theorem LS_eigenvalue_coefficient (ħ j ℓ : ℝ) :
+    ((ħ : ℂ) ^ 2 * (j * (j + 1)) - (ħ : ℂ) ^ 2 * (ℓ * (ℓ + 1)) - (ħ : ℂ) ^ 2 * (3 / 4)) / 2
+      = (ħ : ℂ) ^ 2 / 2 * (j * (j + 1) - ℓ * (ℓ + 1) - 3 / 4) := by
+  ring
+
+/-- Spin–orbit first-order energy (Griffiths Eq. 7.67 inputs): `E_so¹ = ⟨H'_so⟩`, with
+`⟨S·L⟩ = (ħ²/2)[j(j+1) − ℓ(ℓ+1) − 3/4]` (Eq. 7.65, `s = 1/2`) and
+`⟨1/r³⟩ = 1/(ℓ(ℓ+½)(ℓ+1)n³a³)` (Eq. 7.66). -/
+def Eso (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ j : ℝ) : ℝ :=
+  (e ^ 2 / (8 * Real.pi * ε₀)) * (1 / (m ^ 2 * c ^ 2))
+    * ((ħ ^ 2 / 2) * (j * (j + 1) - ℓ * (ℓ + 1) - 3 / 4))
+    * (1 / (ℓ * (ℓ + 1 / 2) * (ℓ + 1) * (n : ℝ) ^ 3 * bohrRadius e ε₀ ħ m ^ 3))
+
+/-- Griffiths Eq. (7.67): `E_so¹ = (E_n²/mc²) · n[j(j+1) − ℓ(ℓ+1) − 3/4] / (ℓ(ℓ+½)(ℓ+1))`,
+for `ℓ ≠ 0`. -/
+theorem Eso_767 (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ j : ℝ) (hħ : ħ ≠ 0) (hm : m ≠ 0) (he : e ≠ 0)
+    (hε : ε₀ ≠ 0) (hc : c ≠ 0) (hn : n ≠ 0) (hℓ : ℓ ≠ 0) (hℓ2 : ℓ + 1 / 2 ≠ 0)
+    (hℓ1 : ℓ + 1 ≠ 0) :
+    Eso e ε₀ ħ m c n ℓ j
+      = (bohrEnergy e ε₀ ħ m n) ^ 2 / (m * c ^ 2)
+        * ((n : ℝ) * (j * (j + 1) - ℓ * (ℓ + 1) - 3 / 4) / (ℓ * (ℓ + 1 / 2) * (ℓ + 1))) := by
+  have hpi : Real.pi ≠ 0 := Real.pi_ne_zero
+  have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn
+  unfold Eso bohrEnergy bohrRadius
+  field_simp
+  ring
+
+/-- The fine-structure energy of Griffiths Eq. (7.58) (relativistic correction), written
+with the Bohr energy: `E_r¹ = −(E_n²/2mc²)(4n/(ℓ+½) − 3)`. -/
+def Er (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ : ℝ) : ℝ :=
+  -(bohrEnergy e ε₀ ħ m n ^ 2 / (2 * m * c ^ 2)) * (4 * (n : ℝ) / (ℓ + 1 / 2) - 3)
+
+/-- The spin–orbit shift for `j = ℓ + ½` written in simplified form, valid for every `ℓ`
+(the `ℓ = 0` case is the limit `ℓ → 0`, Griffiths footnote 18). -/
+def esoPlus (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ : ℝ) : ℝ :=
+  bohrEnergy e ε₀ ħ m n ^ 2 / (m * c ^ 2) * ((n : ℝ) / ((ℓ + 1 / 2) * (ℓ + 1)))
+
+/-- Griffiths Problem 7.20, case `j = ℓ + ½` (for `ℓ > 0`, from Eq. 7.67 with `ℓ ≠ 0`):
+`E_r¹ + E_so¹ = (E_n²/2mc²) (3 − 4n/(j+½))`. -/
+theorem fineStructure_plus_720 (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ : ℝ) (hħ : ħ ≠ 0) (hm : m ≠ 0)
+    (he : e ≠ 0) (hε : ε₀ ≠ 0) (hc : c ≠ 0) (hn : n ≠ 0) (hℓ : 0 < ℓ) :
+    Er e ε₀ ħ m c n ℓ + Eso e ε₀ ħ m c n ℓ (ℓ + 1 / 2)
+      = bohrEnergy e ε₀ ħ m n ^ 2 / (2 * m * c ^ 2) * (3 - 4 * (n : ℝ) / (ℓ + 1)) := by
+  have hℓ0 : ℓ ≠ 0 := ne_of_gt hℓ
+  have hℓ2 : ℓ + 1 / 2 ≠ 0 := by linarith
+  have hℓ1 : ℓ + 1 ≠ 0 := by linarith
+  rw [Eso_767 e ε₀ ħ m c n ℓ (ℓ + 1 / 2) hħ hm he hε hc hn hℓ0 hℓ2 hℓ1]
+  have hX : (ℓ + 1 / 2) * ((ℓ + 1 / 2) + 1) - ℓ * (ℓ + 1) - 3 / 4 = ℓ := by ring
+  rw [hX]
+  unfold Er
+  have hm' : m ≠ 0 := hm
+  field_simp
+  ring
+
+/-- Griffiths Problem 7.20, case `j = ℓ − ½` (for `ℓ ≥ 1`): `E_r¹ + E_so¹ = (E_n²/2mc²)
+(3 − 4n/(j+½))` with `j + ½ = ℓ`. -/
+theorem fineStructure_minus_720 (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ : ℝ) (hħ : ħ ≠ 0) (hm : m ≠ 0)
+    (he : e ≠ 0) (hε : ε₀ ≠ 0) (hc : c ≠ 0) (hn : n ≠ 0) (hℓ : 1 ≤ ℓ) :
+    Er e ε₀ ħ m c n ℓ + Eso e ε₀ ħ m c n ℓ (ℓ - 1 / 2)
+      = bohrEnergy e ε₀ ħ m n ^ 2 / (2 * m * c ^ 2) * (3 - 4 * (n : ℝ) / ℓ) := by
+  have hℓ0 : ℓ ≠ 0 := by linarith
+  have hℓ2 : ℓ + 1 / 2 ≠ 0 := by linarith
+  have hℓ1 : ℓ + 1 ≠ 0 := by linarith
+  rw [Eso_767 e ε₀ ħ m c n ℓ (ℓ - 1 / 2) hħ hm he hε hc hn hℓ0 hℓ2 hℓ1]
+  have hX : (ℓ - 1 / 2) * ((ℓ - 1 / 2) + 1) - ℓ * (ℓ + 1) - 3 / 4 = -(ℓ + 1) := by ring
+  rw [hX]
+  unfold Er
+  have hℓ' : ℓ ≠ 0 := hℓ0
+  field_simp
+  ring
+
+/-- Griffiths Eq. (7.68) for `j = ℓ + ½` with the simplified spin–orbit term `esoPlus`,
+valid for all `ℓ ≥ 0` (the case `ℓ = 0` is the one singled out in footnote 18). -/
+theorem fineStructure_plus_all_768 (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ : ℝ) (hm : m ≠ 0) (hc : c ≠ 0)
+    (hℓ : 0 ≤ ℓ) :
+    Er e ε₀ ħ m c n ℓ + esoPlus e ε₀ ħ m c n ℓ
+      = bohrEnergy e ε₀ ħ m n ^ 2 / (2 * m * c ^ 2) * (3 - 4 * (n : ℝ) / (ℓ + 1)) := by
+  have hA : ℓ + 1 / 2 ≠ 0 := by linarith
+  have hB : ℓ + 1 ≠ 0 := by linarith
+  unfold Er esoPlus
+  field_simp
+  ring
+
+/-- Griffiths Eq. (7.68): the complete fine-structure correction `E_fs¹ = E_r¹ + E_so¹` is
+`(E_n²/2mc²)(3 − 4n/(j+½))` — the same for both `j = ℓ ± ½`, so it depends on `n` and `j`
+only. For `j = ℓ + ½` this is the statement `fineStructure_plus_all_768`, and for
+`j = ℓ − ½` it is `fineStructure_minus_720`. -/
+theorem fineStructure_768_depends_only_on_j (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ : ℝ) (hm : m ≠ 0)
+    (hc : c ≠ 0) (hℓ : 0 ≤ ℓ) :
+    Er e ε₀ ħ m c n ℓ + esoPlus e ε₀ ħ m c n ℓ
+      = bohrEnergy e ε₀ ħ m n ^ 2 / (2 * m * c ^ 2) * (3 - 4 * (n : ℝ) / ((ℓ + 1 / 2) + 1 / 2)) := by
+  have h := fineStructure_plus_all_768 e ε₀ ħ m c n ℓ hm hc hℓ
+  have hh : (ℓ + 1 / 2) + 1 / 2 = ℓ + 1 := by ring
+  rw [hh]
+  exact h
+
+/-- Griffiths Eq. (7.69): the energy levels of hydrogen including fine structure,
+`E_nj = E_n [1 + (α²/n²)(n/(j+½) − 3/4)]` with `E_n = −α²mc²/(2n²)`, written in terms of
+`α` and `mc²`. -/
+theorem fineStructure_769 (α mc2 : ℝ) (n : ℕ) (j : ℝ) (hmc : mc2 ≠ 0) (hn : n ≠ 0)
+    (_hj : j + 1 / 2 ≠ 0) :
+    (-(α ^ 2 * mc2) / (2 * (n : ℝ) ^ 2))
+        + ((-(α ^ 2 * mc2) / (2 * (n : ℝ) ^ 2)) ^ 2 / (2 * mc2)) * (3 - 4 * (n : ℝ) / (j + 1 / 2))
+      = -(α ^ 2 * mc2) / (2 * (n : ℝ) ^ 2)
+        * (1 + (α ^ 2 / (n : ℝ) ^ 2) * ((n : ℝ) / (j + 1 / 2) - 3 / 4)) := by
+  have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn
+  field_simp
+  ring
+
+/-! ## Problem 7.21: the Balmer line `n = 3 → 2` -/
+
+/-- Fine-structure shift of level `(n, j)` in units of `α⁴mc²`: `(3 − 4n/(j+½))/(8n⁴)`, from
+`E_fs = (E_n²/2mc²)(3 − 4n/(j+½))` and `E_n = −α²mc²/(2n²)`. -/
+def fsCoeff (n : ℕ) (j : ℝ) : ℝ := (3 - 4 * (n : ℝ) / (j + 1 / 2)) / (8 * (n : ℝ) ^ 4)
+
+/-- Problem 7.21 (exact values): the fine-structure coefficients of the `n = 3` and `n = 2`
+levels, `E_fs = α⁴mc² · fsCoeff`, in the form needed for the transitions: `j = 1/2, 3/2, 5/2`
+for `n = 3` and `j = 1/2, 3/2` for `n = 2`. -/
+theorem fsCoeff_values :
+    fsCoeff 3 (1 / 2) = -1 / 72 ∧ fsCoeff 3 (3 / 2) = -1 / 216 ∧ fsCoeff 3 (5 / 2) = -1 / 648 ∧
+    fsCoeff 2 (1 / 2) = -5 / 128 ∧ fsCoeff 2 (3 / 2) = -1 / 128 := by
+  unfold fsCoeff
+  norm_num
+
+/-- Problem 7.21 (selection rule `Δj = 0, ±1`): the five allowed transitions
+`n=3, j → n=2, j'` with `j, j'` in the lists above; their fine-structure contributions to the
+photon energy, in units of `α⁴mc²`, are `fsCoeff 3 j − fsCoeff 2 j'`. The transitions in order
+of increasing photon energy are
+`(j,j') = (1/2,3/2), (3/2,3/2), (5/2,3/2), (1/2,1/2), (3/2,1/2)`. -/
+theorem balmer_lines_ordering :
+    fsCoeff 3 (1 / 2) - fsCoeff 2 (3 / 2) < fsCoeff 3 (3 / 2) - fsCoeff 2 (3 / 2) ∧
+    fsCoeff 3 (3 / 2) - fsCoeff 2 (3 / 2) < fsCoeff 3 (5 / 2) - fsCoeff 2 (3 / 2) ∧
+    fsCoeff 3 (5 / 2) - fsCoeff 2 (3 / 2) < fsCoeff 3 (1 / 2) - fsCoeff 2 (1 / 2) ∧
+    fsCoeff 3 (1 / 2) - fsCoeff 2 (1 / 2) < fsCoeff 3 (3 / 2) - fsCoeff 2 (1 / 2) := by
+  unfold fsCoeff
+  norm_num
+
+/-- Problem 7.21 (Bohr part): the red Balmer line `E_3 − E_2 = 13.6 eV (1/4 − 1/9)`,
+i.e. `5/36` of the Rydberg energy `13.6 eV`. -/
+theorem balmer_bohr_energy :
+    (-(13.6 : ℝ) / 3 ^ 2) - (-(13.6 : ℝ) / 2 ^ 2) = 13.6 * (5 / 36) := by
+  norm_num
+
+/-! ## Problem 7.22 (exact Dirac formula) and Problem 7.17 (statements) -/
+
+/-- Griffiths Problem 7.22: the exact (Dirac) fine-structure energy
+`E_nj = mc² { [1 + (α/(n − (j+½) + √((j+½)² − α²)))²]^{−1/2} − 1 }`, with `δ = j + ½`. -/
+def diracEnergy (mc2 α : ℝ) (n : ℕ) (δ : ℝ) : ℝ :=
+  mc2 * ((1 + (α / ((n : ℝ) - δ + Real.sqrt (δ ^ 2 - α ^ 2))) ^ 2) ^ (-(1 / 2 : ℝ)) - 1)
+
+/-- Griffiths Problem 7.22, the claim to be checked (statement only): expanding the exact
+Dirac energy to order `α⁴` gives the fine-structure formula (7.69),
+`E_nj ≈ −(α²mc²/2n²)[1 + (α²/n²)(n/(j+½) − 3/4)]`. The difference of the two sides is
+`O(α⁶)`, so `(exact − (7.69))/α⁴ → 0` as `α → 0`. -/
+def dirac_expansion_statement : Prop :=
+  ∀ (mc2 : ℝ) (n : ℕ) (δ : ℝ), 0 < mc2 → 1 ≤ n → 0 < δ → δ ≤ (n : ℝ) →
+    Filter.Tendsto
+      (fun α : ℝ => (diracEnergy mc2 α n δ
+        - (-(α ^ 2 * mc2) / (2 * (n : ℝ) ^ 2))
+          * (1 + (α ^ 2 / (n : ℝ) ^ 2) * ((n : ℝ) / δ - 3 / 4))) / α ^ 4)
+      (nhdsWithin 0 {0}ᶜ) (nhds 0)
+
+/-- Griffiths Problem 7.17 (statement only): for a one-dimensional harmonic oscillator
+eigenstate `ψ_n` (normalized, `E_n = (n + ½)ħω`), the expectation value of `p⁴` is
+`⟨p⁴⟩ = (3/4)(2n² + 2n + 1)(mħω)²`, so the lowest-order relativistic correction
+`E_r¹ = −⟨p⁴⟩/(8m³c²)` is `−(3ħ²ω²/32mc²)(2n² + 2n + 1)`. The proof needs Hermite-function
+moments or ladder operators and is not formalised here. -/
+def sho_p4_statement : Prop :=
+  ∀ (ħ m ω : ℝ) (n : ℕ) (ψ : ℝ → ℂ), 0 < ħ → 0 < m → 0 < ω →
+    Quantum.TISE ħ m (fun x => m * ω ^ 2 * x ^ 2 / 2) ψ ((n + 1 / 2) * ħ * ω) →
+    Quantum.l2inner ψ ψ = 1 →
+    Quantum.l2inner ψ
+        (Quantum.pOp ħ (Quantum.pOp ħ (Quantum.pOp ħ (Quantum.pOp ħ ψ))))
+      = (3 / 4) * (2 * (n : ℂ) ^ 2 + 2 * n + 1) * ((m : ℂ) * ħ * ω) ^ 2
+
 end Griffiths.Ch7
