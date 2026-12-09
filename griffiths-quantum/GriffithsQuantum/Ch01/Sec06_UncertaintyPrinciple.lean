@@ -120,4 +120,109 @@ theorem probDensity_gaussPsi (A a m ħ : ℝ) (hA : 0 ≤ A) (x t : ℝ) :
   push_cast
   ring
 
+/-! ### Derivatives of `gaussPsi` -/
+
+/-- `∂/∂x` of `gaussPsi`: the derivative of `A e^{−αx² − iat}` (with `α = am/ħ`). -/
+theorem hasDerivAt_gaussPsi_x (A a m ħ x t : ℝ) :
+    HasDerivAt (fun y => gaussPsi A a m ħ y t)
+      (-(2 * ((a * m / ħ : ℝ) : ℂ) * (x : ℂ)) * gaussPsi A a m ħ x t) x := by
+  have hy : HasDerivAt (fun y : ℝ => (y : ℂ)) 1 x := by
+    simpa using (hasDerivAt_id x).ofReal_comp
+  have h2 : HasDerivAt (fun y : ℝ => -((a * m / ħ : ℝ) : ℂ) * (y : ℂ) ^ 2
+      - (a : ℂ) * I * (t : ℂ)) (-((a * m / ħ : ℝ) : ℂ) * (2 * (x : ℂ))) x := by
+    have := ((hy.pow 2).const_mul (-((a * m / ħ : ℝ) : ℂ))).sub_const ((a : ℂ) * I * (t : ℂ))
+    convert this using 1
+    norm_num
+  have h3 := (h2.cexp).const_mul (A : ℂ)
+  have hfun : (fun y : ℝ => gaussPsi A a m ħ y t)
+      = fun y : ℝ => (A : ℂ) * cexp (-((a * m / ħ : ℝ) : ℂ) * (y : ℂ) ^ 2 - (a : ℂ) * I * (t : ℂ)) :=
+    funext fun y => gaussPsi_eq A a m ħ y t
+  rw [hfun, gaussPsi_eq]
+  convert h3 using 1
+  ring
+
+/-- `∂Ψ/∂x = −2(am/ħ) x Ψ` for the Problem 1.9 wave function. -/
+theorem pdx_gaussPsi (A a m ħ x t : ℝ) :
+    pdx (gaussPsi A a m ħ) x t = -(2 * ((a * m / ħ : ℝ) : ℂ) * (x : ℂ)) * gaussPsi A a m ħ x t :=
+  (hasDerivAt_gaussPsi_x A a m ħ x t).deriv
+
+/-- `∂/∂t` of `gaussPsi`: `∂Ψ/∂t = −i a Ψ`. -/
+theorem pdt_gaussPsi (A a m ħ x t : ℝ) :
+    pdt (gaussPsi A a m ħ) x t = -((a : ℂ) * I) * gaussPsi A a m ħ x t := by
+  have hs : HasDerivAt (fun s : ℝ => (s : ℂ)) 1 t := by
+    simpa using (hasDerivAt_id t).ofReal_comp
+  have h2 : HasDerivAt (fun s : ℝ => -((a * m / ħ : ℝ) : ℂ) * (x : ℂ) ^ 2
+      - (a : ℂ) * I * (s : ℂ)) (-((a : ℂ) * I)) t := by
+    have := ((hs.const_mul ((a : ℂ) * I)).const_sub (-((a * m / ħ : ℝ) : ℂ) * (x : ℂ) ^ 2))
+    convert this using 1
+    ring
+  have h3 := (h2.cexp).const_mul (A : ℂ)
+  have hfun : (fun s : ℝ => gaussPsi A a m ħ x s)
+      = fun s : ℝ => (A : ℂ) * cexp (-((a * m / ħ : ℝ) : ℂ) * (x : ℂ) ^ 2
+          - (a : ℂ) * I * (s : ℂ)) :=
+    funext fun s => gaussPsi_eq A a m ħ x s
+  unfold pdt
+  rw [hfun, gaussPsi_eq]
+  convert h3.deriv using 1
+  ring
+
+/-- `∂²Ψ/∂x² = (4α²x² − 2α) Ψ` with `α = am/ħ`. -/
+theorem pdx2_gaussPsi (A a m ħ x t : ℝ) :
+    pdx2 (gaussPsi A a m ħ) x t
+      = (4 * ((a * m / ħ : ℝ) : ℂ) ^ 2 * (x : ℂ) ^ 2 - 2 * ((a * m / ħ : ℝ) : ℂ))
+        * gaussPsi A a m ħ x t := by
+  have hy : HasDerivAt (fun y : ℝ => (y : ℂ)) 1 x := by
+    simpa using (hasDerivAt_id x).ofReal_comp
+  have hfun : (fun y : ℝ => pdx (gaussPsi A a m ħ) y t)
+      = fun y : ℝ => (-(2 * ((a * m / ħ : ℝ) : ℂ)) * (y : ℂ)) * gaussPsi A a m ħ y t :=
+    funext fun y : ℝ => by rw [pdx_gaussPsi]; ring
+  unfold pdx2
+  have key := ((hy.const_mul (-(2 * ((a * m / ħ : ℝ) : ℂ)))).mul
+    (hasDerivAt_gaussPsi_x A a m ħ x t)).deriv
+  simp only [Pi.mul_def] at key
+  rw [hfun, key]
+  ring
+
+/-! ### Problem 1.9(b): the potential -/
+
+/-- The Schrödinger equation holds for `Ψ` with the potential `V = 2ma²x²` (for any
+`ħ, m ≠ 0`); the computation is `iħ ∂Ψ/∂t = ħaΨ` against the right-hand side. -/
+theorem gauss_schrod_identity (A a m ħ : ℝ) (hħ : ħ ≠ 0) (hm : m ≠ 0) (x t : ℝ) :
+    I * ħ * pdt (gaussPsi A a m ħ) x t
+      = -((ħ : ℂ) ^ 2 / (2 * m)) * pdx2 (gaussPsi A a m ħ) x t
+        + ((2 * m * a ^ 2 * x ^ 2 : ℝ) : ℂ) * gaussPsi A a m ħ x t := by
+  rw [pdt_gaussPsi, pdx2_gaussPsi]
+  have hħ' : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  have hm' : (m : ℂ) ≠ 0 := by exact_mod_cast hm
+  have e1 : (ħ : ℂ) ^ 2 / (2 * m) * (4 * ((a * m / ħ : ℝ) : ℂ) ^ 2 * (x : ℂ) ^ 2
+      - 2 * ((a * m / ħ : ℝ) : ℂ)) = 2 * (m : ℂ) * (a : ℂ) ^ 2 * (x : ℂ) ^ 2 - (a : ℂ) * (ħ : ℂ) := by
+    push_cast
+    field_simp
+    ring
+  push_cast at e1 ⊢
+  linear_combination (gaussPsi A a m ħ x t) * e1 - ((ħ : ℂ) * (a : ℂ) * gaussPsi A a m ħ x t) * I_mul_I
+
+/-- Griffiths Problem 1.9(b): `Ψ` solves the Schrödinger equation with the potential
+`V(x) = 2ma²x²` (for `ħ, m ≠ 0`). -/
+theorem problem1_9_b_solves (A a m ħ : ℝ) (hħ : ħ ≠ 0) (hm : m ≠ 0) :
+    SchrodingerEq ħ m (fun x _ => 2 * m * a ^ 2 * x ^ 2) (gaussPsi A a m ħ) :=
+  fun x t => gauss_schrod_identity A a m ħ hħ hm x t
+
+/-- Griffiths Problem 1.9(b), uniqueness: if `Ψ` (with `A ≠ 0`) solves the
+Schrödinger equation for some potential `V(x,t)`, then `V(x,t) = 2ma²x²`. So the
+potential is forced, and is time independent. -/
+theorem problem1_9_b_unique (A a m ħ : ℝ) (hA : A ≠ 0) (hħ : ħ ≠ 0) (hm : m ≠ 0)
+    (V : ℝ → ℝ → ℝ) (hS : SchrodingerEq ħ m V (gaussPsi A a m ħ)) (x t : ℝ) :
+    V x t = 2 * m * a ^ 2 * x ^ 2 := by
+  have h1 := hS x t
+  have h2 := gauss_schrod_identity A a m ħ hħ hm x t
+  have hΨ : gaussPsi A a m ħ x t ≠ 0 := by
+    rw [gaussPsi_eq]
+    exact mul_ne_zero (by exact_mod_cast hA) (Complex.exp_ne_zero _)
+  have hz : ((V x t : ℂ) - ((2 * m * a ^ 2 * x ^ 2 : ℝ) : ℂ)) * gaussPsi A a m ħ x t = 0 := by
+    linear_combination h2 - h1
+  have hz' := (mul_eq_zero.mp hz).resolve_right hΨ
+  have : (V x t : ℂ) = ((2 * m * a ^ 2 * x ^ 2 : ℝ) : ℂ) := sub_eq_zero.mp hz'
+  exact_mod_cast this
+
 end Griffiths.Ch1
