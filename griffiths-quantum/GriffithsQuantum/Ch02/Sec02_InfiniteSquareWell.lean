@@ -1052,4 +1052,98 @@ theorem problem2_4_meanP2 {ħ a : ℝ} (ha : 0 < a) {n : ℕ} (hn : 0 < n) :
   push_cast
   ring
 
+/-- Standard deviation `σₓ` in the `n`th stationary state (Problem 2.4). -/
+noncomputable def sigmaX (a : ℝ) (n : ℕ) : ℝ :=
+  Real.sqrt ((∫ x in (0 : ℝ)..a, x ^ 2 * Complex.normSq (wellState a n x))
+    - (∫ x in (0 : ℝ)..a, x * Complex.normSq (wellState a n x)) ^ 2)
+
+/-- Standard deviation `σₚ` in the `n`th stationary state (Problem 2.4). -/
+noncomputable def sigmaP (ħ a : ℝ) (n : ℕ) : ℝ :=
+  Real.sqrt ((∫ x in (0 : ℝ)..a, conj (wellState a n x) * Quantum.pOp ħ (Quantum.pOp ħ (wellState a n)) x).re
+    - (∫ x in (0 : ℝ)..a, conj (wellState a n x) * Quantum.pOp ħ (wellState a n) x).re ^ 2)
+
+/-- Griffiths Problem 2.4: `σₓ² = a²(1/12 − 1/(2n²π²))` in the `n`th stationary state. -/
+theorem problem2_4_sigmaX_sq {a : ℝ} (ha : 0 < a) {n : ℕ} (hn : 0 < n) :
+    sigmaX a n ^ 2 = a ^ 2 * (1 / 12 - 1 / (2 * (n ^ 2 * π ^ 2))) := by
+  have ht : (9 : ℝ) ≤ (n : ℝ) ^ 2 * π ^ 2 := by
+    have hn1 : (1 : ℝ) ≤ (n : ℝ) := by exact_mod_cast hn
+    have hpi := Real.pi_gt_three
+    nlinarith [sq_nonneg ((n : ℝ) - 1), mul_le_mul hn1 hn1 zero_le_one (by linarith)]
+  have hv : 0 ≤ a ^ 2 * (1 / 12 - 1 / (2 * (n ^ 2 * π ^ 2))) := by
+    have h1 : 1 / (2 * (n ^ 2 * π ^ 2)) ≤ 1 / 12 :=
+      div_le_div_of_nonneg_left (by norm_num) (by norm_num) (by linarith)
+    exact mul_nonneg (sq_nonneg a) (by linarith)
+  unfold sigmaX
+  rw [problem2_4_meanX2 ha hn, problem2_4_meanX ha hn]
+  rw [show a ^ 2 / 3 - a ^ 2 / (2 * (n : ℝ) ^ 2 * π ^ 2) - (a / 2) ^ 2
+      = a ^ 2 * (1 / 12 - 1 / (2 * ((n : ℝ) ^ 2 * π ^ 2))) by ring]
+  exact Real.sq_sqrt hv
+
+/-- Griffiths Problem 2.4: `σₚ = nπħ/a` in the `n`th stationary state. -/
+theorem problem2_4_sigmaP {ħ a : ℝ} (hħ : 0 < ħ) (ha : 0 < a) {n : ℕ} (hn : 0 < n) :
+    sigmaP ħ a n = n * π * ħ / a := by
+  unfold sigmaP
+  rw [problem2_4_meanP2 ha hn, problem2_4_meanP ha hn]
+  have hnn : 0 ≤ (n : ℝ) * π * ħ / a := by positivity
+  have hsq : ((ħ * (n * π / a) : ℝ) : ℂ).re ^ 2 = (ħ * (n * π / a)) ^ 2 := by simp
+  simp only [Complex.ofReal_re, zero_re]
+  rw [show (ħ * ((n : ℝ) * π / a)) ^ 2 - (0 : ℝ) ^ 2 = (n * π * ħ / a) ^ 2 by ring,
+    Real.sqrt_sq hnn]
+
+/-- Griffiths Problem 2.4: `(σₓ σₚ)² = ħ²(n²π²/12 − 1/2)`. -/
+theorem problem2_4_uncertainty_sq {ħ a : ℝ} (hħ : 0 < ħ) (ha : 0 < a) {n : ℕ} (hn : 0 < n) :
+    (sigmaX a n * sigmaP ħ a n) ^ 2 = ħ ^ 2 * ((n : ℝ) ^ 2 * π ^ 2 / 12 - 1 / 2) := by
+  rw [mul_pow, problem2_4_sigmaX_sq ha hn, problem2_4_sigmaP hħ ha hn]
+  have hn0 : (n : ℝ) ≠ 0 := by exact_mod_cast hn.ne'
+  have ha0 : a ≠ 0 := ha.ne'
+  field_simp
+
+/-- Griffiths Problem 2.4: the uncertainty principle `σₓ σₚ ≥ ħ/2` holds in every
+stationary state. -/
+theorem problem2_4_uncertainty {ħ a : ℝ} (hħ : 0 < ħ) (ha : 0 < a) {n : ℕ} (hn : 0 < n) :
+    ħ / 2 ≤ sigmaX a n * sigmaP ħ a n := by
+  have hnn : 0 ≤ sigmaX a n * sigmaP ħ a n := by
+    unfold sigmaX sigmaP
+    exact mul_nonneg (Real.sqrt_nonneg _) (Real.sqrt_nonneg _)
+  have hsq := problem2_4_uncertainty_sq hħ ha hn
+  have hpi := Real.pi_gt_three
+  have hn1 : (1 : ℝ) ≤ (n : ℝ) := by exact_mod_cast hn
+  have h1 : (1 : ℝ) ≤ (n : ℝ) ^ 2 := by nlinarith
+  have h2 : (9 : ℝ) ≤ π ^ 2 := by nlinarith
+  have hn2 : (9 : ℝ) ≤ (n : ℝ) ^ 2 * π ^ 2 := by
+    nlinarith [mul_le_mul h1 h2 (by norm_num) (by positivity)]
+  rw [← pow_le_pow_iff_left₀ (by positivity) hnn (two_ne_zero)]
+  rw [hsq]
+  have h3 : (0 : ℝ) ≤ (n : ℝ) ^ 2 * π ^ 2 / 12 - 1 / 2 - 1 / 4 := by linarith
+  have h4 : (ħ / 2) ^ 2 = ħ ^ 2 * (1 / 4) := by ring
+  rw [h4]
+  nlinarith [mul_nonneg (sq_nonneg ħ) h3]
+
+/-- Griffiths Problem 2.4: the state that comes closest to the uncertainty limit is `n = 1`:
+`σₓσₚ` increases with `n`. -/
+theorem problem2_4_closest_state {ħ a : ℝ} (hħ : 0 < ħ) (ha : 0 < a) {n : ℕ} (hn : 0 < n) :
+    sigmaX a 1 * sigmaP ħ a 1 ≤ sigmaX a n * sigmaP ħ a n := by
+  have hnn1 : 0 ≤ sigmaX a 1 * sigmaP ħ a 1 := by
+    unfold sigmaX sigmaP
+    exact mul_nonneg (Real.sqrt_nonneg _) (Real.sqrt_nonneg _)
+  have hnnn : 0 ≤ sigmaX a n * sigmaP ħ a n := by
+    unfold sigmaX sigmaP
+    exact mul_nonneg (Real.sqrt_nonneg _) (Real.sqrt_nonneg _)
+  rw [← pow_le_pow_iff_left₀ hnn1 hnnn two_ne_zero]
+  rw [problem2_4_uncertainty_sq hħ ha (by norm_num : 0 < 1),
+    problem2_4_uncertainty_sq hħ ha hn]
+  have hn1 : (1 : ℝ) ≤ (n : ℝ) ^ 2 := by
+    have : (1 : ℝ) ≤ (n : ℝ) := by exact_mod_cast hn
+    nlinarith
+  have h3 : (1 : ℝ) * π ^ 2 ≤ (n : ℝ) ^ 2 * π ^ 2 := by
+    rw [one_mul]
+    exact le_mul_of_one_le_left (sq_nonneg π) hn1
+  have hħ2 : 0 ≤ ħ ^ 2 := sq_nonneg ħ
+  have h4 := mul_le_mul_of_nonneg_left (show (1 : ℝ) * π ^ 2 / 12 - 1 / 2
+      ≤ (n : ℝ) ^ 2 * π ^ 2 / 12 - 1 / 2 by linarith) hħ2
+  have h5 : ((1 : ℕ) : ℝ) ^ 2 * π ^ 2 / 12 - 1 / 2 = (1 : ℝ) * π ^ 2 / 12 - 1 / 2 := by
+    norm_num
+  rw [h5]
+  linarith
+
 end Griffiths.Ch2
