@@ -589,4 +589,287 @@ theorem problem3_8b_orthogonal {f g : ℝ → ℂ} {q q' : ℂ} (hf : ContDiff �
 
 end Periodic2
 
+/-! ## §3.3.2 — Continuous spectra: Example 3.2 (momentum) -/
+
+section Momentum
+
+/-- Momentum eigenfunction `f_p(x) = A e^{ipx/ħ}` (Griffiths Example 3.2, Eq. 3.30–3.32). -/
+def momentumEigen (ħ p : ℝ) (A : ℂ) (x : ℝ) : ℂ := A * exp (I * (p : ℂ) / (ħ : ℂ) * (x : ℂ))
+
+/-- Griffiths Example 3.2, Eq. (3.30): the general solution of `−iħ d f_p/dx = p f_p` is
+`f_p(x) = A e^{ipx/ħ}`, with `A = f_p(0)`. -/
+theorem momentum_eigen_general {ħ p : ℝ} (hħ : ħ ≠ 0) {f : ℝ → ℂ} (hf : Differentiable ℝ f)
+    (h : ∀ x, -I * (ħ : ℂ) * deriv f x = (p : ℂ) * f x) :
+    ∀ x, f x = f 0 * exp (I * (p : ℂ) / (ħ : ℂ) * (x : ℂ)) := by
+  apply ode_exp_general hf
+  intro x
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  have hx := h x
+  field_simp
+  linear_combination I * hx + ((ħ : ℂ) * deriv f x) * I_sq'
+
+/-- Griffiths Example 3.2, Eq. (3.30): `f_p` solves the momentum eigenvalue equation. -/
+theorem momentumEigen_is_eigen (ħ p : ℝ) (hħ : ħ ≠ 0) (A : ℂ) :
+    ∀ x, -I * (ħ : ℂ) * deriv (momentumEigen ħ p A) x = (p : ℂ) * momentumEigen ħ p A x := by
+  intro x
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  have hl : HasDerivAt (fun y : ℝ => (y : ℂ)) 1 x := by
+    simpa using (hasDerivAt_id x).ofReal_comp
+  have hE := ((hl.const_mul (I * (p : ℂ) / (ħ : ℂ))).cexp).const_mul A
+  have hd : deriv (momentumEigen ħ p A) x
+      = A * (exp (I * (p : ℂ) / (ħ : ℂ) * (x : ℂ)) * (I * (p : ℂ) / (ħ : ℂ) * 1)) := by
+    unfold momentumEigen
+    exact hE.deriv
+  rw [hd]
+  unfold momentumEigen
+  field_simp
+  linear_combination (-(A * (p : ℂ))) * I_sq'
+
+/-- Griffiths Eq. (3.32): with `A = 1/√(2πħ)`, the factor `2πħ |A|²` equals `1`. -/
+theorem eq3_32_normalization {ħ : ℝ} (hħ : 0 < ħ) :
+    (1 / Real.sqrt (2 * π * ħ)) ^ 2 * (2 * π * ħ) = 1 := by
+  have hpos : 0 < 2 * π * ħ := by positivity
+  rw [div_pow, Real.sq_sqrt hpos.le]
+  field_simp
+
+/-- Griffiths Eq. (3.31)–(3.33) (statement only). The "Dirac orthonormality" of the momentum
+eigenfunctions `f_p(x) = A e^{ipx/ħ}` says that `∫ f_{p₀}* f_p dx = |A|² 2πħ δ(p − p₀)`. The
+`x`-integral is not absolutely convergent, so the delta function is understood through the
+Gaussian regularisation `e^{−εx²}`, `ε → 0⁺`: for every continuous, compactly supported test
+function `φ`,
+`∫ φ(p) (|A|² ∫ e^{−εx²} e^{i(p−p₀)x/ħ} dx) dp → 2πħ |A|² φ(p₀)` as `ε → 0⁺`.
+With `A = 1/√(2πħ)` (Eq. 3.32) the limit is `φ(p₀)`, which is Eq. (3.33). -/
+def momentumDiracOrthonormality_statement (ħ A : ℝ) : Prop :=
+  ∀ φ : ℝ → ℂ, Continuous φ → HasCompactSupport φ → ∀ p₀ : ℝ,
+    Tendsto (fun ε : ℝ => ∫ p : ℝ, φ p * ((A : ℂ) ^ 2 *
+        ∫ x : ℝ, exp (-(ε : ℂ) * (x : ℂ) ^ 2) * exp (I * ((p - p₀ : ℝ) : ℂ) * (x : ℂ) / (ħ : ℂ))))
+      (𝓝[>] 0) (𝓝 ((2 * π * ħ * A ^ 2 : ℝ) * φ p₀))
+
+/-- Griffiths Eq. (3.34)–(3.35) (statement only): the momentum eigenfunctions with real
+eigenvalues are complete. For a Schwartz function `f`, with `c(p) = ⟨f_p|f⟩ = (1/√2πħ)
+∫ f(x) e^{−ipx/ħ} dx` (Eq. 3.35), one has `f(x) = ∫ c(p) f_p(x) dp` (Eq. 3.34). This is
+Fourier inversion for the scaled Fourier transform; it is stated here and not proved. -/
+def momentumCompleteness_statement (ħ : ℝ) (hħ : 0 < ħ) : Prop :=
+  ∀ f : SchwartzMap ℝ ℂ, ∀ x : ℝ,
+    f x = ∫ p : ℝ, (1 / Real.sqrt (2 * π * ħ) : ℂ) *
+        (∫ y : ℝ, (1 / Real.sqrt (2 * π * ħ) : ℂ) * exp (-I * (p : ℂ) * (y : ℂ) / (ħ : ℂ)) * f y)
+        * exp (I * (p : ℂ) * (x : ℂ) / (ħ : ℂ))
+
+/-- Griffiths Eq. (3.36): the momentum eigenfunction `e^{ipx/ħ}` (for `p > 0`) has
+wavelength `λ = 2πħ/p`. It is periodic with period `λ`, and `λ` is the smallest positive period. -/
+theorem momentum_wavelength {ħ p : ℝ} (hħ : 0 < ħ) (hp : 0 < p) :
+    (∀ x : ℝ, momentumEigen ħ p 1 (x + 2 * π * ħ / p) = momentumEigen ħ p 1 x) ∧
+      ∀ μ : ℝ, 0 < μ → (∀ x : ℝ, momentumEigen ħ p 1 (x + μ) = momentumEigen ħ p 1 x) →
+        2 * π * ħ / p ≤ μ := by
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ.ne'
+  have hpc : (p : ℂ) ≠ 0 := by exact_mod_cast hp.ne'
+  constructor
+  · intro x
+    unfold momentumEigen
+    rw [one_mul, one_mul]
+    have hk : I * (p : ℂ) / (ħ : ℂ) * ((2 * π * ħ / p : ℝ) : ℂ) = 2 * π * I := by
+      rw [show ((2 * π * ħ / p : ℝ) : ℂ) = 2 * π * (ħ : ℂ) / (p : ℂ) by push_cast; ring]
+      field_simp
+    have : I * (p : ℂ) / (ħ : ℂ) * ((x + 2 * π * ħ / p : ℝ) : ℂ)
+        = I * (p : ℂ) / (ħ : ℂ) * (x : ℂ) + 2 * π * I := by
+      rw [Complex.ofReal_add, mul_add, hk]
+    rw [this, exp_add, exp_two_pi_mul_I, mul_one]
+  · intro μ hμ hper
+    have h0 := hper 0
+    simp only [momentumEigen, one_mul, zero_add, Complex.ofReal_zero, mul_zero, exp_zero] at h0
+    have hexp : exp (I * (p : ℂ) / (ħ : ℂ) * (μ : ℂ)) = 1 := by
+      simpa using h0
+    obtain ⟨n, hn⟩ := Complex.exp_eq_one_iff.mp hexp
+    have hr : (p * μ / ħ : ℂ) = 2 * π * n := by
+      have hIne : (I : ℂ) ≠ 0 := I_ne_zero
+      have h2 : I * ((p * μ / ħ : ℂ) - 2 * π * n) = 0 := by
+        linear_combination hn
+      have := (mul_eq_zero.mp h2).resolve_left hIne
+      linear_combination this
+    have hr' : p * μ / ħ = 2 * π * n := by
+      exact_mod_cast hr
+    have hpos : 0 < p * μ / ħ := by positivity
+    have hnpos : (0 : ℝ) < n := by
+      have : (0:ℝ) < 2 * π * n := by rw [← hr']; exact hpos
+      nlinarith [Real.pi_pos]
+    have hn1 : (1 : ℤ) ≤ n := by
+      have : (0 : ℤ) < n := by exact_mod_cast hnpos
+      omega
+    have hn1' : (1 : ℝ) ≤ n := by exact_mod_cast hn1
+    rw [div_le_iff₀ hp, mul_comm]
+    have hμp : p * μ = 2 * π * n * ħ := by
+      field_simp at hr'
+      linarith
+    rw [mul_comm μ p, hμp]
+    nlinarith [mul_nonneg (sub_nonneg.mpr hn1') (le_of_lt (by positivity : (0:ℝ) < 2 * π * ħ))]
+
+end Momentum
+
+/-- Griffiths Eq. (3.35), first step (`c(p) = ⟨f_p|f⟩`): for a real momentum `p` and
+`A ∈ ℂ`, the overlap of `f_p = A e^{ipx/ħ}` with a function `f` is the Fourier-type integral
+`⟨f_p|f⟩ = A* ∫ e^{−ipx/ħ} f(x) dx`. (Pure algebra: `(e^{ipx/ħ})* = e^{−ipx/ħ}` for real
+`p, x, ħ`.) -/
+theorem eq3_35_coefficient {ħ p : ℝ} (A : ℂ) (f : ℝ → ℂ) :
+    ∫ x : ℝ, conj (momentumEigen ħ p A x) * f x
+      = conj A * ∫ x : ℝ, exp (-I * (p : ℂ) / (ħ : ℂ) * (x : ℂ)) * f x := by
+  rw [← MeasureTheory.integral_const_mul]
+  congr 1
+  funext x
+  unfold momentumEigen
+  have hz : conj (I * (p : ℂ) / (ħ : ℂ) * (x : ℂ)) = -I * (p : ℂ) / (ħ : ℂ) * (x : ℂ) := by
+    simp only [map_mul, map_div₀, Complex.conj_I, Complex.conj_ofReal]
+  rw [map_mul, ← Complex.exp_conj, hz, mul_assoc]
+
+/-! ## §3.3.2 — Example 3.2: the momentum eigenfunctions are not normalizable -/
+
+section NotNormalizable
+
+/-- Griffiths Example 3.2: for real eigenvalue `p` the momentum eigenfunction `A e^{ipx/ħ}`
+has constant modulus `|A|`, so it is not square integrable on `(−∞, ∞)` (for `A ≠ 0`). -/
+theorem momentum_not_square_integrable {ħ p : ℝ} (hħ : ħ ≠ 0) {A : ℂ} (hA : A ≠ 0) :
+    ¬ Integrable (fun x : ℝ => ‖momentumEigen ħ p A x‖ ^ 2) := by
+  have hconst : (fun x : ℝ => ‖momentumEigen ħ p A x‖ ^ 2) = fun _ => ‖A‖ ^ 2 := by
+    funext x
+    unfold momentumEigen
+    rw [norm_mul]
+    have he : ‖exp (I * (p : ℂ) / (ħ : ℂ) * (x : ℂ))‖ = 1 := by
+      rw [show I * (p : ℂ) / (ħ : ℂ) * (x : ℂ) = ((p / ħ * x : ℝ) : ℂ) * I by push_cast; ring]
+      exact Complex.norm_exp_ofReal_mul_I _
+    rw [he, mul_one]
+  rw [hconst]
+  intro h
+  rcases integrable_const_iff.mp h with h0 | hfin
+  · exact (pow_ne_zero 2 (norm_ne_zero_iff.mpr hA)) h0
+  · have := hfin
+    have h1 := measure_lt_top (volume : Measure ℝ) Set.univ
+    rw [Real.volume_univ] at h1
+    exact lt_irrefl _ h1
+
+/-- Griffiths Example 3.2, complex-`p` version (statement only): for *every* complex `p` and
+`A ≠ 0`, the function `A e^{ipx/ħ}` is not square integrable on `(−∞, ∞)`. For `Im p ≠ 0` the
+modulus squared is `|A|² e^{−2 (Im p) x/ħ}`, which blows up at one end of the line; the
+proof via exponential non-integrability is not formalised here. -/
+def momentumNotSquareIntegrable_complex_statement (ħ : ℝ) : Prop :=
+  ∀ p : ℂ, ∀ A : ℂ, A ≠ 0 →
+    ¬ Integrable (fun x : ℝ => ‖A * exp (I * p / (ħ : ℂ) * (x : ℂ))‖ ^ 2)
+
+end NotNormalizable
+
+/-! ## §3.3.2 — Example 3.3: position eigenfunctions -/
+
+section Position
+
+/-- The Dirac delta `δ(x − y)` as a real kernel `D x y`, characterised by its sifting property
+for continuous, compactly supported test functions (both arguments, since `δ(x−y)` is
+symmetric). Griffiths Example 3.3 (`g_y(x) = δ(x − y)`, Eq. 3.39). -/
+def IsSiftingKernel (D : ℝ → ℝ → ℝ) : Prop :=
+  (∀ φ : ℝ → ℂ, Continuous φ → HasCompactSupport φ → ∀ y : ℝ,
+      ∫ x : ℝ, φ x * (D x y : ℂ) = φ y) ∧
+    (∀ φ : ℝ → ℂ, Continuous φ → HasCompactSupport φ → ∀ x : ℝ,
+      ∫ y : ℝ, φ y * (D x y : ℂ) = φ x)
+
+/-- Griffiths Example 3.3, Eq. (3.37): `x̂ g_y = y g_y` for `g_y(x) = δ(x − y)`, understood
+distributionally: for every test function `χ`, `∫ χ(x) x δ(x−y) dx = y ∫ χ(x) δ(x−y) dx`. -/
+theorem example33_eigen {D : ℝ → ℝ → ℝ} (hD : IsSiftingKernel D) (y : ℝ)
+    (χ : ℝ → ℂ) (hχc : Continuous χ) (hχs : HasCompactSupport χ) :
+    ∫ x : ℝ, χ x * (x : ℂ) * (D x y : ℂ) = (y : ℂ) * ∫ x : ℝ, χ x * (D x y : ℂ) := by
+  have hφc : Continuous (fun x : ℝ => χ x * (x : ℂ)) := hχc.mul Complex.continuous_ofReal
+  have hφs : HasCompactSupport (fun x : ℝ => χ x * (x : ℂ)) := hχs.mul_right
+  have h1 := hD.1 (fun x : ℝ => χ x * (x : ℂ)) hφc hφs y
+  have h2 := hD.1 χ hχc hχs y
+  rw [h1, ← h2, mul_comm]
+
+/-- Griffiths Eq. (3.41)–(3.42): the position eigenfunctions are complete with coefficients
+`c(y) = f(y)`: every test function satisfies `f(x) = ∫ c(y) δ(x − y) dy` with `c = f`. -/
+theorem eq3_41 {D : ℝ → ℝ → ℝ} (hD : IsSiftingKernel D)
+    (f : ℝ → ℂ) (hfc : Continuous f) (hfs : HasCompactSupport f) (x : ℝ) :
+    f x = ∫ y : ℝ, f y * (D x y : ℂ) :=
+  (hD.2 f hfc hfs x).symm
+
+/-- Griffiths Eq. (3.42): the expansion coefficient `c(y) = ⟨g_y|f⟩ = ∫ δ(x − y) f(x) dx` equals
+`f(y)`, since the kernel is real. -/
+theorem eq3_42 {D : ℝ → ℝ → ℝ} (hD : IsSiftingKernel D)
+    (f : ℝ → ℂ) (hfc : Continuous f) (hfs : HasCompactSupport f) (y : ℝ) :
+    ∫ x : ℝ, conj ((D x y : ℝ) : ℂ) * f x = f y := by
+  have h := hD.1 f hfc hfs y
+  simp only [Complex.conj_ofReal]
+  rw [← h]
+  congr 1
+  ext x
+  ring
+
+/-- Griffiths Eq. (3.38)–(3.40) (statement only): Dirac orthonormality of the position
+eigenfunctions, `⟨g_y'|g_y⟩ = |A|² δ(y − y')`. The product `δ(x−y')δ(x−y)` integrated over `x`
+is a distributional identity that is not defined for an abstract sifting kernel; it is recorded
+as the proposition that, for every test function `χ`,
+`∫ χ(y) (∫ δ(x−y') δ(x−y) dx) dy = |A|² χ(y')` for the kernel `D`. -/
+def positionDiracOrthonormality_statement (D : ℝ → ℝ → ℝ) (A : ℝ) : Prop :=
+  ∀ χ : ℝ → ℂ, Continuous χ → HasCompactSupport χ → ∀ y' : ℝ,
+    ∫ y : ℝ, χ y * (∫ x : ℝ, (D x y' : ℂ) * (D x y : ℂ)) = (A : ℂ) ^ 2 * χ y'
+
+end Position
+
+/-! ## Problem 3.10: the ground state of the infinite square well is not a momentum eigenstate -/
+
+section Problem310
+
+/-- The ground state of the infinite square well on `0 < x < a` (Griffiths Eq. 2.19, `n = 1`):
+`ψ₁(x) = √(2/a) sin(πx/a)` inside, `0` outside. -/
+def infiniteWellGround (a : ℝ) (x : ℝ) : ℂ :=
+  if 0 < x ∧ x < a then ((Real.sqrt (2 / a) * Real.sin (π * x / a) : ℝ) : ℂ) else 0
+
+/-- Derivative of the infinite-well ground state at an interior point. -/
+lemma infiniteWellGround_deriv {a x : ℝ} (ha : 0 < a) (hx : x ∈ Ioo 0 a) :
+    deriv (infiniteWellGround a) x
+      = ((Real.sqrt (2 / a) * (π / a) * Real.cos (π * x / a) : ℝ) : ℂ) := by
+  have hev : infiniteWellGround a =ᶠ[𝓝 x]
+      fun y => ((Real.sqrt (2 / a) * Real.sin (π * y / a) : ℝ) : ℂ) := by
+    filter_upwards [Ioo_mem_nhds hx.1 hx.2] with y hy
+    unfold infiniteWellGround
+    rw [if_pos ⟨hy.1, hy.2⟩]
+  rw [hev.deriv_eq]
+  have h1 : HasDerivAt (fun y : ℝ => π * y / a) (π / a) x := by
+    have := ((hasDerivAt_id' x).const_mul π).div_const a
+    convert this using 1
+    ring
+  have h2 := (h1.sin).const_mul (Real.sqrt (2 / a))
+  rw [h2.ofReal_comp.deriv]
+  push_cast
+  ring
+
+/-- Griffiths Problem 3.10: the ground state of the infinite square well is not an eigenfunction
+of momentum `p̂ = −iħ d/dx` on `(0, a)`: there is no complex number `p` with
+`p̂ ψ₁(x) = p ψ₁(x)` at every interior point. (Its momentum is undefined.) -/
+theorem problem3_10 {a ħ : ℝ} (ha : 0 < a) (hħ : ħ ≠ 0) :
+    ¬ ∃ p : ℂ, ∀ x ∈ Ioo 0 a, pOp ħ (infiniteWellGround a) x = p * infiniteWellGround a x := by
+  rintro ⟨p, hp⟩
+  have hK : Real.sqrt (2 / a) ≠ 0 := (Real.sqrt_pos.mpr (by positivity)).ne'
+  have hmid := hp (a / 2) ⟨by linarith, by linarith⟩
+  have hq := hp (a / 4) ⟨by linarith, by linarith⟩
+  unfold pOp at hmid hq
+  rw [infiniteWellGround_deriv ha ⟨by linarith, by linarith⟩] at hmid
+  rw [infiniteWellGround_deriv ha ⟨by linarith, by linarith⟩] at hq
+  unfold infiniteWellGround at hmid hq
+  rw [if_pos ⟨by linarith, by linarith⟩] at hmid hq
+  have e1 : π * (a / 2) / a = π / 2 := by field_simp
+  have e2 : π * (a / 4) / a = π / 4 := by field_simp
+  rw [e1, Real.cos_pi_div_two, Real.sin_pi_div_two] at hmid
+  rw [e2, Real.cos_pi_div_four, Real.sin_pi_div_four] at hq
+  push_cast at hmid hq
+  have hKc : ((Real.sqrt (2 / a) : ℝ) : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hK
+  have hp0 : p = 0 := by
+    have h3 : p * ((Real.sqrt (2 / a) : ℝ) : ℂ) = 0 := by linear_combination -hmid
+    exact (mul_eq_zero.mp h3).resolve_right hKc
+  rw [hp0, zero_mul] at hq
+  have hreal : (Real.sqrt (2 / a) * (π / a) * (Real.sqrt 2 / 2) : ℝ) ≠ 0 := by positivity
+  have hcplx : ((Real.sqrt (2 / a) * (π / a) * (Real.sqrt 2 / 2) : ℝ) : ℂ) ≠ 0 :=
+    Complex.ofReal_ne_zero.mpr hreal
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  have hfin : (-I) * (ħ : ℂ) * ((Real.sqrt (2 / a) * (π / a) * (Real.sqrt 2 / 2) : ℝ) : ℂ) = 0 := by
+    push_cast at hq ⊢
+    linear_combination hq
+  exact (mul_ne_zero (mul_ne_zero (neg_ne_zero.mpr I_ne_zero) hħc) hcplx) hfin
+
+end Problem310
+
 end Griffiths.Ch3
