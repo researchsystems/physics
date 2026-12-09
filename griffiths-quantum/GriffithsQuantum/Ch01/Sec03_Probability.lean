@@ -194,4 +194,88 @@ theorem varN_eq_zero_iff_of_pos {P : ℕ → ℝ} (hP0 : ∀ j, 0 ≤ P j)
   unfold devN at hdev0
   linarith
 
+/-- Griffiths Eq. (1.6) written as a special case of Eq. (1.9): `⟨1⟩ = ∑ P(j)`. -/
+theorem avgN_one (P : ℕ → ℝ) : avgN P (fun _ => 1) = ∑' j, P j := by
+  unfold avgN; simp
+
+/-- Summability of `f(j) P(j)` for the room distribution (finite support). -/
+theorem summable_roomProb_mul (f : ℕ → ℝ) : Summable (fun j : ℕ => f j * roomProb j) :=
+  summable_of_ne_finset_zero (s := range 26) (fun j hj => by
+    have : 26 ≤ j := by simpa using hj
+    simp [roomProb_eq, roomCount_eq_zero_of_ge j this])
+
+theorem summable_roomProb : Summable roomProb := by
+  simpa using summable_roomProb_mul (fun _ => 1)
+
+/-- Griffiths §1.3.1, Question 1: `P(14) = 1/14`, `P(15) = 1/14`, `P(16) = 3/14`, and
+the probability of getting 14 or 15 is the sum `1/7`. -/
+theorem question1 : roomProb 14 = 1 / 14 ∧ roomProb 15 = 1 / 14 ∧ roomProb 16 = 3 / 14 ∧
+    roomProb 14 + roomProb 15 = 1 / 7 := by
+  simp only [roomProb_eq, roomCount]
+  norm_num
+
+/-- Griffiths §1.3.1, Question 2: the most probable age is `25`, shared by five
+people, while at most three people have any other age. -/
+theorem question2 : (∀ j : ℕ, j ≠ 25 → roomCount j ≤ 3) ∧ roomProb 25 = 5 / 14 ∧
+    ∀ j : ℕ, roomProb j ≤ roomProb 25 := by
+  have hle : ∀ j : ℕ, j ≠ 25 → roomCount j ≤ 3 := by
+    intro j hj; unfold roomCount; split <;> omega
+  refine ⟨hle, ?_, ?_⟩
+  · simp [roomProb_eq, roomCount]
+  · intro j
+    by_cases hj : j = 25
+    · rw [hj]
+    · have h3 : (roomCount j : ℝ) ≤ 3 := by exact_mod_cast hle j hj
+      have h25 : roomProb 25 = 5 / 14 := by simp [roomProb_eq, roomCount]
+      rw [h25, roomProb_eq]
+      linarith
+
+/-- Griffiths §1.3.1, Question 3: the median age is `23`: seven people are younger
+than `23` and seven are older, so the probability of a smaller result equals the
+probability of a larger result (each `1/2`). -/
+theorem question3 : (∑ j ∈ range 23, roomCount j = 7) ∧
+    (∑ j ∈ Ioc 23 26, roomCount j = 7) ∧
+    (∑ j ∈ range 23, roomProb j = 1 / 2) ∧ (∑ j ∈ Ioc 23 26, roomProb j = 1 / 2) := by
+  have h1 : ∑ j ∈ range 23, roomCount j = 7 := by
+    simp [Finset.sum_range_succ, roomCount]
+  have h2 : ∑ j ∈ Ioc 23 26, roomCount j = 7 := by
+    simp [Finset.sum_Ioc_succ_top, roomCount]
+  refine ⟨h1, h2, ?_, ?_⟩
+  · simp only [roomProb_eq, ← Finset.sum_div]
+    have : ∑ j ∈ range 23, (roomCount j : ℝ) = 7 := by exact_mod_cast h1
+    rw [this]; norm_num
+  · simp only [roomProb_eq, ← Finset.sum_div]
+    have : ∑ j ∈ Ioc 23 26, (roomCount j : ℝ) = 7 := by exact_mod_cast h2
+    rw [this]; norm_num
+
+/-- Griffiths §1.3.1, Question 4 (Eq. 1.7): the average age is `294/14 = 21`. -/
+theorem question4 : meanN roomProb = 21 := roomMean
+
+/-- Griffiths §1.3.1, Question 5 (Eq. 1.8): `⟨j²⟩ = (14²+15²+3·16²+2·22²+2·24²+5·25²)/14
+= 6434/14`. -/
+theorem question5 : avgN roomProb (fun j => (j : ℝ) ^ 2) = 6434 / 14 := by
+  rw [roomSqMean]; norm_num
+
+/-- Griffiths §1.3.1, "babies" remark after Eq. (1.9): a room with two babies, aged `1`
+and `3`, has `⟨j²⟩ = 5` but `⟨j⟩² = 4`. -/
+def babyProb (j : ℕ) : ℝ := if j = 1 ∨ j = 3 then 1 / 2 else 0
+
+theorem babies_example :
+    avgN babyProb (fun j => (j : ℝ) ^ 2) = 5 ∧ meanN babyProb ^ 2 = 4 := by
+  have hz : ∀ j : ℕ, 4 ≤ j → babyProb j = 0 := fun j hj => by
+    unfold babyProb; rw [if_neg (by omega)]
+  have h1 : avgN babyProb (fun j => (j : ℝ) ^ 2) = 5 := by
+    unfold avgN
+    rw [tsum_eq_sum (s := range 4) (fun j hj => by
+      have : 4 ≤ j := by simpa using hj
+      simp [hz j this])]
+    norm_num [Finset.sum_range_succ, babyProb]
+  have h2 : meanN babyProb = 2 := by
+    unfold meanN avgN
+    rw [tsum_eq_sum (s := range 4) (fun j hj => by
+      have : 4 ≤ j := by simpa using hj
+      simp [hz j this])]
+    norm_num [Finset.sum_range_succ, babyProb]
+  exact ⟨h1, by rw [h2]; norm_num⟩
+
 end Griffiths.Ch1
