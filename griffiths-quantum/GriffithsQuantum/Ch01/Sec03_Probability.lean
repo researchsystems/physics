@@ -1,4 +1,5 @@
 import Mathlib
+import GriffithsQuantum.Core.Probability
 
 /-!
 # Section 1.3 — Probability (Griffiths & Schroeter, *Introduction to Quantum
@@ -277,6 +278,77 @@ theorem babies_example :
       simp [hz j this])]
     norm_num [Finset.sum_range_succ, babyProb]
   exact ⟨h1, by rw [h2]; norm_num⟩
+
+/-! ## §1.3.2 Continuous variables -/
+
+/-- Griffiths Eq. (1.15): the probability that `x` lies between `a` and `b`,
+`P_ab = ∫_a^b ρ(x) dx`. -/
+def probInterval (ρ : ℝ → ℝ) (a b : ℝ) : ℝ := ∫ x in a..b, ρ x
+
+/-- Griffiths Eq. (1.14): `ρ(x) dx` is the probability that the individual lies
+between `x` and `x + dx` (infinitesimal interval). Formally, for a continuous
+density, `P_{x, x+h} / h → ρ(x)` as `h → 0`. -/
+theorem probInterval_tendsto (ρ : ℝ → ℝ) (hρ : Continuous ρ) (x : ℝ) :
+    Tendsto (fun h : ℝ => h⁻¹ * probInterval ρ x (x + h)) (𝓝[≠] 0) (𝓝 (ρ x)) := by
+  have hF : HasDerivAt (fun u => ∫ t in (0 : ℝ)..u, ρ t) (ρ x) x :=
+    (hρ.integral_hasStrictDerivAt 0 x).hasDerivAt
+  refine hF.tendsto_slope_zero.congr' ?_
+  filter_upwards with h
+  simp only [probInterval, smul_eq_mul]
+  rw [intervalIntegral.integral_interval_sub_left (hρ.intervalIntegrable 0 (x + h))
+    (hρ.intervalIntegrable 0 x)]
+
+/-- Griffiths Eq. (1.15): additivity of interval probabilities, `P_ab + P_bc = P_ac`. -/
+theorem probInterval_add (ρ : ℝ → ℝ) (hρ : Continuous ρ) (a b c : ℝ) :
+    probInterval ρ a b + probInterval ρ b c = probInterval ρ a c :=
+  intervalIntegral.integral_add_adjacent_intervals (hρ.intervalIntegrable _ _)
+    (hρ.intervalIntegrable _ _)
+
+/-- Griffiths Eq. (1.15): a non-negative density gives non-negative probabilities. -/
+theorem probInterval_nonneg {ρ : ℝ → ℝ} (hρ0 : ∀ x, 0 ≤ ρ x) {a b : ℝ} (hab : a ≤ b) :
+    0 ≤ probInterval ρ a b :=
+  intervalIntegral.integral_nonneg hab (fun x _ => hρ0 x)
+
+/-- Griffiths Eq. (1.16): the density is normalised, `∫_{-∞}^{+∞} ρ(x) dx = 1`. -/
+def IsNormalizedDensity (ρ : ℝ → ℝ) : Prop := ∫ x, ρ x = 1
+
+/-- Griffiths Eq. (1.17): the average position `⟨x⟩ = ∫ x ρ(x) dx`. -/
+def avgX (ρ : ℝ → ℝ) : ℝ := Quantum.Continuous.mean ρ (fun x => x)
+
+/-- Griffiths Eq. (1.18): the average of `f(x)`, `⟨f(x)⟩ = ∫ f(x) ρ(x) dx`. -/
+theorem avg_eq_integral (ρ f : ℝ → ℝ) :
+    Quantum.Continuous.mean ρ f = ∫ x, f x * ρ x := rfl
+
+/-- Griffiths Eq. (1.19): `σ² = ⟨x²⟩ − ⟨x⟩²` for a normalised density with integrable
+moments `x ρ` and `x² ρ`. -/
+theorem variance_eq_sq_sub {ρ : ℝ → ℝ} (hρ : IsNormalizedDensity ρ)
+    (hi1 : Integrable (fun x => x * ρ x)) (hi2 : Integrable (fun x => x ^ 2 * ρ x)) :
+    Quantum.Continuous.variance ρ (fun x => x) =
+      Quantum.Continuous.mean ρ (fun x => x ^ 2) - Quantum.Continuous.mean ρ (fun x => x) ^ 2 := by
+  unfold IsNormalizedDensity at hρ
+  have hi0 : Integrable ρ := by
+    by_contra h
+    rw [integral_undef h] at hρ
+    norm_num at hρ
+  simp only [Quantum.Continuous.variance, Quantum.Continuous.mean]
+  have hpt : ∀ x : ℝ, (x - ∫ y, y * ρ y) ^ 2 * ρ x
+      = (x ^ 2 * ρ x - (2 * ∫ y, y * ρ y) * (x * ρ x)) + (∫ y, y * ρ y) ^ 2 * ρ x :=
+    fun x => by ring
+  simp_rw [hpt]
+  have e4 : ∫ x : ℝ, ((x ^ 2 * ρ x - (2 * ∫ y, y * ρ y) * (x * ρ x))
+      + (∫ y, y * ρ y) ^ 2 * ρ x)
+      = (∫ x : ℝ, (x ^ 2 * ρ x - (2 * ∫ y, y * ρ y) * (x * ρ x)))
+        + ∫ x : ℝ, (∫ y, y * ρ y) ^ 2 * ρ x :=
+    integral_add (hi2.sub (hi1.const_mul _)) (hi0.const_mul _)
+  have e1 : ∫ x : ℝ, (x ^ 2 * ρ x - (2 * ∫ y, y * ρ y) * (x * ρ x))
+      = (∫ x : ℝ, x ^ 2 * ρ x) - ∫ x : ℝ, (2 * ∫ y, y * ρ y) * (x * ρ x) :=
+    integral_sub hi2 (hi1.const_mul _)
+  have e2 : ∫ x : ℝ, (2 * ∫ y, y * ρ y) * (x * ρ x)
+      = (2 * ∫ y, y * ρ y) * ∫ x : ℝ, x * ρ x := integral_const_mul _ _
+  have e3 : ∫ x : ℝ, (∫ y, y * ρ y) ^ 2 * ρ x = (∫ y, y * ρ y) ^ 2 * ∫ x : ℝ, ρ x :=
+    integral_const_mul _ _
+  rw [e4, e1, e2, e3, hρ]
+  ring
 
 end Griffiths.Ch1
 
