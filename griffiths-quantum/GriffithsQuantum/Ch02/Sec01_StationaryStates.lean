@@ -518,6 +518,340 @@ theorem eq_2_21 {ħ m : ℝ} {V : ℝ → ℝ} {ι : Type*} [DecidableEq ι] (s 
   rw [normSq_eq_conj_mul_self]
   ring
 
+/-! ## Problem 2.1 -/
+
+namespace Problem2_1
+
+/-- `|e^z|² = e^{2 Re z}`. -/
+theorem normSq_exp_eq (z : ℂ) : normSq (exp z) = Real.exp (2 * z.re) := by
+  rw [Complex.normSq_eq_norm_sq, Complex.norm_exp, sq, ← Real.exp_add]
+  congr 1
+  ring
+
+/-- The real part of `−iEt/ħ` is `(Im E) t/ħ`. -/
+theorem re_exp_arg (ħ : ℝ) (E : ℂ) (t : ℝ) : (-I * E * t / ħ).re = E.im * t / ħ := by
+  rw [Complex.div_ofReal_re]
+  simp
+
+/-- Griffiths Problem 2.1(a). Let `ψ` be normalizable (`ψ` integrable square, `∫|ψ|² ≠ 0`),
+and let `Ψ(x,t) = ψ(x) e^{−iEt/ħ}` with a complex separation constant `E`. If the norm
+`∫|Ψ(x,t)|² dx` is conserved in time (Griffiths Eq. 1.20), then `Im E = 0`, i.e. `E` is real. -/
+theorem energy_real {ħ : ℝ} (hħ : ħ ≠ 0) (ψ : ℝ → ℂ) (E : ℂ)
+    (_hψ : Integrable (fun x => normSq (ψ x)))
+    (hne : ∫ x, normSq (ψ x) ≠ 0)
+    (hcons : ∀ t : ℝ, ∫ x, normSq (ψ x * exp (-I * E * t / ħ)) = ∫ x, normSq (ψ x)) :
+    E.im = 0 := by
+  have hpt : ∀ t : ℝ, ∀ x, normSq (ψ x * exp (-I * E * t / ħ))
+      = normSq (ψ x) * Real.exp (2 * (E.im * t / ħ)) := by
+    intro t x
+    rw [Complex.normSq_mul, normSq_exp_eq, re_exp_arg]
+  have h1 := hcons ħ
+  simp only [hpt] at h1
+  rw [integral_mul_const] at h1
+  have hE : E.im * ħ / ħ = E.im := by field_simp
+  rw [hE] at h1
+  have h2 : Real.exp (2 * E.im) = 1 := by
+    apply mul_left_cancel₀ hne
+    rw [mul_one]
+    exact h1
+  have h3 : 2 * E.im = 0 := (Real.exp_eq_one_iff _).mp h2
+  linarith
+
+/-- Helper: `Ĥ` of the complex conjugate: `Ĥ(ψ̄) = conj(Ĥψ)` for real `V`, `ħ`, `m`. -/
+theorem hamiltonian_conj {ħ m : ℝ} (V : ℝ → ℝ) {ψ : ℝ → ℂ} (hψ : ContDiff ℝ 2 ψ) (x : ℝ) :
+    hamiltonian ħ m V (fun y => conj (ψ y)) x = conj (hamiltonian ħ m V ψ x) := by
+  have hd1 : Differentiable ℝ ψ := hψ.differentiable (by norm_num)
+  have hd2 : Differentiable ℝ (deriv ψ) := (hψ.deriv' (n := 1)).differentiable (by norm_num)
+  have hfun : deriv (fun y => conj (ψ y)) = fun y => conj (deriv ψ y) :=
+    funext fun y => ((hd1 y).hasDerivAt.star).deriv
+  have hdd : deriv (deriv (fun y => conj (ψ y))) x = conj (deriv (deriv ψ) x) := by
+    rw [hfun]
+    exact ((hd2 x).hasDerivAt.star).deriv
+  simp only [hamiltonian]
+  rw [hdd]
+  simp only [map_add, map_neg, map_mul, map_div₀, map_pow, map_ofNat, Complex.conj_ofReal]
+
+/-- Helper: `Ĥ(a f + b g) = a Ĥf + b Ĥg` for `C²` functions `f, g` and constants `a, b`. -/
+theorem hamiltonian_lincomb {ħ m : ℝ} (V : ℝ → ℝ) {f g : ℝ → ℂ} (hf : ContDiff ℝ 2 f)
+    (hg : ContDiff ℝ 2 g) (a b : ℂ) (x : ℝ) :
+    hamiltonian ħ m V (fun y => a * f y + b * g y) x
+      = a * hamiltonian ħ m V f x + b * hamiltonian ħ m V g x := by
+  have hf1 : Differentiable ℝ f := hf.differentiable (by norm_num)
+  have hg1 : Differentiable ℝ g := hg.differentiable (by norm_num)
+  have hf2 : Differentiable ℝ (deriv f) := (hf.deriv' (n := 1)).differentiable (by norm_num)
+  have hg2 : Differentiable ℝ (deriv g) := (hg.deriv' (n := 1)).differentiable (by norm_num)
+  have hd1 : ∀ y, HasDerivAt (fun z => a * f z + b * g z) (a * deriv f y + b * deriv g y) y :=
+    fun y => ((hf1 y).hasDerivAt.const_mul a).add ((hg1 y).hasDerivAt.const_mul b)
+  have hfun1 : deriv (fun z => a * f z + b * g z) = fun y => a * deriv f y + b * deriv g y :=
+    funext fun y => (hd1 y).deriv
+  have hd2 : HasDerivAt (fun z => a * deriv f z + b * deriv g z)
+      (a * deriv (deriv f) x + b * deriv (deriv g) x) x :=
+    ((hf2 x).hasDerivAt.const_mul a).add ((hg2 x).hasDerivAt.const_mul b)
+  simp only [hamiltonian]
+  rw [hfun1, hd2.deriv]
+  ring
+
+/-- Griffiths Problem 2.1(b). If `ψ` solves the time-independent equation with real energy `E`,
+then `ψ = u + i w` where `u = Re ψ` and `w = Im ψ` are real-valued solutions with the same
+energy. So one may always take the time-independent wave function to be real. -/
+theorem real_solutions {ħ m : ℝ} {V : ℝ → ℝ} {ψ : ℝ → ℂ} {E : ℝ} (hψ : ContDiff ℝ 2 ψ)
+    (h : TISE ħ m V ψ E) :
+    ∃ u w : ℝ → ℂ, (∀ x, (u x).im = 0) ∧ (∀ x, (w x).im = 0) ∧
+      TISE ħ m V u E ∧ TISE ħ m V w E ∧ ∀ x, ψ x = u x + I * w x := by
+  have hcc : ContDiff ℝ 2 (fun y => conj (ψ y)) := Complex.conjCLE.contDiff.comp hψ
+  have hu_eq : ∀ z : ℂ, ((z.re : ℝ) : ℂ) = (1 / 2 : ℂ) * z + (1 / 2 : ℂ) * conj z := by
+    intro z
+    apply Complex.ext <;> simp <;> ring
+  have hw_eq : ∀ z : ℂ, ((z.im : ℝ) : ℂ) = (-I / 2 : ℂ) * z + (I / 2 : ℂ) * conj z := by
+    intro z
+    apply Complex.ext <;> simp <;> ring
+  have hu : (fun y => ((ψ y).re : ℂ)) = fun y => (1 / 2 : ℂ) * ψ y + (1 / 2 : ℂ) * conj (ψ y) :=
+    funext fun y => hu_eq _
+  have hw : (fun y => ((ψ y).im : ℂ)) = fun y => (-I / 2 : ℂ) * ψ y + (I / 2 : ℂ) * conj (ψ y) :=
+    funext fun y => hw_eq _
+  refine ⟨fun y => ((ψ y).re : ℂ), fun y => ((ψ y).im : ℂ), ?_, ?_, ?_, ?_, ?_⟩
+  · intro x
+    simp
+  · intro x
+    simp
+  · intro x
+    show hamiltonian ħ m V (fun y => ((ψ y).re : ℂ)) x = (E : ℂ) * ((ψ x).re : ℂ)
+    rw [hu, hu_eq (ψ x), hamiltonian_lincomb V hψ hcc, hamiltonian_conj V hψ x, h x]
+    simp only [map_mul, Complex.conj_ofReal]
+    ring
+  · intro x
+    show hamiltonian ħ m V (fun y => ((ψ y).im : ℂ)) x = (E : ℂ) * ((ψ x).im : ℂ)
+    rw [hw, hw_eq (ψ x), hamiltonian_lincomb V hψ hcc, hamiltonian_conj V hψ x, h x]
+    simp only [map_mul, Complex.conj_ofReal]
+    ring
+  · intro x
+    show ψ x = ((ψ x).re : ℂ) + I * ((ψ x).im : ℂ)
+    have := Complex.re_add_im (ψ x)
+    linear_combination (-1 : ℂ) * this
+
+/-- Griffiths Problem 2.1(c). If `V` is even and `ψ` solves the time-independent equation, then
+`ψ = u + v` with `u` even and `v` odd solutions with the same energy. So one may take the
+solution to be either even or odd. -/
+theorem even_odd_solutions {ħ m : ℝ} {V : ℝ → ℝ} {ψ : ℝ → ℂ} {E : ℝ}
+    (hV : ∀ x, V (-x) = V x) (hψ : ContDiff ℝ 2 ψ) (h : TISE ħ m V ψ E) :
+    ∃ u v : ℝ → ℂ, (∀ x, u (-x) = u x) ∧ (∀ x, v (-x) = -v x) ∧
+      TISE ħ m V u E ∧ TISE ħ m V v E ∧ ∀ x, ψ x = u x + v x := by
+  have hd1 : Differentiable ℝ ψ := hψ.differentiable (by norm_num)
+  have hd2 : Differentiable ℝ (deriv ψ) := (hψ.deriv' (n := 1)).differentiable (by norm_num)
+  have hrefl : ContDiff ℝ 2 (fun y => ψ (-y)) := hψ.comp contDiff_neg
+  have hder1 : ∀ y, HasDerivAt (fun z => ψ (-z)) (-deriv ψ (-y)) y := by
+    intro y
+    have h1 := (hd1 (-y)).hasDerivAt.scomp y (hasDerivAt_neg y)
+    simpa [Function.comp_def] using h1
+  have hder2 : ∀ y, HasDerivAt (fun z => -deriv ψ (-z)) (deriv (deriv ψ) (-y)) y := by
+    intro y
+    have h1 := ((hd2 (-y)).hasDerivAt.scomp y (hasDerivAt_neg y)).neg
+    convert h1 using 1
+    · funext z
+      simp [Function.comp_def]
+    · simp
+  have hdd : ∀ x, deriv (deriv (fun z => ψ (-z))) x = deriv (deriv ψ) (-x) := by
+    intro x
+    have hfun : deriv (fun z => ψ (-z)) = fun y => -deriv ψ (-y) :=
+      funext fun y => (hder1 y).deriv
+    rw [hfun]
+    exact (hder2 x).deriv
+  have hrefl_tise : ∀ y, hamiltonian ħ m V (fun z => ψ (-z)) y = (E : ℂ) * ψ (-y) := by
+    intro y
+    have hh : hamiltonian ħ m V ψ (-y) = (E : ℂ) * ψ (-y) := h (-y)
+    simp only [hamiltonian] at hh ⊢
+    rw [hdd y, ← hV y]
+    linear_combination hh
+  refine ⟨fun y => (1 / 2 : ℂ) * ψ y + (1 / 2 : ℂ) * ψ (-y),
+    fun y => (1 / 2 : ℂ) * ψ y + (-1 / 2 : ℂ) * ψ (-y), ?_, ?_, ?_, ?_, ?_⟩
+  · intro x
+    show (1 / 2 : ℂ) * ψ (-x) + (1 / 2 : ℂ) * ψ (-(-x)) = (1 / 2 : ℂ) * ψ x + (1 / 2 : ℂ) * ψ (-x)
+    rw [neg_neg]
+    ring
+  · intro x
+    show (1 / 2 : ℂ) * ψ (-x) + (-1 / 2 : ℂ) * ψ (-(-x))
+      = -((1 / 2 : ℂ) * ψ x + (-1 / 2 : ℂ) * ψ (-x))
+    rw [neg_neg]
+    ring
+  · intro x
+    have key := hamiltonian_lincomb (ħ := ħ) (m := m) V hψ hrefl (1 / 2) (1 / 2) x
+    show hamiltonian ħ m V (fun y => (1 / 2 : ℂ) * ψ y + (1 / 2 : ℂ) * ψ (-y)) x
+      = (E : ℂ) * ((1 / 2 : ℂ) * ψ x + (1 / 2 : ℂ) * ψ (-x))
+    rw [key, h x, hrefl_tise x]
+    ring
+  · intro x
+    have key := hamiltonian_lincomb (ħ := ħ) (m := m) V hψ hrefl (1 / 2) (-1 / 2) x
+    show hamiltonian ħ m V (fun y => (1 / 2 : ℂ) * ψ y + (-1 / 2 : ℂ) * ψ (-y)) x
+      = (E : ℂ) * ((1 / 2 : ℂ) * ψ x + (-1 / 2 : ℂ) * ψ (-x))
+    rw [key, h x, hrefl_tise x]
+    ring
+  · intro x
+    show ψ x = ((1 / 2 : ℂ) * ψ x + (1 / 2 : ℂ) * ψ (-x))
+      + ((1 / 2 : ℂ) * ψ x + (-1 / 2 : ℂ) * ψ (-x))
+    ring
+
+end Problem2_1
+
+/-! ## Problem 2.2 -/
+
+namespace Problem2_2
+
+/-- `|z|² = Re(z̄ z)`. -/
+theorem normSq_eq_re_conj_mul (z : ℂ) : normSq z = (conj z * z).re := by
+  rw [← normSq_eq_conj_mul_self]
+  simp
+
+/-- Helper: real part of a derivative of a complex function of a real variable. -/
+theorem hasDerivAt_re {g : ℝ → ℂ} {g' : ℂ} {x : ℝ} (h : HasDerivAt g g' x) :
+    HasDerivAt (fun y => (g y).re) g'.re x := by
+  have := Complex.reCLM.hasFDerivAt.comp_hasDerivAt x h
+  convert this using 1
+  · funext y
+    simp
+  · simp
+
+/-- `G_ψ(y) = ψ̄'(y) ψ(y) + ψ̄(y) ψ'(y)`; its real part is `d|ψ|²/dy`. -/
+def Gfun (ψ : ℝ → ℂ) (y : ℝ) : ℂ := conj (deriv ψ y) * ψ y + conj (ψ y) * deriv ψ y
+
+theorem hasDerivAt_Fbase {ψ : ℝ → ℂ} (hψ : ContDiff ℝ 2 ψ) (x : ℝ) :
+    HasDerivAt (fun y => conj (ψ y) * ψ y) (Gfun ψ x) x := by
+  have hd1 : Differentiable ℝ ψ := hψ.differentiable (by norm_num)
+  exact ((hd1 x).hasDerivAt.star).mul (hd1 x).hasDerivAt
+
+theorem hasDerivAt_Gfun {ψ : ℝ → ℂ} (hψ : ContDiff ℝ 2 ψ) (x : ℝ) :
+    HasDerivAt (Gfun ψ)
+      ((conj (deriv (deriv ψ) x) * ψ x + conj (deriv ψ x) * deriv ψ x)
+        + (conj (deriv ψ x) * deriv ψ x + conj (ψ x) * deriv (deriv ψ) x)) x := by
+  have hd1 : Differentiable ℝ ψ := hψ.differentiable (by norm_num)
+  have hd2 : Differentiable ℝ (deriv ψ) := (hψ.deriv' (n := 1)).differentiable (by norm_num)
+  have hA := ((hd2 x).hasDerivAt.star).mul (hd1 x).hasDerivAt
+  have hB := ((hd1 x).hasDerivAt.star).mul (hd2 x).hasDerivAt
+  exact hA.add hB
+
+/-- If `ψ'' = q ψ` with `q ≥ 0`, then the second derivative of `|ψ|²` is nonnegative. -/
+theorem deriv_deriv_F_nonneg {ψ : ℝ → ℂ} (hψ : ContDiff ℝ 2 ψ) {q : ℝ → ℝ}
+    (hq : ∀ x, 0 ≤ q x) (hode : ∀ x, deriv (deriv ψ) x = (q x : ℂ) * ψ x) (x : ℝ) :
+    0 ≤ deriv (deriv (fun y => (conj (ψ y) * ψ y).re)) x := by
+  have hdF : deriv (fun y => (conj (ψ y) * ψ y).re) = fun z => (Gfun ψ z).re :=
+    funext fun z => (hasDerivAt_re (hasDerivAt_Fbase hψ z)).deriv
+  rw [hdF, (hasDerivAt_re (hasDerivAt_Gfun hψ x)).deriv]
+  rw [hode x]
+  have e1 : ((normSq (ψ x) : ℝ) : ℂ) = conj (ψ x) * ψ x := normSq_eq_conj_mul_self
+  have e2 : ((normSq (deriv ψ x) : ℝ) : ℂ) = conj (deriv ψ x) * deriv ψ x := normSq_eq_conj_mul_self
+  have hval : (conj ((q x : ℂ) * ψ x) * ψ x + conj (deriv ψ x) * deriv ψ x
+      + (conj (deriv ψ x) * deriv ψ x + conj (ψ x) * ((q x : ℂ) * ψ x)))
+      = ((2 * q x * normSq (ψ x) + 2 * normSq (deriv ψ x) : ℝ) : ℂ) := by
+    push_cast
+    rw [e1, e2, map_mul, Complex.conj_ofReal]
+    ring
+  rw [hval, Complex.ofReal_re]
+  have h1 : 0 ≤ 2 * q x * normSq (ψ x) := mul_nonneg (mul_nonneg (by norm_num) (hq x))
+    (Complex.normSq_nonneg _)
+  have h2 : 0 ≤ 2 * normSq (deriv ψ x) := mul_nonneg (by norm_num) (Complex.normSq_nonneg _)
+  linarith
+
+/-- Helper (real analysis): a `C²`-type nonnegative function with `F'' ≥ 0` that is integrable on
+`ℝ` vanishes everywhere. -/
+theorem convex_nonneg_integrable_zero {F : ℝ → ℝ} (hd1 : Differentiable ℝ F)
+    (hd2 : Differentiable ℝ (deriv F)) (h2 : ∀ x, 0 ≤ deriv (deriv F) x)
+    (hnn : ∀ x, 0 ≤ F x) (hint : Integrable F) (x0 : ℝ) : F x0 = 0 := by
+  by_contra hne
+  have hpos : 0 < F x0 := lt_of_le_of_ne (hnn x0) (Ne.symm hne)
+  have hmono : Monotone (deriv F) := monotone_of_deriv_nonneg hd2 h2
+  have hcont : Continuous F := hd1.continuous
+  rcases le_total 0 (deriv F x0) with hb | hb
+  · have hup : ∀ y, x0 ≤ y → F x0 ≤ F y := by
+      intro y hy
+      rcases hy.eq_or_lt with h | h
+      · rw [← h]
+      · obtain ⟨c, hc, hdc⟩ := exists_deriv_eq_slope F h hcont.continuousOn
+          hd1.differentiableOn
+        have hdc0 : 0 ≤ deriv F c := le_trans hb (hmono hc.1.le)
+        have hyx : 0 < y - x0 := sub_pos.mpr h
+        have key : F y - F x0 = deriv F c * (y - x0) := by
+          rw [hdc, div_mul_cancel₀ _ (ne_of_gt hyx)]
+        nlinarith [mul_nonneg hdc0 hyx.le]
+    have hI : IntegrableOn (fun _ : ℝ => F x0) (Set.Ici x0) := by
+      refine Integrable.mono' hint.integrableOn aestronglyMeasurable_const ?_
+      refine (ae_restrict_iff' measurableSet_Ici).mpr (Filter.Eventually.of_forall fun y hy => ?_)
+      rw [Real.norm_of_nonneg hpos.le]
+      exact hup y hy
+    rw [integrableOn_const_iff] at hI
+    rcases hI with h | h
+    · exact (ne_of_gt hpos) (by simpa using h)
+    · simp [Real.volume_Ici] at h
+  · have hdown : ∀ y, y ≤ x0 → F x0 ≤ F y := by
+      intro y hy
+      rcases hy.eq_or_lt with h | h
+      · rw [h]
+      · obtain ⟨c, hc, hdc⟩ := exists_deriv_eq_slope F h hcont.continuousOn
+          hd1.differentiableOn
+        have hdc0 : deriv F c ≤ 0 := le_trans (hmono hc.2.le) hb
+        have hxy : 0 < x0 - y := sub_pos.mpr h
+        have key : F x0 - F y = deriv F c * (x0 - y) := by
+          rw [hdc, div_mul_cancel₀ _ (ne_of_gt hxy)]
+        nlinarith [mul_nonneg (neg_nonneg.mpr hdc0) hxy.le]
+    have hI : IntegrableOn (fun _ : ℝ => F x0) (Set.Iic x0) := by
+      refine Integrable.mono' hint.integrableOn aestronglyMeasurable_const ?_
+      refine (ae_restrict_iff' measurableSet_Iic).mpr (Filter.Eventually.of_forall fun y hy => ?_)
+      rw [Real.norm_of_nonneg hpos.le]
+      exact hdown y hy
+    rw [integrableOn_const_iff] at hI
+    rcases hI with h | h
+    · exact (ne_of_gt hpos) (by simpa using h)
+    · simp [Real.volume_Iic] at h
+
+/-- Griffiths Problem 2.2. Let `V(x) ≥ V₀` for all `x` (for example `V₀ = V_min`), `m > 0`,
+and let `ψ` be a nonzero normalizable (square integrable) `C²` solution of the time-independent
+Schrödinger equation with real energy `E`. Then `E > V₀`. -/
+theorem energy_gt_min {ħ m : ℝ} (hħ : ħ ≠ 0) (hm : 0 < m) {V : ℝ → ℝ} (V0 : ℝ)
+    (hV0 : ∀ x, V0 ≤ V x) {ψ : ℝ → ℂ} {E : ℝ} (hψ : ContDiff ℝ 2 ψ) (h : TISE ħ m V ψ E)
+    (hint : Integrable (fun x => normSq (ψ x))) (hne : ∃ x, ψ x ≠ 0) :
+    V0 < E := by
+  by_contra hle
+  rw [not_lt] at hle
+  obtain ⟨x1, hx1⟩ := hne
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  have hmc : (m : ℂ) ≠ 0 := by exact_mod_cast hm.ne'
+  have hode : ∀ x, deriv (deriv ψ) x
+      = ((2 * m / ħ ^ 2 * (V x - E) : ℝ) : ℂ) * ψ x := by
+    intro x
+    have hK : (2 * (m : ℂ) / (ħ : ℂ) ^ 2) * ((ħ : ℂ) ^ 2 / (2 * (m : ℂ))) = 1 := by
+      field_simp
+    have hh : hamiltonian ħ m V ψ x = (E : ℂ) * ψ x := h x
+    simp only [hamiltonian] at hh
+    push_cast
+    linear_combination (-(2 * (m : ℂ) / (ħ : ℂ) ^ 2)) * hh
+      + (-(deriv (deriv ψ) x)) * hK
+  have hq : ∀ x, 0 ≤ 2 * m / ħ ^ 2 * (V x - E) := by
+    intro x
+    have h1 : 0 ≤ 2 * m / ħ ^ 2 := div_nonneg (by linarith) (sq_nonneg ħ)
+    have h2 : 0 ≤ V x - E := by linarith [hV0 x]
+    exact mul_nonneg h1 h2
+  have hdd := deriv_deriv_F_nonneg hψ hq hode
+  have hd1 : Differentiable ℝ (fun y => (conj (ψ y) * ψ y).re) := fun y =>
+    (hasDerivAt_re (hasDerivAt_Fbase hψ y)).differentiableAt
+  have hdF : deriv (fun y => (conj (ψ y) * ψ y).re) = fun z => (Gfun ψ z).re :=
+    funext fun z => (hasDerivAt_re (hasDerivAt_Fbase hψ z)).deriv
+  have hd2 : Differentiable ℝ (deriv (fun y => (conj (ψ y) * ψ y).re)) := by
+    rw [hdF]
+    intro y
+    exact (hasDerivAt_re (hasDerivAt_Gfun hψ y)).differentiableAt
+  have hnn : ∀ y, 0 ≤ (conj (ψ y) * ψ y).re := fun y => by
+    rw [← normSq_eq_re_conj_mul]
+    exact Complex.normSq_nonneg _
+  have hfeq : (fun y => (conj (ψ y) * ψ y).re) = fun y => normSq (ψ y) :=
+    funext fun y => (normSq_eq_re_conj_mul _).symm
+  have hint' : Integrable (fun y => (conj (ψ y) * ψ y).re) := by
+    rw [hfeq]
+    exact hint
+  have hzero := convex_nonneg_integrable_zero hd1 hd2 hdd hnn hint' x1
+  have hpos : 0 < normSq (ψ x1) := Complex.normSq_pos.mpr hx1
+  rw [normSq_eq_re_conj_mul] at hpos
+  linarith
+
+end Problem2_2
+
 end Griffiths.Ch2
 
 end
