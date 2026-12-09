@@ -767,4 +767,182 @@ theorem degeneracy_count (ℓ : ℕ) : (Finset.Icc (-(ℓ : ℤ)) (ℓ : ℤ)).c
   rw [Int.card_Icc]
   omega
 
+/-! ## Problems 4.5–4.8 (angular functions, on the pages of this unit) -/
+
+/-- Griffiths Eq. (4.28): the Legendre polynomial `P_ℓ(x) = (1/(2^ℓ ℓ!)) (d/dx)^ℓ (x² − 1)^ℓ`
+(Rodrigues formula), as a real polynomial. -/
+def legendrePoly (ℓ : ℕ) : Polynomial ℝ :=
+  Polynomial.C (1 / (2 ^ ℓ * (ℓ.factorial : ℝ))) *
+    ((Polynomial.derivative : Polynomial ℝ → Polynomial ℝ)^[ℓ] ((Polynomial.X ^ 2 - 1) ^ ℓ))
+
+/-- Griffiths Eq. (4.28), evaluated: `P_ℓ(x)`. -/
+def legendreP (ℓ : ℕ) (x : ℝ) : ℝ := (legendrePoly ℓ).eval x
+
+/-- Griffiths Eq. (4.27) for `m ≥ 0`: `P_ℓ^m(x) = (−1)^m (1 − x²)^{m/2} (d/dx)^m P_ℓ(x)`, with
+`(1 − x²)^{m/2}` written as `(√(1 − x²))^m` (valid for `|x| ≤ 1`). -/
+def assocLegendrePos (ℓ m : ℕ) (x : ℝ) : ℝ :=
+  (-1) ^ m * (Real.sqrt (1 - x ^ 2)) ^ m
+    * ((Polynomial.derivative : Polynomial ℝ → Polynomial ℝ)^[m] (legendrePoly ℓ)).eval x
+
+/-- Griffiths footnote 5: `P_ℓ^{−m} = (−1)^m ((ℓ−m)!/(ℓ+m)!) P_ℓ^m` for `0 ≤ m ≤ ℓ`. -/
+def assocLegendreNeg (ℓ m : ℕ) (x : ℝ) : ℝ :=
+  (-1) ^ m * (((ℓ - m).factorial : ℝ) / ((ℓ + m).factorial : ℝ)) * assocLegendrePos ℓ m x
+
+/-- Griffiths Eq. (4.32) for `m ≥ 0`:
+`Y_ℓ^m = √((2ℓ+1)/(4π) (ℓ−m)!/(ℓ+m)!) e^{imφ} P_ℓ^m(cos θ)`. -/
+def sphHarmPos (ℓ m : ℕ) (θ φ : ℝ) : ℂ :=
+  (Real.sqrt ((2 * ℓ + 1) / (4 * π) * ((ℓ - m).factorial : ℝ) / ((ℓ + m).factorial : ℝ)) : ℂ)
+    * Complex.exp ((m : ℂ) * φ * Complex.I) * (assocLegendrePos ℓ m (Real.cos θ) : ℂ)
+
+/-- Griffiths Eq. (4.32) for the negative order `−m` (`0 ≤ m ≤ ℓ`), with `P_ℓ^{−m}` from
+footnote 5: `Y_ℓ^{−m} = √((2ℓ+1)/(4π) (ℓ+m)!/(ℓ−m)!) e^{−imφ} P_ℓ^{−m}(cos θ)`. -/
+def sphHarmNeg (ℓ m : ℕ) (θ φ : ℝ) : ℂ :=
+  (Real.sqrt ((2 * ℓ + 1) / (4 * π) * ((ℓ + m).factorial : ℝ) / ((ℓ - m).factorial : ℝ)) : ℂ)
+    * Complex.exp (-(m : ℂ) * φ * Complex.I) * (assocLegendreNeg ℓ m (Real.cos θ) : ℂ)
+
+/-- Griffiths Problem 4.6: `Y_ℓ^{−m} = (−1)^m (Y_ℓ^m)*` for `0 ≤ m ≤ ℓ`. -/
+theorem problem4_6 (ℓ m : ℕ) (hm : m ≤ ℓ) (θ φ : ℝ) :
+    sphHarmNeg ℓ m θ φ = (-1) ^ m * (starRingEnd ℂ) (sphHarmPos ℓ m θ φ) := by
+  have key : ∀ c a : ℝ, 0 ≤ c → 0 < a → Real.sqrt (c * a⁻¹) * a = Real.sqrt (c * a) := by
+    intro c a hc ha
+    rw [show c * a = (c * a⁻¹) * a ^ 2 by field_simp,
+      Real.sqrt_mul (show (0 : ℝ) ≤ c * a⁻¹ by positivity) (a ^ 2), Real.sqrt_sq ha.le]
+  have hpos : (0 : ℝ) < ((ℓ - m).factorial : ℝ) / ((ℓ + m).factorial : ℝ) := by positivity
+  have hc : (0 : ℝ) ≤ (2 * (ℓ : ℝ) + 1) / (4 * π) := by positivity
+  have hsq : Real.sqrt ((2 * ℓ + 1) / (4 * π) * ((ℓ + m).factorial : ℝ) / ((ℓ - m).factorial : ℝ))
+      * (((ℓ - m).factorial : ℝ) / ((ℓ + m).factorial : ℝ))
+      = Real.sqrt ((2 * ℓ + 1) / (4 * π) * ((ℓ - m).factorial : ℝ) / ((ℓ + m).factorial : ℝ)) := by
+    have h1 := key ((2 * (ℓ : ℝ) + 1) / (4 * π))
+      (((ℓ - m).factorial : ℝ) / ((ℓ + m).factorial : ℝ)) hc hpos
+    rw [inv_div] at h1
+    have e1 : (2 * (ℓ : ℝ) + 1) / (4 * π) * ((ℓ + m).factorial : ℝ) / ((ℓ - m).factorial : ℝ)
+        = (2 * (ℓ : ℝ) + 1) / (4 * π) * (((ℓ + m).factorial : ℝ) / ((ℓ - m).factorial : ℝ)) := by
+      ring
+    have e2 : (2 * (ℓ : ℝ) + 1) / (4 * π) * ((ℓ - m).factorial : ℝ) / ((ℓ + m).factorial : ℝ)
+        = (2 * (ℓ : ℝ) + 1) / (4 * π) * (((ℓ - m).factorial : ℝ) / ((ℓ + m).factorial : ℝ)) := by
+      ring
+    rw [e1, e2]
+    exact h1
+  have hcx : Complex.exp (-(m : ℂ) * φ * Complex.I)
+      = (starRingEnd ℂ) (Complex.exp ((m : ℂ) * φ * Complex.I)) := by
+    rw [← Complex.exp_conj]
+    congr 1
+    simp
+  have hreal : Real.sqrt ((2 * ℓ + 1) / (4 * π) * ((ℓ + m).factorial : ℝ) / ((ℓ - m).factorial : ℝ))
+      * ((-1) ^ m * (((ℓ - m).factorial : ℝ) / ((ℓ + m).factorial : ℝ))
+          * assocLegendrePos ℓ m (Real.cos θ))
+      = (-1) ^ m * Real.sqrt ((2 * ℓ + 1) / (4 * π) * ((ℓ - m).factorial : ℝ)
+          / ((ℓ + m).factorial : ℝ)) * assocLegendrePos ℓ m (Real.cos θ) := by
+    rw [← hsq]
+    ring
+  have hC := congrArg (fun r : ℝ => (r : ℂ)) hreal
+  simp only [Complex.ofReal_mul, Complex.ofReal_pow, Complex.ofReal_neg, Complex.ofReal_one,
+    Complex.ofReal_div, Complex.ofReal_natCast] at hC
+  unfold sphHarmNeg sphHarmPos assocLegendreNeg
+  rw [hcx]
+  simp only [map_mul, map_pow, map_neg, map_one, Complex.conj_ofReal, Complex.ofReal_mul,
+    Complex.ofReal_pow, Complex.ofReal_neg, Complex.ofReal_one, Complex.ofReal_div,
+    Complex.ofReal_natCast]
+  linear_combination (starRingEnd ℂ (Complex.exp ((m : ℂ) * φ * Complex.I))) * hC
+
+/-! ### Problem 4.5: the θ equation for ℓ = m = 0 -/
+
+/-- Griffiths Eq. (4.25): the θ equation
+`sin θ · d/dθ(sin θ · dΘ/dθ) + [ℓ(ℓ+1) sin²θ − m²] Θ = 0`, at the point `θ`. -/
+def thetaEquation (ℓ : ℕ) (m : ℝ) (Θ : ℝ → ℝ) (θ : ℝ) : Prop :=
+  sin θ * deriv (fun t => sin t * deriv Θ t) θ
+    + ((ℓ : ℝ) * ((ℓ : ℝ) + 1) * sin θ ^ 2 - m ^ 2) * Θ θ = 0
+
+/-- Griffiths Problem 4.5: `Θ(θ) = A ln tan(θ/2)` satisfies the θ equation (4.25) for ℓ = m = 0
+at every `θ ∈ (0, π)`. -/
+theorem problem4_5 (A : ℝ) {θ : ℝ} (hθ0 : 0 < θ) (hθπ : θ < π) :
+    thetaEquation 0 0 (fun t => A * Real.log (Real.tan (t / 2))) θ := by
+  have hd : ∀ t ∈ Ioo 0 π,
+      HasDerivAt (fun t => A * Real.log (Real.tan (t / 2))) (A / sin t) t := by
+    intro t ht
+    have hs : 0 < sin (t / 2) :=
+      Real.sin_pos_of_pos_of_lt_pi (by linarith [ht.1]) (by linarith [ht.2, Real.pi_pos])
+    have hc : 0 < cos (t / 2) :=
+      Real.cos_pos_of_mem_Ioo ⟨by linarith [ht.1, Real.pi_pos], by linarith [ht.2]⟩
+    have htan : Real.tan (t / 2) ≠ 0 := by
+      rw [Real.tan_eq_sin_div_cos]; exact div_ne_zero hs.ne' hc.ne'
+    have h1 : HasDerivAt (fun y => Real.tan (y / 2)) (1 / cos (t / 2) ^ 2 * (1 / 2)) t := by
+      have := (Real.hasDerivAt_tan hc.ne').comp t ((hasDerivAt_id t).div_const 2)
+      convert this using 1
+      ext y
+      simp
+    have h2 := (h1.log htan).const_mul A
+    convert h2 using 1
+    have hst : sin t = 2 * sin (t / 2) * cos (t / 2) := by
+      rw [← Real.sin_two_mul]; ring_nf
+    rw [Real.tan_eq_sin_div_cos, hst]
+    field_simp
+  have hF : (fun t => sin t * deriv (fun t => A * Real.log (Real.tan (t / 2))) t)
+      =ᶠ[𝓝 θ] fun _ => A := by
+    filter_upwards [Ioo_mem_nhds hθ0 hθπ] with t ht
+    rw [(hd t ht).deriv]
+    have hst : sin t ≠ 0 := (Real.sin_pos_of_pos_of_lt_pi ht.1 ht.2).ne'
+    field_simp
+  unfold thetaEquation
+  rw [hF.deriv_eq, deriv_const]
+  simp
+
+/-- Griffiths Problem 4.5 (why the second solution is unacceptable): for `A > 0`,
+`A ln tan(θ/2) → −∞` as `θ → 0⁺` (and by symmetry it blows up at `θ = π`), so it is not
+bounded, hence not a physical solution. -/
+theorem problem4_5_unbounded {A : ℝ} (hA : 0 < A) :
+    Tendsto (fun θ : ℝ => A * Real.log (Real.tan (θ / 2))) (𝓝[>] 0) atBot := by
+  have h0 : Tendsto (fun θ : ℝ => Real.tan (θ / 2)) (𝓝 0) (𝓝 0) := by
+    have hc : ContinuousAt (fun θ : ℝ => Real.sin (θ / 2) / Real.cos (θ / 2)) 0 := by
+      apply ContinuousAt.div
+      · fun_prop
+      · fun_prop
+      · simp
+    have := hc.tendsto
+    simpa [Real.tan_eq_sin_div_cos] using this
+  have h1 : Tendsto (fun θ : ℝ => Real.tan (θ / 2)) (𝓝[>] 0) (𝓝[>] 0) := by
+    refine tendsto_nhdsWithin_iff.mpr ⟨h0.mono_left nhdsWithin_le_nhds, ?_⟩
+    filter_upwards [Ioo_mem_nhdsGT Real.pi_pos] with θ hθ
+    have hs : 0 < sin (θ / 2) :=
+      Real.sin_pos_of_pos_of_lt_pi (by linarith [hθ.1]) (by linarith [hθ.2, Real.pi_pos])
+    have hc : 0 < cos (θ / 2) :=
+      Real.cos_pos_of_mem_Ioo ⟨by linarith [hθ.1, Real.pi_pos], by linarith [hθ.2]⟩
+    rw [Real.tan_eq_sin_div_cos]
+    exact div_pos hs hc
+  exact (Real.tendsto_log_nhdsGT_zero.comp h1).const_mul_atBot hA
+
+/-! ### Table 4.2 and Problem 4.7: Y_3^2 -/
+
+/-- `(x² − 1)³ = x⁶ − 3x⁴ + 3x² − 1` as polynomials. -/
+lemma sq_cube_expand_aux : ((Polynomial.X ^ 2 - 1 : Polynomial ℝ)) ^ 3
+    = Polynomial.X ^ 6 - Polynomial.C 3 * Polynomial.X ^ 4 + Polynomial.C 3 * Polynomial.X ^ 2 - 1 := by
+  simp only [map_ofNat]
+  ring
+
+/-- The Legendre polynomial `P_3(x) = (5x³ − 3x)/2` (Table 4.1), from the Rodrigues formula. -/
+lemma legendreP_three_eval (x : ℝ) : legendreP 3 x = (5 * x ^ 3 - 3 * x) / 2 := by
+  unfold legendreP legendrePoly
+  rw [sq_cube_expand_aux]
+  simp [Function.iterate_succ_apply', Polynomial.derivative_add, Polynomial.derivative_sub,
+    Polynomial.derivative_X_pow, Polynomial.derivative_C, Polynomial.derivative_mul]
+  norm_num
+  ring
+
+/-- `(d/dx)² P_3 = 15 x`. -/
+lemma legendrePoly_three_deriv_two_eval (x : ℝ) :
+    ((Polynomial.derivative : Polynomial ℝ → Polynomial ℝ)^[2] (legendrePoly 3)).eval x = 15 * x := by
+  unfold legendrePoly
+  rw [sq_cube_expand_aux]
+  simp [Function.iterate_succ_apply', Polynomial.derivative_add, Polynomial.derivative_sub,
+    Polynomial.derivative_X_pow, Polynomial.derivative_C, Polynomial.derivative_mul]
+  norm_num
+  ring
+
+/-- Griffiths Table 4.2: `P_3^2(cos θ) = 3·5 sin²θ cos θ = 15 (1 − x²) x` with `x = cos θ`. -/
+lemma assocLegendrePos_three_two (x : ℝ) (hx : x ^ 2 ≤ 1) :
+    assocLegendrePos 3 2 x = 15 * (1 - x ^ 2) * x := by
+  unfold assocLegendrePos
+  rw [legendrePoly_three_deriv_two_eval, Real.sq_sqrt (by linarith)]
+  ring
+
 end Griffiths.Ch4
