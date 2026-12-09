@@ -461,4 +461,128 @@ theorem problem76b_shifted_tise (ħ mass ω q E En : ℝ) (hmass : mass ≠ 0) (
   push_cast at hψx ⊢
   linear_combination hψx
 
+/-! ## 5. Problems 7.2, 7.3, 7.4(b,c), 7.5, 7.7 -/
+
+section Rest
+
+/-- Perturbed eigenvalue equation `(H⁰ + λH')ψ = Eψ`, Griffiths Eq. (7.3). -/
+def PertEigen {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    (H0 H1 : H →ₗ[ℂ] H) (lam : ℂ) (ψ : H) (E : ℝ) : Prop :=
+  pertHamiltonian H0 H1 lam ψ = (E : ℂ) • ψ
+
+/-- Griffiths Eq. (2.31)/(2.30): the infinite-well eigenfunctions are orthonormal
+on `[0,a]` (statement only; the integrals are elementary). -/
+def wellOrthonormal_statement (a : ℝ) : Prop :=
+  ∀ m n : ℕ, 1 ≤ m → 1 ≤ n →
+    ∫ x in (0:ℝ)..a, wellPsi a m x * wellPsi a n x = if m = n then 1 else 0
+
+/-- Exact energies of the oscillator with spring constant `k(1+ε)`:
+`Eₙ = (n+½)ħω√(1+ε)` (since `√(k(1+ε)/m) = ω√(1+ε)`), Problem 7.2(a). -/
+def hoExactE (ħ ω ε : ℝ) (n : ℕ) : ℝ := ((n : ℝ) + 1 / 2) * ħ * ω * Real.sqrt (1 + ε)
+
+/-- Griffiths Problem 7.2(a), first-order part: `dEₙ/dε` at `ε = 0` equals
+`(n+½)ħω/2`, the first-order coefficient of the exact expansion. -/
+theorem problem72a_first_derivative (ħ ω : ℝ) (n : ℕ) :
+    HasDerivAt (fun ε => hoExactE ħ ω ε n) (((n : ℝ) + 1 / 2) * ħ * ω / 2) 0 := by
+  unfold hoExactE
+  have h2 : HasDerivAt (fun ε : ℝ => Real.sqrt (1 + ε)) (1 / (2 * Real.sqrt (1 + 0))) 0 :=
+    ((hasDerivAt_id' (0:ℝ)).const_add 1).sqrt (by norm_num)
+  have h3 := h2.const_mul (((n : ℝ) + 1 / 2) * ħ * ω)
+  convert h3 using 1
+  norm_num
+  ring
+
+/-- Griffiths Problem 7.2(a), second-order part (statement only): the exact
+expansion `Eₙ(ε) = Eₙ⁰ + ε(n+½)ħω/2 − ε²(n+½)ħω/8 + O(ε³)`. -/
+def problem72a_second_order_statement (ħ ω : ℝ) : Prop :=
+  ∀ n : ℕ, ∃ C : ℝ, ∀ ε : ℝ, |ε| ≤ 1 / 2 →
+    |hoExactE ħ ω ε n - (((n : ℝ) + 1 / 2) * ħ * ω
+        + ε * (((n : ℝ) + 1 / 2) * ħ * ω / 2)
+        - ε ^ 2 * (((n : ℝ) + 1 / 2) * ħ * ω / 8))| ≤ C * |ε| ^ 3
+
+/-- Griffiths Problem 7.2(b) (statement only): with `H' = (ε/2)k x²`
+(the change in the potential), the first-order correction of Eq. (7.9) is
+`E¹ₙ = ε(n+½)ħω/2` for every normalized oscillator eigenfunction of energy
+`(n+½)ħω`. -/
+def problem72b_statement (ħ mass ω ε : ℝ) : Prop :=
+  ∀ ψ : ℕ → ℝ → ℂ,
+    (∀ n : ℕ, TISE ħ mass (fun y => 1 / 2 * mass * ω ^ 2 * y ^ 2) (ψ n)
+        (((n : ℝ) + 1 / 2) * ħ * ω) ∧ ∫ x, Complex.normSq (ψ n x) = 1) →
+    ∀ n : ℕ, ∫ x, (ε / 2 * mass * ω ^ 2 * x ^ 2) * Complex.normSq (ψ n x)
+      = ε * (((n : ℝ) + 1 / 2) * ħ * ω) / 2
+
+/-- Matrix element for Problem 7.5(b): with `H' = (ε/2)kx²` written as
+`(εħω/4)(a₊ + a₋)²`, the only nonzero term of Eq. (7.15) for the ground state is
+`|⟨ψ₂⁰|H'|ψ₀⁰⟩|² / (E₀⁰ − E₂⁰)` with `⟨ψ₂⁰|H'|ψ₀⁰⟩ = √2 εħω/4` and
+`E₀⁰ − E₂⁰ = −2ħω`. This equals `−ε²ħω/16`, the second-order coefficient of
+`½ħω√(1+ε)` (Problem 7.2(a)). -/
+theorem problem75b_matrix_element (ħ ω ε : ℝ) (hħ : ħ ≠ 0) (hω : ω ≠ 0) :
+    (Real.sqrt 2 * (ε * ħ * ω / 4)) ^ 2 / ((1 / 2) * ħ * ω - (5 / 2) * ħ * ω)
+      = -(ε ^ 2 * ħ * ω / 16) := by
+  rw [mul_pow, Real.sq_sqrt (by norm_num)]
+  field_simp
+  ring
+
+/-- Griffiths Problem 7.3(a) (statement only): the two non-interacting bosons in
+the well have ground state `ψ₁⁰(x₁)ψ₁⁰(x₂)` with energy `2E₁⁰`, and the first
+excited symmetric state `(ψ₁⁰(x₁)ψ₂⁰(x₂) + ψ₂⁰(x₁)ψ₁⁰(x₂))/√2` with energy
+`E₁⁰ + E₂⁰ = 5E₁⁰`. Recorded as the normalization and energy identities. -/
+def problem73a_statement (ħ mass a : ℝ) : Prop :=
+  (∫ x in (0:ℝ)..a, ∫ y in (0:ℝ)..a,
+      (wellPsi a 1 x * wellPsi a 1 y) ^ 2 = 1) ∧
+  (∫ x in (0:ℝ)..a, ∫ y in (0:ℝ)..a,
+      ((wellPsi a 1 x * wellPsi a 2 y + wellPsi a 2 x * wellPsi a 1 y) / Real.sqrt 2) ^ 2 = 1) ∧
+  wellE ħ mass a 1 + wellE ħ mass a 1 = 2 * wellE ħ mass a 1 ∧
+  wellE ħ mass a 1 + wellE ħ mass a 2 = 5 * wellE ħ mass a 1
+
+/-- Griffiths Problem 7.3(b) (statement only; the integrals are elementary):
+`⟨V⟩ = −aV₀ ∫₀ᵃ |Ψ(x,x)|² dx` for `V = −aV₀δ(x₁−x₂)`. Ground state:
+`Ψ(x,x) = ψ₁⁰(x)²`, giving `−3V₀/2`. First excited symmetric state:
+`Ψ(x,x) = √2 ψ₁⁰(x)ψ₂⁰(x)`, giving `−2V₀`. -/
+def problem73b_statement (a V0 : ℝ) : Prop :=
+  -(a * V0) * (∫ x in (0:ℝ)..a, (wellPsi a 1 x ^ 2) ^ 2) = -3 / 2 * V0 ∧
+  -(a * V0) * (∫ x in (0:ℝ)..a, (Real.sqrt 2 * wellPsi a 1 x * wellPsi a 2 x) ^ 2) = -2 * V0
+
+/-- Griffiths Problem 7.4(b) (statement only): expanding the lower eigenvalue
+`Eₐ(λ) = S − R` to second order gives
+`Eₐ(λ) = Eₐ⁰ + λVₐₐ + λ²|V_ab|²/(Eₐ⁰ − E_b⁰) + O(λ³)`, the terms of Eqs. (7.9) and (7.15). -/
+def problem74b_statement (Ea Eb Vaa Vbb : ℝ) (Vab : ℂ) : Prop :=
+  Filter.Tendsto
+    (fun lam : ℝ => (twoLevelS Ea Eb Vaa Vbb lam - twoLevelR Ea Eb Vaa Vbb lam Vab
+        - (Ea + lam * Vaa + lam ^ 2 * ‖Vab‖ ^ 2 / (Ea - Eb))) / lam ^ 2)
+    (nhds 0) (nhds 0)
+
+/-- Griffiths Problem 7.4(c) (statement only): the binomial series
+`√(1+z) = Σₖ C(½,k) zᵏ` converges for `|z| < 1`. With `z = 4λ²|V_ab|²/(E_b⁰−E_a⁰)²`
+the series of Problem 7.4(b) converges exactly when `|λV_ab/(E_b⁰−E_a⁰)| < ½`. -/
+def problem74c_statement : Prop :=
+  ∀ z : ℝ, |z| < 1 →
+    HasSum (fun k : ℕ => (∏ i ∈ Finset.range k, (1 / 2 - (i : ℝ))) / (k.factorial : ℝ) * z ^ k)
+      (Real.sqrt (1 + z))
+
+/-- Griffiths Problem 7.5(a) (statement only): the second-order energies for the
+delta bump, `Eₙ² = Σ_{m≠n} |⟨ψₘ⁰|H'|ψₙ⁰⟩|²/(Eₙ⁰−Eₘ⁰)`, sum to
+`−2m(α/(πħn))²` for odd `n`. The sum is over `m ≥ 1`. -/
+def problem75a_statement (ħ mass α a : ℝ) : Prop :=
+  ∀ n : ℕ, Odd n →
+    (∑' m : ℕ, if 1 ≤ m ∧ m ≠ n then
+        deltaME α a m n ^ 2 / (wellE ħ mass a n - wellE ħ mass a m) else 0)
+      = -2 * mass * (α / (π * ħ * n)) ^ 2
+
+/-- Griffiths Problem 7.7(a) (statement only): for the half-well perturbation
+`H' = V₀` on `[0,a/2]`, the first-order correction to the ground state has
+coefficients `cₘ = V₀∫₀^{a/2} ψₘ⁰ψ₁⁰ dx/(E₁⁰−Eₘ⁰)`, which for `m ≥ 2` equal
+`cₘ = V₀ (1/π) [sin((m−1)π/2)/(m−1) − sin((m+1)π/2)/(m+1)] / (E₁⁰−Eₘ⁰)`
+(using `∫₀^{a/2} ψₘ⁰ψ₁⁰ dx = (1/π)[…]`, from `ψₘ⁰ψ₁⁰ = (2/a) sin sin` and
+`∫₀^{π/2} sin(mθ) sinθ dθ = ½[…]`). The first three nonzero terms are `m = 3, 5, 7`. -/
+def problem77a_statement (ħ mass V0 a : ℝ) : Prop :=
+  ∀ m : ℕ, 2 ≤ m →
+    V0 * (∫ x in (0:ℝ)..(a / 2), wellPsi a m x * wellPsi a 1 x)
+        / (wellE ħ mass a 1 - wellE ħ mass a m)
+      = V0 * ((1 / π) * (Real.sin ((m - 1 : ℝ) * π / 2) / ((m : ℝ) - 1)
+            - Real.sin ((m + 1 : ℝ) * π / 2) / ((m : ℝ) + 1)))
+          / (wellE ħ mass a 1 - wellE ħ mass a m)
+
+end Rest
+
 end Griffiths.Ch7
