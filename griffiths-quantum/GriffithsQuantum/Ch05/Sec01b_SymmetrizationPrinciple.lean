@@ -249,4 +249,105 @@ theorem symmetrizedN_two_iff (ε : ℂ) (Ψ : E → E → ℂ) :
 
 end Exchange
 
+/-! ### Problem 5.8: three-particle states (distinguishable, bosons, fermions) -/
+
+namespace Problem5_8
+
+variable {X : Type*}
+
+/-- Problem 5.8(a): three distinguishable particles in orbitals `f 0 = ψ_a`, `f 1 = ψ_b`,
+`f 2 = ψ_c`: the product `ψ_a(x₁) ψ_b(x₂) ψ_c(x₃)`. -/
+def distinguishable (f : Fin 3 → X → ℂ) (x : Fin 3 → X) : ℂ :=
+  f 0 (x 0) * f 1 (x 1) * f 2 (x 2)
+
+/-- The product term `∏ᵢ f_{σ(i)}(xᵢ)` for a labelling permutation `σ` of the orbitals. -/
+def prodTerm (f : Fin 3 → X → ℂ) (σ : Equiv.Perm (Fin 3)) (x : Fin 3 → X) : ℂ :=
+  ∏ i, f (σ i) (x i)
+
+/-- Problem 5.8(b): three identical bosons in three distinct orthonormal states, the
+completely symmetric combination `(1/√6) Σ_σ ∏ᵢ f_{σ(i)}(xᵢ)` (analogue of Eq. 5.20). -/
+def bosonState (f : Fin 3 → X → ℂ) (x : Fin 3 → X) : ℂ :=
+  ((1 / Real.sqrt 6 : ℝ) : ℂ) * ∑ σ : Equiv.Perm (Fin 3), prodTerm f σ x
+
+/-- Problem 5.8(c): three identical fermions, the completely antisymmetric combination
+`(1/√6) Σ_σ sgn(σ) ∏ᵢ f_{σ(i)}(xᵢ)` (analogue of Eq. 5.21). -/
+def fermionState (f : Fin 3 → X → ℂ) (x : Fin 3 → X) : ℂ :=
+  ((1 / Real.sqrt 6 : ℝ) : ℂ) *
+    ∑ σ : Equiv.Perm (Fin 3), ((Equiv.Perm.sign σ : ℤ) : ℂ) * prodTerm f σ x
+
+/-- Problem 5.8 comment: the fermionic state is the Slater determinant
+`(1/√6) det[f_b(x_a)]` (rows: particles, columns: orbitals). -/
+theorem fermionState_eq_det (f : Fin 3 → X → ℂ) (x : Fin 3 → X) :
+    fermionState f x = ((1 / Real.sqrt 6 : ℝ) : ℂ) *
+      Matrix.det (Matrix.of fun i j => f i (x j)) := by
+  unfold fermionState
+  congr 1
+  rw [Matrix.det_apply]
+  simp [prodTerm, Units.smul_def, zsmul_eq_mul, Matrix.of_apply]
+
+/-- `∏ᵢ f_{σ i}((x ∘ τ) i)` reindexed: permuting the particle labels is the same as
+composing the labelling permutation with `τ⁻¹`. -/
+theorem prodTerm_comp (f : Fin 3 → X → ℂ) (σ τ : Equiv.Perm (Fin 3)) (x : Fin 3 → X) :
+    prodTerm f σ (x ∘ τ) = prodTerm f (σ * τ⁻¹) x := by
+  have h := Equiv.prod_comp τ (fun j => f ((σ * τ⁻¹) j) (x j))
+  simp only [Equiv.Perm.mul_apply, Equiv.Perm.inv_def, Equiv.symm_apply_apply] at h
+  simpa [prodTerm, Function.comp_def, Equiv.Perm.mul_apply, Equiv.Perm.inv_def] using h
+
+/-- Bosonic state is invariant under permutations of the particle labels. -/
+theorem bosonState_comp (f : Fin 3 → X → ℂ) (x : Fin 3 → X) (τ : Equiv.Perm (Fin 3)) :
+    bosonState f (x ∘ τ) = bosonState f x := by
+  unfold bosonState
+  congr 1
+  simp only [prodTerm_comp]
+  exact Equiv.sum_comp (Equiv.mulRight τ⁻¹) (fun σ => prodTerm f σ x)
+
+/-- Fermionic state changes by the sign of the particle permutation. -/
+theorem fermionState_comp (f : Fin 3 → X → ℂ) (x : Fin 3 → X) (τ : Equiv.Perm (Fin 3)) :
+    fermionState f (x ∘ τ) = ((Equiv.Perm.sign τ : ℤ) : ℂ) * fermionState f x := by
+  unfold fermionState
+  have hA : ∑ σ : Equiv.Perm (Fin 3), ((Equiv.Perm.sign σ : ℤ) : ℂ) * prodTerm f σ (x ∘ τ)
+      = ∑ ρ : Equiv.Perm (Fin 3), ((Equiv.Perm.sign (ρ * τ) : ℤ) : ℂ) * prodTerm f ρ x := by
+    rw [← Equiv.sum_comp (Equiv.mulRight τ⁻¹)
+      (fun ρ => ((Equiv.Perm.sign (ρ * τ) : ℤ) : ℂ) * prodTerm f ρ x)]
+    refine Finset.sum_congr rfl fun σ _ => ?_
+    rw [prodTerm_comp]
+    simp
+  rw [hA]
+  have hB : ∀ ρ : Equiv.Perm (Fin 3), ((Equiv.Perm.sign (ρ * τ) : ℤ) : ℂ) * prodTerm f ρ x
+      = ((Equiv.Perm.sign τ : ℤ) : ℂ) * (((Equiv.Perm.sign ρ : ℤ) : ℂ) * prodTerm f ρ x) := by
+    intro ρ
+    rw [Equiv.Perm.sign_mul]
+    push_cast
+    ring
+  simp only [hB, ← Finset.mul_sum]
+  ring
+
+/-- Problem 5.8(b): the boson state is completely symmetric, `SymmetrizedN` with sign `+1`
+(Eq. 5.34 for `n = 3`). -/
+theorem bosonState_symmetrized (f : Fin 3 → X → ℂ) :
+    SymmetrizedN (n := 3) (1 : ℂ) (bosonState f) := by
+  intro x i j _
+  rw [bosonState_comp]
+  ring
+
+/-- Problem 5.8(c): the fermion state is completely antisymmetric, `SymmetrizedN` with sign
+`−1` (Eq. 5.34 for `n = 3`). -/
+theorem fermionState_antisymmetrized (f : Fin 3 → X → ℂ) :
+    SymmetrizedN (n := 3) (-1 : ℂ) (fermionState f) := by
+  intro x i j hij
+  rw [fermionState_comp, Equiv.Perm.sign_swap hij]
+  push_cast
+  ring
+
+/-- Problem 5.8(a)-(c) normalization, statement only. For orthonormal orbitals on `ℝ`
+(`∫ conj(f a y) f b y dy = δ_{ab}`), the state `fermionState f` has unit norm in `L²(ℝ³)`.
+The integral identity is not proved here (requires Fubini on `Fin 3 → ℝ` for products of
+orbitals; the discrete analogue is the same calculation). -/
+def fermionNormalization_statement : Prop :=
+  ∀ f : Fin 3 → ℝ → ℂ,
+    (∀ a b : Fin 3, ∫ y : ℝ, (starRingEnd ℂ) (f a y) * f b y = if a = b then 1 else 0) →
+      ∫ x : Fin 3 → ℝ, ‖fermionState f x‖ ^ 2 = 1
+
+end Problem5_8
+
 end Griffiths.Ch5
