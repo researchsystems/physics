@@ -421,4 +421,43 @@ theorem wellStationary_solves {ħ m a : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (ha
     exact contDiff_const.mul hc
   exact Quantum.stationaryState_solves hħ hcd (wellState_TISE hħ hm ha n)
 
+/-! ## Example 2.2: the initial state `Ψ(x,0) = A x(a−x)` -/
+
+/-- Integral `∫₀ᵃ x(a−x) sin(kx) dx` for `k ≠ 0` (a by-parts evaluation). -/
+theorem integral_parab_sin {a k : ℝ} (hk : k ≠ 0) :
+    ∫ x in (0 : ℝ)..a, x * (a - x) * Real.sin (k * x)
+      = 2 * (1 - Real.cos (k * a)) / k ^ 3 - a * Real.sin (k * a) / k ^ 2 := by
+  set F : ℝ → ℝ := fun y => -((a * y - y ^ 2) * Real.cos (k * y)) / k
+      + ((a - 2 * y) * Real.sin (k * y)) / k ^ 2 - 2 * Real.cos (k * y) / k ^ 3 with hF
+  have hderiv : ∀ x ∈ uIcc (0 : ℝ) a, HasDerivAt F (x * (a - x) * Real.sin (k * x)) x := by
+    intro x _
+    have hc : HasDerivAt (fun y => Real.cos (k * y)) (-Real.sin (k * x) * k) x := by
+      have h := (Real.hasDerivAt_cos (k * x)).comp x ((hasDerivAt_id x).const_mul k)
+      exact h.congr_deriv (by ring)
+    have hs : HasDerivAt (fun y => Real.sin (k * y)) (Real.cos (k * x) * k) x := by
+      have h := (Real.hasDerivAt_sin (k * x)).comp x ((hasDerivAt_id x).const_mul k)
+      exact h.congr_deriv (by ring)
+    have hp : HasDerivAt (fun y : ℝ => a * y - y ^ 2) (a - 2 * x) x := by
+      have h1 := ((hasDerivAt_id' x).const_mul a).sub (hasDerivAt_pow 2 x)
+      convert h1 using 1
+      norm_num
+    have hq : HasDerivAt (fun y : ℝ => a - 2 * y) (-2) x := by
+      have h2 := (hasDerivAt_const x a).sub ((hasDerivAt_id' x).const_mul 2)
+      convert h2 using 1
+      ring
+    have T1 := ((hp.mul hc).neg).div_const k
+    have T2 := ((hq.mul hs)).div_const (k ^ 2)
+    have T3 := (hc.const_mul 2).div_const (k ^ 3)
+    have T := (T1.add T2).sub T3
+    convert T using 1
+    field_simp
+    ring
+  have hint : IntervalIntegrable (fun x : ℝ => x * (a - x) * Real.sin (k * x)) volume 0 a := by
+    apply Continuous.intervalIntegrable
+    fun_prop
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hderiv hint]
+  simp only [hF]
+  ring_nf
+  simp
+
 end Griffiths.Ch2
