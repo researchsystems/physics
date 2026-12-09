@@ -59,7 +59,23 @@ def stdDev (Q : H →ₗ[ℂ] H) (ψ : H) : ℝ := Real.sqrt (variance Q ψ)
 (Griffiths Eq. 1.19 in the abstract setting, Problem 3.?). -/
 theorem variance_eq {Q : H →ₗ[ℂ] H} (hQ : IsHermitian Q) {ψ : H} (hψ : ‖ψ‖ = 1) :
     variance Q ψ = (expect (Q * Q) ψ).re - (expect Q ψ).re ^ 2 := by
-  sorry
+  have hc : (expect Q ψ).im = 0 := expect_im_eq_zero hQ ψ
+  have hcC : expect Q ψ = (((expect Q ψ).re : ℝ) : ℂ) := Complex.ext (by simp) (by simp [hc])
+  obtain ⟨r, hr⟩ : ∃ r : ℝ, expect Q ψ = (r : ℂ) := ⟨_, hcC⟩
+  have hψψ : ⟪ψ, ψ⟫_ℂ = 1 := by
+    rw [inner_self_eq_norm_sq_to_K, hψ]; simp
+  have hQQ : expect (Q * Q) ψ = ⟪Q ψ, Q ψ⟫_ℂ := by
+    unfold expect
+    exact hQ ψ (Q ψ)
+  have hQψ : ⟪Q ψ, ψ⟫_ℂ = (r : ℂ) := (hQ ψ ψ).symm.trans hr
+  have h0 : ⟪ψ, Q ψ⟫_ℂ = (r : ℂ) := hr
+  have hn : ∀ x : H, ‖x‖ ^ 2 = (⟪x, x⟫_ℂ).re := fun x => by
+    rw [inner_self_eq_norm_sq_to_K]; norm_cast
+  unfold variance deviation
+  rw [hn, hQQ, hr]
+  simp only [inner_sub_left, inner_sub_right, inner_smul_left, inner_smul_right, hψψ, hQψ, h0]
+  simp [Complex.sub_re, Complex.mul_re]
+  ring
 
 /-- Determinate states: a normalized state has zero variance in `Q` iff it is an
 eigenvector of `Q` with eigenvalue `⟨Q⟩` (Griffiths §3.2.2, Eq. 3.29). -/
