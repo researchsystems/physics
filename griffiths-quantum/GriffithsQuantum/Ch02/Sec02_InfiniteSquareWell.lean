@@ -647,4 +647,79 @@ theorem ex23_c1_sq_bounds : (0.998555 : ℝ) < (ex22CoeffR 1) ^ 2 ∧ (ex22Coeff
   · rw [div_lt_iff₀ (by positivity)]
     nlinarith [pow_le_pow_left₀ (by positivity) h1.le 6]
 
+/-! ## Problem 2.3: no acceptable solution for `E ≤ 0` -/
+
+/-- Auxiliary (Sturm-type) lemma: a real solution of `u'' = c u` with `c ≥ 0` on `(0,a)`
+vanishing at both ends vanishes on `[0,a]`. (Proof: with `G = u²`, `F = u u'` one has
+`G' = 2F` and `F' = u'² + c u² ≥ 0`; Rolle gives `ξ` with `F ξ = 0`, and monotonicity of `G`
+on each side of `ξ` gives `G ≤ 0`.) -/
+theorem sturm_real_zero {c a : ℝ} (hc : 0 ≤ c) (ha : 0 < a) (u : ℝ → ℝ)
+    (hu : Differentiable ℝ u) (hu' : Differentiable ℝ (deriv u))
+    (hode : ∀ x ∈ Ioo 0 a, deriv (deriv u) x = c * u x) (h0 : u 0 = 0) (ha0 : u a = 0) :
+    ∀ x ∈ Icc (0 : ℝ) a, u x = 0 := by
+  set G : ℝ → ℝ := fun x => u x * u x with hGdef
+  set F : ℝ → ℝ := fun x => u x * deriv u x with hFdef
+  have hGd : ∀ x, HasDerivAt G (2 * F x) x := by
+    intro x
+    have h := (hu x).hasDerivAt.mul (hu x).hasDerivAt
+    exact h.congr_deriv (by simp only [hFdef]; ring)
+  have hGdiff : Differentiable ℝ G := fun x => (hGd x).differentiableAt
+  have hFdiff : Differentiable ℝ F := hu.mul hu'
+  have hFd : ∀ x ∈ Ioo 0 a, HasDerivAt F (deriv u x ^ 2 + u x * (c * u x)) x := by
+    intro x hx
+    have h := (hu x).hasDerivAt.mul (hu' x).hasDerivAt
+    exact h.congr_deriv (by rw [hode x hx]; ring)
+  have hFnonneg : ∀ x ∈ Ioo 0 a, 0 ≤ deriv F x := by
+    intro x hx
+    rw [(hFd x hx).deriv]
+    have := mul_nonneg hc (mul_self_nonneg (u x))
+    nlinarith [sq_nonneg (deriv u x)]
+  have hFmono : MonotoneOn F (Icc 0 a) := by
+    apply monotoneOn_of_deriv_nonneg (convex_Icc 0 a) hFdiff.continuous.continuousOn
+      hFdiff.differentiableOn
+    intro x hx
+    rw [interior_Icc] at hx
+    exact hFnonneg x hx
+  have hG0 : G 0 = G a := by simp [hGdef, h0, ha0]
+  obtain ⟨ξ, hξ, hξ0⟩ := exists_hasDerivAt_eq_zero ha hGdiff.continuous.continuousOn hG0
+    (fun x _ => hGd x)
+  have hFξ : F ξ = 0 := by
+    have : 2 * F ξ = 0 := hξ0
+    linarith
+  have hξI : ξ ∈ Icc (0 : ℝ) a := ⟨hξ.1.le, hξ.2.le⟩
+  -- on [0, ξ], G is antitone and G 0 = 0, so G ≤ 0
+  have hleft : ∀ x ∈ Icc (0 : ℝ) ξ, G x ≤ 0 := by
+    have hanti : AntitoneOn G (Icc 0 ξ) := by
+      apply antitoneOn_of_deriv_nonpos (convex_Icc 0 ξ) hGdiff.continuous.continuousOn
+        hGdiff.differentiableOn
+      intro y hy
+      rw [interior_Icc] at hy
+      rw [(hGd y).deriv]
+      have hyF : F y ≤ F ξ := hFmono ⟨hy.1.le, hy.2.le.trans hξ.2.le⟩ hξI hy.2.le
+      linarith
+    intro x hx
+    have := hanti ⟨le_refl 0, hξ.1.le⟩ hx hx.1
+    simp only [hGdef, h0, mul_zero] at this
+    simpa [hGdef, h0] using this
+  -- on [ξ, a], G is monotone and G a = 0, so G ≤ 0
+  have hright : ∀ x ∈ Icc ξ a, G x ≤ 0 := by
+    have hmono : MonotoneOn G (Icc ξ a) := by
+      apply monotoneOn_of_deriv_nonneg (convex_Icc ξ a) hGdiff.continuous.continuousOn
+        hGdiff.differentiableOn
+      intro y hy
+      rw [interior_Icc] at hy
+      rw [(hGd y).deriv]
+      have hyF : F ξ ≤ F y := hFmono hξI ⟨hy.1.le.trans' hξ.1.le, hy.2.le⟩ hy.1.le
+      linarith
+    intro x hx
+    have := hmono hx ⟨hξI.2, le_refl a⟩ hx.2
+    simpa [hGdef, ha0] using this
+  intro x hx
+  have hGx : G x ≤ 0 := by
+    by_cases hxξ : x ≤ ξ
+    · exact hleft x ⟨hx.1, hxξ⟩
+    · exact hright x ⟨(le_of_lt (not_le.mp hxξ)), hx.2⟩
+  have hsq : u x * u x = 0 := le_antisymm hGx (mul_self_nonneg (u x))
+  exact mul_self_eq_zero.mp hsq
+
 end Griffiths.Ch2
