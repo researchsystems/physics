@@ -94,7 +94,15 @@ def stationaryState (ħ E : ℝ) (ψ : ℝ → ℂ) : ℝ → ℝ → ℂ :=
 (Griffiths Eq. 2.8). -/
 theorem probDensity_stationaryState (ħ E : ℝ) (ψ : ℝ → ℂ) (x t : ℝ) :
     probDensity (stationaryState ħ E ψ) x t = normSq (ψ x) := by
-  sorry
+  unfold probDensity stationaryState
+  rw [Complex.normSq_mul]
+  have h : normSq (exp (-I * E * t / ħ)) = 1 := by
+    rw [Complex.normSq_eq_norm_sq]
+    have : (-I * E * t / ħ) = ((-(E * t / ħ) : ℝ) : ℂ) * I := by
+      push_cast; ring
+    rw [this, Complex.norm_exp_ofReal_mul_I]
+    norm_num
+  rw [h, mul_one]
 
 /-- Separable solutions: if `ψ` solves the time-independent Schrödinger
 equation with energy `E`, then `ψ(x) e^{−iEt/ħ}` solves the time-dependent
