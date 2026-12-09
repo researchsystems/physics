@@ -1314,8 +1314,9 @@ theorem c_strictAntiOn_Ici {A a lam : ℝ} (hA : 0 < A) (hlam : 0 < lam) :
   apply Real.exp_lt_exp.mpr
   linarith [mul_lt_mul_of_pos_left h1 hlam]
 
-/-- Griffiths Problem 1.3(c): the inflection points lie at `x = a ± σ`, where
-`σ = 1/√(2λ)`; there `ρ = A e^{−1/2}`. -/
+/-- Griffiths Problem 1.3(c), partial: at `x = a ± σ` with `σ = 1/√(2λ)` the density takes
+the value `ρ = A e^{−1/2}`. These are the inflection points of the book's sketch, but only
+this value is proved here; the sign change of `ρ''` (zero exactly at `a ± σ`) is not formalised. -/
 theorem c_at_sigma {A a lam : ℝ} (hlam : 0 < lam) :
     gaussDensity A a lam (a + 1 / Real.sqrt (2 * lam)) = A * Real.exp (-1 / 2) ∧
     gaussDensity A a lam (a - 1 / Real.sqrt (2 * lam)) = A * Real.exp (-1 / 2) := by
