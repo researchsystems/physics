@@ -493,6 +493,77 @@ theorem problem7_9a_eigen {ħ m L : ℝ} (hm : m ≠ 0) (n : ℤ) (x : ℝ) :
   have hm' : (m : ℂ) ≠ 0 := by exact_mod_cast hm
   field_simp
 
+/-- Griffiths Problem 7.9(b), the diagonal element (extension of the limits to `±∞`, as the
+hint instructs): `∫ (−V₀ e^{−x²/a²}) dx = −V₀ a √π`, so `Wₙₙ = (1/L)·(−V₀ a √π)`. -/
+theorem problem7_9b_gauss {V0 a : ℝ} (ha : 0 < a) :
+    ∫ x : ℝ, -V0 * Real.exp (-(x ^ 2 / a ^ 2)) = -V0 * (a * Real.sqrt Real.pi) := by
+  have h := integral_gaussian (1 / a ^ 2)
+  have hc : ∀ x : ℝ, -V0 * Real.exp (-(x ^ 2 / a ^ 2)) = -V0 * Real.exp (-(1 / a ^ 2) * x ^ 2) := by
+    intro x; congr 2; ring
+  simp only [hc]
+  rw [MeasureTheory.integral_const_mul, h]
+  congr 1
+  rw [show Real.pi / (1 / a ^ 2) = (a * Real.sqrt Real.pi) ^ 2 by
+    rw [mul_pow, Real.sq_sqrt Real.pi_pos.le]; field_simp]
+  rw [Real.sqrt_sq (by positivity)]
+
+/-- Griffiths Problem 7.9(c): with `Wₙₙ = W₋ₙ,₋ₙ = w` and `Wₙ,₋ₙ = c` (real), the vectors
+`(1, ±1)/√2` (i.e. `ψ± = (ψₙ ± ψ₋ₙ)/√2`, Eq. 7.27) are eigenvectors with first-order
+energies `w ± c`; so `⟨ψ±|H'|ψ±⟩ = w ± c` (Eq. 7.9 applies to these good states). -/
+theorem problem7_9c (w c : ℝ) :
+    (!![(w : ℂ), (c : ℂ); (c : ℂ), (w : ℂ)]).mulVec ![1, 1] = ((w + c : ℝ) : ℂ) • ![1, 1] ∧
+    (!![(w : ℂ), (c : ℂ); (c : ℂ), (w : ℂ)]).mulVec ![1, -1] = ((w - c : ℝ) : ℂ) • ![1, -1] := by
+  constructor
+  · ext i; fin_cases i <;> simp [Matrix.mulVec, dotProduct, Fin.sum_univ_two] <;> ring
+  · ext i; fin_cases i <;> simp [Matrix.mulVec, dotProduct, Fin.sum_univ_two] <;> ring
+
+/-- Griffiths Problem 7.9(d): the reflection `P` (`x ↦ −x`) maps `ψₙ ↦ ψ₋ₙ`; hence
+`ψₙ ± ψ₋ₙ` are its eigenstates with eigenvalues `±1`. Since the even potential `H'`
+commutes with `P`, these are the simultaneous eigenstates of `H⁰` and `P`. -/
+theorem problem7_9d_parity (L : ℝ) (n : ℤ) :
+    (fun x => ringPsi L n (-x)) = ringPsi L (-n) ∧
+    (fun x => ringPsi L n (-x) + ringPsi L (-n) (-x)) = (fun x => ringPsi L n x + ringPsi L (-n) x) ∧
+    (fun x => ringPsi L n (-x) - ringPsi L (-n) (-x)) = (fun x => -(ringPsi L n x - ringPsi L (-n) x)) := by
+  have h1 : (fun x => ringPsi L n (-x)) = ringPsi L (-n) := by
+    funext x; unfold ringPsi; congr 2; push_cast; ring
+  have h2 : ∀ x, ringPsi L (-n) (-x) = ringPsi L n x := by
+    intro x; unfold ringPsi; congr 2; push_cast; ring
+  have h1x : ∀ x, ringPsi L n (-x) = ringPsi L (-n) x := fun x => congrFun h1 x
+  refine ⟨h1, ?_, ?_⟩
+  · funext x; rw [h1x x, h2 x, add_comm]
+  · funext x; rw [h1x x, h2 x]; ring
+
+/-- Griffiths Problem 7.9(d): the perturbation `H' = −V₀ e^{−x²/a²}` is even, so it
+commutes with the reflection `P`. -/
+theorem problem7_9d_even (V0 a : ℝ) :
+    ∀ x : ℝ, -V0 * Real.exp (-((-x) ^ 2 / a ^ 2)) = -V0 * Real.exp (-(x ^ 2 / a ^ 2)) := by
+  intro x; rw [neg_sq]
+
 end Problem7_9
+
+/-! ## Problem 7.12: a three-state system -/
+
+namespace Problem7_12
+
+/-- The Hamiltonian of Problem 7.12, `H = V₀ [[1−ε, 0, 0],[0, 1, ε],[0, ε, 2]]`. -/
+def Hmat (V0 ε : ℝ) : Matrix (Fin 3) (Fin 3) ℝ :=
+  V0 • !![1 - ε, 0, 0; 0, 1, ε; 0, ε, 2]
+
+/-- Problem 7.12(a),(b): the state `(1,0,0)` is an exact eigenvector with eigenvalue `V₀(1−ε)`. -/
+theorem eigen_e1 (V0 ε : ℝ) :
+    (Hmat V0 ε).mulVec ![1, 0, 0] = (V0 * (1 - ε)) • ![1, 0, 0] := by
+  ext i; fin_cases i <;> simp [Hmat, Matrix.mulVec, dotProduct, Fin.sum_univ_three]
+
+/-- Problem 7.12(b): for `t² − t − ε² = 0`, `(0, ε, t)` is an exact eigenvector of `H` with
+eigenvalue `V₀(1 + t)`; with `t± = (1 ± √(1+4ε²))/2` these give the two exact eigenvalues
+`V₀(3 ± √(1+4ε²))/2`. -/
+theorem eigen_block (V0 ε t : ℝ) (ht : t ^ 2 - t - ε ^ 2 = 0) :
+    (Hmat V0 ε).mulVec ![0, ε, t] = (V0 * (1 + t)) • ![0, ε, t] := by
+  ext i; fin_cases i
+  · simp [Hmat, Matrix.mulVec, dotProduct, Fin.sum_univ_three]
+  · simp [Hmat, Matrix.mulVec, dotProduct, Fin.sum_univ_three] <;> ring
+  · simp [Hmat, Matrix.mulVec, dotProduct, Fin.sum_univ_three] <;> linear_combination (-V0) * ht
+
+end Problem7_12
 
 end Griffiths.Ch7
