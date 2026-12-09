@@ -1089,6 +1089,23 @@ theorem b_sigma {A a lam : ℝ} (hlam : 0 < lam)
       = 1 / Real.sqrt (2 * lam) := by
   rw [b_variance hlam hnorm, one_div (2 * lam), Real.sqrt_inv, one_div]
 
+/-- Griffiths Problem 1.3(c): the peak height is `ρ(a) = A`. -/
+theorem c_peak_value (A a lam : ℝ) : gaussDensity A a lam a = A := by
+  unfold gaussDensity; simp
+
+/-- Griffiths Problem 1.3(c): the density decays to zero as `x → +∞` (`λ > 0`). -/
+theorem c_decay_atTop (A a : ℝ) {lam : ℝ} (hlam : 0 < lam) :
+    Tendsto (gaussDensity A a lam) atTop (𝓝 0) := by
+  have h2 : Tendsto (fun x : ℝ => (x - a) ^ 2) atTop atTop := by
+    have h1 : Tendsto (fun x : ℝ => x - a) atTop atTop :=
+      tendsto_atTop_add_const_right _ (-a) tendsto_id |>.congr (fun x => by simp [sub_eq_add_neg])
+    exact (tendsto_pow_atTop two_ne_zero).comp h1
+  have h3 : Tendsto (fun x : ℝ => -lam * (x - a) ^ 2) atTop atBot :=
+    h2.const_mul_atTop_of_neg (by linarith)
+  have h4 := (Real.tendsto_exp_atBot.comp h3).const_mul A
+  unfold gaussDensity
+  simpa using h4
+
 /-- Griffiths Problem 1.3(c) (sketch, qualitative features): the graph of `ρ` peaks at
 `x = a`, is symmetric about `a`, and is strictly positive (for `A > 0`). -/
 theorem c_shape {A a lam : ℝ} (hA : 0 < A) (hlam : 0 < lam) :
