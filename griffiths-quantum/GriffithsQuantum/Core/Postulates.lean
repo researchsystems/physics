@@ -180,7 +180,29 @@ Schrödinger equation (Griffiths §2.1 in the abstract setting). -/
 theorem stationary_solves {ħ E : ℝ} {Ham : H →L[ℂ] H} {ψ₀ : H}
     (h : Ham ψ₀ = (E : ℂ) • ψ₀) :
     SolvesSchrodinger ħ Ham (fun t => exp (-I * E * t / ħ) • ψ₀) := by
-  sorry
+  intro t
+  have hfun : (fun s : ℝ => exp (-I * E * s / ħ)) = fun s : ℝ => exp ((-I * E / ħ) * (s : ℂ)) := by
+    funext s
+    congr 1
+    ring
+  have hlin : HasDerivAt (fun s : ℝ => (s : ℂ)) 1 t :=
+    HasDerivAt.ofReal_comp (hasDerivAt_id t)
+  have hexp : HasDerivAt (fun s : ℝ => exp ((-I * E / ħ) * (s : ℂ)))
+      (exp ((-I * E / ħ) * (t : ℂ)) * ((-I * E / ħ) * 1)) t :=
+    (hlin.const_mul (-I * E / ħ : ℂ)).cexp
+  have key : -(I / ħ) • Ham (exp (-I * E * t / ħ) • ψ₀)
+      = (exp ((-I * E / ħ) * (t : ℂ)) * ((-I * E / ħ) * 1)) • ψ₀ := by
+    rw [map_smul, h]
+    simp only [smul_smul]
+    congr 1
+    ring_nf
+  show HasDerivAt (fun s : ℝ => exp (-I * E * s / ħ) • ψ₀)
+    (-(I / ħ) • Ham (exp (-I * E * t / ħ) • ψ₀)) t
+  have hexp' : HasDerivAt (fun s : ℝ => exp (-I * E * s / ħ))
+      (exp ((-I * E / ħ) * (t : ℂ)) * ((-I * E / ħ) * 1)) t := by
+    rw [hfun]; exact hexp
+  rw [key]
+  exact hexp'.smul_const ψ₀
 
 /-- **Energy–time uncertainty principle** (Griffiths Eq. 3.76):
 `σ_H σ_Q ≥ (ħ/2) |d⟨Q⟩/dt|`. -/
