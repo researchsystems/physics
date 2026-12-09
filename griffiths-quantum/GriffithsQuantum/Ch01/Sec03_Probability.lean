@@ -495,3 +495,138 @@ theorem c_check_eq_112 :
   norm_num
 
 end Griffiths.Ch1.Problem1_1
+
+namespace Griffiths.Ch1.Problem1_2
+
+open Griffiths.Ch1
+
+/-- Integrability of `x^k ρ(x)` for the Example 1.2 density (needed for the moments). -/
+theorem rock_integrable {h : ℝ} (hh : 0 < h) (k : ℕ) :
+    Integrable (fun x : ℝ => x ^ k * rockDensity h x) := by
+  have hr : (-1 : ℝ) < (k : ℝ) - 1 / 2 := by
+    have := (Nat.cast_nonneg k : (0 : ℝ) ≤ k); linarith
+  have hfun : (fun x : ℝ => x ^ k * rockDensity h x)
+      = Set.indicator (Set.Icc (0 : ℝ) h)
+          (fun x => (1 / (2 * Real.sqrt h)) * x ^ ((k : ℝ) - 1 / 2)) := by
+    funext x
+    by_cases hx : x ∈ Set.Icc (0 : ℝ) h
+    · have hx' : 0 ≤ x ∧ x ≤ h := hx
+      rw [Set.indicator_of_mem hx, rockDensity, if_pos hx']
+      exact rock_pointwise hh k hx'.1
+    · have hx' : ¬ (0 ≤ x ∧ x ≤ h) := fun h' => hx h'
+      rw [Set.indicator_of_notMem hx, rockDensity, if_neg hx']
+      simp
+  have hint : IntervalIntegrable (fun x : ℝ => x ^ ((k : ℝ) - 1 / 2)) volume 0 h :=
+    intervalIntegral.intervalIntegrable_rpow' hr
+  have hI : IntegrableOn (fun x : ℝ => (1 / (2 * Real.sqrt h)) * x ^ ((k : ℝ) - 1 / 2))
+      (Set.Icc (0 : ℝ) h) := by
+    rw [integrableOn_Icc_iff_integrableOn_Ioc]
+    exact hint.1.const_mul _
+  rw [hfun]
+  exact (integrable_indicator_iff measurableSet_Icc).mpr hI
+
+/-- Example 1.2 probability on a subinterval: `∫_a^b ρ = (√b − √a)/√h` for `0 ≤ a ≤ b ≤ h`. -/
+theorem rock_integral_interval {h a b : ℝ} (hh : 0 < h) (ha : 0 ≤ a) (hab : a ≤ b)
+    (hb : b ≤ h) :
+    ∫ x in a..b, rockDensity h x = (Real.sqrt b - Real.sqrt a) / Real.sqrt h := by
+  have hc : ∀ x ∈ Set.uIcc a b,
+      rockDensity h x = (1 / (2 * Real.sqrt h)) * x ^ ((0 : ℝ) - 1 / 2) := by
+    intro x hx
+    rw [Set.uIcc_of_le hab] at hx
+    have hx0 : 0 ≤ x := le_trans ha hx.1
+    have hxh : x ≤ h := le_trans hx.2 hb
+    have hr := rock_pointwise hh 0 hx0
+    simp only [pow_zero, one_mul, Nat.cast_zero] at hr
+    rw [rockDensity, if_pos ⟨hx0, hxh⟩]
+    exact hr
+  rw [show (∫ x in a..b, rockDensity h x)
+      = ∫ x in a..b, (1 / (2 * Real.sqrt h)) * x ^ ((0 : ℝ) - 1 / 2) from
+    intervalIntegral.integral_congr hc]
+  rw [intervalIntegral.integral_const_mul, integral_rpow (Or.inl (by norm_num))]
+  have e : (0 : ℝ) - 1 / 2 + 1 = 1 / 2 := by norm_num
+  rw [e, ← Real.sqrt_eq_rpow, ← Real.sqrt_eq_rpow]
+  have hs : Real.sqrt h ≠ 0 := (Real.sqrt_pos.mpr hh).ne'
+  field_simp
+
+/-- The standard deviation of the rock distance (Problem 1.2(a)):
+`σ = √(⟨x²⟩ − ⟨x⟩²)`, defined through the variance of Eq. (1.19). -/
+def rockSigma (h : ℝ) : ℝ := Real.sqrt (Quantum.Continuous.variance (rockDensity h) (fun x => x))
+
+/-- Griffiths Problem 1.2(a): `⟨x²⟩ = h²/5`, `⟨x⟩ = h/3`, so `σ² = 4h²/45` and
+`σ = 2h√5/15 ≈ 0.298 h`. -/
+theorem a_stdDev {h : ℝ} (hh : 0 < h) :
+    Quantum.Continuous.variance (rockDensity h) (fun x => x) = 4 * h ^ 2 / 45 ∧
+    rockSigma h = 2 * h * Real.sqrt 5 / 15 := by
+  have hm2 : Quantum.Continuous.mean (rockDensity h) (fun x => x ^ 2) = h ^ 2 / 5 := by
+    rw [avg_eq_integral]
+    have := rock_moment hh 2
+    norm_num at this
+    simpa using this
+  have hm1 : Quantum.Continuous.mean (rockDensity h) (fun x => x) = h / 3 := by
+    rw [avg_eq_integral]
+    simpa using rock_average hh
+  have hvar : Quantum.Continuous.variance (rockDensity h) (fun x => x) = 4 * h ^ 2 / 45 := by
+    rw [variance_eq_sq_sub (rock_normalized hh) (by simpa using rock_integrable hh 1)
+      (rock_integrable hh 2), hm2, hm1]
+    ring
+  refine ⟨hvar, ?_⟩
+  unfold rockSigma
+  rw [hvar, show 4 * h ^ 2 / 45 = (2 * h * Real.sqrt 5 / 15) ^ 2 by
+    rw [div_pow, mul_pow, mul_pow, Real.sq_sqrt (by norm_num : (0 : ℝ) ≤ 5)]; ring]
+  exact Real.sqrt_sq (by positivity)
+
+/-- Griffiths Problem 1.2(b): the probability that a randomly selected photograph shows a
+distance `x` more than one standard deviation from the average `⟨x⟩ = h/3`. The set is
+`{x | σ < |x − ⟨x⟩|}`; the answer is `1 − (√b − √a)/√h` with
+`a = h/3 − σ`, `b = h/3 + σ`. Numerically this is `≈ 0.393`. -/
+theorem b_probability {h : ℝ} (hh : 0 < h) :
+    ∫ x in {x : ℝ | rockSigma h < |x - h / 3|}, rockDensity h x
+      = 1 - (Real.sqrt (h * (5 + 2 * Real.sqrt 5) / 15)
+          - Real.sqrt (h * (5 - 2 * Real.sqrt 5) / 15)) / Real.sqrt h := by
+  have hσ : rockSigma h = 2 * h * Real.sqrt 5 / 15 := (a_stdDev hh).2
+  have h5 : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
+  have h5n : 0 ≤ Real.sqrt 5 := Real.sqrt_nonneg 5
+  have hlo : 0 < h * (5 - 2 * Real.sqrt 5) / 15 := by
+    apply div_pos (mul_pos hh _) (by norm_num)
+    nlinarith
+  have hab : h * (5 - 2 * Real.sqrt 5) / 15 ≤ h * (5 + 2 * Real.sqrt 5) / 15 := by
+    apply div_le_div_of_nonneg_right _ (by norm_num)
+    exact mul_le_mul_of_nonneg_left (by linarith) hh.le
+  have hhi : h * (5 + 2 * Real.sqrt 5) / 15 ≤ h := by
+    rw [div_le_iff₀ (by norm_num)]
+    nlinarith
+  set S : Set ℝ := {x : ℝ | rockSigma h < |x - h / 3|} with hS
+  have hcompl : Sᶜ = Set.Icc (h * (5 - 2 * Real.sqrt 5) / 15) (h * (5 + 2 * Real.sqrt 5) / 15) := by
+    ext x
+    simp only [hS, Set.mem_compl_iff, Set.mem_setOf_eq, not_lt, Set.mem_Icc, hσ, abs_le]
+    constructor
+    · rintro ⟨h1, h2⟩
+      constructor <;> linarith
+    · rintro ⟨h1, h2⟩
+      constructor <;> linarith
+  have hmeas : MeasurableSet S :=
+    measurableSet_lt measurable_const (by fun_prop)
+  have hsplit := MeasureTheory.integral_add_compl hmeas (by simpa using rock_integrable hh 0
+    : Integrable (rockDensity h))
+  have hcI : ∫ x in Sᶜ, rockDensity h x
+      = (Real.sqrt (h * (5 + 2 * Real.sqrt 5) / 15) - Real.sqrt (h * (5 - 2 * Real.sqrt 5) / 15))
+        / Real.sqrt h := by
+    rw [hcompl, MeasureTheory.integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le hab]
+    exact rock_integral_interval hh hlo.le hab hhi
+  rw [rock_normalized hh] at hsplit
+  rw [hcI] at hsplit
+  linarith
+
+/-- Equivalent form of Problem 1.2(b): `1 + √((5−2√5)/15) − √((5+2√5)/15)`, independent of
+the scale `h` (the answer is dimensionless). -/
+theorem b_probability_alt {h : ℝ} (hh : 0 < h) :
+    ∫ x in {x : ℝ | rockSigma h < |x - h / 3|}, rockDensity h x
+      = 1 + Real.sqrt ((5 - 2 * Real.sqrt 5) / 15) - Real.sqrt ((5 + 2 * Real.sqrt 5) / 15) := by
+  rw [b_probability hh, show h * (5 + 2 * Real.sqrt 5) / 15 = h * ((5 + 2 * Real.sqrt 5) / 15) by ring,
+    show h * (5 - 2 * Real.sqrt 5) / 15 = h * ((5 - 2 * Real.sqrt 5) / 15) by ring,
+    Real.sqrt_mul hh.le, Real.sqrt_mul hh.le]
+  have hs : Real.sqrt h ≠ 0 := (Real.sqrt_pos.mpr hh).ne'
+  field_simp
+  ring
+
+end Griffiths.Ch1.Problem1_2
