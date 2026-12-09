@@ -248,4 +248,63 @@ theorem wavePacket_hasDerivAt {ħ : ℝ} (hħ : ħ ≠ 0) (a xbar pbar : ℝ) (A
   refine hE.congr_deriv ?_
   ring
 
+/-- Griffiths Eq. (3.69) for the packet of Eq. (3.70) (with `ħ` restored):
+`(−iħ d/dx − ⟨p⟩) Ψ = ia(x − ⟨x⟩) Ψ`. -/
+theorem wavePacket_solves_3_69 {ħ : ℝ} (hħ : ħ ≠ 0) (a xbar pbar : ℝ) (A : ℂ) (x : ℝ) :
+    (-I * ħ) * deriv (wavePacket ħ a xbar pbar A) x - (pbar : ℂ) * wavePacket ħ a xbar pbar A x
+      = I * a * (x - xbar) * wavePacket ħ a xbar pbar A x := by
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  have hinv : (ħ : ℂ) * (ħ : ℂ)⁻¹ = 1 := mul_inv_cancel₀ hħc
+  rw [(wavePacket_hasDerivAt hħ a xbar pbar A x).deriv]
+  push_cast
+  linear_combination (wavePacket ħ a xbar pbar A x * (I * (a : ℂ) * ((x : ℂ) - (xbar : ℂ))
+      - I ^ 2 * (pbar : ℂ))) * hinv + (-(pbar : ℂ) * wavePacket ħ a xbar pbar A x) * I_sq
+
+/-- Griffiths Problem 3.17: every solution of Eq. (3.69) is a constant multiple of the
+Gaussian packet (3.70). Stated for differentiable `φ`. -/
+theorem problem3_17 {ħ : ℝ} (hħ : ħ ≠ 0) (a xbar pbar : ℝ) {φ : ℝ → ℂ}
+    (hφ : Differentiable ℝ φ)
+    (hsol : ∀ x, (-I * ħ) * deriv φ x - (pbar : ℂ) * φ x = I * a * (x - xbar) * φ x) :
+    ∃ A : ℂ, φ = wavePacket ħ a xbar pbar A := by
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  have hinv : (ħ : ℂ) * (ħ : ℂ)⁻¹ = 1 := mul_inv_cancel₀ hħc
+  have hden : (-I * ħ : ℂ) ≠ 0 := mul_ne_zero (neg_ne_zero.mpr I_ne_zero) hħc
+  have hwn : ∀ x, wavePacket ħ a xbar pbar 1 x ≠ 0 := fun x => by
+    simp only [wavePacket]
+    exact mul_ne_zero (mul_ne_zero one_ne_zero (Complex.exp_ne_zero _)) (Complex.exp_ne_zero _)
+  -- the common logarithmic derivative `c(x) = (ia(x − ⟨x⟩) + ⟨p⟩)/(−iħ)`
+  have hw : ∀ x, HasDerivAt (wavePacket ħ a xbar pbar 1)
+      (wavePacket ħ a xbar pbar 1 x * ((I * a * (x - xbar) + pbar) / (-I * ħ))) x := by
+    intro x
+    refine (wavePacket_hasDerivAt hħ a xbar pbar 1 x).congr_deriv ?_
+    congr 1
+    rw [eq_div_iff hden]
+    push_cast
+    linear_combination (I * (a : ℂ) * ((x : ℂ) - (xbar : ℂ)) - I ^ 2 * (pbar : ℂ)) * hinv
+      + (-(pbar : ℂ)) * I_sq
+  have hφ' : ∀ x, deriv φ x = (I * a * (x - xbar) + pbar) / (-I * ħ) * φ x := by
+    intro x
+    rw [div_mul_eq_mul_div, eq_div_iff hden]
+    push_cast at hsol ⊢
+    linear_combination hsol x
+  have hR : ∀ y, HasDerivAt (fun z => φ z / wavePacket ħ a xbar pbar 1 z) 0 y := by
+    intro y
+    have h := ((hφ y).hasDerivAt).div (hw y) (hwn y)
+    refine h.congr_deriv ?_
+    rw [hφ' y]
+    ring
+  have hconst := is_const_of_deriv_eq_zero (fun u => (hR u).differentiableAt)
+    (fun u => (hR u).deriv)
+  refine ⟨φ 0 / wavePacket ħ a xbar pbar 1 0, ?_⟩
+  funext x
+  have hx : φ x / wavePacket ħ a xbar pbar 1 x
+      = φ 0 / wavePacket ħ a xbar pbar 1 0 := hconst x 0
+  rw [div_eq_div_iff (hwn x) (hwn 0)] at hx
+  have h1 : φ x = φ 0 / wavePacket ħ a xbar pbar 1 0 * wavePacket ħ a xbar pbar 1 x := by
+    rw [div_mul_eq_mul_div, eq_div_iff (hwn 0)]
+    linear_combination hx
+  rw [h1]
+  simp only [wavePacket]
+  ring
+
 end Griffiths.Ch3
