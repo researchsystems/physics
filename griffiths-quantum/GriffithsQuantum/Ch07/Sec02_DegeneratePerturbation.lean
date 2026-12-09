@@ -239,4 +239,48 @@ theorem problem7_13 {n : ℕ} (H0 H' : H →ₗ[ℂ] H) (hH0 : Quantum.IsHermiti
   rw [h1, h2, hA] at key
   linear_combination key
 
+/-- Griffiths Section 7.2.2, "Good" states theorem (proof core, Eqs. (7.36)–(7.38)):
+if `A` is hermitian with `Aψₐ = μψₐ`, `Aψ_b = νψ_b`, `μ ≠ ν`, and `φ = αψₐ + βψ_b`
+is an eigenvector of `A` with eigenvalue `γ` (as the limit `λ → 0` of simultaneous
+eigenstates is), then either `φ ∝ ψₐ` with `γ = μ`, or `φ ∝ ψ_b` with `γ = ν`. -/
+theorem good_state_dichotomy (A : H →ₗ[ℂ] H) (hA : Quantum.IsHermitian A) {μ ν : ℝ}
+    (hμν : μ ≠ ν) {ψa ψb : H} (hna : ⟪ψa, ψa⟫_ℂ = 1) (hnb : ⟪ψb, ψb⟫_ℂ = 1)
+    (hab : ⟪ψa, ψb⟫_ℂ = 0) (ha : A ψa = (μ : ℂ) • ψa) (hb : A ψb = (ν : ℂ) • ψb)
+    {α β γ : ℂ} (hne : α ≠ 0 ∨ β ≠ 0)
+    (hφ : A (α • ψa + β • ψb) = γ • (α • ψa + β • ψb)) :
+    (β = 0 ∧ γ = (μ : ℂ)) ∨ (α = 0 ∧ γ = (ν : ℂ)) := by
+  have hb0 : ⟪ψb, ψa⟫_ℂ = 0 := inner_eq_zero_symm.mp hab
+  have ia : ⟪ψa, α • ψa + β • ψb⟫_ℂ = α := by
+    simp only [inner_add_right, inner_smul_right, hna, hab]; ring
+  have ib : ⟪ψb, α • ψa + β • ψb⟫_ℂ = β := by
+    simp only [inner_add_right, inner_smul_right, hnb, hb0]; ring
+  have ea : (γ - μ) * α = 0 := by
+    have h1 := hA ψa (α • ψa + β • ψb)
+    rw [hφ, ha, inner_smul_right, inner_smul_left, conj_ofReal, ia] at h1
+    linear_combination h1
+  have eb : (γ - ν) * β = 0 := by
+    have h1 := hA ψb (α • ψa + β • ψb)
+    rw [hφ, hb, inner_smul_right, inner_smul_left, conj_ofReal, ib] at h1
+    linear_combination h1
+  by_cases hα : α = 0
+  · right
+    refine ⟨hα, ?_⟩
+    have hβ : β ≠ 0 := hne.resolve_left (not_not.mpr hα)
+    rcases mul_eq_zero.mp eb with h | h
+    · exact sub_eq_zero.mp h
+    · exact absurd h hβ
+  · left
+    have hγ : γ = (μ : ℂ) := by
+      rcases mul_eq_zero.mp ea with h | h
+      · exact sub_eq_zero.mp h
+      · exact absurd h hα
+    refine ⟨?_, hγ⟩
+    have hd : ((μ : ℂ) - (ν : ℂ)) * β = 0 := by
+      linear_combination eb + (-β) * hγ
+    have hμν' : (μ : ℂ) - (ν : ℂ) ≠ 0 := by
+      rw [sub_ne_zero]; exact_mod_cast hμν
+    rcases mul_eq_zero.mp hd with h | h
+    · exact absurd h hμν'
+    · exact h
+
 end Griffiths.Ch7
