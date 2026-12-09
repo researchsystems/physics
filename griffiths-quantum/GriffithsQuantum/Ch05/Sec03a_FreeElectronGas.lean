@@ -132,3 +132,152 @@ theorem boxMode_normalized {lx ly lz : ℝ} (hlx : 0 < lx) (hly : 0 < ly) (hlz :
     integral_sin_sq_mode hlz nz hnz]
   field_simp
   norm_num
+
+/-! ## Separation of variables and the Schrödinger equation (Eqs. 5.47, 5.50) -/
+
+/-- Second partial derivative `∂²ψ/∂x²` of a function of three real variables. -/
+def pdx2_3 (ψ : ℝ → ℝ → ℝ → ℝ) (x y z : ℝ) : ℝ := deriv (fun s => deriv (fun t => ψ t y z) s) x
+
+/-- Second partial derivative `∂²ψ/∂y²` of a function of three real variables. -/
+def pdy2_3 (ψ : ℝ → ℝ → ℝ → ℝ) (x y z : ℝ) : ℝ := deriv (fun s => deriv (fun t => ψ x t z) s) y
+
+/-- Second partial derivative `∂²ψ/∂z²` of a function of three real variables. -/
+def pdz2_3 (ψ : ℝ → ℝ → ℝ → ℝ) (x y z : ℝ) : ℝ := deriv (fun s => deriv (fun t => ψ x y t) s) z
+
+/-- Griffiths Eq. (5.47) (separation step): for a product `X(x) Y(y) Z(z)`,
+`∂²ψ/∂x² = X''(x) Y(y) Z(z)`. -/
+theorem sep_pdx2 {X Y Z : ℝ → ℝ} (hX : Differentiable ℝ X) (hX' : Differentiable ℝ (deriv X))
+    (x y z : ℝ) :
+    pdx2_3 (fun a b c => X a * Y b * Z c) x y z = deriv (deriv X) x * Y y * Z z := by
+  unfold pdx2_3
+  have h1 : ∀ s, deriv (fun t => X t * Y y * Z z) s = deriv X s * Y y * Z z := fun s =>
+    (((hX s).hasDerivAt.mul_const (Y y)).mul_const (Z z)).deriv
+  simp only [h1]
+  exact (((hX' x).hasDerivAt.mul_const (Y y)).mul_const (Z z)).deriv
+
+/-- Griffiths Eq. (5.47) (separation step): `∂²ψ/∂y² = X(x) Y''(y) Z(z)`. -/
+theorem sep_pdy2 {X Y Z : ℝ → ℝ} (hY : Differentiable ℝ Y) (hY' : Differentiable ℝ (deriv Y))
+    (x y z : ℝ) :
+    pdy2_3 (fun a b c => X a * Y b * Z c) x y z = X x * deriv (deriv Y) y * Z z := by
+  unfold pdy2_3
+  have h1 : ∀ s, deriv (fun t => X x * Y t * Z z) s = X x * deriv Y s * Z z := fun s =>
+    (((hY s).hasDerivAt.const_mul (X x)).mul_const (Z z)).deriv
+  simp only [h1]
+  exact (((hY' y).hasDerivAt.const_mul (X x)).mul_const (Z z)).deriv
+
+/-- Griffiths Eq. (5.47) (separation step): `∂²ψ/∂z² = X(x) Y(y) Z''(z)`. -/
+theorem sep_pdz2 {X Y Z : ℝ → ℝ} (hZ : Differentiable ℝ Z) (hZ' : Differentiable ℝ (deriv Z))
+    (x y z : ℝ) :
+    pdz2_3 (fun a b c => X a * Y b * Z c) x y z = X x * Y y * deriv (deriv Z) z := by
+  unfold pdz2_3
+  have h1 : ∀ s, deriv (fun t => X x * Y y * Z t) s = X x * Y y * deriv Z s := fun s =>
+    ((hZ s).hasDerivAt.const_mul (X x * Y y)).deriv
+  simp only [h1]
+  exact ((hZ' z).hasDerivAt.const_mul (X x * Y y)).deriv
+
+/-- Griffiths Eqs. (5.47)–(5.50), separation of the time-independent Schrödinger equation: if
+`X`, `Y`, `Z` satisfy the one-dimensional equations `−(ħ²/2m) X'' = Eₓ X` (and similarly for `Y`,
+`Z`), then `ψ = X Y Z` satisfies `−(ħ²/2m) ∇²ψ = (Eₓ + E_y + E_z) ψ`. -/
+theorem separable_TISE {ħ m Ex Ey Ez : ℝ} {X Y Z : ℝ → ℝ}
+    (hX : Differentiable ℝ X) (hX' : Differentiable ℝ (deriv X))
+    (hY : Differentiable ℝ Y) (hY' : Differentiable ℝ (deriv Y))
+    (hZ : Differentiable ℝ Z) (hZ' : Differentiable ℝ (deriv Z))
+    (eX : ∀ x, -(ħ ^ 2 / (2 * m)) * deriv (deriv X) x = Ex * X x)
+    (eY : ∀ y, -(ħ ^ 2 / (2 * m)) * deriv (deriv Y) y = Ey * Y y)
+    (eZ : ∀ z, -(ħ ^ 2 / (2 * m)) * deriv (deriv Z) z = Ez * Z z) (x y z : ℝ) :
+    -(ħ ^ 2 / (2 * m)) * (pdx2_3 (fun a b c => X a * Y b * Z c) x y z +
+      pdy2_3 (fun a b c => X a * Y b * Z c) x y z +
+      pdz2_3 (fun a b c => X a * Y b * Z c) x y z) =
+      (Ex + Ey + Ez) * (X x * Y y * Z z) := by
+  rw [sep_pdx2 hX hX', sep_pdy2 hY hY', sep_pdz2 hZ hZ']
+  linear_combination (Y y * Z z) * eX x + (X x * Z z) * eY y + (X x * Y y) * eZ z
+
+/-- Derivative of a sine mode: `d/dt [K sin(a t)] = K a cos(a t)`. -/
+theorem sin_mode_deriv (K a : ℝ) :
+    deriv (fun t => K * Real.sin (a * t)) = fun t => K * a * Real.cos (a * t) := by
+  funext t
+  have h := (((hasDerivAt_id' t).const_mul a).sin).const_mul K
+  rw [h.deriv]
+  ring
+
+/-- Second derivative of a sine mode: `d²/dt² [K sin(a t)] = −a² K sin(a t)`. -/
+theorem sin_mode_second_deriv (K a x : ℝ) :
+    deriv (deriv (fun t => K * Real.sin (a * t))) x = -(a ^ 2) * (K * Real.sin (a * x)) := by
+  rw [sin_mode_deriv K a]
+  have h2 := ((((hasDerivAt_id' x).const_mul a).cos).const_mul (K * a))
+  rw [h2.deriv]
+  ring
+
+/-- Second derivative of a plain sine mode: `d²/dt² sin(a t) = −a² sin(a t)`. -/
+theorem sin_second_deriv' (a x : ℝ) :
+    deriv (deriv (fun t => Real.sin (a * t))) x = -(a ^ 2) * Real.sin (a * x) := by
+  have h := sin_mode_second_deriv 1 a x
+  simpa only [one_mul] using h
+
+/-- Derivative of a plain sine mode: `d/dt sin(a t) = a cos(a t)`. -/
+theorem sin_deriv' (a : ℝ) :
+    deriv (fun t => Real.sin (a * t)) = fun t => a * Real.cos (a * t) := by
+  have h := sin_mode_deriv 1 a
+  simpa only [one_mul] using h
+
+/-- Griffiths Eqs. (5.49)–(5.50): the box wave function `ψ_{nₓ n_y n_z}` solves the
+time-independent Schrödinger equation inside the box with the energy `E_{nₓ n_y n_z}` of
+Eq. (5.50): `−(ħ²/2m) ∇²ψ = E ψ`. -/
+theorem boxMode_TISE (ħ m lx ly lz : ℝ) (nx ny nz : ℕ) (x y z : ℝ) :
+    -(ħ ^ 2 / (2 * m)) * (pdx2_3 (fun a b c => boxMode lx ly lz nx ny nz a b c) x y z +
+      pdy2_3 (fun a b c => boxMode lx ly lz nx ny nz a b c) x y z +
+      pdz2_3 (fun a b c => boxMode lx ly lz nx ny nz a b c) x y z) =
+      boxEnergy ħ m lx ly lz nx ny nz * boxMode lx ly lz nx ny nz x y z := by
+  have hψ : (fun a b c => boxMode lx ly lz nx ny nz a b c) =
+      (fun a b c => (Real.sqrt (8 / (lx * ly * lz)) * Real.sin ((nx : ℝ) * π / lx * a)) *
+        Real.sin ((ny : ℝ) * π / ly * b) * Real.sin ((nz : ℝ) * π / lz * c)) := rfl
+  rw [hψ]
+  have hX : Differentiable ℝ (fun t => Real.sqrt (8 / (lx * ly * lz)) *
+      Real.sin ((nx : ℝ) * π / lx * t)) := by fun_prop
+  have hY : Differentiable ℝ (fun t => Real.sin ((ny : ℝ) * π / ly * t)) := by fun_prop
+  have hZ : Differentiable ℝ (fun t => Real.sin ((nz : ℝ) * π / lz * t)) := by fun_prop
+  have hX' : Differentiable ℝ (deriv (fun t => Real.sqrt (8 / (lx * ly * lz)) *
+      Real.sin ((nx : ℝ) * π / lx * t))) := by
+    rw [sin_mode_deriv]; fun_prop
+  have hY' : Differentiable ℝ (deriv (fun t => Real.sin ((ny : ℝ) * π / ly * t))) := by
+    rw [sin_deriv']; fun_prop
+  have hZ' : Differentiable ℝ (deriv (fun t => Real.sin ((nz : ℝ) * π / lz * t))) := by
+    rw [sin_deriv']; fun_prop
+  have eX : ∀ t, -(ħ ^ 2 / (2 * m)) * deriv (deriv (fun s => Real.sqrt (8 / (lx * ly * lz)) *
+      Real.sin ((nx : ℝ) * π / lx * s))) t =
+      ħ ^ 2 / (2 * m) * ((nx : ℝ) * π / lx) ^ 2 *
+        (Real.sqrt (8 / (lx * ly * lz)) * Real.sin ((nx : ℝ) * π / lx * t)) := by
+    intro t
+    rw [sin_mode_second_deriv]
+    ring
+  have eY : ∀ t, -(ħ ^ 2 / (2 * m)) * deriv (deriv (fun s => Real.sin ((ny : ℝ) * π / ly * s)))
+      t = ħ ^ 2 / (2 * m) * ((ny : ℝ) * π / ly) ^ 2 * Real.sin ((ny : ℝ) * π / ly * t) := by
+    intro t
+    rw [sin_second_deriv']
+    ring
+  have eZ : ∀ t, -(ħ ^ 2 / (2 * m)) * deriv (deriv (fun s => Real.sin ((nz : ℝ) * π / lz * s)))
+      t = ħ ^ 2 / (2 * m) * ((nz : ℝ) * π / lz) ^ 2 * Real.sin ((nz : ℝ) * π / lz * t) := by
+    intro t
+    rw [sin_second_deriv']
+    ring
+  have key := separable_TISE (Ex := ħ ^ 2 / (2 * m) * ((nx : ℝ) * π / lx) ^ 2)
+    (Ey := ħ ^ 2 / (2 * m) * ((ny : ℝ) * π / ly) ^ 2)
+    (Ez := ħ ^ 2 / (2 * m) * ((nz : ℝ) * π / lz) ^ 2)
+    hX hX' hY hY' hZ hZ' eX eY eZ x y z
+  have hE : boxEnergy ħ m lx ly lz nx ny nz =
+      ħ ^ 2 / (2 * m) * ((nx : ℝ) * π / lx) ^ 2 + ħ ^ 2 / (2 * m) * ((ny : ℝ) * π / ly) ^ 2 +
+        ħ ^ 2 / (2 * m) * ((nz : ℝ) * π / lz) ^ 2 := by
+    unfold boxEnergy
+    ring
+  rw [hE]
+  exact key
+
+/-- Griffiths Eq. (5.48)–(5.49): the box wave function vanishes on the walls `x = 0` and `x = lₓ`
+(for a positive integer `nₓ`). -/
+theorem boxMode_vanish_walls (lx ly lz : ℝ) (nx ny nz : ℕ) (hnx : 0 < nx) (hlx : 0 < lx)
+    (y z : ℝ) :
+    boxMode lx ly lz nx ny nz 0 y z = 0 ∧ boxMode lx ly lz nx ny nz lx y z = 0 := by
+  constructor
+  · simp [boxMode]
+  · have hl : (nx : ℝ) * π / lx * lx = (nx : ℝ) * π := by field_simp
+    simp only [boxMode, hl, Real.sin_nat_mul_pi, mul_zero, zero_mul]
