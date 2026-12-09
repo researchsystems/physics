@@ -251,4 +251,59 @@ theorem energy_eq_levelOfWaveNumber {ħ m a E : ℝ} (hħ : ħ ≠ 0) (hm : 0 < 
   rw [eq_div_iff (by positivity)]
   linear_combination h2
 
+/-! ## Stationary states, orthonormality and completeness (Eqs. 2.31–2.37) -/
+
+/-- Griffiths Eq. (2.31): the normalized stationary states of the infinite square well,
+`ψₙ(x) = √(2/a) sin(nπx/a)` (inside the well). -/
+def wellState (a : ℝ) (n : ℕ) (x : ℝ) : ℂ :=
+  ((Real.sqrt (2 / a) : ℝ) : ℂ) * ((Real.sin (n * π * x / a) : ℝ) : ℂ)
+
+/-- Product-to-sum identity `sin θ sin φ = [cos(θ−φ) − cos(θ+φ)]/2`. -/
+theorem sin_mul_sin_eq_cos (θ φ : ℝ) :
+    Real.sin θ * Real.sin φ = (Real.cos (θ - φ) - Real.cos (θ + φ)) / 2 := by
+  rw [Real.cos_sub, Real.cos_add]
+  ring
+
+/-- The integral of `cos(jπx/a)` over `[0,a]` vanishes for a nonzero integer `j`. -/
+theorem integral_cos_mode {a : ℝ} (ha : a ≠ 0) {j : ℤ} (hj : j ≠ 0) :
+    ∫ x in (0 : ℝ)..a, Real.cos (j * π * x / a) = 0 := by
+  have hc : (j : ℝ) * π / a ≠ 0 :=
+    div_ne_zero (mul_ne_zero (Int.cast_ne_zero.mpr hj) Real.pi_ne_zero) ha
+  have hf : (fun x : ℝ => Real.cos (j * π * x / a)) = fun x => Real.cos ((j * π / a) * x) :=
+    funext fun x => by congr 1; ring
+  rw [hf, intervalIntegral.integral_comp_mul_left (fun x => Real.cos x) hc, integral_cos]
+  have hsin : Real.sin ((j * π / a) * a) = 0 := by
+    have : (j * π / a) * a = (j : ℝ) * π := by field_simp
+    rw [this, Real.sin_int_mul_pi]
+  simp [hsin]
+
+/-- Griffiths Eq. (2.32)–(2.33) in real form: `∫₀ᵃ sin(mπx/a) sin(nπx/a) dx = (a/2) δₘₙ`
+for `m, n ≥ 1`. -/
+theorem integral_sin_mul_sin_mode {a : ℝ} (ha : 0 < a) {m n : ℕ} (hm : 0 < m) (hn : 0 < n) :
+    ∫ x in (0 : ℝ)..a, Real.sin (m * π * x / a) * Real.sin (n * π * x / a)
+      = if m = n then a / 2 else 0 := by
+  have hf : (fun x : ℝ => Real.sin (m * π * x / a) * Real.sin (n * π * x / a)) =
+      fun x => (Real.cos (((m : ℤ) - (n : ℤ) : ℤ) * π * x / a)
+        - Real.cos (((m : ℤ) + (n : ℤ) : ℤ) * π * x / a)) / 2 := by
+    funext x
+    have e1 : (m : ℝ) * π * x / a - (n : ℝ) * π * x / a
+        = (((m : ℤ) - (n : ℤ) : ℤ) : ℝ) * π * x / a := by push_cast; ring
+    have e2 : (m : ℝ) * π * x / a + (n : ℝ) * π * x / a
+        = (((m : ℤ) + (n : ℤ) : ℤ) : ℝ) * π * x / a := by push_cast; ring
+    rw [sin_mul_sin_eq_cos, e1, e2]
+  rw [hf, intervalIntegral.integral_div]
+  have hcont1 : Continuous (fun x : ℝ => Real.cos (((m : ℤ) - (n : ℤ) : ℤ) * π * x / a)) := by
+    fun_prop
+  have hcont2 : Continuous (fun x : ℝ => Real.cos (((m : ℤ) + (n : ℤ) : ℤ) * π * x / a)) := by
+    fun_prop
+  rw [intervalIntegral.integral_sub (hcont1.intervalIntegrable _ _) (hcont2.intervalIntegrable _ _)]
+  have hmpos : ((m : ℤ) + (n : ℤ) : ℤ) ≠ 0 := by omega
+  rw [integral_cos_mode ha.ne' hmpos]
+  by_cases hmn : m = n
+  · subst hmn
+    simp
+  · have hne : ((m : ℤ) - (n : ℤ) : ℤ) ≠ 0 := by omega
+    rw [integral_cos_mode ha.ne' hne]
+    simp [hmn]
+
 end Griffiths.Ch2
