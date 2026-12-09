@@ -521,3 +521,101 @@ theorem splitting_bounds :
     linarith
 
 end Griffiths.Ch5.Problem5_3
+
+namespace Griffiths.Ch5.Problem5_4
+
+/-! ## Problem 5.4: normalization constant of the symmetrized states
+
+Two-particle integrals are taken over `ℝ × ℝ` with Lebesgue measure. The integrability
+of the overlap integrand `x ↦ conj(ψa x) ψb x` (a standard square-integrability side
+condition) is assumed explicitly. -/
+
+/-- A real function with integral `1` is integrable (otherwise its integral would be `0`). -/
+lemma integrable_of_integral_one {f : ℝ → ℝ} (h : ∫ x, f x = 1) : Integrable f := by
+  by_contra hf
+  rw [integral_undef hf] at h
+  norm_num at h
+
+/-- Separable two-particle integrals factorize (Fubini for product functions). -/
+lemma integral_sep (f g : ℝ → ℂ) :
+    ∫ z : ℝ × ℝ, f z.1 * g z.2 = (∫ x, f x) * ∫ x, g x :=
+  integral_prod_mul f g
+
+/-- Integrability of a product function `f(x₁) g(x₂)` on `ℝ × ℝ`. -/
+lemma integrable_sep_prod (f g : ℝ → ℂ) (hf : Integrable f) (hg : Integrable g) :
+    Integrable (fun z : ℝ × ℝ => f z.1 * g z.2) :=
+  hf.mul_prod hg
+
+/-- Griffiths Problem 5.4(a), boson case: if `ψa`, `ψb` are normalized and orthogonal, then
+the constant in `ψ₊ = A[ψa(x₁)ψb(x₂) + ψb(x₁)ψa(x₂)]` satisfies `|A|² = 1/2`, i.e.
+`A = 1/√2` up to a phase (Eq. 5.20). -/
+theorem normalization_boson (A : ℂ) (ψa ψb : ℝ → ℂ)
+    (hna : ∫ x, normSq (ψa x) = 1) (hnb : ∫ x, normSq (ψb x) = 1)
+    (hab : ∫ x, conj (ψa x) * ψb x = 0) (hI : Integrable (fun x => conj (ψa x) * ψb x))
+    (hnorm : ∫ z : ℝ × ℝ, normSq (Griffiths.Ch5.psiPlus A ψa ψb z.1 z.2) = 1) :
+    normSq A = 1 / 2 := by
+  set T : ℝ → ℂ := fun x => conj (ψa x) * ψb x with hT
+  set S : ℝ → ℂ := fun x => conj (ψb x) * ψa x with hS
+  have hSconj : S = fun x => conj (T x) := by
+    funext x
+    simp only [hS, hT, map_mul, conj_conj]
+    ring
+  have hTint : ∫ x, T x = 0 := hab
+  have hSint : ∫ x, S x = 0 := by
+    rw [hSconj, integral_conj, hTint, map_zero]
+  have hIS : Integrable S := by
+    rw [hSconj]
+    refine Integrable.mono' hI.norm
+      (Complex.continuous_conj.comp_aestronglyMeasurable hI.aestronglyMeasurable)
+      (ae_of_all _ fun x => by simp)
+  set Fa : ℝ → ℂ := fun x => ((normSq (ψa x) : ℝ) : ℂ) with hFa
+  set Fb : ℝ → ℂ := fun x => ((normSq (ψb x) : ℝ) : ℂ) with hFb
+  have hFaint : ∫ x, Fa x = 1 := by
+    have h : ∫ x, Fa x = ((∫ x, normSq (ψa x) : ℝ) : ℂ) := integral_ofReal
+    rw [h, hna]
+    simp
+  have hFbint : ∫ x, Fb x = 1 := by
+    have h : ∫ x, Fb x = ((∫ x, normSq (ψb x) : ℝ) : ℂ) := integral_ofReal
+    rw [h, hnb]
+    simp
+  have hIFa : Integrable Fa := (integrable_of_integral_one hna).ofReal
+  have hIFb : Integrable Fb := (integrable_of_integral_one hnb).ofReal
+  have key : ∀ z : ℝ × ℝ, ((normSq (Griffiths.Ch5.psiPlus A ψa ψb z.1 z.2) : ℝ) : ℂ)
+      = (normSq A : ℂ) * (Fa z.1 * Fb z.2 + Fb z.1 * Fa z.2 + T z.1 * S z.2 + S z.1 * T z.2) := by
+    intro z
+    rw [Complex.normSq_eq_conj_mul_self (z := Griffiths.Ch5.psiPlus A ψa ψb z.1 z.2)]
+    simp only [Griffiths.Ch5.psiPlus, hFa, hFb, hT, hS, Complex.normSq_eq_conj_mul_self,
+      map_mul, map_add]
+    ring
+  have hint : ∫ z : ℝ × ℝ, ((normSq (Griffiths.Ch5.psiPlus A ψa ψb z.1 z.2) : ℝ) : ℂ) = 1 := by
+    have h : ∫ z : ℝ × ℝ, ((normSq (Griffiths.Ch5.psiPlus A ψa ψb z.1 z.2) : ℝ) : ℂ)
+        = ((∫ z : ℝ × ℝ, normSq (Griffiths.Ch5.psiPlus A ψa ψb z.1 z.2) : ℝ) : ℂ) := integral_ofReal
+    rw [h, hnorm]
+    simp
+  have hcongr : (fun z : ℝ × ℝ => ((normSq (Griffiths.Ch5.psiPlus A ψa ψb z.1 z.2) : ℝ) : ℂ))
+      = fun z : ℝ × ℝ => (normSq A : ℂ) *
+          (Fa z.1 * Fb z.2 + Fb z.1 * Fa z.2 + T z.1 * S z.2 + S z.1 * T z.2) :=
+    funext key
+  have h1 := integrable_sep_prod Fa Fb hIFa hIFb
+  have h2 := integrable_sep_prod Fb Fa hIFb hIFa
+  have h3 := integrable_sep_prod T S hI hIS
+  have h4 := integrable_sep_prod S T hIS hI
+  have hsum : ∫ z : ℝ × ℝ, (Fa z.1 * Fb z.2 + Fb z.1 * Fa z.2 + T z.1 * S z.2 + S z.1 * T z.2)
+      = 1 + 1 + 0 + 0 := by
+    have e1 : Integrable (fun z : ℝ × ℝ => Fa z.1 * Fb z.2 + Fb z.1 * Fa z.2) := h1.add h2
+    have e2 : Integrable (fun z : ℝ × ℝ => Fa z.1 * Fb z.2 + Fb z.1 * Fa z.2 + T z.1 * S z.2) :=
+      e1.add h3
+    rw [integral_add e2 h4, integral_add e1 h3, integral_add h1 h2,
+      integral_sep Fa Fb, integral_sep Fb Fa, integral_sep T S, integral_sep S T,
+      hFaint, hFbint, hTint, hSint]
+    ring
+  have htot : (normSq A : ℂ) * (1 + 1 + 0 + 0) = 1 := by
+    have h := hint
+    rw [hcongr, integral_const_mul, hsum] at h
+    exact h
+  have hc : (normSq A : ℂ) = ((1 / 2 : ℝ) : ℂ) := by
+    push_cast
+    linear_combination (1 / 2 : ℂ) * htot
+  exact_mod_cast hc
+
+end Griffiths.Ch5.Problem5_4
