@@ -30,7 +30,7 @@ boundary terms at `±∞`, these steps are stated as explicit hypotheses
 
 noncomputable section
 
-open Complex MeasureTheory Filter Topology Set intervalIntegral
+open Complex MeasureTheory Filter Topology Set
 open scoped ComplexConjugate
 
 namespace Griffiths.Ch1
@@ -211,5 +211,131 @@ theorem problem1_8_momentum_invariant (ħ V0 : ℝ) (Ψ : ℝ → ℝ → ℂ) (
     (momentumPhase ħ V0 t) (momentumPhase_conj_mul ħ V0 t) (fun y => Ψ y t)
   show expectOp (pOp ħ) (fun y => momentumPhase ħ V0 t * Ψ y t) = expectOp (pOp ħ) (fun y => Ψ y t)
   exact key
+
+/-! ## Part B. The time derivative of `⟨x⟩` (Eqs. 1.25, 1.29–1.31) -/
+
+/-- The bracket `Ψ* ∂Ψ/∂x − (∂Ψ/∂x)* Ψ` appearing in Griffiths Eqs. (1.25), (1.26) and
+(1.30). -/
+def griffithsBracket (Ψ : ℝ → ℝ → ℂ) (x t : ℝ) : ℂ :=
+  conj (Ψ x t) * pdx Ψ x t - conj (pdx Ψ x t) * Ψ x t
+
+/-- Real part of a complex-differentiable path is differentiable, with derivative the real
+part of the derivative. -/
+theorem hasDerivAt_re_path {g : ℝ → ℂ} {g' : ℂ} {x : ℝ} (h : HasDerivAt g g' x) :
+    HasDerivAt (fun y => (g y).re) g'.re x := by
+  have := Complex.reCLM.hasFDerivAt.comp_hasDerivAt x h
+  convert this using 1
+  · funext y
+    simp
+  · simp
+
+/-- The probability current `J = (iħ/2m)(Ψ ∂Ψ*/∂x − Ψ* ∂Ψ/∂x)` (Core `probCurrent`) written
+through the bracket of Eq. (1.26): `J = −Re[(iħ/2m) (Ψ* ∂Ψ/∂x − ∂Ψ*/∂x Ψ)]`. -/
+theorem probCurrent_eq_neg (ħ m : ℝ) (Ψ : ℝ → ℝ → ℂ) (x t : ℝ) :
+    probCurrent ħ m Ψ x t = -((I * ħ / (2 * m)) * griffithsBracket Ψ x t).re := by
+  unfold probCurrent griffithsBracket
+  rw [← Complex.neg_re]
+  congr 1
+  ring
+
+/-- The bracket of Eq. (1.26) is differentiable in `x` when `Ψ` is `C²` in `x`. -/
+theorem griffithsBracket_hasDerivAt {Ψ : ℝ → ℝ → ℂ} {t : ℝ}
+    (hC : ContDiff ℝ 2 (fun y => Ψ y t)) (x : ℝ) :
+    HasDerivAt (fun y => griffithsBracket Ψ y t)
+      (conj (Ψ x t) * pdx2 Ψ x t - conj (pdx2 Ψ x t) * Ψ x t) x := by
+  have hd1 : Differentiable ℝ (fun y => Ψ y t) := hC.differentiable (by norm_num)
+  have hd2 : Differentiable ℝ (deriv (fun y => Ψ y t)) :=
+    (hC.deriv' (n := 1)).differentiable (by norm_num)
+  have hA : HasDerivAt (fun y => Ψ y t) (pdx Ψ x t) x := (hd1 x).hasDerivAt
+  have hB : HasDerivAt (fun y => pdx Ψ y t) (pdx2 Ψ x t) x := (hd2 x).hasDerivAt
+  have hAc : HasDerivAt (fun y => conj (Ψ y t)) (conj (pdx Ψ x t)) x := hA.star
+  have hBc : HasDerivAt (fun y => conj (pdx Ψ y t)) (conj (pdx2 Ψ x t)) x := hB.star
+  have h := (hAc.mul hB).sub (hBc.mul hA)
+  exact h.congr_deriv (by ring)
+
+/-- Real-part derivative of the probability current `J(x,t)` in `x`. -/
+theorem probCurrent_hasDerivAt {ħ m : ℝ} {Ψ : ℝ → ℝ → ℂ} {t : ℝ}
+    (hC : ContDiff ℝ 2 (fun y => Ψ y t)) (x : ℝ) :
+    HasDerivAt (fun y => probCurrent ħ m Ψ y t)
+      (-((I * ħ / (2 * m)) *
+        (conj (Ψ x t) * pdx2 Ψ x t - conj (pdx2 Ψ x t) * Ψ x t)).re) x := by
+  have h := (hasDerivAt_re_path
+    ((griffithsBracket_hasDerivAt hC x).const_mul (I * ħ / (2 * m)))).neg
+  have hfun : (fun y => probCurrent ħ m Ψ y t)
+      = fun y => -((I * ħ / (2 * m)) * griffithsBracket Ψ y t).re :=
+    funext fun y => probCurrent_eq_neg ħ m Ψ y t
+  rw [hfun]
+  exact h
+
+/-- Griffiths Eq. (1.25): `∂|Ψ|²/∂t = ∂/∂x [ (iħ/2m)(Ψ* ∂Ψ/∂x − ∂Ψ*/∂x Ψ) ]`, the
+continuity equation for a solution of the Schrödinger equation (Core
+`continuity_equation`, written with the bracket of Eq. 1.26). -/
+theorem eq_1_25_continuity {ħ m : ℝ} {V : ℝ → ℝ → ℝ} {Ψ : ℝ → ℝ → ℂ}
+    (hħ : ħ ≠ 0) (hm : m ≠ 0) (hS : SchrodingerEq ħ m V Ψ)
+    (hC : ∀ t, ContDiff ℝ 2 (fun y => Ψ y t))
+    (hdt : ∀ x t, DifferentiableAt ℝ (fun s => Ψ x s) t) (x t : ℝ) :
+    deriv (fun s => probDensity Ψ x s) t
+      = deriv (fun y => ((I * ħ / (2 * m)) * griffithsBracket Ψ y t).re) x := by
+  have hfun : (fun y => probCurrent ħ m Ψ y t)
+      = fun y => -((I * ħ / (2 * m)) * griffithsBracket Ψ y t).re :=
+    funext fun y => probCurrent_eq_neg ħ m Ψ y t
+  have hn : deriv (fun y => -((I * ħ / (2 * m)) * griffithsBracket Ψ y t).re) x
+      = -deriv (fun y => ((I * ħ / (2 * m)) * griffithsBracket Ψ y t).re) x := deriv.neg
+  rw [(continuity_equation hħ hm hS hC hdt x t).deriv, hfun, hn, neg_neg]
+
+/-- Griffiths Eq. (1.30) (real form): `d⟨x⟩/dt = −Re[(iħ/2m) ∫ (Ψ* ∂Ψ/∂x − ∂Ψ*/∂x Ψ) dx]`.
+Obtained from Eq. (1.29) by inserting the continuity equation (Eq. 1.25) and
+integrating by parts once; the boundary term `x J(x,t)` is assumed to vanish at `±∞`.
+Regularity hypotheses: `hdiff` is differentiation under the integral sign (first equality
+of Eq. 1.29); `hA`, `hK` are integrability of `Ψ* ∂Ψ/∂x` and its conjugate; `hxJ'`, `hxJb`
+are integrability of `x ∂J/∂x` and vanishing of `xJ` at `±∞`. -/
+theorem eq_1_30_ddt_expectX (ħ m : ℝ) (V : ℝ → ℝ → ℝ) (Ψ : ℝ → ℝ → ℂ)
+    (hħ : ħ ≠ 0) (hm : m ≠ 0) (hS : SchrodingerEq ħ m V Ψ)
+    (hC : ∀ t, ContDiff ℝ 2 (fun y => Ψ y t))
+    (hdt : ∀ x t, DifferentiableAt ℝ (fun s => Ψ x s) t)
+    (hdiff : ∀ t, HasDerivAt (fun s => expectX Ψ s)
+      (∫ x, x * deriv (fun s => probDensity Ψ x s) t) t)
+    (hA : ∀ t, Integrable (fun y => conj (Ψ y t) * pdx Ψ y t))
+    (hK : ∀ t, Integrable (fun y => conj (pdx Ψ y t) * Ψ y t))
+    (hxJ' : ∀ t, Integrable (fun y => y * deriv (fun z => probCurrent ħ m Ψ z t) y))
+    (hxJb : ∀ t, Tendsto (fun y => y * probCurrent ħ m Ψ y t) atBot (𝓝 0) ∧
+      Tendsto (fun y => y * probCurrent ħ m Ψ y t) atTop (𝓝 0))
+    (t : ℝ) :
+    deriv (fun s => expectX Ψ s) t
+      = -((I * ħ / (2 * m)) * ∫ x, griffithsBracket Ψ x t).re := by
+  have hCt := hC t
+  have hJd : ∀ y, HasDerivAt (fun z => probCurrent ħ m Ψ z t)
+      (deriv (fun z => probCurrent ħ m Ψ z t) y) y := fun y =>
+    (probCurrent_hasDerivAt (ħ := ħ) (m := m) (Ψ := Ψ) (t := t) hCt y).differentiableAt.hasDerivAt
+  have hP : Integrable (fun y => griffithsBracket Ψ y t) := (hA t).sub (hK t)
+  have hfun : (fun y => probCurrent ħ m Ψ y t)
+      = fun y => -((I * ħ / (2 * m)) * griffithsBracket Ψ y t).re :=
+    funext fun y => probCurrent_eq_neg ħ m Ψ y t
+  have hJint : Integrable (fun y => probCurrent ħ m Ψ y t) := by
+    rw [hfun]
+    exact ((hP.const_mul (I * ħ / (2 * m))).re).neg
+  -- integration by parts on the boundary term `x J`
+  have hIBP1 : ∫ x, x * deriv (fun z => probCurrent ħ m Ψ z t) x
+      = 0 - 0 - ∫ x, (1 : ℝ) * probCurrent ħ m Ψ x t :=
+    MeasureTheory.integral_mul_deriv_eq_deriv_mul (u := fun x : ℝ => x) (u' := fun _ => (1 : ℝ))
+      (v := fun y => probCurrent ħ m Ψ y t)
+      (v' := fun y => deriv (fun z => probCurrent ħ m Ψ z t) y)
+      (fun x _ => hasDerivAt_id' x) (fun x _ => hJd x) (hxJ' t) (hJint.const_mul (1 : ℝ))
+      (hxJb t).1 (hxJb t).2
+  have hD : deriv (fun s => expectX Ψ s) t = ∫ x, probCurrent ħ m Ψ x t := by
+    rw [(hdiff t).deriv]
+    have h1 : (∫ x, x * deriv (fun s => probDensity Ψ x s) t)
+        = ∫ x, -(x * deriv (fun z => probCurrent ħ m Ψ z t) x) := by
+      congr 1
+      funext x
+      rw [(continuity_equation hħ hm hS hC hdt x t).deriv]
+      ring
+    rw [h1, MeasureTheory.integral_neg, hIBP1]
+    simp only [one_mul, sub_zero, zero_sub, neg_neg]
+  have hre : ∫ x, ((I * ħ / (2 * m)) * griffithsBracket Ψ x t).re
+      = (∫ x, (I * ħ / (2 * m)) * griffithsBracket Ψ x t).re := by
+    have h := integral_re (hP.const_mul (I * ħ / (2 * m)))
+    simpa using h
+  rw [hD, hfun, MeasureTheory.integral_neg, hre, MeasureTheory.integral_const_mul]
 
 end Griffiths.Ch1
