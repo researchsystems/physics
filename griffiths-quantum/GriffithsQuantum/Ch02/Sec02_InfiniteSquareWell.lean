@@ -460,4 +460,80 @@ theorem integral_parab_sin {a k : ℝ} (hk : k ≠ 0) :
   ring_nf
   simp
 
+/-- The initial wave function of Example 2.2 inside the well, `Ψ(x,0) = A x(a−x)` with
+`A = √(30/a⁵)` (the normalization constant found in the example). -/
+def ex22Psi0 (a : ℝ) (x : ℝ) : ℂ := ((Real.sqrt (30 / a ^ 5) : ℝ) : ℂ) * ((x * (a - x) : ℝ) : ℂ)
+
+/-- The integral `∫₀ᵃ (x(a−x))² dx = a⁵/30` used in Example 2.2 to normalize `A`. -/
+theorem integral_parab_sq {a : ℝ} :
+    ∫ x in (0 : ℝ)..a, (x * (a - x)) ^ 2 = a ^ 5 / 30 := by
+  have hderiv : ∀ x ∈ uIcc (0 : ℝ) a,
+      HasDerivAt (fun y : ℝ => a ^ 2 * y ^ 3 / 3 - a * y ^ 4 / 2 + y ^ 5 / 5)
+        ((x * (a - x)) ^ 2) x := by
+    intro x _
+    have h := ((((hasDerivAt_pow 3 x).const_mul (a ^ 2)).div_const 3).sub
+      (((hasDerivAt_pow 4 x).const_mul a).div_const 2)).add
+      ((hasDerivAt_pow 5 x).div_const 5)
+    exact h.congr_deriv (by push_cast; ring)
+  have hint : IntervalIntegrable (fun x : ℝ => (x * (a - x)) ^ 2) volume 0 a := by
+    apply Continuous.intervalIntegrable
+    fun_prop
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hderiv hint]
+  ring
+
+/-- Griffiths Example 2.2: the normalization `∫₀ᵃ |Ψ(x,0)|² dx = 1` with `A = √(30/a⁵)`. -/
+theorem ex22_normalized {a : ℝ} (ha : 0 < a) :
+    ∫ x in (0 : ℝ)..a, Complex.normSq (ex22Psi0 a x) = 1 := by
+  have hfun : ∀ x : ℝ, Complex.normSq (ex22Psi0 a x) = (30 / a ^ 5) * (x * (a - x)) ^ 2 := by
+    intro x
+    unfold ex22Psi0
+    rw [Complex.normSq_mul, Complex.normSq_ofReal, Complex.normSq_ofReal,
+      Real.mul_self_sqrt (by positivity)]
+    ring
+  rw [intervalIntegral.integral_congr (fun x _ => hfun x)]
+  rw [intervalIntegral.integral_const_mul, integral_parab_sq]
+  have ha5 : a ^ 5 ≠ 0 := pow_ne_zero 5 ha.ne'
+  field_simp
+
+/-- Griffiths Example 2.2 (Eq. 2.40 applied to `Ψ(x,0)`): the expansion coefficients
+`cₙ = ∫ ψₙ* Ψ(x,0) dx = 4√15 (1 − (−1)ⁿ)/(nπ)³` for `n ≥ 1`. -/
+theorem ex22_coefficient {a : ℝ} (ha : 0 < a) {n : ℕ} (hn : 0 < n) :
+    ∫ x in (0 : ℝ)..a, conj (wellState a n x) * ex22Psi0 a x
+      = ((4 * Real.sqrt 15 * (1 - (-1) ^ n) / (n * π) ^ 3 : ℝ) : ℂ) := by
+  have hsq : Real.sqrt (2 / a) * Real.sqrt (30 / a ^ 5) = 2 * Real.sqrt 15 / a ^ 3 := by
+    have h1 : Real.sqrt (2 / a) ^ 2 = 2 / a := Real.sq_sqrt (by positivity)
+    have h2 : Real.sqrt (30 / a ^ 5) ^ 2 = 30 / a ^ 5 := Real.sq_sqrt (by positivity)
+    have h15 : Real.sqrt 15 ^ 2 = 15 := Real.sq_sqrt (by norm_num)
+    rw [← sq_eq_sq₀ (by positivity) (by positivity), mul_pow, h1, h2, div_pow, mul_pow, h15]
+    field_simp
+    ring
+  have hfun : (fun x : ℝ => conj (wellState a n x) * ex22Psi0 a x) =
+      fun x => (((Real.sqrt (2 / a) * Real.sqrt (30 / a ^ 5)) *
+        (Real.sin ((n : ℝ) * π / a * x) * (x * (a - x))) : ℝ) : ℂ) := by
+    funext x
+    unfold wellState ex22Psi0
+    simp only [map_mul, Complex.conj_ofReal, Complex.ofReal_mul, show ∀ z : ℝ, (n : ℝ) * π * z / a = (n * π / a) * z
+      from fun z => by ring]
+    ring
+  rw [hfun, intervalIntegral.integral_ofReal, intervalIntegral.integral_const_mul]
+  congr 1
+  have hk : (n : ℝ) * π / a ≠ 0 := by
+    have : (0 : ℝ) < n := by exact_mod_cast hn
+    exact div_ne_zero (mul_ne_zero this.ne' Real.pi_ne_zero) ha.ne'
+  have hI := integral_parab_sin (a := a) hk
+  have hmul : ∀ x : ℝ, Real.sin ((n : ℝ) * π / a * x) * (x * (a - x))
+      = x * (a - x) * Real.sin ((n : ℝ) * π / a * x) := fun x => by ring
+  simp only [hmul]
+  rw [hI]
+  have hka : (n : ℝ) * π / a * a = n * π := by field_simp
+  rw [hka, Real.sin_nat_mul_pi, Real.cos_nat_mul_pi]
+  rw [hsq]
+  have hpow : ((n : ℝ) * π / a) ^ 3 = (n * π) ^ 3 / a ^ 3 := by rw [div_pow]
+  rw [hpow]
+  have hpow2 : ((n : ℝ) * π / a) ^ 2 = (n * π) ^ 2 / a ^ 2 := by rw [div_pow]
+  rw [hpow2]
+  have hnp : (n * π : ℝ) ≠ 0 := mul_ne_zero (by exact_mod_cast hn.ne') Real.pi_ne_zero
+  field_simp
+  ring
+
 end Griffiths.Ch2
