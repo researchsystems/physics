@@ -292,3 +292,90 @@ theorem pauli_exclusion (A : ℂ) (ψa : ℝ → ℂ) (x₁ x₂ : ℝ) :
   ring
 
 end Griffiths.Ch5
+
+namespace Griffiths.Ch5
+
+/-! ## 7. Infinite square well: Example 5.1 -/
+
+/-- The infinite-well stationary state `ψₙ(x) = √(2/a) sin(nπx/a)` (Griffiths Eq. 2.28),
+written as a function on all of `ℝ` (it vanishes at `0` and `a`). -/
+def wellPsi (a : ℝ) (n : ℕ) (x : ℝ) : ℂ :=
+  ((Real.sqrt (2 / a) * Real.sin ((n : ℝ) * π * x / a) : ℝ) : ℂ)
+
+/-- Griffiths Example 5.1: `K ≡ π²ħ²/(2ma²)`. -/
+def wellK (ħ m a : ℝ) : ℝ := π ^ 2 * ħ ^ 2 / (2 * m * a ^ 2)
+
+/-- Real sine with its first derivative, for the infinite-well eigenfunctions. -/
+lemma hasDerivAt_wellPsi (a : ℝ) (n : ℕ) (x : ℝ) :
+    HasDerivAt (wellPsi a n)
+      ((((Real.sqrt (2 / a)) * (((n : ℝ) * π / a) * Real.cos ((n : ℝ) * π * x / a)) : ℝ) : ℂ))
+      x := by
+  have hf : wellPsi a n = fun y : ℝ =>
+      ((Real.sqrt (2 / a) * Real.sin (((n : ℝ) * π / a) * y) : ℝ) : ℂ) := by
+    funext y
+    unfold wellPsi
+    rw [show (n : ℝ) * π * y / a = ((n : ℝ) * π / a) * y by ring]
+  rw [hf]
+  have h1 : HasDerivAt (fun y : ℝ => Real.sqrt (2 / a) * Real.sin (((n : ℝ) * π / a) * y))
+      (Real.sqrt (2 / a) * (Real.cos (((n : ℝ) * π / a) * x) * ((n : ℝ) * π / a))) x := by
+    have := ((hasDerivAt_id' x).const_mul ((n : ℝ) * π / a)).sin.const_mul (Real.sqrt (2 / a))
+    simpa using this
+  have h2 := h1.ofReal_comp
+  convert h2 using 2
+  rw [show (n : ℝ) * π * x / a = ((n : ℝ) * π / a) * x by ring]
+  ring
+
+lemma hasDerivAt_cos_lin (k x : ℝ) :
+    HasDerivAt (fun y : ℝ => Real.cos (k * y)) (-Real.sin (k * x) * k) x := by
+  have := ((hasDerivAt_id' x).const_mul k).cos
+  simpa using this
+
+/-- The second derivative of the infinite-well eigenfunction:
+`ψₙ'' = −(nπ/a)² ψₙ` (Griffiths Eq. 2.28 and the one-particle TISE). -/
+lemma deriv2_wellPsi (a : ℝ) (n : ℕ) (x : ℝ) :
+    deriv (deriv (wellPsi a n)) x = ((-((n : ℝ) * π / a) ^ 2 : ℝ) : ℂ) * wellPsi a n x := by
+  have hk : ∀ y : ℝ, (n : ℝ) * π * y / a = ((n : ℝ) * π / a) * y := fun y => by ring
+  have hd1 : deriv (wellPsi a n) = fun y : ℝ =>
+      ((Real.sqrt (2 / a) * (((n : ℝ) * π / a) * Real.cos (((n : ℝ) * π / a) * y)) : ℝ) : ℂ) := by
+    funext y
+    rw [(hasDerivAt_wellPsi a n y).deriv, hk y]
+  rw [hd1]
+  have h1 : HasDerivAt
+      (fun y : ℝ => Real.sqrt (2 / a) * (((n : ℝ) * π / a) * Real.cos (((n : ℝ) * π / a) * y)))
+      (Real.sqrt (2 / a) * (((n : ℝ) * π / a) * (-Real.sin (((n : ℝ) * π / a) * x) * ((n : ℝ) * π / a)))) x :=
+    (((hasDerivAt_cos_lin ((n : ℝ) * π / a) x).const_mul ((n : ℝ) * π / a)).const_mul
+      (Real.sqrt (2 / a)))
+  rw [h1.ofReal_comp.deriv]
+  unfold wellPsi
+  rw [hk x]
+  push_cast
+  ring
+
+/-- Griffiths Example 5.1 (one-particle energies): `ψₙ` solves the one-particle TISE
+with `V = 0` and energy `Eₙ = n²K` (Eq. 2.28, `K = π²ħ²/2ma²`), at every point of `ℝ`. -/
+theorem wellPsi_TISE {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) (n : ℕ) :
+    Quantum.TISE ħ m (fun _ => 0) (wellPsi a n) ((n : ℝ) ^ 2 * wellK ħ m a) := by
+  intro x
+  unfold Quantum.hamiltonian
+  rw [deriv2_wellPsi]
+  unfold wellK
+  simp only [Complex.ofReal_zero, zero_mul, add_zero]
+  have hm' : (m : ℂ) ≠ 0 := by exact_mod_cast hm
+  have ha' : (a : ℂ) ≠ 0 := by exact_mod_cast ha
+  push_cast
+  field_simp
+
+/-- Griffiths Example 5.1 (two distinguishable particles): the product `ψ_{n₁}(x₁) ψ_{n₂}(x₂)`
+solves the two-particle equation (5.7) with `E = E_{n₁n₂} = (n₁² + n₂²)K`. -/
+theorem example51_product_TISE2 {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) (n₁ n₂ : ℕ) :
+    TISE2 ħ m m (fun _ _ => 0) (fun x₁ x₂ => wellPsi a n₁ x₁ * wellPsi a n₂ x₂)
+      (((n₁ : ℝ) ^ 2 + (n₂ : ℝ) ^ 2) * wellK ħ m a) := by
+  have h := product_TISE2 (ħ := ħ) (m₁ := m) (m₂ := m) (Ea := (n₁ : ℝ) ^ 2 * wellK ħ m a)
+    (Eb := (n₂ : ℝ) ^ 2 * wellK ħ m a) (fun _ => 0) (fun _ => 0) (wellPsi a n₁) (wellPsi a n₂)
+    (wellPsi_TISE hm ha n₁) (wellPsi_TISE hm ha n₂)
+  have hE : ((n₁ : ℝ) ^ 2 + (n₂ : ℝ) ^ 2) * wellK ħ m a
+      = (n₁ : ℝ) ^ 2 * wellK ħ m a + (n₂ : ℝ) ^ 2 * wellK ħ m a := by ring
+  rw [hE]
+  simpa using h
+
+end Griffiths.Ch5
