@@ -73,6 +73,31 @@ def completenessAxiom_statement [CompleteSpace H] (Obs : Set (H →ₗ[ℂ] H)) 
   ∀ Q ∈ Obs,
     (Submodule.span ℂ {f : H | ∃ q : ℂ, Q f = q • f}).topologicalClosure = ⊤
 
+/-- Griffiths §3.3.1, p. 98 remark: if several eigenfunctions of a hermitian operator share
+the eigenvalue `q` (a degenerate subspace), the Gram–Schmidt procedure produces orthonormal
+eigenfunctions with the same span. For a linearly independent finite family `f i` of
+eigenvectors of `Q` with eigenvalue `q` we obtain such an orthonormal family `e i`. -/
+theorem degenerate_eigenbasis {Q : H →ₗ[ℂ] H} {q : ℂ} {n : ℕ}
+    (f : Fin n → H) (hf : ∀ i, Q (f i) = q • f i) (hli : LinearIndependent ℂ f) :
+    ∃ e : Fin n → H, Orthonormal ℂ e ∧ (∀ i, Q (e i) = q • e i) ∧
+      Submodule.span ℂ (Set.range e) = Submodule.span ℂ (Set.range f) := by
+  have hspan : Submodule.span ℂ (Set.range (InnerProductSpace.gramSchmidtNormed ℂ f))
+      = Submodule.span ℂ (Set.range f) :=
+    (InnerProductSpace.span_gramSchmidtNormed_range f).trans (InnerProductSpace.span_gramSchmidt ℂ f)
+  have hle : Submodule.span ℂ (Set.range f) ≤ Module.End.eigenspace Q q := by
+    rw [Submodule.span_le]
+    rintro _ ⟨j, rfl⟩
+    exact Module.End.mem_eigenspace_iff.mpr (hf j)
+  have hmemE : ∀ i, InnerProductSpace.gramSchmidtNormed ℂ f i ∈ Module.End.eigenspace Q q := by
+    intro i
+    apply hle
+    rw [← hspan]
+    exact Submodule.subset_span ⟨i, rfl⟩
+  exact ⟨InnerProductSpace.gramSchmidtNormed ℂ f,
+    InnerProductSpace.gramSchmidtNormed_orthonormal hli,
+    fun i => Module.End.mem_eigenspace_iff.mp (hmemE i), hspan⟩
+
+
 end Abstract
 
 /-! ## Periodic functions: Example 3.1 and Problems 3.8 -/
@@ -328,5 +353,240 @@ theorem problem3_8a_orthogonal {f g : ℝ → ℂ} {q q' : ℂ} (hf : ContDiff �
   rw [hI, intervalIntegral.integral_const_mul, integral_exp_int_mul_period _ hk, mul_zero]
 
 end Periodic
+
+/-! ## Problem 3.7(b): exponentials as eigenfunctions of `d²/dx²` -/
+
+section ExpPair
+
+/-- `f(x) = eˣ` as a complex function (Griffiths Problem 3.7(b)). -/
+def expPlus (x : ℝ) : ℂ := (Real.exp x : ℂ)
+
+/-- `g(x) = e^{−x}` as a complex function (Griffiths Problem 3.7(b)). -/
+def expMinus (x : ℝ) : ℂ := (Real.exp (-x) : ℂ)
+
+lemma hasDerivAt_expPlus (x : ℝ) : HasDerivAt expPlus (expPlus x) x :=
+  (Real.hasDerivAt_exp x).ofReal_comp
+
+lemma hasDerivAt_expMinus (x : ℝ) : HasDerivAt expMinus (-expMinus x) x := by
+  have h1 : HasDerivAt (fun y : ℝ => Real.exp (-y)) (Real.exp (-x) * (-1)) x :=
+    (Real.hasDerivAt_exp (-x)).comp x (hasDerivAt_neg x)
+  have h2 := h1.ofReal_comp
+  convert h2 using 1
+  · rfl
+  · simp [expMinus]
+
+lemma deriv_expPlus : deriv expPlus = expPlus := funext fun x => (hasDerivAt_expPlus x).deriv
+
+lemma deriv_expMinus : deriv expMinus = fun x => -expMinus x :=
+  funext fun x => (hasDerivAt_expMinus x).deriv
+
+/-- Griffiths Problem 3.7(b): `f(x) = eˣ` and `g(x) = e^{−x}` are eigenfunctions of
+`d²/dx²` with the same eigenvalue `1`. -/
+theorem problem3_7b_eigen :
+    (∀ x, deriv (deriv expPlus) x = 1 * expPlus x) ∧
+      (∀ x, deriv (deriv expMinus) x = 1 * expMinus x) := by
+  constructor
+  · intro x
+    rw [deriv_expPlus, deriv_expPlus, one_mul]
+  · intro x
+    have hn : HasDerivAt (fun y => -expMinus y) (-(-expMinus x)) x := (hasDerivAt_expMinus x).neg
+    rw [deriv_expMinus, hn.deriv, one_mul, neg_neg]
+
+/-- Sum and difference of the two exponentials (Griffiths Problem 3.7(b)):
+`comboPlus = f + g = 2 cosh x`, `comboMinus = f − g = 2 sinh x`. -/
+def comboPlus (x : ℝ) : ℂ := expPlus x + expMinus x
+
+/-- `f − g` (see `comboPlus`). -/
+def comboMinus (x : ℝ) : ℂ := expPlus x - expMinus x
+
+lemma deriv_comboPlus : deriv comboPlus = comboMinus := by
+  funext x
+  have h : HasDerivAt (fun y => expPlus y + expMinus y) (expPlus x + -expMinus x) x :=
+    (hasDerivAt_expPlus x).add (hasDerivAt_expMinus x)
+  have hc : comboPlus = fun y => expPlus y + expMinus y := rfl
+  rw [hc, h.deriv]
+  simp [comboMinus, sub_eq_add_neg]
+
+lemma deriv_comboMinus : deriv comboMinus = comboPlus := by
+  funext x
+  have h : HasDerivAt (fun y => expPlus y - expMinus y) (expPlus x - -expMinus x) x :=
+    (hasDerivAt_expPlus x).sub (hasDerivAt_expMinus x)
+  have hc : comboMinus = fun y => expPlus y - expMinus y := rfl
+  rw [hc, h.deriv]
+  simp [comboPlus, sub_eq_add_neg]
+
+/-- Problem 3.7(b): the two combinations are eigenfunctions of `d²/dx²` with eigenvalue `1`. -/
+theorem problem3_7b_combos_eigen :
+    (∀ x, deriv (deriv comboPlus) x = 1 * comboPlus x) ∧
+      (∀ x, deriv (deriv comboMinus) x = 1 * comboMinus x) := by
+  constructor
+  · intro x
+    rw [deriv_comboPlus, deriv_comboMinus, one_mul]
+  · intro x
+    rw [deriv_comboMinus, deriv_comboPlus, one_mul]
+
+/-- The integrand `(f + g)* (f − g)` of the orthogonality integral in Problem 3.7(b). -/
+def orthoIntegrand (x : ℝ) : ℂ := conj (comboPlus x) * comboMinus x
+
+lemma orthoIntegrand_neg (x : ℝ) : orthoIntegrand (-x) = -orthoIntegrand x := by
+  unfold orthoIntegrand comboPlus comboMinus expPlus expMinus
+  simp only [neg_neg, map_add, map_sub, Complex.conj_ofReal]
+  ring
+
+/-- Griffiths Problem 3.7(b): the two combinations `f + g` and `f − g` are orthogonal on
+`(−1, 1)`, `∫₋₁¹ (f + g)* (f − g) dx = 0`. (The integrand is odd, so the integral vanishes.) -/
+theorem problem3_7b_orthogonal :
+    ∫ x in (-1:ℝ)..1, conj (comboPlus x) * comboMinus x = 0 := by
+  have h1 : ∫ x in (-1:ℝ)..1, orthoIntegrand (-x) = -∫ x in (-1:ℝ)..1, orthoIntegrand x := by
+    simp only [orthoIntegrand_neg, intervalIntegral.integral_neg]
+  have h2 : ∫ x in (-1:ℝ)..1, orthoIntegrand (-x) = ∫ x in (-1:ℝ)..1, orthoIntegrand x := by
+    rw [intervalIntegral.integral_comp_neg]
+    norm_num
+  have h3 : (2:ℂ) * ∫ x in (-1:ℝ)..1, orthoIntegrand x = 0 := by
+    linear_combination h1 - h2
+  exact (mul_eq_zero.mp h3).resolve_left two_ne_zero
+
+end ExpPair
+
+/-! ## Periodic functions: Problem 3.8(b) and auxiliary lemmas -/
+
+section Periodic2
+
+/-- Derivative of a `2π`-periodic function is `2π`-periodic. -/
+lemma periodic_deriv_of {g : ℝ → ℂ} {c : ℝ} (hg : Function.Periodic g c) :
+    Function.Periodic (deriv g) c := by
+  intro x
+  rw [← deriv_comp_add_const, show (fun y => g (y + c)) = g from funext hg]
+
+/-- Integration by parts twice on one period for periodic `C²` functions:
+`∫₀^{2π} f* g'' dφ = ∫₀^{2π} (f'')* g dφ` (used in Problem 3.8(b)). -/
+theorem ibp_periodic2 {f g : ℝ → ℂ} (hf : ContDiff ℝ 2 f) (hg : ContDiff ℝ 2 g)
+    (hfp : Function.Periodic f (2 * π)) (hgp : Function.Periodic g (2 * π)) :
+    ∫ φ in (0:ℝ)..(2 * π), conj (f φ) * deriv (deriv g) φ
+      = ∫ φ in (0:ℝ)..(2 * π), conj (deriv (deriv f) φ) * g φ := by
+  have hf1' : ContDiff ℝ 1 f := hf.of_le (by norm_num)
+  have hg1' : ContDiff ℝ 1 g := hg.of_le (by norm_num)
+  have hf1 : ContDiff ℝ 1 (deriv f) := ContDiff.deriv' (n := 1) (by exact hf)
+  have hg1 : ContDiff ℝ 1 (deriv g) := ContDiff.deriv' (n := 1) (by exact hg)
+  have h1 := ibp_periodic hf1' hg1 hfp (periodic_deriv_of hgp)
+  have h2 := ibp_periodic hf1 hg1' (periodic_deriv_of hfp) hgp
+  rw [h1, h2, neg_neg]
+
+/-- Griffiths Problem 3.8(b) (hermiticity of Problem 3.6's operator `d²/dφ²`): on
+`2π`-periodic `C²` functions, `⟨f|Q̂g⟩ = ⟨Q̂f|g⟩` for `Q̂ = d²/dφ²`. -/
+theorem problem3_8b_hermitian {f g : ℝ → ℂ} (hf : ContDiff ℝ 2 f) (hg : ContDiff ℝ 2 g)
+    (hfp : Function.Periodic f (2 * π)) (hgp : Function.Periodic g (2 * π)) :
+    ipPer f (Q2phi g) = ipPer (Q2phi f) g := by
+  unfold ipPer Q2phi
+  exact ibp_periodic2 hf hg hfp hgp
+
+/-- Scalar multiplication pulls out of the periodic inner product (right slot). -/
+lemma ipPer_smul_right (f g : ℝ → ℂ) (c : ℂ) :
+    ipPer f (fun φ => c * g φ) = c * ipPer f g := by
+  unfold ipPer
+  rw [← intervalIntegral.integral_const_mul]
+  congr 1
+  ext φ
+  ring
+
+/-- Scalar multiplication pulls out of the periodic inner product, conjugated (left slot). -/
+lemma ipPer_smul_left (f g : ℝ → ℂ) (c : ℂ) :
+    ipPer (fun φ => c * f φ) g = conj c * ipPer f g := by
+  unfold ipPer
+  rw [← intervalIntegral.integral_const_mul]
+  congr 1
+  ext φ
+  simp only [map_mul]
+  ring
+
+/-- The periodic inner product of a nonzero continuous periodic function with itself is
+nonzero (it is the integral of the nonnegative function `‖f‖²`, which is positive on an
+open subinterval of `(0, 2π)`). -/
+lemma ipPer_self_ne_zero {f : ℝ → ℂ} (hc : Continuous f) (hp : Function.Periodic f (2 * π))
+    (hne : f ≠ 0) : ipPer f f ≠ 0 := by
+  obtain ⟨x0, hx0⟩ := Function.ne_iff.mp hne
+  have hx0' : f x0 ≠ 0 := hx0
+  obtain ⟨x1, hx1, hfx⟩ := hp.exists_mem_Ico₀ (by positivity) x0
+  have hx1ne : f x1 ≠ 0 := by
+    rw [← hfx]
+    exact hx0'
+  have hnorm : Continuous fun y => ‖f y‖ ^ 2 := by fun_prop
+  have hU : IsOpen {y : ℝ | 0 < ‖f y‖ ^ 2} := isOpen_lt continuous_const hnorm
+  have hx1U : x1 ∈ {y : ℝ | 0 < ‖f y‖ ^ 2} := pow_pos (norm_pos_iff.mpr hx1ne) 2
+  obtain ⟨ε, hε, hball⟩ := Metric.isOpen_iff.mp hU x1 hx1U
+  obtain ⟨hx1a, hx1b⟩ := hx1
+  set b := min (x1 + ε / 2) (2 * π) with hbdef
+  have hb : x1 < b := lt_min (by linarith) (by linarith [Real.pi_pos])
+  have hsub : Ioo x1 b ⊆ Function.support (fun y => ‖f y‖ ^ 2) ∩ Ioc 0 (2 * π) := by
+    intro y hy
+    have hyb : y < b := hy.2
+    have hyball : y ∈ Metric.ball x1 ε := by
+      rw [Metric.mem_ball, Real.dist_eq, abs_lt]
+      constructor
+      · linarith [hy.1]
+      · linarith [hy.2, min_le_left (x1 + ε / 2) (2 * π)]
+    refine ⟨Function.mem_support.mpr ?_, ?_, ?_⟩
+    · exact (hball hyball : 0 < ‖f y‖ ^ 2).ne'
+    · linarith [hy.1]
+    · linarith [hyb, min_le_right (x1 + ε / 2) (2 * π)]
+  have hnn : 0 ≤ᵐ[volume] (fun y => ‖f y‖ ^ 2) :=
+    Filter.Eventually.of_forall (fun y => by positivity)
+  have hint : IntervalIntegrable (fun y => ‖f y‖ ^ 2) volume 0 (2 * π) :=
+    hnorm.intervalIntegrable _ _
+  have hpos : 0 < ∫ y in (0:ℝ)..(2 * π), ‖f y‖ ^ 2 := by
+    rw [intervalIntegral.integral_pos_iff_support_of_nonneg_ae hnn hint]
+    refine ⟨by positivity, ?_⟩
+    calc (0:ENNReal) < volume (Ioo x1 b) := by
+          rw [Real.volume_Ioo]
+          exact ENNReal.ofReal_pos.mpr (sub_pos.mpr hb)
+      _ ≤ volume (Function.support (fun y => ‖f y‖ ^ 2) ∩ Ioc 0 (2 * π)) :=
+          measure_mono hsub
+  have hE : ipPer f f = ((∫ y in (0:ℝ)..(2 * π), ‖f y‖ ^ 2 : ℝ) : ℂ) := by
+    unfold ipPer
+    rw [← intervalIntegral.integral_ofReal]
+    congr 1
+    ext y
+    rw [mul_comm, Complex.mul_conj, Complex.normSq_eq_norm_sq]
+  rw [hE]
+  exact Complex.ofReal_ne_zero.mpr hpos.ne'
+
+/-- Griffiths Problem 3.8(b): the eigenvalues of `d²/dφ²` on periodic `C²` functions are
+real. -/
+theorem problem3_8b_real {f : ℝ → ℂ} {q : ℂ} (hf : ContDiff ℝ 2 f)
+    (hfp : Function.Periodic f (2 * π)) (hne : f ≠ 0) (heig : ∀ φ, Q2phi f φ = q * f φ) :
+    q.im = 0 := by
+  have hP := ipPer_self_ne_zero hf.continuous hfp hne
+  have hH := problem3_8b_hermitian hf hf hfp hfp
+  have hQ : Q2phi f = fun φ => q * f φ := funext heig
+  have L : ipPer f (Q2phi f) = q * ipPer f f := by
+    rw [hQ, ipPer_smul_right]
+  have R : ipPer (Q2phi f) f = conj q * ipPer f f := by
+    rw [hQ, ipPer_smul_left]
+  have hqc : conj q = q := by
+    apply mul_right_cancel₀ hP
+    rw [← R, ← L]
+    exact hH.symm
+  exact conj_eq_iff_im.mp hqc
+
+/-- Griffiths Problem 3.8(b): eigenfunctions of `d²/dφ²` on periodic `C²` functions that
+belong to distinct eigenvalues are orthogonal on `[0, 2π]`. -/
+theorem problem3_8b_orthogonal {f g : ℝ → ℂ} {q q' : ℂ} (hf : ContDiff ℝ 2 f)
+    (hfp : Function.Periodic f (2 * π)) (hfne : f ≠ 0) (hfe : ∀ φ, Q2phi f φ = q * f φ)
+    (hg : ContDiff ℝ 2 g) (hgp : Function.Periodic g (2 * π)) (_hgne : g ≠ 0)
+    (hge : ∀ φ, Q2phi g φ = q' * g φ) (hne : q ≠ q') : ipPer f g = 0 := by
+  have hqr := problem3_8b_real hf hfp hfne hfe
+  have hqc : conj q = q := conj_eq_iff_im.mpr hqr
+  have hH := problem3_8b_hermitian hf hg hfp hgp
+  have hfun : Q2phi f = fun φ => q * f φ := funext hfe
+  have hgfun : Q2phi g = fun φ => q' * g φ := funext hge
+  have L1 : ipPer f (Q2phi g) = q' * ipPer f g := by
+    rw [hgfun, ipPer_smul_right]
+  have R1 : ipPer (Q2phi f) g = q * ipPer f g := by
+    rw [hfun, ipPer_smul_left, hqc]
+  have key : (q' - q) * ipPer f g = 0 := by
+    linear_combination -L1 + hH + R1
+  exact (mul_eq_zero.mp key).resolve_left (sub_ne_zero.mpr (Ne.symm hne))
+
+end Periodic2
 
 end Griffiths.Ch3
