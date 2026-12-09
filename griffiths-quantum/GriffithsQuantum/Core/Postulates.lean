@@ -147,7 +147,24 @@ def SolvesSchrodinger (ħ : ℝ) (Ham : H →L[ℂ] H) (ψ : ℝ → H) : Prop :
 (Griffiths §1.4, Eq. 1.27, in the abstract setting). -/
 theorem norm_conserved {ħ : ℝ} {Ham : H →L[ℂ] H} (hH : IsHermitian (Ham : H →ₗ[ℂ] H))
     {ψ : ℝ → H} (hψ : SolvesSchrodinger ħ Ham ψ) (t : ℝ) : ‖ψ t‖ = ‖ψ 0‖ := by
-  sorry
+  -- `⟨Ψ|Ψ⟩` is constant: its derivative is `2 Re(-(i/ħ)⟨Ψ|ĤΨ⟩) = 0`, since `⟨Ψ|ĤΨ⟩` is real.
+  have hderiv : ∀ s, HasDerivAt (fun u => ⟪ψ u, ψ u⟫_ℂ) 0 s := by
+    intro s
+    have h := HasDerivAt.inner ℂ (hψ s) (hψ s)
+    convert h using 1
+    have hH' : ⟪Ham (ψ s), ψ s⟫_ℂ = ⟪ψ s, Ham (ψ s)⟫_ℂ := (hH (ψ s) (ψ s)).symm
+    have hc : (-(I / (ħ : ℂ))) + conj (-(I / (ħ : ℂ))) = 0 := by
+      rw [Complex.ext_iff]; simp <;> ring
+    simp only [inner_smul_left, inner_smul_right]
+    rw [hH']
+    linear_combination (-(⟪ψ s, Ham (ψ s)⟫_ℂ)) * hc
+  have hconst : ∀ u, ⟪ψ u, ψ u⟫_ℂ = ⟪ψ 0, ψ 0⟫_ℂ := fun u =>
+    is_const_of_deriv_eq_zero (f := fun v => ⟪ψ v, ψ v⟫_ℂ)
+      (fun v => (hderiv v).differentiableAt) (fun v => (hderiv v).deriv) u 0
+  have h := hconst t
+  rw [inner_self_eq_norm_sq_to_K, inner_self_eq_norm_sq_to_K] at h
+  have h2 : ‖ψ t‖ ^ 2 = ‖ψ 0‖ ^ 2 := by exact_mod_cast h
+  exact (pow_left_inj₀ (norm_nonneg _) (norm_nonneg _) two_ne_zero).mp h2
 
 /-- **Generalized Ehrenfest theorem** (Griffiths Eq. 3.73) for a
 time-independent observable:
