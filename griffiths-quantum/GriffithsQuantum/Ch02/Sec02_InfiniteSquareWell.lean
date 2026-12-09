@@ -1007,4 +1007,49 @@ theorem problem2_4_meanP {ħ a : ℝ} (ha : 0 < a) {n : ℕ} (hn : 0 < n) :
     integral_sin_mul_cos hk hka]
   simp
 
+/-- `p̂² ψₙ = ħ²(nπ/a)² ψₙ` (since `ψₙ'' = −(nπ/a)² ψₙ`). -/
+theorem pOp_pOp_wellState (ħ a : ℝ) (n : ℕ) (x : ℝ) :
+    Quantum.pOp ħ (Quantum.pOp ħ (wellState a n)) x
+      = (ħ : ℂ) ^ 2 * ((n * π / a : ℝ) : ℂ) ^ 2 * wellState a n x := by
+  have hfun : Quantum.pOp ħ (wellState a n)
+      = fun y => (-I * ħ) * (((Real.sqrt (2 / a) : ℝ) : ℂ)
+          * (((n * π / a) * Real.cos ((n * π / a) * y) : ℝ) : ℂ)) := by
+    funext y
+    exact pOp_wellState ħ a n y
+  have hc : HasDerivAt (fun y : ℝ => (((n * π / a) * Real.cos ((n * π / a) * y) : ℝ) : ℂ))
+      ((((n * π / a) * (-((n * π / a) * Real.sin ((n * π / a) * x)))) : ℝ) : ℂ) x := by
+    have h := (((Real.hasDerivAt_cos ((n * π / a) * x)).comp x
+      ((hasDerivAt_id' x).const_mul (n * π / a)))).const_mul (n * π / a) |>.ofReal_comp
+    exact h.congr_deriv (by congr 1; ring)
+  have hd : HasDerivAt (Quantum.pOp ħ (wellState a n))
+      ((-I * ħ) * (((Real.sqrt (2 / a) : ℝ) : ℂ)
+        * ((((n * π / a) * (-((n * π / a) * Real.sin ((n * π / a) * x)))) : ℝ) : ℂ))) x := by
+    rw [hfun]
+    exact (hc.const_mul (((Real.sqrt (2 / a) : ℝ) : ℂ))).const_mul (-I * ħ)
+  show -I * (ħ : ℂ) * deriv (Quantum.pOp ħ (wellState a n)) x = _
+  rw [hd.deriv]
+  have hsin : wellState a n x = ((Real.sqrt (2 / a) : ℝ) : ℂ) * ((Real.sin ((n * π / a) * x) : ℝ) : ℂ) := by
+    unfold wellState
+    rw [sin_arg_eq]
+  rw [hsin]
+  simp only [Complex.ofReal_mul, Complex.ofReal_neg]
+  linear_combination (-(((Real.sqrt (2 / a) : ℝ) : ℂ) * ((Real.sin ((n * π / a) * x) : ℝ) : ℂ))
+    * (ħ : ℂ) ^ 2 * ((n * π / a : ℝ) : ℂ) ^ 2) * I_sq
+
+/-- Griffiths Problem 2.4: `⟨p²⟩ = n²π²ħ²/a²` in the `n`th stationary state. -/
+theorem problem2_4_meanP2 {ħ a : ℝ} (ha : 0 < a) {n : ℕ} (hn : 0 < n) :
+    ∫ x in (0 : ℝ)..a, conj (wellState a n x) * Quantum.pOp ħ (Quantum.pOp ħ (wellState a n)) x
+      = ((ħ * (n * π / a)) ^ 2 : ℝ) := by
+  have hfun : ∀ x : ℝ, conj (wellState a n x) * Quantum.pOp ħ (Quantum.pOp ħ (wellState a n)) x
+      = ((ħ : ℂ) ^ 2 * ((n * π / a : ℝ) : ℂ) ^ 2) * (conj (wellState a n x) * wellState a n x) := by
+    intro x
+    rw [pOp_pOp_wellState]
+    ring
+  rw [intervalIntegral.integral_congr (fun x _ => hfun x), intervalIntegral.integral_const_mul,
+    wellState_orthonormal ha hn hn]
+  unfold kroneckerDelta
+  simp only [if_true, mul_one]
+  push_cast
+  ring
+
 end Griffiths.Ch2
