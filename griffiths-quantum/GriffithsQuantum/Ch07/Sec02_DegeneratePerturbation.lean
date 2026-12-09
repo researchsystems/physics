@@ -143,4 +143,100 @@ theorem diagonal_case (Waa Wbb E1 : ℂ) (α β : ℂ) (hα : α ≠ 0) (hβ : �
     · exact absurd h' hβ
     · linear_combination h'
 
+/-- Auxiliary: `⟪α ψₐ⁰ + β ψ_b⁰|H'|γ ψₐ⁰ + δ ψ_b⁰⟫` in terms of the matrix elements
+`Wᵢⱼ = ⟪ψᵢ⁰|H'|ψⱼ⁰⟫` (Griffiths Eq. (7.28) bilinearity). -/
+theorem mel_lin_lin {H0 H' : H →ₗ[ℂ] H} {E0 : ℝ} {ψa ψb : H}
+    (h : TwoFoldDegenerate H0 E0 ψa ψb) (α β γ δ : ℂ) :
+    ⟪α • ψa + β • ψb, H' (γ • ψa + δ • ψb)⟫_ℂ =
+      conj α * (γ * ⟪ψa, H' ψa⟫_ℂ + δ * ⟪ψa, H' ψb⟫_ℂ) +
+      conj β * (γ * ⟪ψb, H' ψa⟫_ℂ + δ * ⟪ψb, H' ψb⟫_ℂ) := by
+  simp only [map_add, map_smul, inner_add_left, inner_add_right, inner_smul_left,
+    inner_smul_right]
+  ring
+
+/-- Algebraic core of Problem 7.8(a),(b): if `(α₁,β₁)` and `(α₂,β₂)` solve the
+first-order eigen-equations (Eq. 7.27/7.29) with distinct eigenvalues `E₊ ≠ E₋`,
+then `conj α₁ α₂ + conj β₁ β₂ = 0`. Uses hermiticity of `W`. -/
+theorem eig_orth_core {Waa Wab Wba Wbb : ℂ} (hWaa : conj Waa = Waa) (hWbb : conj Wbb = Wbb)
+    (hWab : conj Wab = Wba) {Ep Em : ℝ} (hne : Ep ≠ Em) (α₁ β₁ α₂ β₂ : ℂ)
+    (e1 : α₁ * Waa + β₁ * Wab = α₁ * Ep) (e2 : α₁ * Wba + β₁ * Wbb = β₁ * Ep)
+    (e3 : α₂ * Waa + β₂ * Wab = α₂ * Em) (e4 : α₂ * Wba + β₂ * Wbb = β₂ * Em) :
+    conj α₁ * α₂ + conj β₁ * β₂ = 0 := by
+  have hWba' : conj Wba = Wab := by rw [← hWab, conj_conj]
+  have f1 : conj α₁ * Waa + conj β₁ * Wba = conj α₁ * Ep := by
+    have := congrArg conj e1
+    simp only [map_add, map_mul, Complex.conj_ofReal, hWaa, hWab] at this
+    linear_combination this
+  have f2 : conj α₁ * Wab + conj β₁ * Wbb = conj β₁ * Ep := by
+    have := congrArg conj e2
+    simp only [map_add, map_mul, Complex.conj_ofReal, hWbb, hWba'] at this
+    linear_combination this
+  have hX : ((Ep : ℂ) - (Em : ℂ)) * (conj α₁ * α₂ + conj β₁ * β₂) = 0 := by
+    linear_combination (-α₂) * f1 + (-β₂) * f2 + (conj α₁) * e3 + (conj β₁) * e4
+  rcases mul_eq_zero.mp hX with h | h
+  · exact absurd (sub_eq_zero.mp (by exact_mod_cast h)) hne
+  · exact h
+
+/-- Griffiths Problem 7.8 (with the explicit `E±` of Eq. (7.33)): for the good states
+`ψ± = α± ψₐ⁰ + β± ψ_b⁰`, normalized and solving the first-order equations (7.27),
+(7.29) with `E = E±`, and assuming `E₊ ≠ E₋` (distinct first-order energies):
+(a) `⟨ψ₊|ψ₋⟩ = 0`; (b) `⟨ψ₊|H'|ψ₋⟩ = 0`; (c) `⟨ψ±|H'|ψ±⟩ = E±`. -/
+theorem problem7_8 {H0 H' : H →ₗ[ℂ] H} (hH' : Quantum.IsHermitian H') {E0 : ℝ} {ψa ψb : H}
+    (h : TwoFoldDegenerate H0 E0 ψa ψb) (Ep Em : ℝ)
+    (hEp : Ep = ((⟪ψa, H' ψa⟫_ℂ).re + (⟪ψb, H' ψb⟫_ℂ).re +
+      Real.sqrt (((⟪ψa, H' ψa⟫_ℂ).re - (⟪ψb, H' ψb⟫_ℂ).re) ^ 2 + 4 * ‖⟪ψa, H' ψb⟫_ℂ‖ ^ 2)) / 2)
+    (hEm : Em = ((⟪ψa, H' ψa⟫_ℂ).re + (⟪ψb, H' ψb⟫_ℂ).re -
+      Real.sqrt (((⟪ψa, H' ψa⟫_ℂ).re - (⟪ψb, H' ψb⟫_ℂ).re) ^ 2 + 4 * ‖⟪ψa, H' ψb⟫_ℂ‖ ^ 2)) / 2)
+    (hne : Ep ≠ Em) (α₁ β₁ α₂ β₂ : ℂ)
+    (hn1 : conj α₁ * α₁ + conj β₁ * β₁ = 1) (hn2 : conj α₂ * α₂ + conj β₂ * β₂ = 1)
+    (e1 : α₁ * ⟪ψa, H' ψa⟫_ℂ + β₁ * ⟪ψa, H' ψb⟫_ℂ = α₁ * Ep)
+    (e2 : α₁ * ⟪ψb, H' ψa⟫_ℂ + β₁ * ⟪ψb, H' ψb⟫_ℂ = β₁ * Ep)
+    (e3 : α₂ * ⟪ψa, H' ψa⟫_ℂ + β₂ * ⟪ψa, H' ψb⟫_ℂ = α₂ * Em)
+    (e4 : α₂ * ⟪ψb, H' ψa⟫_ℂ + β₂ * ⟪ψb, H' ψb⟫_ℂ = β₂ * Em) :
+    ⟪α₁ • ψa + β₁ • ψb, α₂ • ψa + β₂ • ψb⟫_ℂ = 0 ∧
+    ⟪α₁ • ψa + β₁ • ψb, H' (α₂ • ψa + β₂ • ψb)⟫_ℂ = 0 ∧
+    ⟪α₁ • ψa + β₁ • ψb, H' (α₁ • ψa + β₁ • ψb)⟫_ℂ = (Ep : ℂ) ∧
+    ⟪α₂ • ψa + β₂ • ψb, H' (α₂ • ψa + β₂ • ψb)⟫_ℂ = (Em : ℂ) := by
+  have hWaa : conj ⟪ψa, H' ψa⟫_ℂ = ⟪ψa, H' ψa⟫_ℂ := by
+    rw [inner_conj_symm, hH' ψa ψa]
+  have hWbb : conj ⟪ψb, H' ψb⟫_ℂ = ⟪ψb, H' ψb⟫_ℂ := by
+    rw [inner_conj_symm, hH' ψb ψb]
+  have hWab : conj ⟪ψa, H' ψb⟫_ℂ = ⟪ψb, H' ψa⟫_ℂ := by
+    rw [inner_conj_symm, hH' ψb ψa]
+  have hX := eig_orth_core hWaa hWbb hWab hne α₁ β₁ α₂ β₂ e1 e2 e3 e4
+  have hX' : ⟪α₁ • ψa + β₁ • ψb, α₂ • ψa + β₂ • ψb⟫_ℂ = 0 := by
+    rw [inner_lin_lin h]; exact hX
+  refine ⟨hX', ?_, ?_, ?_⟩
+  · rw [mel_lin_lin h]
+    linear_combination (conj α₁) * e3 + (conj β₁) * e4 + (Em : ℂ) * hX
+  · rw [mel_lin_lin h]
+    linear_combination (conj α₁) * e1 + (conj β₁) * e2 + (Ep : ℂ) * hn1
+  · rw [mel_lin_lin h]
+    linear_combination (conj α₂) * e3 + (conj β₂) * e4 + (Em : ℂ) * hn2
+
+/-- Griffiths Eq. (7.40)–(7.42) and Problem 7.13: for an `n`-fold degenerate level with
+orthonormal unperturbed states `ψⱼ⁰` (`j : Fin n`), a good state
+`ψ⁰ = ∑ⱼ αⱼ ψⱼ⁰` obeys the first-order equations iff `W α = E¹ α`, where
+`Wᵢⱼ = ⟨ψᵢ⁰|H'|ψⱼ⁰⟩`. -/
+theorem problem7_13 {n : ℕ} (H0 H' : H →ₗ[ℂ] H) (hH0 : Quantum.IsHermitian H0)
+    {E0 E1 : ℝ} (ψ : Fin n → H) (hψ : Orthonormal ℂ ψ)
+    (hE : ∀ j, H0 (ψ j) = (E0 : ℂ) • ψ j) (ψ1 : H) (α : Fin n → ℂ)
+    (heq : H0 ψ1 + H' (∑ j, α j • ψ j) = (E0 : ℂ) • ψ1 + (E1 : ℂ) • (∑ j, α j • ψ j)) :
+    ∀ i, ∑ j, ⟪ψ i, H' (ψ j)⟫_ℂ * α j = (E1 : ℂ) * α i := by
+  intro i
+  have hortho := (orthonormal_iff_ite).mp hψ
+  have hA : ⟪ψ i, H0 ψ1⟫_ℂ = (E0 : ℂ) * ⟪ψ i, ψ1⟫_ℂ := by
+    rw [hH0 (ψ i) ψ1, hE i, inner_smul_left, conj_ofReal]
+  have h1 : ⟪ψ i, H' (∑ j, α j • ψ j)⟫_ℂ = ∑ j, ⟪ψ i, H' (ψ j)⟫_ℂ * α j := by
+    rw [map_sum]
+    simp only [map_smul, inner_sum, inner_smul_right]
+    exact Finset.sum_congr rfl fun j _ => mul_comm _ _
+  have h2 : ⟪ψ i, ∑ j, α j • ψ j⟫_ℂ = α i := by
+    simp only [inner_sum, inner_smul_right, hortho, mul_ite, mul_one, mul_zero]
+    simp
+  have key := congrArg (fun v => ⟪ψ i, v⟫_ℂ) heq
+  simp only [inner_add_right, inner_smul_right] at key
+  rw [h1, h2, hA] at key
+  linear_combination key
+
 end Griffiths.Ch7
