@@ -1146,4 +1146,70 @@ theorem problem2_4_closest_state {ħ a : ℝ} (hħ : 0 < ħ) (ha : 0 < a) {n : �
   rw [h5]
   linarith
 
+/-! ## Problems 2.8 and 2.9 -/
+
+/-- The derivative of the Example 2.2 initial state: `Ψ(x,0)' = A(a − 2x)`. -/
+theorem ex22Psi0_hasDerivAt (a y : ℝ) :
+    HasDerivAt (ex22Psi0 a) (((Real.sqrt (30 / a ^ 5) : ℝ) : ℂ) * ((a - 2 * y : ℝ) : ℂ)) y := by
+  have hp : HasDerivAt (fun z : ℝ => z * (a - z)) (a - 2 * y) y := by
+    have h := (hasDerivAt_id' y).mul ((hasDerivAt_const y a).sub (hasDerivAt_id' y))
+    exact h.congr_deriv (by simp only [Pi.sub_apply, Pi.mul_apply]; ring)
+  have h := (hp.ofReal_comp).const_mul ((Real.sqrt (30 / a ^ 5) : ℝ) : ℂ)
+  exact h
+
+/-- `d²/dx²` of the Example 2.2 initial state is `−2A` (with `A = √(30/a⁵)`). -/
+theorem ex22Psi0_deriv_deriv (a x : ℝ) :
+    deriv (deriv (ex22Psi0 a)) x = -2 * ((Real.sqrt (30 / a ^ 5) : ℝ) : ℂ) := by
+  have hfun : deriv (ex22Psi0 a) = fun y => ((Real.sqrt (30 / a ^ 5) : ℝ) : ℂ) * ((a - 2 * y : ℝ) : ℂ) := by
+    funext y
+    exact (ex22Psi0_hasDerivAt a y).deriv
+  rw [hfun]
+  have hq : HasDerivAt (fun y : ℝ => ((a - 2 * y : ℝ) : ℂ)) ((-2 : ℝ) : ℂ) x := by
+    have h := ((hasDerivAt_const x a).sub ((hasDerivAt_id' x).const_mul 2)).ofReal_comp
+    exact h.congr_deriv (by ring)
+  rw [(hq.const_mul ((Real.sqrt (30 / a ^ 5) : ℝ) : ℂ)).deriv]
+  push_cast
+  ring
+
+/-- `∫₀ᵃ x(a−x) dx = a³/6`. -/
+theorem integral_parab_one {a : ℝ} : ∫ x in (0 : ℝ)..a, x * (a - x) = a ^ 3 / 6 := by
+  have hderiv : ∀ x ∈ uIcc (0 : ℝ) a,
+      HasDerivAt (fun y : ℝ => a * y ^ 2 / 2 - y ^ 3 / 3) (x * (a - x)) x := by
+    intro x _
+    have h := ((hasDerivAt_pow 2 x).const_mul a).div_const 2 |>.sub
+      ((hasDerivAt_pow 3 x).div_const 3)
+    exact h.congr_deriv (by push_cast; ring)
+  have hint : IntervalIntegrable (fun x : ℝ => x * (a - x)) volume 0 a := by
+    apply Continuous.intervalIntegrable
+    fun_prop
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hderiv hint]
+  ring
+
+/-- Griffiths Problem 2.9: the expectation value of `H` in the initial state of Example 2.2,
+computed directly as `∫ Ψ* Ĥ Ψ dx` at `t = 0`, equals `5ħ²/(ma²)` (cf. Example 2.3). -/
+theorem problem2_9 {ħ m a : ℝ} (ha : 0 < a) (hm : m ≠ 0) :
+    ∫ x in (0 : ℝ)..a, conj (ex22Psi0 a x) * Quantum.hamiltonian ħ m (fun _ => 0) (ex22Psi0 a) x
+      = ((5 * ħ ^ 2 / (m * a ^ 2) : ℝ) : ℂ) := by
+  have hA : (Real.sqrt (30 / a ^ 5)) * (Real.sqrt (30 / a ^ 5)) = 30 / a ^ 5 :=
+    Real.mul_self_sqrt (by positivity)
+  have hfun : ∀ x : ℝ, conj (ex22Psi0 a x) * Quantum.hamiltonian ħ m (fun _ => 0) (ex22Psi0 a) x
+      = ((ħ ^ 2 / m) * (30 / a ^ 5) * (x * (a - x)) : ℝ) := by
+    intro x
+    unfold Quantum.hamiltonian
+    rw [ex22Psi0_deriv_deriv]
+    unfold ex22Psi0
+    have hA' : ((Real.sqrt (30 / a ^ 5) : ℝ) : ℂ) * ((Real.sqrt (30 / a ^ 5) : ℝ) : ℂ)
+        = ((30 / a ^ 5 : ℝ) : ℂ) := by
+      rw [← Complex.ofReal_mul, hA]
+    have hm' : (m : ℂ) ≠ 0 := by exact_mod_cast hm
+    simp only [map_mul, Complex.conj_ofReal, Complex.ofReal_zero, zero_mul, add_zero]
+    push_cast at hA' ⊢
+    linear_combination ((ħ : ℂ) ^ 2 / (m : ℂ) * ((x : ℂ) * ((a : ℂ) - (x : ℂ)))) * hA'
+
+  rw [intervalIntegral.integral_congr (fun x _ => hfun x), intervalIntegral.integral_ofReal,
+    intervalIntegral.integral_const_mul, integral_parab_one]
+  have ha5 : a ^ 5 ≠ 0 := pow_ne_zero 5 ha.ne'
+  field_simp
+  ring
+
 end Griffiths.Ch2
