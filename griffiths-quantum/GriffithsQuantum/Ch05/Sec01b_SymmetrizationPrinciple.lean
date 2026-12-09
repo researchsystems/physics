@@ -496,6 +496,26 @@ theorem anti12_triplets_eq529 (a : ℝ) :
     exchange_anti_sym _ (fun r₁ r₂ => by unfold anti12 psi2; ring) _ h0,
     exchange_anti_sym _ (fun r₁ r₂ => by unfold anti12 psi2; ring) _ hm⟩
 
+/-- Problem 5.9(a), configuration `{2,2}` (energy `8E₁`, degeneracy 1): `ψ₂₂` is symmetric and
+pairs with the singlet. -/
+theorem config22_singlet_eq529 (a : ℝ) :
+    ∀ r₁ r₂ s₁ s₂, psi2 a 2 2 r₁ r₂ * Griffiths.Ch5.singletSpin s₁ s₂ =
+      -(psi2 a 2 2 r₂ r₁ * Griffiths.Ch5.singletSpin s₂ s₁) :=
+  exchange_sym_anti _ (fun r₁ r₂ => by unfold psi2; ring) _ Griffiths.Ch5.singlet_isAntiSpin
+
+/-- Problem 5.9(a), configuration `{1,3}` (energy `10E₁`, degeneracy 4): the symmetric spatial
+state `(ψ₁₃ + ψ₃₁)/√2` pairs with the singlet, and the antisymmetric `(ψ₁₃ − ψ₃₁)/√2` pairs
+with the three triplet states. -/
+theorem config13_eq529 (a : ℝ) :
+    (∀ r₁ r₂ s₁ s₂, (psi2 a 1 3 r₁ r₂ + psi2 a 3 1 r₁ r₂) * invSqrt2 *
+        Griffiths.Ch5.singletSpin s₁ s₂ =
+      -((psi2 a 1 3 r₂ r₁ + psi2 a 3 1 r₂ r₁) * invSqrt2 * Griffiths.Ch5.singletSpin s₂ s₁)) ∧
+    (∀ r₁ r₂ s₁ s₂, (psi2 a 1 3 r₁ r₂ - psi2 a 3 1 r₁ r₂) * invSqrt2 *
+        Griffiths.Ch5.triplet0Spin s₁ s₂ =
+      -((psi2 a 1 3 r₂ r₁ - psi2 a 3 1 r₂ r₁) * invSqrt2 * Griffiths.Ch5.triplet0Spin s₂ s₁)) := by
+  refine ⟨exchange_sym_anti _ (fun r₁ r₂ => by unfold psi2; ring) _ Griffiths.Ch5.singlet_isAntiSpin,
+    exchange_anti_sym _ (fun r₁ r₂ => by unfold psi2; ring) _ Griffiths.Ch5.triplet_isSymSpin.2.1⟩
+
 /-! #### Spin 1 (Problem 5.9(b)) -/
 
 /-- `1/√6` as a complex coefficient. -/
