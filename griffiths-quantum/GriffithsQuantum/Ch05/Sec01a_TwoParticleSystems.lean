@@ -724,4 +724,210 @@ theorem normalization_same_state (A : ℂ) (ψa : ℝ → ℂ)
     linear_combination (1 / 4 : ℂ) * htot
   exact_mod_cast hc
 
+/-! ## 8. Exchange forces (Griffiths Eqs. 5.22–5.26) -/
+
+/-- Griffiths Eq. (5.17) with a sign `σ`: `ψ_σ = A[ψa(x₁)ψb(x₂) + σ ψb(x₁)ψa(x₂)]`;
+`σ = 1` gives bosons (Eq. 5.20 up to normalization) and `σ = −1` fermions (Eq. 5.21). -/
+def psiSign (σ : ℝ) (A : ℂ) (ψa ψb : ℝ → ℂ) (x₁ x₂ : ℝ) : ℂ :=
+  A * (ψa x₁ * ψb x₂ + (σ : ℂ) * (ψb x₁ * ψa x₂))
+
+/-- Integrability transfers along pointwise equality of functions. -/
+lemma integrable_congr_fun {f g : ℝ → ℂ} (hf : Integrable f) (h : ∀ x, f x = g x) :
+    Integrable g := by
+  have : f = g := funext h
+  exact this ▸ hf
+
+/-- Integrability of the conjugate of an integrable function. -/
+lemma integrable_conj_fun {f : ℝ → ℂ} (hf : Integrable f) :
+    Integrable (fun x => conj (f x)) :=
+  Integrable.mono' hf.norm
+    (Complex.continuous_conj.comp_aestronglyMeasurable hf.aestronglyMeasurable)
+    (ae_of_all _ fun x => by simp)
+
+/-- The separable quadratic integral `∫∫ (x₁ − x₂)² u(x₁) v(x₂)`, factorized into one-particle
+moments. This is the algebra behind Griffiths Eqs. (5.22)–(5.23). -/
+lemma sep_quad (u v : ℝ → ℂ)
+    (hu0 : Integrable u) (hu1 : Integrable (fun x : ℝ => (x : ℂ) * u x))
+    (hu2 : Integrable (fun x : ℝ => (x : ℂ) ^ 2 * u x))
+    (hv0 : Integrable v) (hv1 : Integrable (fun x : ℝ => (x : ℂ) * v x))
+    (hv2 : Integrable (fun x : ℝ => (x : ℂ) ^ 2 * v x)) :
+    Integrable (fun z : ℝ × ℝ => ((z.1 - z.2 : ℝ) : ℂ) ^ 2 * (u z.1 * v z.2)) ∧
+    ∫ z : ℝ × ℝ, ((z.1 - z.2 : ℝ) : ℂ) ^ 2 * (u z.1 * v z.2)
+      = (∫ x : ℝ, (x : ℂ) ^ 2 * u x) * (∫ x, v x)
+        - 2 * ((∫ x : ℝ, (x : ℂ) * u x) * (∫ x : ℝ, (x : ℂ) * v x))
+        + (∫ x, u x) * (∫ x : ℝ, (x : ℂ) ^ 2 * v x) := by
+  have hpt : (fun z : ℝ × ℝ => ((z.1 - z.2 : ℝ) : ℂ) ^ 2 * (u z.1 * v z.2))
+      = fun z : ℝ × ℝ => ((z.1 : ℂ) ^ 2 * u z.1) * v z.2
+          - 2 * (((z.1 : ℂ) * u z.1) * ((z.2 : ℂ) * v z.2)) + u z.1 * ((z.2 : ℂ) ^ 2 * v z.2) := by
+    funext z
+    push_cast
+    ring
+  have i1 : Integrable (fun z : ℝ × ℝ => ((z.1 : ℂ) ^ 2 * u z.1) * v z.2) :=
+    integrable_sep_prod (fun x => (x : ℂ) ^ 2 * u x) v hu2 hv0
+  have i2 : Integrable (fun z : ℝ × ℝ => ((z.1 : ℂ) * u z.1) * ((z.2 : ℂ) * v z.2)) :=
+    integrable_sep_prod (fun x => (x : ℂ) * u x) (fun x => (x : ℂ) * v x) hu1 hv1
+  have i3 : Integrable (fun z : ℝ × ℝ => u z.1 * ((z.2 : ℂ) ^ 2 * v z.2)) :=
+    integrable_sep_prod u (fun x => (x : ℂ) ^ 2 * v x) hu0 hv2
+  have i2' : Integrable (fun z : ℝ × ℝ => 2 * (((z.1 : ℂ) * u z.1) * ((z.2 : ℂ) * v z.2))) :=
+    i2.const_mul 2
+  have j1 : Integrable (fun z : ℝ × ℝ => ((z.1 : ℂ) ^ 2 * u z.1) * v z.2
+      - 2 * (((z.1 : ℂ) * u z.1) * ((z.2 : ℂ) * v z.2))) := i1.sub i2'
+  have hint : Integrable (fun z : ℝ × ℝ => ((z.1 : ℂ) ^ 2 * u z.1) * v z.2
+      - 2 * (((z.1 : ℂ) * u z.1) * ((z.2 : ℂ) * v z.2)) + u z.1 * ((z.2 : ℂ) ^ 2 * v z.2)) :=
+    j1.add i3
+  rw [hpt]
+  refine ⟨hint, ?_⟩
+  rw [integral_add j1 i3, integral_sub i1 i2', integral_const_mul 2,
+    integral_sep (fun x => (x : ℂ) ^ 2 * u x) v,
+    integral_sep (fun x => (x : ℂ) * u x) (fun x => (x : ℂ) * v x),
+    integral_sep u (fun x => (x : ℂ) ^ 2 * v x)]
+
+/-- Griffiths Eqs. (5.22)–(5.26) (the exchange-force expectation value). For normalized
+`ψa, ψb` (Problem 5.4 normalization `|A|² = 1/2`, Eqs. 5.20–5.21) with the overlap
+integrand `conj(ψa)ψb` and the first and second moments integrable (explicit side
+conditions), the expectation of `(x₁ − x₂)²` in `ψ_σ` is
+`⟨x²⟩_a + ⟨x²⟩_b − 2⟨x⟩_a⟨x⟩_b − 2σ |⟨x⟩_ab|²` with `⟨x⟩_ab = ∫ x ψa* ψb dx` (Eq. 5.24).
+Bosons: `σ = +1`, giving Eq. (5.25) with the upper sign; fermions: `σ = −1`, lower sign.
+The difference between the two cases is `−2σ|⟨x⟩_ab|²`, i.e. Eq. (5.26). -/
+theorem exchange_expectation (σ : ℝ) (hσ : σ = 1 ∨ σ = -1) (A : ℂ) (ψa ψb : ℝ → ℂ)
+    (hA : normSq A = 1 / 2)
+    (hna : ∫ x, normSq (ψa x) = 1) (hnb : ∫ x, normSq (ψb x) = 1)
+    (hab : ∫ x, conj (ψa x) * ψb x = 0) (hI : Integrable (fun x => conj (ψa x) * ψb x))
+    (hX2a : Integrable (fun x : ℝ => x ^ 2 * normSq (ψa x)))
+    (hX1a : Integrable (fun x : ℝ => x * normSq (ψa x)))
+    (hX2b : Integrable (fun x : ℝ => x ^ 2 * normSq (ψb x)))
+    (hX1b : Integrable (fun x : ℝ => x * normSq (ψb x)))
+    (hX2T : Integrable (fun x : ℝ => (x : ℂ) ^ 2 * (conj (ψa x) * ψb x)))
+    (hX1T : Integrable (fun x : ℝ => (x : ℂ) * (conj (ψa x) * ψb x))) :
+    ∫ z : ℝ × ℝ, (z.1 - z.2) ^ 2 * normSq (psiSign σ A ψa ψb z.1 z.2)
+      = (∫ x : ℝ, x ^ 2 * normSq (ψa x)) + (∫ x : ℝ, x ^ 2 * normSq (ψb x))
+        - 2 * ((∫ x : ℝ, x * normSq (ψa x)) * (∫ x : ℝ, x * normSq (ψb x)))
+        - 2 * σ * normSq (∫ x : ℝ, (x : ℂ) * (conj (ψa x) * ψb x)) := by
+  set T : ℝ → ℂ := fun x => conj (ψa x) * ψb x with hT
+  set S : ℝ → ℂ := fun x : ℝ => conj (ψb x) * ψa x with hS
+  set xab : ℂ := ∫ x : ℝ, (x : ℂ) * T x with hxab
+  have hSconj : S = fun x : ℝ => conj (T x) := by
+    funext x
+    simp only [hS, hT, map_mul, conj_conj]
+    ring
+  have hTint : ∫ x, T x = 0 := hab
+  have hSint : ∫ x, S x = 0 := by
+    rw [hSconj, integral_conj, hTint, map_zero]
+  have hIS : Integrable S := by
+    rw [hSconj]
+    exact integrable_conj_fun hI
+  have hX1S : ∫ x : ℝ, (x : ℂ) * S x = conj xab := by
+    have h : (fun x : ℝ => (x : ℂ) * S x) = fun x : ℝ => conj ((x : ℂ) * T x) := by
+      funext x
+      simp only [hS, hT, map_mul, Complex.conj_ofReal, conj_conj]
+      ring
+    rw [h, integral_conj]
+  have hIX1S : Integrable (fun x : ℝ => (x : ℂ) * S x) := by
+    have h : (fun x : ℝ => (x : ℂ) * S x) = fun x : ℝ => conj ((x : ℂ) * T x) := by
+      funext x
+      simp only [hS, hT, map_mul, Complex.conj_ofReal, conj_conj]
+      ring
+    rw [h]
+    exact integrable_conj_fun hX1T
+  have hIX2S : Integrable (fun x : ℝ => (x : ℂ) ^ 2 * S x) := by
+    have h : (fun x : ℝ => (x : ℂ) ^ 2 * S x) = fun x : ℝ => conj ((x : ℂ) ^ 2 * T x) := by
+      funext x
+      simp only [hS, hT, map_mul, map_pow, Complex.conj_ofReal, conj_conj]
+      ring
+    rw [h]
+    exact integrable_conj_fun hX2T
+  set Fa : ℝ → ℂ := fun x : ℝ => ((normSq (ψa x) : ℝ) : ℂ) with hFa
+  set Fb : ℝ → ℂ := fun x : ℝ => ((normSq (ψb x) : ℝ) : ℂ) with hFb
+  have hFaint : ∫ x, Fa x = 1 := by
+    have h : ∫ x, Fa x = ((∫ x, normSq (ψa x) : ℝ) : ℂ) := integral_ofReal
+    rw [h, hna]
+    simp
+  have hFbint : ∫ x, Fb x = 1 := by
+    have h : ∫ x, Fb x = ((∫ x, normSq (ψb x) : ℝ) : ℂ) := integral_ofReal
+    rw [h, hnb]
+    simp
+  have hIFa : Integrable Fa := (integrable_of_integral_one hna).ofReal
+  have hIFb : Integrable Fb := (integrable_of_integral_one hnb).ofReal
+  have hX1Fa : Integrable (fun x : ℝ => (x : ℂ) * Fa x) :=
+    integrable_congr_fun hX1a.ofReal (fun x => by simp [hFa])
+  have hX2Fa : Integrable (fun x : ℝ => (x : ℂ) ^ 2 * Fa x) :=
+    integrable_congr_fun hX2a.ofReal (fun x => by simp [hFa])
+  have hX1Fb : Integrable (fun x : ℝ => (x : ℂ) * Fb x) :=
+    integrable_congr_fun hX1b.ofReal (fun x => by simp [hFb])
+  have hX2Fb : Integrable (fun x : ℝ => (x : ℂ) ^ 2 * Fb x) :=
+    integrable_congr_fun hX2b.ofReal (fun x => by simp [hFb])
+  have hσ2 : σ ^ 2 = 1 := by
+    rcases hσ with h | h <;> simp [h]
+  -- pointwise identity: |ψ_σ|² = |A|²(|p|² + σ²|q|² + σ(conj p q + conj q p)), σ real
+  have key : ∀ z : ℝ × ℝ, ((((z.1 - z.2) ^ 2 * normSq (psiSign σ A ψa ψb z.1 z.2)) : ℝ) : ℂ)
+      = (normSq A : ℂ) * (((z.1 - z.2 : ℝ) : ℂ) ^ 2 * (Fa z.1 * Fb z.2)
+          + ((z.1 - z.2 : ℝ) : ℂ) ^ 2 * (Fb z.1 * Fa z.2)
+          + (σ : ℂ) * (((z.1 - z.2 : ℝ) : ℂ) ^ 2 * (T z.1 * S z.2))
+          + (σ : ℂ) * (((z.1 - z.2 : ℝ) : ℂ) ^ 2 * (S z.1 * T z.2))) := by
+    intro z
+    rw [Complex.ofReal_mul, Complex.normSq_eq_conj_mul_self (z := psiSign σ A ψa ψb z.1 z.2)]
+    have hσc : (conj (σ : ℂ)) = (σ : ℂ) := Complex.conj_ofReal σ
+    have hσ2c : (σ : ℂ) ^ 2 = 1 := by exact_mod_cast hσ2
+    simp only [psiSign, hFa, hFb, hT, hS, Complex.normSq_eq_conj_mul_self, map_mul, map_add,
+      hσc]
+    push_cast
+    linear_combination ((conj A * A) * (((z.1 : ℂ) - (z.2 : ℂ)) ^ 2 *
+      (conj (ψb z.1) * ψb z.1) * (conj (ψa z.2) * ψa z.2))) * hσ2c
+  have hM2a : ((∫ x : ℝ, x ^ 2 * normSq (ψa x) : ℝ) : ℂ) = ∫ x : ℝ, (x : ℂ) ^ 2 * Fa x := by
+    have h : ∫ x : ℝ, ((x ^ 2 * normSq (ψa x) : ℝ) : ℂ) = ((∫ x : ℝ, x ^ 2 * normSq (ψa x) : ℝ) : ℂ) :=
+      integral_ofReal
+    rw [← h]
+    congr 1
+    funext x
+    simp [hFa]
+  have hM2b : ((∫ x : ℝ, x ^ 2 * normSq (ψb x) : ℝ) : ℂ) = ∫ x : ℝ, (x : ℂ) ^ 2 * Fb x := by
+    have h : ∫ x : ℝ, ((x ^ 2 * normSq (ψb x) : ℝ) : ℂ) = ((∫ x : ℝ, x ^ 2 * normSq (ψb x) : ℝ) : ℂ) :=
+      integral_ofReal
+    rw [← h]
+    congr 1
+    funext x
+    simp [hFb]
+  have hM1a : ((∫ x : ℝ, x * normSq (ψa x) : ℝ) : ℂ) = ∫ x : ℝ, (x : ℂ) * Fa x := by
+    have h : ∫ x : ℝ, ((x * normSq (ψa x) : ℝ) : ℂ) = ((∫ x : ℝ, x * normSq (ψa x) : ℝ) : ℂ) :=
+      integral_ofReal
+    rw [← h]
+    congr 1
+    funext x
+    simp [hFa]
+  have hM1b : ((∫ x : ℝ, x * normSq (ψb x) : ℝ) : ℂ) = ∫ x : ℝ, (x : ℂ) * Fb x := by
+    have h : ∫ x : ℝ, ((x * normSq (ψb x) : ℝ) : ℂ) = ((∫ x : ℝ, x * normSq (ψb x) : ℝ) : ℂ) :=
+      integral_ofReal
+    rw [← h]
+    congr 1
+    funext x
+    simp [hFb]
+  have q1 := sep_quad Fa Fb hIFa hX1Fa hX2Fa hIFb hX1Fb hX2Fb
+  have q2 := sep_quad Fb Fa hIFb hX1Fb hX2Fb hIFa hX1Fa hX2Fa
+  have q3 := sep_quad T S hI hX1T hX2T hIS hIX1S hIX2S
+  have q4 := sep_quad S T hIS hIX1S hIX2S hI hX1T hX2T
+  have I1 := q1.1
+  have I2 := q2.1
+  have I3 := q3.1
+  have I4 := q4.1
+  have J3 : Integrable (fun z : ℝ × ℝ => (σ : ℂ) * (((z.1 - z.2 : ℝ) : ℂ) ^ 2 * (T z.1 * S z.2))) :=
+    I3.const_mul _
+  have J4 : Integrable (fun z : ℝ × ℝ => (σ : ℂ) * (((z.1 - z.2 : ℝ) : ℂ) ^ 2 * (S z.1 * T z.2))) :=
+    I4.const_mul _
+  have J12 : Integrable (fun z : ℝ × ℝ => ((z.1 - z.2 : ℝ) : ℂ) ^ 2 * (Fa z.1 * Fb z.2)
+      + ((z.1 - z.2 : ℝ) : ℂ) ^ 2 * (Fb z.1 * Fa z.2)) := I1.add I2
+  have J123 : Integrable (fun z : ℝ × ℝ => ((z.1 - z.2 : ℝ) : ℂ) ^ 2 * (Fa z.1 * Fb z.2)
+      + ((z.1 - z.2 : ℝ) : ℂ) ^ 2 * (Fb z.1 * Fa z.2)
+      + (σ : ℂ) * (((z.1 - z.2 : ℝ) : ℂ) ^ 2 * (T z.1 * S z.2))) := J12.add J3
+  have hLHS : ((∫ z : ℝ × ℝ, (z.1 - z.2) ^ 2 * normSq (psiSign σ A ψa ψb z.1 z.2) : ℝ) : ℂ)
+      = ∫ z : ℝ × ℝ, ((((z.1 - z.2) ^ 2 * normSq (psiSign σ A ψa ψb z.1 z.2)) : ℝ) : ℂ) :=
+    integral_ofReal.symm
+  apply Complex.ofReal_injective
+  rw [hLHS, funext key, integral_const_mul, integral_add J123 J4, integral_add J12 J3,
+    integral_add I1 I2, integral_const_mul (σ : ℂ), integral_const_mul (σ : ℂ),
+    q1.2, q2.2, q3.2, q4.2, hFaint, hFbint, hTint, hSint, hX1S, ← hxab]
+  simp only [Complex.ofReal_sub, Complex.ofReal_add, Complex.ofReal_mul, Complex.ofReal_ofNat]
+  rw [hM2a, hM2b, hM1a, hM1b, Complex.normSq_eq_conj_mul_self (z := xab), hA]
+  push_cast
+  ring
+
 end Griffiths.Ch5.Problem5_4
