@@ -945,4 +945,121 @@ lemma assocLegendrePos_three_two (x : ℝ) (hx : x ^ 2 ≤ 1) :
   rw [legendrePoly_three_deriv_two_eval, Real.sq_sqrt (by linarith)]
   ring
 
+/-- Griffiths Table 4.3 and Problem 4.7: `Y_3^2(θ, φ) = √(105/(32π)) sin²θ cos θ e^{2iφ}`. -/
+theorem sphHarmPos_three_two (θ φ : ℝ) :
+    sphHarmPos 3 2 θ φ
+      = ((Real.sqrt (105 / (32 * π)) * (sin θ ^ 2 * cos θ) : ℝ) : ℂ)
+        * Complex.exp (2 * (φ : ℂ) * Complex.I) := by
+  have hcos2 : Real.cos θ ^ 2 ≤ 1 := Real.cos_sq_le_one θ
+  have hpre : Real.sqrt ((2 * ((3 : ℕ) : ℝ) + 1) / (4 * π) * (((3 - 2).factorial : ℕ) : ℝ)
+      / (((3 + 2).factorial : ℕ) : ℝ)) = Real.sqrt (7 / (480 * π)) := by
+    congr 1
+    norm_num [Nat.factorial]
+    field_simp
+    ring
+  have h15 : Real.sqrt (7 / (480 * π)) * 15 = Real.sqrt (105 / (32 * π)) := by
+    rw [show (15 : ℝ) = Real.sqrt 225 by
+      rw [show (225 : ℝ) = 15 ^ 2 by norm_num, Real.sqrt_sq (by norm_num)]]
+    rw [← Real.sqrt_mul (by positivity)]
+    congr 1
+    field_simp
+    ring
+  have hreal : Real.sqrt ((2 * ((3 : ℕ) : ℝ) + 1) / (4 * π) * (((3 - 2).factorial : ℕ) : ℝ)
+      / (((3 + 2).factorial : ℕ) : ℝ)) * (15 * (1 - Real.cos θ ^ 2) * Real.cos θ)
+      = Real.sqrt (105 / (32 * π)) * (sin θ ^ 2 * cos θ) := by
+    rw [hpre, Real.sin_sq, ← h15]
+    ring
+  have hcomplex : ((Real.sqrt ((2 * ((3 : ℕ) : ℝ) + 1) / (4 * π) * (((3 - 2).factorial : ℕ) : ℝ)
+      / (((3 + 2).factorial : ℕ) : ℝ)) : ℝ) : ℂ) * ((15 * (1 - Real.cos θ ^ 2) * Real.cos θ : ℝ) : ℂ)
+      = ((Real.sqrt (105 / (32 * π)) * (sin θ ^ 2 * cos θ) : ℝ) : ℂ) := by
+    rw [← Complex.ofReal_mul, hreal]
+  unfold sphHarmPos
+  rw [assocLegendrePos_three_two (Real.cos θ) hcos2]
+  simp only [Nat.cast_ofNat] at hcomplex ⊢
+  linear_combination (Complex.exp (2 * (φ : ℂ) * Complex.I)) * hcomplex
+
+/-- Auxiliary: `d/dq exp(2 i q)` for real `q`. -/
+lemma hasDerivAt_expTwo (p : ℝ) :
+    HasDerivAt (fun q : ℝ => Complex.exp (2 * (q : ℂ) * Complex.I))
+      (Complex.exp (2 * (p : ℂ) * Complex.I) * (2 * Complex.I)) p := by
+  have h1 : HasDerivAt (fun q : ℝ => 2 * (q : ℂ) * Complex.I) (2 * Complex.I) p := by
+    have h := (((hasDerivAt_id p).ofReal_comp).const_mul (2 : ℂ)).mul_const Complex.I
+    simpa using h
+  exact h1.cexp
+
+/-- Griffiths Problem 4.7: `Y_3^2` satisfies the angular equation (4.18),
+`sin θ ∂_θ(sin θ ∂_θ Y) + ∂²_φ Y = −ℓ(ℓ+1) sin²θ Y` with `ℓ = 3`
+(`−ℓ(ℓ+1) = −12`). -/
+theorem Y32_angular_eq (θ φ : ℝ) :
+    sin θ * deriv (fun t => sin t * deriv (fun s => sphHarmPos 3 2 s φ) t) θ
+      + deriv (deriv (fun p => sphHarmPos 3 2 θ p)) φ
+      = -12 * (sin θ : ℂ) ^ 2 * sphHarmPos 3 2 θ φ := by
+  obtain ⟨K, hK⟩ : ∃ K : ℝ, K = Real.sqrt (105 / (32 * π)) := ⟨_, rfl⟩
+  have hY : ∀ s p : ℝ, sphHarmPos 3 2 s p
+      = ((K * (sin s ^ 2 * cos s) : ℝ) : ℂ) * Complex.exp (2 * (p : ℂ) * Complex.I) := by
+    intro s p
+    rw [sphHarmPos_three_two, hK]
+  simp only [hY]
+  -- the θ-part F(t) = K sin²t cos t and its derivative
+  have hF : ∀ t : ℝ, HasDerivAt (fun s : ℝ => K * (sin s ^ 2 * cos s))
+      (K * (2 * sin t * cos t ^ 2 - sin t ^ 3)) t := by
+    intro t
+    have h1 := (((Real.hasDerivAt_sin t).pow 2).mul (Real.hasDerivAt_cos t)).const_mul K
+    convert h1 using 1
+    simp only [Pi.pow_apply, Pi.mul_apply, Nat.cast_ofNat, Nat.reduceSub, pow_one, Nat.add_one_sub_one]
+    ring
+  have hG : ∀ t : ℝ, HasDerivAt (fun s : ℝ => sin s * (K * (2 * sin s * cos s ^ 2 - sin s ^ 3)))
+      (K * (4 * sin t * cos t ^ 3 - 8 * sin t ^ 3 * cos t)) t := by
+    intro t
+    have hs := Real.hasDerivAt_sin t
+    have hc := Real.hasDerivAt_cos t
+    have hA : HasDerivAt (fun s : ℝ => 2 * sin s * cos s ^ 2 - sin s ^ 3)
+        (2 * cos t * cos t ^ 2 + 2 * sin t * (2 * cos t * (-sin t)) - 3 * sin t ^ 2 * cos t) t := by
+      have h1 := ((hs.const_mul 2).mul (hc.pow 2))
+      have h2 := h1.sub (hs.pow 3)
+      convert h2 using 1
+      simp only [Pi.pow_apply, Pi.sub_apply, Nat.cast_ofNat, Nat.reduceSub, pow_one]
+    have h := hs.mul (hA.const_mul K)
+    convert h using 1
+    ring
+  have hfun1 : ∀ t : ℝ, deriv (fun s => ((K * (sin s ^ 2 * cos s) : ℝ) : ℂ)
+      * Complex.exp (2 * (φ : ℂ) * Complex.I)) t
+      = ((K * (2 * sin t * cos t ^ 2 - sin t ^ 3) : ℝ) : ℂ) * Complex.exp (2 * (φ : ℂ) * Complex.I) := by
+    intro t
+    have h := ((hF t).ofReal_comp).mul_const (Complex.exp (2 * (φ : ℂ) * Complex.I))
+    exact h.deriv
+  have hB : (fun t : ℝ => (sin t : ℂ) * deriv (fun s => ((K * (sin s ^ 2 * cos s) : ℝ) : ℂ)
+      * Complex.exp (2 * (φ : ℂ) * Complex.I)) t)
+      = fun t => ((sin t * (K * (2 * sin t * cos t ^ 2 - sin t ^ 3)) : ℝ) : ℂ)
+          * Complex.exp (2 * (φ : ℂ) * Complex.I) := by
+    funext t
+    rw [hfun1 t]
+    push_cast
+    ring
+  have hC : deriv (fun t : ℝ => ((sin t * (K * (2 * sin t * cos t ^ 2 - sin t ^ 3)) : ℝ) : ℂ)
+      * Complex.exp (2 * (φ : ℂ) * Complex.I)) θ
+      = ((K * (4 * sin θ * cos θ ^ 3 - 8 * sin θ ^ 3 * cos θ) : ℝ) : ℂ)
+          * Complex.exp (2 * (φ : ℂ) * Complex.I) :=
+    (((hG θ).ofReal_comp).mul_const _).deriv
+  have hφ1 : deriv (fun p : ℝ => ((K * (sin θ ^ 2 * cos θ) : ℝ) : ℂ)
+      * Complex.exp (2 * (p : ℂ) * Complex.I))
+      = fun p : ℝ => ((K * (sin θ ^ 2 * cos θ) : ℝ) : ℂ)
+          * (Complex.exp (2 * (p : ℂ) * Complex.I) * (2 * Complex.I)) := by
+    funext p
+    exact ((hasDerivAt_expTwo p).const_mul _).deriv
+  have hφ2 : deriv (fun p : ℝ => ((K * (sin θ ^ 2 * cos θ) : ℝ) : ℂ)
+      * (Complex.exp (2 * (p : ℂ) * Complex.I) * (2 * Complex.I))) φ
+      = ((K * (sin θ ^ 2 * cos θ) : ℝ) : ℂ)
+          * ((Complex.exp (2 * (φ : ℂ) * Complex.I) * (2 * Complex.I)) * (2 * Complex.I)) :=
+    (((hasDerivAt_expTwo φ).mul_const (2 * Complex.I)).const_mul _).deriv
+  rw [hB, hC, hφ1, hφ2]
+  push_cast
+  have hs : Complex.sin (θ : ℂ) ^ 2 + Complex.cos (θ : ℂ) ^ 2 = 1 := by
+    rw [← Complex.ofReal_sin, ← Complex.ofReal_cos]
+    exact_mod_cast Real.sin_sq_add_cos_sq θ
+  linear_combination (4 * (K : ℂ) * Complex.exp (2 * (φ : ℂ) * Complex.I)
+    * Complex.sin (θ : ℂ) ^ 2 * Complex.cos (θ : ℂ)) * hs
+    + (4 * (K : ℂ) * Complex.exp (2 * (φ : ℂ) * Complex.I)
+    * Complex.sin (θ : ℂ) ^ 2 * Complex.cos (θ : ℂ)) * Complex.I_sq
+
 end Griffiths.Ch4
