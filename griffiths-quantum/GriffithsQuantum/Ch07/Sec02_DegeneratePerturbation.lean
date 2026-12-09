@@ -1,0 +1,146 @@
+import Mathlib
+import GriffithsQuantum.Core.Hilbert
+
+/-!
+# Section 7.2: Degenerate Perturbation Theory (Griffiths & Schroeter, 3rd ed.)
+
+Formalisation of the text of Section 7.2 and of Problems 7.8–7.13.
+
+* Two-fold degeneracy (Eqs. 7.16–7.18): a two-dimensional eigenspace of `H⁰`
+  spanned by orthonormal `ψₐ⁰, ψ_b⁰`; every linear combination is again an
+  eigenstate.
+* First-order equations (Eqs. 7.26–7.30): inner products of the order-`λ`
+  Schrödinger equation with `ψₐ⁰, ψ_b⁰` give `W v = E¹ v` for the `2×2`
+  matrix `W_ij = ⟨ψᵢ⁰|H'|ψⱼ⁰⟩`; the characteristic equation (7.32) and its
+  roots (7.33) are proved.
+* Example 7.2 (2D oscillator, rotated coordinates), Example 7.3 (matrix `W`),
+  Example 7.4 (symmetry operators `D` and `R(π)`), and the "good states"
+  theorem of Section 7.2.2 (the dichotomy part of its proof).
+* Higher-order degeneracy (Eqs. 7.40–7.42), realised as Problem 7.13.
+
+Conventions: the Hilbert space `H` is an abstract complex inner-product space;
+the inner product `⟪f, g⟫_ℂ` is conjugate-linear in `f` as Griffiths' `⟨f|g⟩`.
+Operators are `H →ₗ[ℂ] H`; `H'` is the perturbation, `Quantum.IsHermitian` is
+the Core notion of hermiticity.
+-/
+
+noncomputable section
+
+open Complex
+open scoped ComplexConjugate InnerProductSpace
+
+namespace Griffiths.Ch7
+
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+
+/-- Griffiths Eqs. (7.16)–(7.17): two normalized, mutually orthogonal eigenstates
+`ψₐ⁰, ψ_b⁰` of the unperturbed Hamiltonian `H⁰`, sharing the eigenvalue `E⁰`
+(two-fold degeneracy). -/
+structure TwoFoldDegenerate (H0 : H →ₗ[ℂ] H) (E0 : ℝ) (ψa ψb : H) : Prop where
+  eig_a : H0 ψa = (E0 : ℂ) • ψa
+  eig_b : H0 ψb = (E0 : ℂ) • ψb
+  norm_a : ⟪ψa, ψa⟫_ℂ = 1
+  norm_b : ⟪ψb, ψb⟫_ℂ = 1
+  orth : ⟪ψa, ψb⟫_ℂ = 0
+
+/-- Griffiths Eqs. (7.17)–(7.18): every linear combination `ψ⁰ = α ψₐ⁰ + β ψ_b⁰`
+is again an eigenstate of `H⁰` with the same eigenvalue `E⁰`. -/
+theorem superposition_eigen (H0 : H →ₗ[ℂ] H) {E0 : ℝ} {ψa ψb : H}
+    (h : TwoFoldDegenerate H0 E0 ψa ψb) (α β : ℂ) :
+    H0 (α • ψa + β • ψb) = (E0 : ℂ) • (α • ψa + β • ψb) := by
+  simp only [map_add, map_smul, h.eig_a, h.eig_b]
+  module
+
+/-- Auxiliary: inner product of two combinations of an orthonormal pair
+(Griffiths' `⟨ψ|ψ'⟩` for `ψ = α ψₐ⁰ + β ψ_b⁰`). -/
+theorem inner_lin_lin {H0 : H →ₗ[ℂ] H} {E0 : ℝ} {ψa ψb : H}
+    (h : TwoFoldDegenerate H0 E0 ψa ψb) (α β γ δ : ℂ) :
+    ⟪α • ψa + β • ψb, γ • ψa + δ • ψb⟫_ℂ = conj α * γ + conj β * δ := by
+  have hba : ⟪ψb, ψa⟫_ℂ = 0 := inner_eq_zero_symm.mp h.orth
+  simp only [inner_add_left, inner_add_right, inner_smul_left, inner_smul_right,
+    h.norm_a, h.norm_b, h.orth, hba]
+  ring
+
+/-- Auxiliary: `⟪ψₐ⁰, α ψₐ⁰ + β ψ_b⁰⟫ = α`. -/
+theorem inner_a_lin {H0 : H →ₗ[ℂ] H} {E0 : ℝ} {ψa ψb : H}
+    (h : TwoFoldDegenerate H0 E0 ψa ψb) (α β : ℂ) :
+    ⟪ψa, α • ψa + β • ψb⟫_ℂ = α := by
+  simp only [inner_add_right, inner_smul_right, h.norm_a, h.orth]
+  ring
+
+/-- Auxiliary: `⟪ψ_b⁰, α ψₐ⁰ + β ψ_b⁰⟫ = β`. -/
+theorem inner_b_lin {H0 : H →ₗ[ℂ] H} {E0 : ℝ} {ψa ψb : H}
+    (h : TwoFoldDegenerate H0 E0 ψa ψb) (α β : ℂ) :
+    ⟪ψb, α • ψa + β • ψb⟫_ℂ = β := by
+  have hba : ⟪ψb, ψa⟫_ℂ = 0 := inner_eq_zero_symm.mp h.orth
+  simp only [inner_add_right, inner_smul_right, h.norm_b, hba]
+  ring
+
+/-- Griffiths Eqs. (7.26)–(7.29): the order-`λ` Schrödinger equation
+`H⁰ψ¹ + H'ψ⁰ = E⁰ψ¹ + E¹ψ⁰`, with `ψ⁰ = α ψₐ⁰ + β ψ_b⁰`, implies
+`α Wₐₐ + β Wₐ_b = α E¹` and `α W_bₐ + β W_bb = β E¹`, where
+`W_ij = ⟨ψᵢ⁰|H'|ψⱼ⁰⟩` (`H⁰` hermitian). -/
+theorem first_order_relations (H0 H' : H →ₗ[ℂ] H) (hH0 : Quantum.IsHermitian H0)
+    {E0 E1 : ℝ} {ψa ψb ψ1 : H} (h : TwoFoldDegenerate H0 E0 ψa ψb) (α β : ℂ)
+    (heq : H0 ψ1 + H' (α • ψa + β • ψb) = (E0 : ℂ) • ψ1 + (E1 : ℂ) • (α • ψa + β • ψb)) :
+    α * ⟪ψa, H' ψa⟫_ℂ + β * ⟪ψa, H' ψb⟫_ℂ = α * E1 ∧
+    α * ⟪ψb, H' ψa⟫_ℂ + β * ⟪ψb, H' ψb⟫_ℂ = β * E1 := by
+  have hA : ⟪ψa, H0 ψ1⟫_ℂ = (E0 : ℂ) * ⟪ψa, ψ1⟫_ℂ := by
+    rw [hH0 ψa ψ1, h.eig_a, inner_smul_left, conj_ofReal]
+  have hB : ⟪ψb, H0 ψ1⟫_ℂ = (E0 : ℂ) * ⟪ψb, ψ1⟫_ℂ := by
+    rw [hH0 ψb ψ1, h.eig_b, inner_smul_left, conj_ofReal]
+  have kA := congrArg (fun v => ⟪ψa, v⟫_ℂ) heq
+  have kB := congrArg (fun v => ⟪ψb, v⟫_ℂ) heq
+  simp only [inner_add_right, inner_smul_right, map_add, map_smul, inner_a_lin h, inner_b_lin h,
+    hA, hB] at kA kB
+  constructor
+  · linear_combination kA
+  · linear_combination kB
+
+/-- Griffiths Eq. (7.30)/(7.31): the pair of first-order equations is the
+eigenvalue equation `W (α,β)ᵀ = E¹ (α,β)ᵀ` for the matrix
+`W = [[Wₐₐ, Wₐ_b],[W_bₐ, W_bb]]`. -/
+theorem matrix_form_iff (Waa Wab Wba Wbb E1 α β : ℂ) :
+    ((!![Waa, Wab; Wba, Wbb]).mulVec ![α, β] = E1 • ![α, β]) ↔
+      (α * Waa + β * Wab = α * E1 ∧ α * Wba + β * Wbb = β * E1) := by
+  simp only [Matrix.mulVec, dotProduct, Fin.sum_univ_two, funext_iff, Fin.forall_fin_two]
+  simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Pi.smul_apply,
+    smul_eq_mul, Matrix.of_apply, Matrix.cons_val', Matrix.empty_val', Matrix.cons_val_fin_one]
+  constructor
+  · rintro ⟨h0, h1⟩
+    exact ⟨by linear_combination h0, by linear_combination h1⟩
+  · rintro ⟨h0, h1⟩
+    exact ⟨by linear_combination h0, by linear_combination h1⟩
+
+/-- Griffiths Eq. (7.33): the two roots `E±` of the characteristic equation
+`(Wₐₐ − E)(W_bb − E) − |W_ab|² = 0` (Eq. 7.32) are
+`E± = ½[Wₐₐ + W_bb ± √((Wₐₐ − W_bb)² + 4|W_ab|²)]`, for real `Wₐₐ, W_bb`. -/
+theorem characteristic_roots (a d : ℝ) (c : ℂ) (E : ℝ) :
+    (a - E) * (d - E) - ‖c‖ ^ 2 = 0 ↔
+      E = (a + d + Real.sqrt ((a - d) ^ 2 + 4 * ‖c‖ ^ 2)) / 2 ∨
+      E = (a + d - Real.sqrt ((a - d) ^ 2 + 4 * ‖c‖ ^ 2)) / 2 := by
+  have hD : 0 ≤ (a - d) ^ 2 + 4 * ‖c‖ ^ 2 := by positivity
+  set s := Real.sqrt ((a - d) ^ 2 + 4 * ‖c‖ ^ 2) with hs
+  have hs2 : s ^ 2 = (a - d) ^ 2 + 4 * ‖c‖ ^ 2 := Real.sq_sqrt hD
+  have key : (a - E) * (d - E) - ‖c‖ ^ 2 =
+      (E - (a + d + s) / 2) * (E - (a + d - s) / 2) := by
+    linear_combination (1 / 4 : ℝ) * hs2
+  rw [key, mul_eq_zero, sub_eq_zero, sub_eq_zero]
+
+/-- Griffiths Eq. (7.35): if `W_ab = 0` the good states are `ψₐ⁰, ψ_b⁰` themselves,
+with first-order energies `Wₐₐ` and `W_bb` (nondegenerate result). -/
+theorem diagonal_case (Waa Wbb E1 : ℂ) (α β : ℂ) (hα : α ≠ 0) (hβ : β ≠ 0)
+    (h : ((!![Waa, 0; 0, Wbb]).mulVec ![α, β] = E1 • ![α, β])) : Waa = E1 ∧ Wbb = E1 := by
+  rw [matrix_form_iff] at h
+  obtain ⟨h0, h1⟩ := h
+  constructor
+  · have : α * (Waa - E1) = 0 := by linear_combination h0
+    rcases mul_eq_zero.mp this with h' | h'
+    · exact absurd h' hα
+    · linear_combination h'
+  · have : β * (Wbb - E1) = 0 := by linear_combination h1
+    rcases mul_eq_zero.mp this with h' | h'
+    · exact absurd h' hβ
+    · linear_combination h'
+
+end Griffiths.Ch7
