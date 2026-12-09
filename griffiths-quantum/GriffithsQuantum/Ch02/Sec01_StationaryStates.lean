@@ -152,6 +152,372 @@ theorem eq_2_8 (ħ E : ℝ) (ψ : ℝ → ℂ) (x t : ℝ) :
     probDensity (stationary ħ E ψ) x t = normSq (ψ x) :=
   probDensity_stationaryState ħ E ψ x t
 
+/-- The phase factor `e^{−iEt/ħ}` has modulus one. -/
+theorem normSq_stat_phase (ħ E t : ℝ) : normSq (exp (-I * E * t / ħ)) = 1 := by
+  rw [Complex.normSq_eq_norm_sq]
+  have h : (-I * E * t / ħ) = ((-(E * t / ħ) : ℝ) : ℂ) * I := by
+    push_cast; ring
+  rw [h, Complex.norm_exp_ofReal_mul_I]
+  norm_num
+
+/-- The phase factor in polar form: `e^{−iEt/ħ} = cos(Et/ħ) − i sin(Et/ħ)`. -/
+theorem exp_phase_eq (ħ E t : ℝ) :
+    exp (-I * E * t / ħ) = ((Real.cos (E * t / ħ) : ℝ) : ℂ) - ((Real.sin (E * t / ħ) : ℝ) : ℂ) * I := by
+  have h1 : -I * (E : ℂ) * (t : ℂ) / (ħ : ℂ) = (((-(E * t / ħ)) : ℝ) : ℂ) * I := by
+    push_cast; ring
+  rw [h1, Complex.exp_mul_I]
+  rw [← Complex.ofReal_cos, ← Complex.ofReal_sin, Real.cos_neg, Real.sin_neg]
+  push_cast; ring
+
+/-! ## Expectation values and the Hamiltonian (Eqs. 2.9–2.14) -/
+
+/-- Griffiths Eq. (2.9): for a stationary state, the expectation value of an observable
+`Q(x, −iħ ∂/∂x)`, modelled by a `ℂ`-linear operator `Qop` on wave functions, is
+`∫ Ψ* (Q Ψ) dx = ∫ ψ* (Q ψ) dx`. In particular it is independent of `t`. -/
+theorem eq_2_9 (ħ E : ℝ) (Qop : (ℝ → ℂ) →ₗ[ℂ] (ℝ → ℂ)) (ψ : ℝ → ℂ) (t : ℝ) :
+    ∫ x, conj (stationary ħ E ψ x t) * Qop (fun y => stationary ħ E ψ y t) x
+      = ∫ x, conj (ψ x) * Qop ψ x := by
+  have hcc : conj (exp (-I * E * t / ħ)) * exp (-I * E * t / ħ) = 1 := by
+    rw [← normSq_eq_conj_mul_self, normSq_stat_phase]
+    simp
+  have hfun : (fun y => stationary ħ E ψ y t) = (exp (-I * E * t / ħ)) • ψ := by
+    funext y
+    simp only [stationary, stationaryState, Pi.smul_apply, smul_eq_mul]
+    ring
+  have hpt : ∀ x, conj (stationary ħ E ψ x t) * Qop (fun y => stationary ħ E ψ y t) x
+      = conj (ψ x) * Qop ψ x := by
+    intro x
+    rw [hfun, map_smul]
+    simp only [stationary, stationaryState, Pi.smul_apply, smul_eq_mul, map_mul]
+    linear_combination (conj (ψ x) * Qop ψ x) * hcc
+  congr 1
+  funext x
+  exact hpt x
+
+/-- Griffiths Eq. (2.10): the classical Hamiltonian `H(x,p) = p²/2m + V(x)`. -/
+def classicalHamiltonian (m : ℝ) (V : ℝ → ℝ) (x p : ℝ) : ℝ := p ^ 2 / (2 * m) + V x
+
+/-- Griffiths Eq. (2.11): with the momentum operator `p̂ = −iħ d/dx` (`pOp`), the Hamiltonian
+operator is `Ĥ = p̂²/2m + V(x)`, i.e. `−(ħ²/2m) d²/dx² + V(x)`. -/
+theorem eq_2_11 {ħ m : ℝ} (V : ℝ → ℝ) (ψ : ℝ → ℂ) (x : ℝ) :
+    hamiltonian ħ m V ψ x = (1 / (2 * (m : ℂ))) * pOp ħ (pOp ħ ψ) x + (V x : ℂ) * ψ x := by
+  have hI2 : I ^ 2 = -1 := I_sq
+  have hp : pOp ħ ψ = fun y => -I * ħ * deriv ψ y := rfl
+  have h1 : pOp ħ (pOp ħ ψ) x = (-I * ħ) * ((-I * ħ) * deriv (deriv ψ) x) := by
+    rw [hp]
+    simp only [pOp]
+    rw [deriv_const_mul_field]
+  rw [h1]
+  simp only [hamiltonian]
+  linear_combination (-((ħ : ℂ) ^ 2) * deriv (deriv ψ) x / (2 * (m : ℂ))) * hI2
+
+/-- Griffiths Eq. (2.12): the time-independent Schrödinger equation `Ĥψ = Eψ`, as an equality
+of functions. -/
+theorem eq_2_12 (ħ m : ℝ) (V : ℝ → ℝ) (ψ : ℝ → ℂ) (E : ℝ) :
+    TISE ħ m V ψ E ↔ hamiltonian ħ m V ψ = fun x => (E : ℂ) * ψ x :=
+  ⟨fun h => funext h, fun h x => congrFun h x⟩
+
+/-- Griffiths Eq. (2.5) written out: `−(ħ²/2m) ψ'' + V ψ = E ψ` pointwise. -/
+theorem eq_2_5_iff (ħ m : ℝ) (V : ℝ → ℝ) (ψ : ℝ → ℂ) (E : ℝ) :
+    TISE ħ m V ψ E ↔ ∀ x, -((ħ : ℂ) ^ 2 / (2 * m)) * deriv (deriv ψ) x + (V x : ℂ) * ψ x
+      = (E : ℂ) * ψ x :=
+  Iff.rfl
+
+/-- The integral of a real function, viewed as complex-valued. -/
+theorem integral_ofReal_complex (f : ℝ → ℝ) :
+    ∫ x, ((f x : ℝ) : ℂ) = ((∫ x, f x : ℝ) : ℂ) :=
+  integral_ofReal
+
+/-- Helper: if `g = c ψ` pointwise and `∫ |ψ|² = 1`, then `∫ ψ* g dx = c`. -/
+theorem integral_conj_mul_of_eigen {ψ g : ℝ → ℂ} {c : ℂ} (hg : ∀ x, g x = c * ψ x)
+    (hnorm : ∫ x, normSq (ψ x) = 1) : ∫ x, conj (ψ x) * g x = c := by
+  have hpt : ∀ x, conj (ψ x) * g x = c * ((normSq (ψ x) : ℝ) : ℂ) := by
+    intro x
+    rw [hg x, normSq_eq_conj_mul_self]
+    ring
+  simp only [hpt]
+  rw [integral_const_mul, integral_ofReal_complex, hnorm]
+  simp
+
+/-- A normalized stationary state has `∫ |ψ|² dx = 1` (Griffiths Eqs. 1.20 and 2.8). -/
+theorem normalized_stationary_iff (ħ E : ℝ) (ψ : ℝ → ℂ) (t : ℝ) :
+    IsNormalizedAt (stationary ħ E ψ) t ↔ ∫ x, normSq (ψ x) = 1 := by
+  unfold IsNormalizedAt
+  simp only [eq_2_8]
+
+/-- Griffiths Eq. (2.13): `⟨H⟩ = ∫ ψ* Ĥψ dx = E ∫ |ψ|² dx = E` for a normalized solution. -/
+theorem eq_2_13 {ħ m : ℝ} {V : ℝ → ℝ} {ψ : ℝ → ℂ} {E : ℝ} (h : TISE ħ m V ψ E)
+    (hnorm : ∫ x, normSq (ψ x) = 1) :
+    ∫ x, conj (ψ x) * hamiltonian ħ m V ψ x = (E : ℂ) :=
+  integral_conj_mul_of_eigen (fun x => h x) hnorm
+
+/-- Helper: `Ĥ(c ψ) = c Ĥψ` for a constant `c`. -/
+theorem hamiltonian_const_mul (ħ m : ℝ) (V : ℝ → ℝ) (c : ℂ) (ψ : ℝ → ℂ) (x : ℝ) :
+    hamiltonian ħ m V (fun y => c * ψ y) x = c * hamiltonian ħ m V ψ x := by
+  simp only [hamiltonian, deriv_const_mul_field']
+  ring
+
+/-- Griffiths Eq. (2.14): `⟨H²⟩ − ⟨H⟩² = 0` for a normalized solution with energy `E`,
+where `⟨H²⟩ = ∫ ψ* Ĥ(Ĥψ) dx`. -/
+theorem eq_2_14 {ħ m : ℝ} {V : ℝ → ℝ} {ψ : ℝ → ℂ} {E : ℝ} (h : TISE ħ m V ψ E)
+    (hnorm : ∫ x, normSq (ψ x) = 1) :
+    (∫ x, conj (ψ x) * hamiltonian ħ m V (hamiltonian ħ m V ψ) x)
+      - (∫ x, conj (ψ x) * hamiltonian ħ m V ψ x) ^ 2 = 0 := by
+  have hfun : hamiltonian ħ m V ψ = fun y => (E : ℂ) * ψ y := funext (fun x => h x)
+  have hHH : ∀ x, hamiltonian ħ m V (hamiltonian ħ m V ψ) x = ((E : ℂ) ^ 2) * ψ x := by
+    intro x
+    rw [hfun, hamiltonian_const_mul, h x]
+    ring
+  have h2 := integral_conj_mul_of_eigen hHH hnorm
+  rw [h2, eq_2_13 h hnorm]
+  ring
+
+/-! ## Superpositions of stationary states (Eqs. 2.15–2.18) -/
+
+/-- Griffiths Eqs. (2.15), (2.17): the superposition `Σ_{n∈s} c_n Ψ_n(x,t)` of stationary
+states `Ψ_n = ψ_n e^{−iE_n t/ħ}` (finite index set `s`). -/
+def superposition (ħ : ℝ) {ι : Type*} (s : Finset ι) (c : ι → ℂ) (E : ι → ℝ)
+    (ψ : ι → ℝ → ℂ) (x t : ℝ) : ℂ :=
+  ∑ n ∈ s, c n * stationary ħ (E n) (ψ n) x t
+
+/-- Helper: the time derivative of `c · e^{−iEt/ħ}`. -/
+theorem hasDerivAt_phase (ħ E t : ℝ) :
+    HasDerivAt (fun s : ℝ => exp (-I * E * s / ħ)) (exp (-I * E * t / ħ) * (-I * E / ħ)) t := by
+  have hl : HasDerivAt (fun u : ℝ => ((u : ℝ) : ℂ)) 1 t := by
+    simpa using (hasDerivAt_id t).ofReal_comp
+  have h2 := (hl.const_mul (-I * E / ħ)).cexp
+  have e1 : (fun s : ℝ => exp (-I * E * s / ħ)) = fun u : ℝ => exp ((-I * E / ħ) * (u : ℂ)) := by
+    funext u
+    congr 1
+    ring
+  have e2 : exp (-I * E * t / ħ) * (-I * E / ħ) = exp ((-I * E / ħ) * (t : ℂ)) * ((-I * E / ħ) * 1) := by
+    rw [mul_one]
+    congr 2
+    ring
+  rw [e1, e2]
+  exact h2
+
+/-- Helper: `t`-derivative of `c Ψ_n(x,t)` for a single stationary state. -/
+theorem hasDerivAt_stat_t (ħ E : ℝ) (ψ : ℝ → ℂ) (x t : ℝ) (c : ℂ) :
+    HasDerivAt (fun s : ℝ => c * stationary ħ E ψ x s)
+      (c * (ψ x * (exp (-I * E * t / ħ) * (-I * E / ħ)))) t :=
+  ((hasDerivAt_phase ħ E t).const_mul (ψ x)).const_mul c
+
+/-- Helper: `x`-derivative of `c Ψ_n(x,t)` for a single stationary state. -/
+theorem hasDerivAt_stat_x (ħ E : ℝ) {ψ : ℝ → ℂ} (hψ : Differentiable ℝ ψ) (c : ℂ) (y t : ℝ) :
+    HasDerivAt (fun z => c * stationary ħ E ψ z t)
+      (c * (deriv ψ y * exp (-I * E * t / ħ))) y :=
+  (((hψ y).hasDerivAt).mul_const (exp (-I * E * t / ħ))).const_mul c
+
+/-- Helper: second `x`-derivative of `c Ψ_n(x,t)` for a single stationary state. -/
+theorem hasDerivAt_stat_xx (ħ E : ℝ) {ψ : ℝ → ℂ} (hψ : ContDiff ℝ 2 ψ) (c : ℂ) (y t : ℝ) :
+    HasDerivAt (fun z => c * (deriv ψ z * exp (-I * E * t / ħ)))
+      (c * (deriv (deriv ψ) y * exp (-I * E * t / ħ))) y := by
+  have hd : Differentiable ℝ (deriv ψ) := (hψ.deriv' (n := 1)).differentiable (by norm_num)
+  exact (((hd y).hasDerivAt).mul_const (exp (-I * E * t / ħ))).const_mul c
+
+/-- Helper: `iħ · (−iE/ħ) = E` for real `ħ ≠ 0`, `E`. -/
+theorem I_mul_hbar_mul_phase {ħ E : ℝ} (hħ : ħ ≠ 0) :
+    I * (ħ : ℂ) * (-I * (E : ℂ) / (ħ : ℂ)) = (E : ℂ) := by
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  field_simp
+  ring_nf
+  rw [I_sq]
+  ring
+
+/-- Griffiths Eq. (2.15): every finite linear combination `Σ_{n∈s} c_n Ψ_n` of stationary
+states, with each `ψ_n` a `C²` solution of the time-independent equation with energy `E_n`,
+solves the time-dependent Schrödinger equation (2.1). (The infinite series of Eq. 2.15 needs
+term-by-term differentiation under a convergence hypothesis, not formalised here.) -/
+theorem superposition_solves {ħ m : ℝ} (hħ : ħ ≠ 0) {V : ℝ → ℝ} {ι : Type*}
+    (s : Finset ι) (c : ι → ℂ) (E : ι → ℝ) (ψ : ι → ℝ → ℂ)
+    (hψ : ∀ n ∈ s, ContDiff ℝ 2 (ψ n)) (hH : ∀ n ∈ s, TISE ħ m V (ψ n) (E n)) :
+    TDSE ħ m V (superposition ħ s c E ψ) := by
+  intro x t
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  have hT : pdt (superposition ħ s c E ψ) x t
+      = ∑ n ∈ s, c n * (ψ n x * (exp (-I * E n * t / ħ) * (-I * E n / ħ))) := by
+    unfold pdt
+    have hs : HasDerivAt (fun y => ∑ n ∈ s, c n * stationary ħ (E n) (ψ n) x y)
+        (∑ n ∈ s, c n * (ψ n x * (exp (-I * E n * t / ħ) * (-I * E n / ħ)))) t :=
+      HasDerivAt.fun_sum (fun n _ => hasDerivAt_stat_t ħ (E n) (ψ n) x t (c n))
+    exact hs.deriv
+  have hX : ∀ y t', pdx (superposition ħ s c E ψ) y t'
+      = ∑ n ∈ s, c n * (deriv (ψ n) y * exp (-I * E n * t' / ħ)) := by
+    intro y t'
+    unfold pdx
+    have hs : HasDerivAt (fun z => ∑ n ∈ s, c n * stationary ħ (E n) (ψ n) z t')
+        (∑ n ∈ s, c n * (deriv (ψ n) y * exp (-I * E n * t' / ħ))) y :=
+      HasDerivAt.fun_sum (fun n hn => hasDerivAt_stat_x ħ (E n) ((hψ n hn).differentiable (by norm_num)) (c n) y t')
+    exact hs.deriv
+  have hXX : pdx2 (superposition ħ s c E ψ) x t
+      = ∑ n ∈ s, c n * (deriv (deriv (ψ n)) x * exp (-I * E n * t / ħ)) := by
+    unfold pdx2
+    have hf : (fun y => pdx (superposition ħ s c E ψ) y t)
+        = fun y => ∑ n ∈ s, c n * (deriv (ψ n) y * exp (-I * E n * t / ħ)) :=
+      funext (fun y => hX y t)
+    rw [hf]
+    have hs : HasDerivAt (fun z => ∑ n ∈ s, c n * (deriv (ψ n) z * exp (-I * E n * t / ħ)))
+        (∑ n ∈ s, c n * (deriv (deriv (ψ n)) x * exp (-I * E n * t / ħ))) x :=
+      HasDerivAt.fun_sum (fun n hn => hasDerivAt_stat_xx ħ (E n) (hψ n hn) (c n) x t)
+    exact hs.deriv
+  have hterm : ∀ n ∈ s, I * ħ * (c n * (ψ n x * (exp (-I * E n * t / ħ) * (-I * E n / ħ))))
+      = (-((ħ : ℂ) ^ 2 / (2 * m))) * (c n * (deriv (deriv (ψ n)) x * exp (-I * E n * t / ħ)))
+        + (V x : ℂ) * (c n * (ψ n x * exp (-I * E n * t / ħ))) := by
+    intro n hn
+    have hk := I_mul_hbar_mul_phase (ħ := ħ) (E := E n) hħ
+    have he : hamiltonian ħ m V (ψ n) x = (E n : ℂ) * ψ n x := hH n hn x
+    simp only [hamiltonian] at he
+    linear_combination (c n * ψ n x * exp (-I * E n * t / ħ)) * hk - (c n * exp (-I * E n * t / ħ)) * he
+  show I * ħ * pdt (superposition ħ s c E ψ) x t
+      = -((ħ : ℂ) ^ 2 / (2 * m)) * pdx2 (superposition ħ s c E ψ) x t
+        + ((V x : ℝ) : ℂ) * superposition ħ s c E ψ x t
+  rw [hT, hXX]
+  have hS : superposition ħ s c E ψ x t = ∑ n ∈ s, c n * (ψ n x * exp (-I * E n * t / ħ)) := rfl
+  rw [hS, Finset.mul_sum, Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
+  exact Finset.sum_congr rfl hterm
+
+/-- Griffiths Eq. (2.16): at `t = 0` the superposition reduces to `Σ c_n ψ_n(x)`. -/
+theorem superposition_at_zero {ι : Type*} (ħ : ℝ) (s : Finset ι) (c : ι → ℂ) (E : ι → ℝ)
+    (ψ : ι → ℝ → ℂ) (x : ℝ) :
+    superposition ħ s c E ψ x 0 = ∑ n ∈ s, c n * ψ n x := by
+  simp [superposition, stationary, stationaryState]
+
+/-! ## Example 2.1 -/
+
+/-- Griffiths Example 2.1: for real `c₁, c₂` and real `ψ₁, ψ₂`, the probability density of
+`Ψ = c₁ψ₁e^{−iE₁t/ħ} + c₂ψ₂e^{−iE₂t/ħ}` is
+`|Ψ|² = c₁²ψ₁² + c₂²ψ₂² + 2c₁c₂ψ₁ψ₂ cos((E₂−E₁)t/ħ)`. Its angular frequency is
+`ω = (E₂ − E₁)/ħ`. -/
+theorem example_2_1 (ħ E1 E2 c1 c2 : ℝ) (ψ1 ψ2 : ℝ → ℝ) (x t : ℝ) :
+    normSq ((c1 : ℂ) * (ψ1 x : ℂ) * exp (-I * E1 * t / ħ)
+        + (c2 : ℂ) * (ψ2 x : ℂ) * exp (-I * E2 * t / ħ))
+      = c1 ^ 2 * ψ1 x ^ 2 + c2 ^ 2 * ψ2 x ^ 2
+        + 2 * c1 * c2 * ψ1 x * ψ2 x * Real.cos ((E2 - E1) * t / ħ) := by
+  have hz : (c1 : ℂ) * (ψ1 x : ℂ) * exp (-I * E1 * t / ħ)
+        + (c2 : ℂ) * (ψ2 x : ℂ) * exp (-I * E2 * t / ħ)
+      = (((c1 * ψ1 x) * Real.cos (E1 * t / ħ) + (c2 * ψ2 x) * Real.cos (E2 * t / ħ) : ℝ) : ℂ)
+        + (((-(c1 * ψ1 x) * Real.sin (E1 * t / ħ) - (c2 * ψ2 x) * Real.sin (E2 * t / ħ) : ℝ) : ℂ)) * I := by
+    rw [exp_phase_eq, exp_phase_eq]
+    push_cast
+    ring
+  rw [hz, normSq_add_mul_I]
+  have h1 := Real.sin_sq_add_cos_sq (E1 * t / ħ)
+  have h2 := Real.sin_sq_add_cos_sq (E2 * t / ħ)
+  rw [show (E2 - E1) * t / ħ = E2 * t / ħ - E1 * t / ħ by ring, Real.cos_sub]
+  linear_combination (c1 * ψ1 x) ^ 2 * h1 + (c2 * ψ2 x) ^ 2 * h2
+
+/-! ## Expansion coefficients (Eqs. 2.19–2.21) -/
+
+/-- Helper: `∫ ψ_n* (Σ_m c_m ψ_m) dx = c_n` for an orthonormal family (Griffiths Eq. 2.19,
+the coefficient identity). -/
+theorem eq_2_19_coeff {ι : Type*} [DecidableEq ι] (s : Finset ι) (ψ : ι → ℝ → ℂ) (c : ι → ℂ)
+    (horth : ∀ n ∈ s, ∀ m ∈ s, ∫ x, conj (ψ n x) * ψ m x = if n = m then 1 else 0)
+    (hint : ∀ n ∈ s, ∀ m ∈ s, Integrable (fun x => conj (ψ n x) * ψ m x))
+    {n : ι} (hn : n ∈ s) :
+    l2inner (ψ n) (fun x => ∑ m ∈ s, c m * ψ m x) = c n := by
+  unfold l2inner
+  have hpt : ∀ x, conj (ψ n x) * (∑ m ∈ s, c m * ψ m x)
+      = ∑ m ∈ s, c m * (conj (ψ n x) * ψ m x) := by
+    intro x
+    rw [Finset.mul_sum]
+    exact Finset.sum_congr rfl (fun m _ => by ring)
+  simp only [hpt]
+  rw [integral_finsetSum s (fun m hm => (hint n hn m hm).const_mul (c m))]
+  have hterm : ∀ m ∈ s, ∫ x, c m * (conj (ψ n x) * ψ m x)
+      = c m * (if n = m then 1 else 0) := fun m hm => by
+    rw [integral_const_mul, horth n hn m hm]
+  rw [Finset.sum_congr rfl hterm]
+  simp [hn]
+
+/-- Helper: orthonormal expansion gives `∫ (Σ a_n ψ_n)* (Σ b_m ψ_m) dx = Σ a_n* b_n`. -/
+theorem inner_superposition {ι : Type*} [DecidableEq ι] (s : Finset ι) (ψ : ι → ℝ → ℂ)
+    (a b : ι → ℂ)
+    (horth : ∀ n ∈ s, ∀ m ∈ s, ∫ x, conj (ψ n x) * ψ m x = if n = m then 1 else 0)
+    (hint : ∀ n ∈ s, ∀ m ∈ s, Integrable (fun x => conj (ψ n x) * ψ m x)) :
+    ∫ x, conj (∑ n ∈ s, a n * ψ n x) * (∑ m ∈ s, b m * ψ m x)
+      = ∑ n ∈ s, conj (a n) * b n := by
+  have hexp : ∀ x, conj (∑ n ∈ s, a n * ψ n x) * (∑ m ∈ s, b m * ψ m x)
+      = ∑ n ∈ s, ∑ m ∈ s, (conj (a n) * b m) * (conj (ψ n x) * ψ m x) := by
+    intro x
+    rw [map_sum, Finset.sum_mul]
+    refine Finset.sum_congr rfl (fun n _ => ?_)
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl (fun m _ => ?_)
+    rw [map_mul]
+    ring
+  simp only [hexp]
+  have hint2 : ∀ n ∈ s, Integrable
+      (fun x => ∑ m ∈ s, (conj (a n) * b m) * (conj (ψ n x) * ψ m x)) := by
+    intro n hn
+    exact integrable_finsetSum s (fun m hm => (hint n hn m hm).const_mul _)
+  rw [integral_finsetSum s (fun n hn => hint2 n hn)]
+  refine Finset.sum_congr rfl (fun n hn => ?_)
+  rw [integral_finsetSum s (fun m hm => (hint n hn m hm).const_mul _)]
+  have hterm : ∀ m ∈ s, ∫ x, (conj (a n) * b m) * (conj (ψ n x) * ψ m x)
+      = conj (a n) * b m * (if n = m then 1 else 0) := fun m hm => by
+    rw [integral_const_mul, horth n hn m hm]
+  rw [Finset.sum_congr rfl hterm]
+  simp [hn]
+
+/-- Griffiths Eq. (2.20): if `Ψ(x,0) = Σ c_n ψ_n` is normalized and the `ψ_n` are orthonormal,
+then `Σ |c_n|² = 1`. -/
+theorem eq_2_20 {ι : Type*} [DecidableEq ι] (s : Finset ι) (ψ : ι → ℝ → ℂ) (c : ι → ℂ)
+    (horth : ∀ n ∈ s, ∀ m ∈ s, ∫ x, conj (ψ n x) * ψ m x = if n = m then 1 else 0)
+    (hint : ∀ n ∈ s, ∀ m ∈ s, Integrable (fun x => conj (ψ n x) * ψ m x))
+    (hnorm : ∫ x, normSq (∑ n ∈ s, c n * ψ n x) = 1) :
+    ∑ n ∈ s, normSq (c n) = 1 := by
+  have h := inner_superposition s ψ c c horth hint
+  have key : (∫ x, ((normSq (∑ n ∈ s, c n * ψ n x) : ℝ) : ℂ))
+      = ∑ n ∈ s, ((normSq (c n) : ℝ) : ℂ) := by
+    have hpt : ∀ x, ((normSq (∑ n ∈ s, c n * ψ n x) : ℝ) : ℂ)
+        = conj (∑ n ∈ s, c n * ψ n x) * (∑ m ∈ s, c m * ψ m x) := fun x => normSq_eq_conj_mul_self
+    simp only [hpt]
+    rw [h]
+    simp only [normSq_eq_conj_mul_self]
+  rw [integral_ofReal_complex, hnorm] at key
+  exact_mod_cast key.symm
+
+/-- Helper: `Ĥ(Σ_n f_n) = Σ_n Ĥ f_n` for finitely many `C²` functions. -/
+theorem hamiltonian_finset_sum {ι : Type*} (s : Finset ι) (f : ι → ℝ → ℂ)
+    (hf : ∀ n ∈ s, ContDiff ℝ 2 (f n)) (ħ m : ℝ) (V : ℝ → ℝ) (x : ℝ) :
+    hamiltonian ħ m V (fun y => ∑ n ∈ s, f n y) x = ∑ n ∈ s, hamiltonian ħ m V (f n) x := by
+  have hd1 : ∀ y, HasDerivAt (fun z => ∑ n ∈ s, f n z) (∑ n ∈ s, deriv (f n) y) y := fun y =>
+    HasDerivAt.fun_sum (fun n hn => ((hf n hn).differentiable (by norm_num) y).hasDerivAt)
+  have hfun1 : deriv (fun z => ∑ n ∈ s, f n z) = fun y => ∑ n ∈ s, deriv (f n) y :=
+    funext fun y => (hd1 y).deriv
+  have hd2 : HasDerivAt (fun z => ∑ n ∈ s, deriv (f n) z)
+      (∑ n ∈ s, deriv (deriv (f n)) x) x :=
+    HasDerivAt.fun_sum (fun n hn =>
+      (((hf n hn).deriv' (n := 1)).differentiable (by norm_num) x).hasDerivAt)
+  simp only [hamiltonian]
+  rw [hfun1, hd2.deriv, Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
+
+/-- Griffiths Eq. (2.21): `⟨H⟩ = ∫ Ψ* Ĥ Ψ dx = Σ_n |c_n|² E_n` for `Ψ = Σ c_n ψ_n` with `ψ_n`
+orthonormal solutions of the time-independent equation with energies `E_n`. -/
+theorem eq_2_21 {ħ m : ℝ} {V : ℝ → ℝ} {ι : Type*} [DecidableEq ι] (s : Finset ι)
+    (ψ : ι → ℝ → ℂ) (c : ι → ℂ) (E : ι → ℝ)
+    (hψ : ∀ n ∈ s, ContDiff ℝ 2 (ψ n)) (hH : ∀ n ∈ s, TISE ħ m V (ψ n) (E n))
+    (horth : ∀ n ∈ s, ∀ m ∈ s, ∫ x, conj (ψ n x) * ψ m x = if n = m then 1 else 0)
+    (hint : ∀ n ∈ s, ∀ m ∈ s, Integrable (fun x => conj (ψ n x) * ψ m x)) :
+    ∫ x, conj (∑ n ∈ s, c n * ψ n x)
+        * hamiltonian ħ m V (fun y => ∑ n ∈ s, c n * ψ n y) x
+      = ∑ n ∈ s, (normSq (c n) : ℂ) * (E n : ℂ) := by
+  have hHΨ : ∀ x, hamiltonian ħ m V (fun y => ∑ n ∈ s, c n * ψ n y) x
+      = ∑ n ∈ s, (c n * (E n : ℂ)) * ψ n x := by
+    intro x
+    rw [hamiltonian_finset_sum s (fun n y => c n * ψ n y)
+      (fun n hn => contDiff_const.mul (hψ n hn)) ħ m V x]
+    refine Finset.sum_congr rfl (fun n hn => ?_)
+    simp only [hamiltonian_const_mul]
+    rw [hH n hn x]
+    ring
+  simp only [hHΨ]
+  rw [inner_superposition s ψ c (fun n => c n * (E n : ℂ)) horth hint]
+  refine Finset.sum_congr rfl (fun n _ => ?_)
+  rw [normSq_eq_conj_mul_self]
+  ring
+
 end Griffiths.Ch2
 
 end
