@@ -110,7 +110,48 @@ Schrödinger equation (Griffiths §2.1, Eqs. 2.1–2.7). -/
 theorem stationaryState_solves {ħ m E : ℝ} {V : ℝ → ℝ} {ψ : ℝ → ℂ} (hħ : ħ ≠ 0)
     (hψ : ContDiff ℝ 2 ψ) (h : TISE ħ m V ψ E) :
     SchrodingerEq ħ m (fun x _ => V x) (stationaryState ħ E ψ) := by
-  sorry
+  intro x t
+  have hψd : Differentiable ℝ ψ := hψ.differentiable (by norm_num)
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  have hD : ∀ y, deriv (fun w => ψ w * exp (-I * E * t / ħ)) y
+      = deriv ψ y * exp (-I * E * t / ħ) := fun y => deriv_mul_const_field _
+  have hpdx : ∀ y, pdx (stationaryState ħ E ψ) y t = deriv ψ y * exp (-I * E * t / ħ) :=
+    fun y => deriv_mul_const_field _
+  have hpdx2 : pdx2 (stationaryState ħ E ψ) x t = deriv (deriv ψ) x * exp (-I * E * t / ħ) := by
+    unfold pdx2
+    simp only [hpdx]
+    exact deriv_mul_const_field _
+  have hlin : HasDerivAt (fun s : ℝ => ((s : ℝ) : ℂ)) 1 t := by
+    simpa using (hasDerivAt_id t).ofReal_comp
+  have hexp : HasDerivAt (fun s : ℝ => exp (-I * E * s / ħ))
+      (exp (-I * E * t / ħ) * (-I * E / ħ)) t := by
+    have h2 := (hlin.const_mul (-I * E / ħ)).cexp
+    have hfun : (fun s : ℝ => exp (-I * E * s / ħ))
+        = fun s : ℝ => exp ((-I * E / ħ) * (s : ℂ)) := by
+      funext s
+      have harg : -I * E * (s : ℂ) / ħ = (-I * E / ħ) * (s : ℂ) := by ring
+      rw [harg]
+    have hval : exp (-I * E * t / ħ) * (-I * E / ħ)
+        = exp ((-I * E / ħ) * (t : ℂ)) * ((-I * E / ħ) * 1) := by
+      have harg : -I * E * (t : ℂ) / ħ = (-I * E / ħ) * (t : ℂ) := by ring
+      rw [mul_one, harg]
+    rw [hfun, hval]
+    exact h2
+  have hpdt : pdt (stationaryState ħ E ψ) x t
+      = ψ x * (exp (-I * E * t / ħ) * (-I * E / ħ)) := by
+    unfold pdt stationaryState
+    exact ((hexp.const_mul (ψ x))).deriv
+  have hT : -((ħ : ℂ) ^ 2 / (2 * m)) * deriv (deriv ψ) x + (V x : ℂ) * ψ x = (E : ℂ) * ψ x :=
+    h x
+  have hk : (I : ℂ) * ħ * (-I * E / ħ) = E := by
+    field_simp
+    ring_nf
+    rw [I_sq]
+    ring
+  rw [hpdt, hpdx2]
+  simp only [stationaryState]
+  linear_combination (ψ x * exp (-I * E * t / ħ)) * hk + (-exp (-I * E * t / ħ)) * hT
+
 
 /-- The continuity equation `∂|Ψ|²/∂t = −∂J/∂x` (Griffiths Eq. 1.25 and
 Problem 1.14), for a real potential and a sufficiently smooth solution. -/
