@@ -1175,4 +1175,60 @@ theorem uN0_radial_nodes {a : ℝ} (ha : 0 < a) {N : ℕ} (hN : 1 ≤ N) :
       nlinarith
     exact_mod_cast h2
 
+/-! ### Table 4.4: small-x behaviour of j_0 and j_1 -/
+
+/-- Table 4.4: `j_0(x) → 1` as `x → 0`, i.e. `j_0(x) ≈ 1`. -/
+theorem sphBesselJ_zero_tendsto : Tendsto (fun x : ℝ => sphBesselJ 0 x) (𝓝[≠] 0) (𝓝 1) := by
+  have h := Real.tendsto_sin_div_nhdsNE_zero
+  refine h.congr' ?_
+  filter_upwards [self_mem_nhdsWithin] with x hx
+  rw [sphBesselJ_zero]
+
+/-- Sandwich bound for `(sin x − x cos x)/x³ − 1/3`, for `|x| ≤ 1`, `x ≠ 0`, using the Taylor
+bounds `|sin x − (x − x³/6)| ≤ |x|⁵/100` and `|cos x − (1 − x²/2)| ≤ |x|⁴·5/96`. -/
+lemma j1_div_bound {x : ℝ} (hx0 : x ≠ 0) (hx1 : |x| ≤ 1) :
+    |(sin x - x * cos x) / x ^ 3 - 1 / 3| ≤ (1 / 100 + 5 / 96) * x ^ 2 := by
+  have hA := Real.sin_bound hx1
+  have hB := Real.cos_bound hx1
+  have hid : (sin x - x * cos x) / x ^ 3 - 1 / 3
+      = ((sin x - (x - x ^ 3 / 6)) - x * (cos x - (1 - x ^ 2 / 2))) / x ^ 3 := by
+    field_simp
+    ring
+  have hax : 0 < |x| ^ 3 := by positivity
+  have hnum : |(sin x - (x - x ^ 3 / 6)) - x * (cos x - (1 - x ^ 2 / 2))|
+      ≤ |x| ^ 5 / 100 + |x| * (|x| ^ 4 * (5 / 96)) := by
+    calc _ ≤ |sin x - (x - x ^ 3 / 6)| + |x * (cos x - (1 - x ^ 2 / 2))| := abs_sub _ _
+      _ = |sin x - (x - x ^ 3 / 6)| + |x| * |cos x - (1 - x ^ 2 / 2)| := by rw [abs_mul]
+      _ ≤ _ := add_le_add hA (mul_le_mul_of_nonneg_left hB (abs_nonneg x))
+  have hpoly : |x| ^ 5 / 100 + |x| * (|x| ^ 4 * (5 / 96)) = (1 / 100 + 5 / 96) * x ^ 2 * |x| ^ 3 := by
+    rw [← sq_abs x]
+    ring
+  rw [hid, abs_div, abs_pow, div_le_iff₀ hax]
+  linarith [hnum, hpoly]
+
+/-- Table 4.4: `j_1(x) ≈ x/3` as `x → 0`, i.e. `j_1(x)/x → 1/3`. -/
+theorem sphBesselJ_one_div_tendsto :
+    Tendsto (fun x : ℝ => sphBesselJ 1 x / x) (𝓝[≠] 0) (𝓝 (1 / 3)) := by
+  have hbound : Tendsto (fun x : ℝ => (1 / 100 + 5 / 96 : ℝ) * x ^ 2) (𝓝[≠] 0) (𝓝 0) := by
+    have hc : Continuous (fun x : ℝ => (1 / 100 + 5 / 96 : ℝ) * x ^ 2) := by fun_prop
+    have h0 : Tendsto (fun x : ℝ => (1 / 100 + 5 / 96 : ℝ) * x ^ 2) (𝓝 0) (𝓝 0) := by
+      simpa using hc.tendsto 0
+    exact h0.mono_left nhdsWithin_le_nhds
+  have hev : ∀ᶠ x in 𝓝 (0 : ℝ), |x| ≤ 1 := by
+    have h := (continuous_abs.tendsto (0 : ℝ))
+    rw [abs_zero] at h
+    exact (h.eventually (gt_mem_nhds zero_lt_one)).mono fun x hx => hx.le
+  have hlim : Tendsto (fun x : ℝ => (sin x - x * cos x) / x ^ 3 - 1 / 3) (𝓝[≠] 0) (𝓝 0) := by
+    refine squeeze_zero_norm' ?_ hbound
+    filter_upwards [nhdsWithin_le_nhds hev, self_mem_nhdsWithin] with x hx1 hx0
+    rw [Real.norm_eq_abs]
+    exact j1_div_bound hx0 hx1
+  have h2 : Tendsto (fun x : ℝ => (sin x - x * cos x) / x ^ 3) (𝓝[≠] 0) (𝓝 (1 / 3)) := by
+    simpa using hlim.add_const (1 / 3 : ℝ)
+  refine (h2.congr' ?_)
+  filter_upwards [self_mem_nhdsWithin] with x hx
+  have hx0 : x ≠ 0 := hx
+  rw [sphBesselJ_one hx0]
+  field_simp
+
 end Griffiths.Ch4
