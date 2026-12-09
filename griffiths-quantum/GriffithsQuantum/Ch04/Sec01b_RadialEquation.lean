@@ -1231,4 +1231,49 @@ theorem sphBesselJ_one_div_tendsto :
   rw [sphBesselJ_one hx0]
   field_simp
 
+/-! ### Table 4.4 and Eq. (4.46): small-x behaviour of n_0 (sign erratum) and j_2 -/
+
+/-- Griffiths Eq. (4.46) and Table 4.4, ℓ = 0: `x · n_0(x) → −1` as `x → 0`, i.e. `n_0(x) ≈ −1/x`
+(from `n_0(x) = −cos x / x`). -/
+theorem sphNeumannN_zero_small_x :
+    Tendsto (fun x : ℝ => x * sphNeumannN 0 x) (𝓝[≠] 0) (𝓝 (-1)) := by
+  have h : Tendsto (fun x : ℝ => -cos x) (𝓝 0) (𝓝 (-1)) := by
+    simpa using (Real.continuous_cos.tendsto 0).neg
+  refine (h.mono_left nhdsWithin_le_nhds).congr' ?_
+  filter_upwards [self_mem_nhdsWithin] with x hx
+  have hx0 : x ≠ 0 := hx
+  rw [sphNeumannN_zero]
+  field_simp
+
+/-- ERRATUM CANDIDATE: Griffiths p. 140 prints the small-x approximation `n_0(x) ≈ 1/x`
+(with a plus sign). Eq. (4.46), `n_0(x) = −cos x / x`, and the general Table 4.4 law
+`n_ℓ → −(2ℓ)!/(2^ℓ ℓ!) · 1/x^{ℓ+1}` (which gives −1/x for ℓ = 0) both show the correct
+approximation is `n_0(x) ≈ −1/x`. Formalised as: `x · n_0(x)` cannot tend to `+1`. -/
+theorem sphNeumannN_zero_printed_sign_false :
+    ¬ Tendsto (fun x : ℝ => x * sphNeumannN 0 x) (𝓝[≠] 0) (𝓝 1) := by
+  intro h
+  have h' := tendsto_nhds_unique h sphNeumannN_zero_small_x
+  norm_num at h'
+
+/-- Griffiths Table 4.4, ℓ = 2 (statement only): `j_2(x) ≈ x²/15` for small `x`, i.e.
+`j_2(x)/x² → 1/15`. The general-ℓ statement is `smallX_asymptotics_statement`. Proof needs the
+`x⁵` Taylor coefficients of `sin` and `cos`, which Mathlib's `sin_bound` (error `|x|⁵/100`) is too
+crude to give. -/
+def sphBesselJ_two_small_x_statement : Prop :=
+  Tendsto (fun x : ℝ => sphBesselJ 2 x / x ^ 2) (𝓝[≠] 0) (𝓝 (1 / 15))
+
+/-- Griffiths Eq. (4.51), ℓ = 0 (radial part only): with `k = Nπ/a` (Eq. 4.49, `β_{N0} = Nπ`),
+`r · R(r) = A j_0(k r) · r = A (a/(Nπ)) sin(Nπ r/a)`, which vanishes at `r = a`. -/
+theorem eq451_l0_radial {N : ℕ} {a A : ℝ} (ha : 0 < a) (hN : 1 ≤ N) (r : ℝ) (hr : r ≠ 0) :
+    r * (A * sphBesselJ 0 (N * π * r / a)) = A * (a / (N * π)) * sin (N * π * r / a) := by
+  have hNp : (N : ℝ) * π ≠ 0 := by
+    have : (1 : ℝ) ≤ N := by exact_mod_cast hN
+    positivity
+  have hx : N * π * r / a ≠ 0 := by
+    have : (1 : ℝ) ≤ N := by exact_mod_cast hN
+    have := Real.pi_pos
+    positivity
+  rw [sphBesselJ_zero]
+  field_simp
+
 end Griffiths.Ch4
