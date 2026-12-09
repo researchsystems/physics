@@ -1,0 +1,92 @@
+import Mathlib
+import GriffithsQuantum.Core.Basic
+
+/-!
+# Griffiths §2.2 — The infinite square well
+
+Formalisation of Griffiths & Schroeter, *Introduction to Quantum Mechanics*
+(3rd ed.), §2.2 (pp. 31–39 of the book; PDF pp. 39–47), together with
+Problems 2.3–2.9.
+
+Summary of the section:
+
+* The infinite square well potential (Eq. 2.22) is `0` on `[0,a]` and `∞`
+  elsewhere; outside the well `ψ = 0`.
+* Inside the well the time-independent Schrödinger equation becomes the simple
+  harmonic oscillator equation `ψ'' = −k²ψ` with `k = √(2mE)/ħ` (Eqs. 2.23–2.24),
+  whose general solution is `A sin kx + B cos kx` (Eq. 2.25).
+* Boundary conditions `ψ(0) = ψ(a) = 0` force `B = 0` and `k a = nπ`
+  (Eqs. 2.26–2.29), so the allowed energies are `Eₙ = n²π²ħ²/2ma²` (Eq. 2.30)
+  and the normalized stationary states are `ψₙ(x) = √(2/a) sin(nπx/a)` (Eq. 2.31).
+* The states are even/odd alternately, have `n−1` interior nodes, and are
+  orthonormal (Eqs. 2.32–2.34); they are complete (Eq. 2.35, stated only,
+  Dirichlet's theorem), and the expansion coefficients are given by Fourier's
+  trick (Eqs. 2.36–2.37, 2.40).
+* The stationary states `Ψₙ(x,t) = ψₙ(x) e^{−iEₙt/ħ}` (Eq. 2.38) solve the
+  time-dependent Schrödinger equation; the general solution is Eq. 2.39.
+* Examples 2.2 (a specific initial wave function `A x(a−x)`) and 2.3
+  (energy distribution and expectation value for that state).
+* Problems 2.3–2.9.
+
+Conventions: `ħ`, `m`, `a` are real parameters with positivity hypotheses; wave
+functions are `ℝ → ℂ`; the well is `Set.Icc 0 a`, and `ψ` is taken to be `0`
+outside the well in the statements that need it.
+-/
+
+noncomputable section
+
+open Complex Real Set MeasureTheory intervalIntegral
+open scoped ComplexConjugate
+
+namespace Griffiths.Ch2
+
+/-! ## The potential and the wave number (Eqs. 2.22–2.24) -/
+
+/-- Griffiths Eq. (2.22): the infinite square well potential, `V = 0` for
+`0 ≤ x ≤ a` and `V = ∞` otherwise (modelled with `EReal`, `⊤ = ∞`). -/
+def infWellV (a : ℝ) (x : ℝ) : EReal := if 0 ≤ x ∧ x ≤ a then 0 else ⊤
+
+/-- Griffiths Eq. (2.22): the potential is finite exactly on the well. -/
+theorem infWellV_eq_zero_iff (a x : ℝ) : infWellV a x = 0 ↔ 0 ≤ x ∧ x ≤ a := by
+  unfold infWellV
+  split_ifs with h
+  · simp [h]
+  · simp [h]
+
+/-- The wave number `k = √(2mE)/ħ` of Griffiths Eq. (2.24). -/
+def waveNumber (ħ m E : ℝ) : ℝ := Real.sqrt (2 * m * E) / ħ
+
+/-- Griffiths Eq. (2.24): `k² = 2mE/ħ²` for `E ≥ 0`, `m ≥ 0`. -/
+theorem waveNumber_sq {ħ m E : ℝ} (hm : 0 ≤ m) (hE : 0 ≤ E) :
+    waveNumber ħ m E ^ 2 = 2 * m * E / ħ ^ 2 := by
+  unfold waveNumber
+  rw [div_pow, Real.sq_sqrt (by positivity)]
+
+/-- The time-independent Schrödinger equation inside the well, i.e. Griffiths
+Eq. (2.23): `V = 0` on the open well `(0,a)`, written with the Core Hamiltonian. -/
+def InsideTISE (ħ m : ℝ) (a E : ℝ) (ψ : ℝ → ℂ) : Prop :=
+  ∀ x ∈ Ioo 0 a, Quantum.hamiltonian ħ m (fun _ => 0) ψ x = (E : ℂ) * ψ x
+
+/-- Griffiths Eq. (2.23) ⇔ Eq. (2.24): for `E ≥ 0` the equation inside the well is
+`ψ'' = −k² ψ` with `k = √(2mE)/ħ`. -/
+theorem insideTISE_iff_waveNumber {ħ m a E : ℝ} (hħ : ħ ≠ 0) (hm : 0 < m) (hE : 0 ≤ E)
+    (ψ : ℝ → ℂ) :
+    InsideTISE ħ m a E ψ ↔
+      ∀ x ∈ Ioo 0 a, deriv (deriv ψ) x = -((waveNumber ħ m E : ℝ) : ℂ) ^ 2 * ψ x := by
+  have hk : ((waveNumber ħ m E : ℝ) : ℂ) ^ 2 = 2 * m * E / ħ ^ 2 := by
+    exact_mod_cast waveNumber_sq hm.le hE
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  have hmc : (m : ℂ) ≠ 0 := by exact_mod_cast hm.ne'
+  rw [hk]
+  unfold InsideTISE
+  refine forall₂_congr fun x _ => ?_
+  simp only [Quantum.hamiltonian, Complex.ofReal_zero, zero_mul, add_zero]
+  constructor
+  · intro h
+    field_simp at h ⊢
+    linear_combination (-1 : ℂ) * h
+  · intro h
+    field_simp at h ⊢
+    linear_combination (-1 : ℂ) * h
+
+end Griffiths.Ch2
