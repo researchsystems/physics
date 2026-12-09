@@ -88,7 +88,13 @@ theorem variance_eq_zero_iff {Q : H →ₗ[ℂ] H} (ψ : H) :
 Theorem 1). -/
 theorem eigenvalue_real {Q : H →ₗ[ℂ] H} (hQ : IsHermitian Q) {f : H} {q : ℂ} (hf : f ≠ 0)
     (h : Q f = q • f) : q.im = 0 := by
-  sorry
+  have h1 : ⟪f, Q f⟫_ℂ = ⟪Q f, f⟫_ℂ := hQ f f
+  rw [h, inner_smul_right, inner_smul_left] at h1
+  have hff : ⟪f, f⟫_ℂ ≠ 0 := inner_self_ne_zero.mpr hf
+  have hq : q = (starRingEnd ℂ) q := mul_right_cancel₀ hff h1
+  have him := congrArg Complex.im hq
+  rw [Complex.conj_im] at him
+  linarith
 
 /-- Eigenfunctions of a Hermitian operator belonging to distinct eigenvalues are
 orthogonal (Griffiths §3.3.1, Theorem 2). -/
