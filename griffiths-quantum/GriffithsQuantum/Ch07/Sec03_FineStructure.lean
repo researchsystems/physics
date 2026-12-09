@@ -290,4 +290,195 @@ theorem relFirstOrder_TISE {P2 V : H →ₗ[ℂ] H} (hP2 : Quantum.IsHermitian P
 
 end Hilbert
 
+/-! ## Eq. (7.53) and the radial hydrogen expectation values (§7.3.1) -/
+
+/-- Griffiths Eq. (7.53): the Schrödinger equation in the form `p²ψ = 2m(E − V)ψ`,
+written with `p̂²ψ = p̂(p̂ψ)` in one dimension. -/
+theorem pOp_sq_eq_tise (ħ m : ℝ) (hm : m ≠ 0) {V : ℝ → ℝ} {ψ : ℝ → ℂ} {E : ℝ}
+    (h : Quantum.TISE ħ m V ψ E) (x : ℝ) :
+    Quantum.pOp ħ (Quantum.pOp ħ ψ) x = 2 * (m : ℂ) * ((E : ℂ) - (V x : ℂ)) * ψ x := by
+  rw [pOp_pOp]
+  have hx := h x
+  unfold Quantum.hamiltonian at hx
+  have hm' : (m : ℂ) ≠ 0 := by exact_mod_cast hm
+  have e1 : (ħ : ℂ) ^ 2 / (2 * m) * (2 * m) = (ħ : ℂ) ^ 2 :=
+    div_mul_cancel₀ _ (mul_ne_zero two_ne_zero hm')
+  linear_combination (2 * (m : ℂ)) * hx + (deriv (deriv ψ) x) * e1
+
+/-- Radial expectation value `⟨g⟩ = ∫₀^∞ R(r)² g(r) r² dr` of a function of `r` in a
+hydrogen state `ψ = R(r) Y(θ,φ)` with `∫|Y|² dΩ = 1` (the angular integral is `1`). -/
+def radExp (R g : ℝ → ℝ) : ℝ := ∫ r in Ioi (0 : ℝ), R r ^ 2 * g r * r ^ 2
+
+/-- `∫₀^∞ r^m e^{−b r} dr = m!/b^{m+1}` for `b > 0`. -/
+theorem integral_pow_mul_exp_nat {m : ℕ} {b : ℝ} (hb : 0 < b) :
+    ∫ r in Ioi (0 : ℝ), r ^ m * Real.exp (-b * r) = (m.factorial : ℝ) / b ^ (m + 1) := by
+  have hq : (-1 : ℝ) < (m : ℝ) := by
+    have := (Nat.cast_nonneg m : (0 : ℝ) ≤ m)
+    linarith
+  have h := integral_rpow_mul_exp_neg_mul_rpow (p := 1) (q := (m : ℝ)) (b := b) one_pos hq hb
+  have e1 : ∫ r in Ioi (0 : ℝ), r ^ m * Real.exp (-b * r)
+      = ∫ r in Ioi (0 : ℝ), r ^ (m : ℝ) * Real.exp (-b * r ^ (1 : ℝ)) := by
+    refine setIntegral_congr_fun measurableSet_Ioi (fun r _ => ?_)
+    simp [Real.rpow_natCast, Real.rpow_one]
+  have hg : Real.Gamma ((m : ℝ) + 1) = (m.factorial : ℝ) := by
+    exact_mod_cast Real.Gamma_nat_eq_factorial m
+  have hb1 : b ^ (-((m : ℝ) + 1)) = (b ^ (m + 1))⁻¹ := by
+    rw [Real.rpow_neg hb.le, show ((m : ℝ) + 1) = ((m + 1 : ℕ) : ℝ) by push_cast; ring,
+      Real.rpow_natCast]
+  rw [e1, h]
+  simp only [div_one, mul_one]
+  rw [hb1, hg]
+  ring
+
+/-- Integrability of `r^m e^{−b r}` on `(0,∞)` for `b > 0`. -/
+theorem integrableOn_pow_mul_exp_nat {m : ℕ} {b : ℝ} (hb : 0 < b) :
+    IntegrableOn (fun r : ℝ => r ^ m * Real.exp (-b * r)) (Ioi 0) := by
+  have hq : (-1 : ℝ) < (m : ℝ) := by
+    have := (Nat.cast_nonneg m : (0 : ℝ) ≤ m)
+    linarith
+  have h := integrableOn_rpow_mul_exp_neg_mul_rpow (p := 1) (s := (m : ℝ)) (b := b) hq one_pos hb
+  refine h.congr_fun (fun r _ => ?_) measurableSet_Ioi
+  simp [Real.rpow_natCast, Real.rpow_one]
+
+/-- Griffiths Eq. (7.55): the expansion of `⟨(E − V)²⟩` for `V = −k/r` in radial form. The
+hypotheses are the integrability side conditions for the three pieces. -/
+theorem radial_expansion_eq_755 (R : ℝ → ℝ) {m c E k : ℝ} (_hm : m ≠ 0) (_hc : c ≠ 0)
+    (hi0 : IntegrableOn (fun r => R r ^ 2 * 1 * r ^ 2) (Ioi 0))
+    (hi1 : IntegrableOn (fun r => R r ^ 2 * (1 / r) * r ^ 2) (Ioi 0))
+    (hi2 : IntegrableOn (fun r => R r ^ 2 * (1 / r ^ 2) * r ^ 2) (Ioi 0))
+    {Er : ℝ} (hEr : Er = -(1 / (2 * m * c ^ 2)) * radExp R (fun r => (E - (-k / r)) ^ 2)) :
+    Er = -(1 / (2 * m * c ^ 2)) *
+      (E ^ 2 * radExp R (fun _ => 1) + 2 * E * k * radExp R (fun r => 1 / r)
+        + k ^ 2 * radExp R (fun r => 1 / r ^ 2)) := by
+  have hpt : ∀ r ∈ Ioi (0 : ℝ), R r ^ 2 * (E - (-k / r)) ^ 2 * r ^ 2
+      = E ^ 2 * (R r ^ 2 * 1 * r ^ 2) + 2 * E * k * (R r ^ 2 * (1 / r) * r ^ 2)
+        + k ^ 2 * (R r ^ 2 * (1 / r ^ 2) * r ^ 2) := by
+    intro r hr
+    have hr0 : r ≠ 0 := ne_of_gt hr
+    field_simp
+    ring
+  have i0 : IntegrableOn (fun x => E ^ 2 * (R x ^ 2 * 1 * x ^ 2)) (Ioi 0) := hi0.const_mul _
+  have i1 : IntegrableOn (fun x => 2 * E * k * (R x ^ 2 * (1 / x) * x ^ 2)) (Ioi 0) :=
+    hi1.const_mul _
+  have i2 : IntegrableOn (fun x => k ^ 2 * (R x ^ 2 * (1 / x ^ 2) * x ^ 2)) (Ioi 0) :=
+    hi2.const_mul _
+  have i01 : IntegrableOn (fun x => E ^ 2 * (R x ^ 2 * 1 * x ^ 2)
+      + 2 * E * k * (R x ^ 2 * (1 / x) * x ^ 2)) (Ioi 0) := i0.add i1
+  unfold radExp at hEr ⊢
+  rw [hEr]
+  simp only
+  rw [setIntegral_congr_fun measurableSet_Ioi hpt, integral_add i01 i2, integral_add i0 i1,
+    integral_const_mul, integral_const_mul, integral_const_mul]
+
+/-- Griffiths Problem 7.15 (Eq. 7.56), via the virial theorem: from `2⟨T⟩ = −⟨V⟩`,
+`E_n = ⟨T⟩ + ⟨V⟩` and `⟨V⟩ = −k⟨1/r⟩`, one gets `⟨1/r⟩ = 1/(n²a)`. -/
+theorem expect_inv_r_eq_756 (e ε₀ ħ m : ℝ) (n : ℕ) (hħ : ħ ≠ 0) (hm : m ≠ 0) (he : e ≠ 0)
+    (hε : ε₀ ≠ 0) (hn : n ≠ 0) (T V E A : ℝ)
+    (hvir : 2 * T = -V) (hE : E = T + V)
+    (hV : V = -(coulombK e ε₀) * A) (hEn : E = bohrEnergy e ε₀ ħ m n) :
+    A = 1 / ((n : ℝ) ^ 2 * bohrRadius e ε₀ ħ m) := by
+  have hpi : Real.pi ≠ 0 := Real.pi_ne_zero
+  have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn
+  have hV2 : V = 2 * E := by linarith
+  have key : -(coulombK e ε₀) * A = 2 * bohrEnergy e ε₀ ħ m n := by
+    rw [← hEn, ← hV, hV2]
+  have hk : coulombK e ε₀ ≠ 0 := by
+    unfold coulombK
+    exact div_ne_zero (pow_ne_zero 2 he) (mul_ne_zero (mul_ne_zero (by norm_num) hpi) hε)
+  have hA : A = -(2 * bohrEnergy e ε₀ ħ m n) / coulombK e ε₀ := by
+    field_simp
+    linarith
+  rw [hA]
+  unfold bohrEnergy coulombK bohrRadius
+  field_simp
+
+/-- Griffiths Eq. (4.70)/(7.43): the identity `k/a = −2 E_n n²` linking the Coulomb
+constant, the Bohr radius and the Bohr energies. -/
+theorem coulombK_eq_bohr (e ε₀ ħ m : ℝ) (n : ℕ) (hħ : ħ ≠ 0) (hm : m ≠ 0) (he : e ≠ 0)
+    (hε : ε₀ ≠ 0) (hn : n ≠ 0) :
+    coulombK e ε₀ = -2 * bohrEnergy e ε₀ ħ m n * (n : ℝ) ^ 2 * bohrRadius e ε₀ ħ m := by
+  have hpi : Real.pi ≠ 0 := Real.pi_ne_zero
+  have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn
+  unfold coulombK bohrEnergy bohrRadius
+  field_simp
+
+/-- Griffiths Eq. (7.14a)/(4.70): the Bohr energies in terms of the fine structure constant
+and the rest energy, `E_n = −α² mc²/(2n²)`. (Problem 7.14(a).) -/
+theorem bohrEnergy_alpha (e ε₀ ħ m c : ℝ) (n : ℕ) (hħ : ħ ≠ 0) (hc : c ≠ 0)
+    (hε : ε₀ ≠ 0) (hn : n ≠ 0) :
+    bohrEnergy e ε₀ ħ m n
+      = -((fineStructureConst e ε₀ ħ c) ^ 2 * (m * c ^ 2)) / (2 * (n : ℝ) ^ 2) := by
+  have hpi : Real.pi ≠ 0 := Real.pi_ne_zero
+  have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn
+  unfold bohrEnergy fineStructureConst
+  field_simp
+
+/-- Griffiths Eq. (7.69) numerical value: `α²mc²/2 ≈ 13.6 eV` with `α = 1/137.036` and
+`mc² = 511 keV`. -/
+theorem ground_state_energy_numeric :
+    (27 / 2 : ℝ) < (1000 / 137036) ^ 2 * 511000 / 2 ∧ (1000 / 137036 : ℝ) ^ 2 * 511000 / 2 < 137 / 10 := by
+  constructor <;> norm_num
+
+/-- Griffiths Eq. (7.58), from Eq. (7.55) with the expectation values (7.56) and (7.57):
+`E_r¹ = −(E_n²/2mc²) (4n/(ℓ+½) − 3)`. The hypotheses `hA`, `hB` are the values (7.56) and
+(7.57) of `⟨1/r⟩` and `⟨1/r²⟩` in the state `ψ_{nℓm}`. -/
+theorem relativistic_shift_758 (e ε₀ ħ m c : ℝ) (n ℓ : ℕ) (hħ : ħ ≠ 0) (hm : m ≠ 0)
+    (he : e ≠ 0) (hε : ε₀ ≠ 0) (hn : n ≠ 0) (hc : c ≠ 0) (_hℓ : (ℓ : ℝ) + 1 / 2 ≠ 0)
+    {Er A B : ℝ}
+    (hEr : Er = -(1 / (2 * m * c ^ 2)) *
+      (bohrEnergy e ε₀ ħ m n ^ 2 + 2 * bohrEnergy e ε₀ ħ m n * coulombK e ε₀ * A
+        + coulombK e ε₀ ^ 2 * B))
+    (hA : A = 1 / ((n : ℝ) ^ 2 * bohrRadius e ε₀ ħ m))
+    (hB : B = 1 / (((ℓ : ℝ) + 1 / 2) * (n : ℝ) ^ 3 * bohrRadius e ε₀ ħ m ^ 2)) :
+    Er = -(bohrEnergy e ε₀ ħ m n ^ 2 / (2 * m * c ^ 2))
+      * (4 * (n : ℝ) / ((ℓ : ℝ) + 1 / 2) - 3) := by
+  have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn
+  have ha : bohrRadius e ε₀ ħ m ≠ 0 := by
+    unfold bohrRadius
+    have hpi : Real.pi ≠ 0 := Real.pi_ne_zero
+    exact div_ne_zero (mul_ne_zero (mul_ne_zero (mul_ne_zero (by norm_num) hpi) hε) (pow_ne_zero 2 hħ))
+      (mul_ne_zero hm (pow_ne_zero 2 he))
+  have hk := coulombK_eq_bohr e ε₀ ħ m n hħ hm he hε hn
+  rw [hEr, hA, hB, hk]
+  field_simp
+  ring
+
+/-! ## Problem 7.16: the state `ψ_321` and the moments `⟨r^s⟩` -/
+
+/-- The radial wave function of `ψ_321` (Griffiths Table 4.? / Problem 4.52):
+`R_32(r) = (4/(81√30)) a^{−3/2} (r/a)² e^{−r/3a}`, with `a^{3/2}` written `a √a`. -/
+def R32 (a : ℝ) (r : ℝ) : ℝ :=
+  4 / (81 * Real.sqrt 30) * (r / a) ^ 2 * Real.exp (-r / (3 * a)) / (a * Real.sqrt a)
+
+/-- Problem 7.16 (normalization check, `s = 0`): `⟨r⁰⟩ = ∫ R_32² r² dr = 1`. -/
+theorem R32_normalized {a : ℝ} (ha : 0 < a) : radExp (R32 a) (fun _ => 1) = 1 := by
+  have hb : (0 : ℝ) < 2 / (3 * a) := by positivity
+  have hs : Real.sqrt a ^ 2 = a := Real.sq_sqrt ha.le
+  have h30 : Real.sqrt 30 ^ 2 = 30 := Real.sq_sqrt (by norm_num)
+  have hfun : ∀ r ∈ Ioi (0 : ℝ), R32 a r ^ 2 * 1 * r ^ 2
+      = (16 / (6561 * 30 * a ^ 7)) * (r ^ 6 * Real.exp (-(2 / (3 * a)) * r)) := by
+    intro r hr
+    have hexp : Real.exp (-r / (3 * a)) ^ 2 = Real.exp (-(2 / (3 * a)) * r) := by
+      rw [← Real.exp_nat_mul]
+      congr 1
+      push_cast
+      ring
+    have hden : (a * Real.sqrt a) ^ 2 = a ^ 3 := by
+      rw [mul_pow, hs]
+      ring
+    have hR : R32 a r ^ 2 = (4 / (81 * Real.sqrt 30)) ^ 2 * (r / a) ^ 4
+        * Real.exp (-r / (3 * a)) ^ 2 / a ^ 3 := by
+      unfold R32
+      rw [div_pow, hden]
+      ring
+    rw [hR, hexp, div_pow, mul_pow, h30]
+    field_simp
+    ring
+  unfold radExp
+  rw [setIntegral_congr_fun measurableSet_Ioi hfun, integral_const_mul,
+    integral_pow_mul_exp_nat (m := 6) hb, show (2 / (3 * a)) ^ (6 + 1) = 2 ^ 7 / (3 ^ 7 * a ^ 7) by ring]
+  have ha0 : a ≠ 0 := ha.ne'
+  field_simp
+  norm_num [Nat.factorial]
+
 end Griffiths.Ch7
