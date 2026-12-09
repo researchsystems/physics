@@ -127,7 +127,12 @@ def collapse (n : ι) : State H := ⟨Q.basis n, Q.basis.orthonormal.1 n⟩
 with certainty (Griffiths §3.4). -/
 theorem prob_collapse [DecidableEq ι] (n k : ι) :
     Q.prob (Q.collapse n).vec k = if k = n then 1 else 0 := by
-  sorry
+  have h : ⟪Q.basis k, Q.basis n⟫_ℂ = if k = n then 1 else 0 :=
+    orthonormal_iff_ite.mp Q.basis.orthonormal k n
+  unfold prob coeff collapse
+  show ‖⟪Q.basis k, Q.basis n⟫_ℂ‖ ^ 2 = _
+  rw [h]
+  split_ifs <;> simp
 
 end DiscreteObservable
 
