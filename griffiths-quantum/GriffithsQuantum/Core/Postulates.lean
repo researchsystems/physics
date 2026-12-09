@@ -173,7 +173,26 @@ theorem ehrenfest {ħ : ℝ} {Ham : H →L[ℂ] H} (hH : IsHermitian (Ham : H �
     {ψ : ℝ → H} (hψ : SolvesSchrodinger ħ Ham ψ) (Q : H →L[ℂ] H) (t : ℝ) :
     HasDerivAt (fun s => expect (Q : H →ₗ[ℂ] H) (ψ s))
       ((I / ħ) * expect ((⁅Ham, Q⁆ : H →L[ℂ] H) : H →ₗ[ℂ] H) (ψ t)) t := by
-  sorry
+  have hQψ : ∀ s, HasDerivAt (fun u => Q (ψ u)) (Q (-(I / ħ) • Ham (ψ s))) s := by
+    intro s
+    have h := ((Q.restrictScalars ℝ).hasFDerivAt (x := ψ s)).comp_hasDerivAt s (hψ s)
+    exact h
+  have hd := HasDerivAt.inner ℂ (hψ t) (hQψ t)
+  have hfun : (fun s => expect (Q : H →ₗ[ℂ] H) (ψ s)) = fun u => ⟪ψ u, Q (ψ u)⟫_ℂ := rfl
+  have hcomm : expect ((⁅Ham, Q⁆ : H →L[ℂ] H) : H →ₗ[ℂ] H) (ψ t)
+      = ⟪ψ t, Ham (Q (ψ t))⟫_ℂ - ⟪ψ t, Q (Ham (ψ t))⟫_ℂ := by
+    simp only [expect, Ring.lie_def, ContinuousLinearMap.sub_apply,
+      ContinuousLinearMap.mul_apply,
+      ContinuousLinearMap.coe_coe]
+    rw [inner_sub_right]
+  have hH' : ⟪Ham (ψ t), Q (ψ t)⟫_ℂ = ⟪ψ t, Ham (Q (ψ t))⟫_ℂ := (hH (ψ t) (Q (ψ t))).symm
+  have hc : (starRingEnd ℂ) (I / (ħ : ℂ)) = -(I / (ħ : ℂ)) := by
+    rw [map_div₀, Complex.conj_I, Complex.conj_ofReal, neg_div]
+  rw [hfun, hcomm]
+  convert hd using 1
+  simp only [map_neg, map_smul, inner_neg_left, inner_neg_right, inner_smul_left,
+    inner_smul_right, map_div₀, Complex.conj_I, Complex.conj_ofReal, hH', smul_eq_mul]
+  ring
 
 /-- A stationary state: if `Ĥ ψ₀ = E ψ₀` then `Ψ(t) = e^{−iEt/ħ} ψ₀` solves the
 Schrödinger equation (Griffiths §2.1 in the abstract setting). -/
