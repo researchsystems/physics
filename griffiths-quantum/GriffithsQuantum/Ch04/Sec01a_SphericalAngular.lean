@@ -474,5 +474,341 @@ theorem sphHarm_two_one {θ φ : ℝ} (hθ : 0 ≤ Real.sin θ) :
   rw [assocLegendre_two_one, hsq, harg, sqrt_const_identity]
   norm_num <;> ring
 
+/-! ## 6. Problem 4.1: commutation relations, Ehrenfest and uncertainty -/
+
+/-- Griffiths Problem 4.1(a), auxiliary: the derivatives of `x·f` (product rule in `x`). -/
+lemma deriv_x_mul_fun (f : ℝ → ℝ → ℝ → ℂ) (x y z : ℝ)
+    (hf : Differentiable ℝ (fun s => f s y z)) :
+    deriv (fun s : ℝ => (s : ℂ) * f s y z) x = f x y z + (x : ℂ) * dX f x y z := by
+  have hc : HasDerivAt (fun s : ℝ => (s : ℂ)) 1 x := by
+    simpa using (hasDerivAt_id' x).ofReal_comp
+  have h := hc.mul (hf x).hasDerivAt
+  have h' : HasDerivAt (fun s : ℝ => (s : ℂ) * f s y z)
+      (1 * f x y z + (x : ℂ) * deriv (fun s => f s y z) x) x := h
+  rw [h'.deriv]
+  simp [dX]
+
+lemma deriv_y_mul_fun (f : ℝ → ℝ → ℝ → ℂ) (x y z : ℝ)
+    (hf : Differentiable ℝ (fun s => f x s z)) :
+    deriv (fun s : ℝ => (s : ℂ) * f x s z) y = f x y z + (y : ℂ) * dY f x y z := by
+  have hc : HasDerivAt (fun s : ℝ => (s : ℂ)) 1 y := by
+    simpa using (hasDerivAt_id' y).ofReal_comp
+  have h := hc.mul (hf y).hasDerivAt
+  have h' : HasDerivAt (fun s : ℝ => (s : ℂ) * f x s z)
+      (1 * f x y z + (y : ℂ) * deriv (fun s => f x s z) y) y := h
+  rw [h'.deriv]
+  simp [dY]
+
+lemma deriv_z_mul_fun (f : ℝ → ℝ → ℝ → ℂ) (x y z : ℝ)
+    (hf : Differentiable ℝ (fun s => f x y s)) :
+    deriv (fun s : ℝ => (s : ℂ) * f x y s) z = f x y z + (z : ℂ) * dZ f x y z := by
+  have hc : HasDerivAt (fun s : ℝ => (s : ℂ)) 1 z := by
+    simpa using (hasDerivAt_id' z).ofReal_comp
+  have h := hc.mul (hf z).hasDerivAt
+  have h' : HasDerivAt (fun s : ℝ => (s : ℂ) * f x y s)
+      (1 * f x y z + (z : ℂ) * deriv (fun s => f x y s) z) z := h
+  rw [h'.deriv]
+  simp [dZ]
+
+/-- `∂ₓ(y f) = y ∂ₓ f` etc.: multiplication by a coordinate that is constant in the differentiated
+variable commutes with the derivative. -/
+lemma dX_const_mul (k : ℂ) (g : ℝ → ℝ → ℝ → ℂ) :
+    dX (fun a b c => k * g a b c) = fun a b c => k * dX g a b c := by
+  funext a b c
+  simp only [dX, deriv_const_mul_field']
+
+lemma dY_const_mul (k : ℂ) (g : ℝ → ℝ → ℝ → ℂ) :
+    dY (fun a b c => k * g a b c) = fun a b c => k * dY g a b c := by
+  funext a b c
+  simp only [dY, deriv_const_mul_field']
+
+lemma dZ_const_mul (k : ℂ) (g : ℝ → ℝ → ℝ → ℂ) :
+    dZ (fun a b c => k * g a b c) = fun a b c => k * dZ g a b c := by
+  funext a b c
+  simp only [dZ, deriv_const_mul_field']
+
+lemma dX_rX (f : ℝ → ℝ → ℝ → ℂ) (x y z : ℝ) (hf : Differentiable ℝ (fun s => f s y z)) :
+    dX (rX f) x y z = f x y z + (x : ℂ) * dX f x y z :=
+  deriv_x_mul_fun f x y z hf
+
+lemma dY_rY (f : ℝ → ℝ → ℝ → ℂ) (x y z : ℝ) (hf : Differentiable ℝ (fun s => f x s z)) :
+    dY (rY f) x y z = f x y z + (y : ℂ) * dY f x y z :=
+  deriv_y_mul_fun f x y z hf
+
+lemma dZ_rZ (f : ℝ → ℝ → ℝ → ℂ) (x y z : ℝ) (hf : Differentiable ℝ (fun s => f x y s)) :
+    dZ (rZ f) x y z = f x y z + (z : ℂ) * dZ f x y z :=
+  deriv_z_mul_fun f x y z hf
+
+/-- Derivative of a coordinate-multiplied function in a *different* variable. -/
+lemma dX_rY (f : ℝ → ℝ → ℝ → ℂ) (x y z : ℝ) : dX (rY f) x y z = (y : ℂ) * dX f x y z := by
+  simp only [dX, rY, deriv_const_mul_field']
+
+lemma dX_rZ (f : ℝ → ℝ → ℝ → ℂ) (x y z : ℝ) : dX (rZ f) x y z = (z : ℂ) * dX f x y z := by
+  simp only [dX, rZ, deriv_const_mul_field']
+
+lemma dY_rX (f : ℝ → ℝ → ℝ → ℂ) (x y z : ℝ) : dY (rX f) x y z = (x : ℂ) * dY f x y z := by
+  simp only [dY, rX, deriv_const_mul_field']
+
+lemma dY_rZ (f : ℝ → ℝ → ℝ → ℂ) (x y z : ℝ) : dY (rZ f) x y z = (z : ℂ) * dY f x y z := by
+  simp only [dY, rZ, deriv_const_mul_field']
+
+lemma dZ_rX (f : ℝ → ℝ → ℝ → ℂ) (x y z : ℝ) : dZ (rX f) x y z = (x : ℂ) * dZ f x y z := by
+  simp only [dZ, rX, deriv_const_mul_field']
+
+lemma dZ_rY (f : ℝ → ℝ → ℝ → ℂ) (x y z : ℝ) : dZ (rY f) x y z = (y : ℂ) * dZ f x y z := by
+  simp only [dZ, rY, deriv_const_mul_field']
+
+/-- Griffiths Problem 4.1(a): `[x, p_x] = iħ` on differentiable functions. -/
+theorem comm_x_px (ħ : ℝ) (f : ℝ → ℝ → ℝ → ℂ) (hf : ∀ y z, Differentiable ℝ (fun s => f s y z))
+    (x y z : ℝ) : comm3 rX (pX ħ) f x y z = I * (ħ : ℂ) * f x y z := by
+  simp only [comm3, pX]
+  rw [dX_rX f x y z (hf y z)]
+  simp only [rX, pX]
+  ring
+
+/-- Griffiths Problem 4.1(a): `[y, p_y] = iħ`. -/
+theorem comm_y_py (ħ : ℝ) (f : ℝ → ℝ → ℝ → ℂ) (hf : ∀ x z, Differentiable ℝ (fun s => f x s z))
+    (x y z : ℝ) : comm3 rY (pY ħ) f x y z = I * (ħ : ℂ) * f x y z := by
+  simp only [comm3, pY]
+  rw [dY_rY f x y z (hf x z)]
+  simp only [rY, pY]
+  ring
+
+/-- Griffiths Problem 4.1(a): `[z, p_z] = iħ`. -/
+theorem comm_z_pz (ħ : ℝ) (f : ℝ → ℝ → ℝ → ℂ) (hf : ∀ x y, Differentiable ℝ (fun s => f x y s))
+    (x y z : ℝ) : comm3 rZ (pZ ħ) f x y z = I * (ħ : ℂ) * f x y z := by
+  simp only [comm3, pZ]
+  rw [dZ_rZ f x y z (hf x y)]
+  simp only [rZ, pZ]
+  ring
+
+/-- Griffiths Problem 4.1(a): `[x, p_y] = 0`. -/
+theorem comm_x_py (ħ : ℝ) (f : ℝ → ℝ → ℝ → ℂ) (x y z : ℝ) :
+    comm3 rX (pY ħ) f x y z = 0 := by
+  simp only [comm3, pY, rX]
+  rw [dY_rX f x y z]
+  ring
+
+/-- Griffiths Problem 4.1(a): `[x, p_z] = 0`. -/
+theorem comm_x_pz (ħ : ℝ) (f : ℝ → ℝ → ℝ → ℂ) (x y z : ℝ) :
+    comm3 rX (pZ ħ) f x y z = 0 := by
+  simp only [comm3, pZ, rX]
+  rw [dZ_rX f x y z]
+  ring
+
+/-- Griffiths Problem 4.1(a): `[y, p_x] = 0`. -/
+theorem comm_y_px (ħ : ℝ) (f : ℝ → ℝ → ℝ → ℂ) (x y z : ℝ) :
+    comm3 rY (pX ħ) f x y z = 0 := by
+  simp only [comm3, pX, rY]
+  rw [dX_rY f x y z]
+  ring
+
+/-- Griffiths Problem 4.1(a): `[y, p_z] = 0`. -/
+theorem comm_y_pz (ħ : ℝ) (f : ℝ → ℝ → ℝ → ℂ) (x y z : ℝ) :
+    comm3 rY (pZ ħ) f x y z = 0 := by
+  simp only [comm3, pZ, rY]
+  rw [dZ_rY f x y z]
+  ring
+
+/-- Griffiths Problem 4.1(a): `[z, p_x] = 0`. -/
+theorem comm_z_px (ħ : ℝ) (f : ℝ → ℝ → ℝ → ℂ) (x y z : ℝ) :
+    comm3 rZ (pX ħ) f x y z = 0 := by
+  simp only [comm3, pX, rZ]
+  rw [dX_rZ f x y z]
+  ring
+
+/-- Griffiths Problem 4.1(a): `[z, p_y] = 0`. -/
+theorem comm_z_py (ħ : ℝ) (f : ℝ → ℝ → ℝ → ℂ) (x y z : ℝ) :
+    comm3 rZ (pY ħ) f x y z = 0 := by
+  simp only [comm3, pY, rZ]
+  rw [dY_rZ f x y z]
+  ring
+
+/-- Griffiths Problem 4.1(a): `[r_i, r_j] = 0` (position operators commute). -/
+theorem comm_rX_rY (f : ℝ → ℝ → ℝ → ℂ) (x y z : ℝ) : comm3 rX rY f x y z = 0 := by
+  simp only [comm3, rX, rY]
+  ring
+
+theorem comm_rX_rZ (f : ℝ → ℝ → ℝ → ℂ) (x y z : ℝ) : comm3 rX rZ f x y z = 0 := by
+  simp only [comm3, rX, rZ]
+  ring
+
+theorem comm_rY_rZ (f : ℝ → ℝ → ℝ → ℂ) (x y z : ℝ) : comm3 rY rZ f x y z = 0 := by
+  simp only [comm3, rY, rZ]
+  ring
+
+/-! ### Mixed partial derivatives commute for C² functions (Schwarz's theorem) -/
+
+/-- Auxiliary (two variables): for `C²` function `f(s, t)`, the mixed partial derivatives
+`∂ₛ∂ₜ f` and `∂ₜ∂ₛ f` agree. -/
+lemma mixed_partials_comm2 (f : ℝ → ℝ → ℂ) (hC : ContDiff ℝ 2 (fun p : ℝ × ℝ => f p.1 p.2))
+    (s t : ℝ) :
+    deriv (fun s' => deriv (fun t' => f s' t') t) s
+      = deriv (fun t' => deriv (fun s' => f s' t') s) t := by
+  set G : ℝ × ℝ → ℂ := fun p => f p.1 p.2 with hGdef
+  have hG1 : Differentiable ℝ G := hC.differentiable (by norm_num)
+  have hFD : Differentiable ℝ (fderiv ℝ G) :=
+    (hC.fderiv_right (m := 1) (by norm_num)).differentiable (by norm_num)
+  have hA : ∀ s' t' : ℝ, HasDerivAt (fun u => f s' u) (fderiv ℝ G (s', t') (0, 1)) t' := by
+    intro s' t'
+    exact (hG1 (s', t')).hasFDerivAt.comp_hasDerivAt t'
+      ((hasDerivAt_const t' s').prodMk (hasDerivAt_id t'))
+  have hA' : ∀ s' t' : ℝ, HasDerivAt (fun u => f u t') (fderiv ℝ G (s', t') (1, 0)) s' := by
+    intro s' t'
+    exact (hG1 (s', t')).hasFDerivAt.comp_hasDerivAt s'
+      ((hasDerivAt_id s').prodMk (hasDerivAt_const s' t'))
+  have hB : ∀ s' t' : ℝ, HasDerivAt (fun u => fderiv ℝ G (u, t') (0, 1))
+      (fderiv ℝ (fderiv ℝ G) (s', t') (1, 0) (0, 1)) s' := by
+    intro s' t'
+    have hΦ : HasFDerivAt (fun p => fderiv ℝ G p (0, 1))
+        ((fderiv ℝ (fderiv ℝ G) (s', t')).flip (0, 1)) (s', t') := by
+      have := (hFD (s', t')).hasFDerivAt.clm_apply
+        (hasFDerivAt_const ((0 : ℝ), (1 : ℝ)) (s', t'))
+      simpa using this
+    exact hΦ.comp_hasDerivAt s' ((hasDerivAt_id s').prodMk (hasDerivAt_const s' t'))
+  have hB' : ∀ s' t' : ℝ, HasDerivAt (fun u => fderiv ℝ G (s', u) (1, 0))
+      (fderiv ℝ (fderiv ℝ G) (s', t') (0, 1) (1, 0)) t' := by
+    intro s' t'
+    have hΦ : HasFDerivAt (fun p => fderiv ℝ G p (1, 0))
+        ((fderiv ℝ (fderiv ℝ G) (s', t')).flip (1, 0)) (s', t') := by
+      have := (hFD (s', t')).hasFDerivAt.clm_apply
+        (hasFDerivAt_const ((1 : ℝ), (0 : ℝ)) (s', t'))
+      simpa using this
+    exact hΦ.comp_hasDerivAt t' ((hasDerivAt_const t' s').prodMk (hasDerivAt_id t'))
+  have hL : deriv (fun s' => deriv (fun t' => f s' t') t) s
+      = fderiv ℝ (fderiv ℝ G) (s, t) (1, 0) (0, 1) := by
+    have e : (fun s' => deriv (fun t' => f s' t') t) = fun s' => fderiv ℝ G (s', t) (0, 1) :=
+      funext fun s' => (hA s' t).deriv
+    rw [e]
+    exact (hB s t).deriv
+  have hR : deriv (fun t' => deriv (fun s' => f s' t') s) t
+      = fderiv ℝ (fderiv ℝ G) (s, t) (0, 1) (1, 0) := by
+    have e : (fun t' => deriv (fun s' => f s' t') s) = fun t' => fderiv ℝ G (s, t') (1, 0) :=
+      funext fun t' => (hA' s t').deriv
+    rw [e]
+    exact (hB' s t).deriv
+  have hsymm : IsSymmSndFDerivAt ℝ G (s, t) :=
+    (hC.contDiffAt (x := (s, t))).isSymmSndFDerivAt (by simp [minSmoothness_of_isRCLikeNormedField])
+  rw [hL, hR]
+  exact hsymm (1, 0) (0, 1)
+
+/-- Griffiths Problem 4.1(a): `[p_x, p_y] = 0` for `C²` wave functions (mixed partials commute). -/
+theorem comm_px_py (ħ : ℝ) (f : ℝ → ℝ → ℝ → ℂ)
+    (hC : ContDiff ℝ 2 (fun p : ℝ × ℝ × ℝ => f p.1 p.2.1 p.2.2)) (x y z : ℝ) :
+    comm3 (pX ħ) (pY ħ) f x y z = 0 := by
+  have hC' : ContDiff ℝ 2 (fun p : ℝ × ℝ => f p.1 p.2 z) :=
+    hC.comp (by fun_prop : ContDiff ℝ 2 (fun p : ℝ × ℝ => (p.1, p.2, z)))
+  have key : dX (dY f) x y z = dY (dX f) x y z := by
+    simp only [dX, dY]
+    exact mixed_partials_comm2 (fun a b => f a b z) hC' x y
+  have e1 : pY ħ f = fun a b c => -I * (ħ : ℂ) * dY f a b c := rfl
+  have e2 : pX ħ f = fun a b c => -I * (ħ : ℂ) * dX f a b c := rfl
+  show pX ħ (pY ħ f) x y z - pY ħ (pX ħ f) x y z = 0
+  rw [e1, e2]
+  show -I * (ħ : ℂ) * dX (fun a b c => -I * (ħ : ℂ) * dY f a b c) x y z
+      - -I * (ħ : ℂ) * dY (fun a b c => -I * (ħ : ℂ) * dX f a b c) x y z = 0
+  rw [dX_const_mul, dY_const_mul]
+  dsimp only
+  rw [key]
+  ring
+
+/-- Griffiths Problem 4.1(a): `[p_x, p_z] = 0` for `C²` wave functions. -/
+theorem comm_px_pz (ħ : ℝ) (f : ℝ → ℝ → ℝ → ℂ)
+    (hC : ContDiff ℝ 2 (fun p : ℝ × ℝ × ℝ => f p.1 p.2.1 p.2.2)) (x y z : ℝ) :
+    comm3 (pX ħ) (pZ ħ) f x y z = 0 := by
+  have hC' : ContDiff ℝ 2 (fun p : ℝ × ℝ => f p.1 y p.2) :=
+    hC.comp (by fun_prop : ContDiff ℝ 2 (fun p : ℝ × ℝ => (p.1, y, p.2)))
+  have key : dX (dZ f) x y z = dZ (dX f) x y z := by
+    simp only [dX, dZ]
+    exact mixed_partials_comm2 (fun a b => f a y b) hC' x z
+  have e1 : pZ ħ f = fun a b c => -I * (ħ : ℂ) * dZ f a b c := rfl
+  have e2 : pX ħ f = fun a b c => -I * (ħ : ℂ) * dX f a b c := rfl
+  show pX ħ (pZ ħ f) x y z - pZ ħ (pX ħ f) x y z = 0
+  rw [e1, e2]
+  show -I * (ħ : ℂ) * dX (fun a b c => -I * (ħ : ℂ) * dZ f a b c) x y z
+      - -I * (ħ : ℂ) * dZ (fun a b c => -I * (ħ : ℂ) * dX f a b c) x y z = 0
+  rw [dX_const_mul, dZ_const_mul]
+  dsimp only
+  rw [key]
+  ring
+
+/-- Griffiths Problem 4.1(a): `[p_y, p_z] = 0` for `C²` wave functions. -/
+theorem comm_py_pz (ħ : ℝ) (f : ℝ → ℝ → ℝ → ℂ)
+    (hC : ContDiff ℝ 2 (fun p : ℝ × ℝ × ℝ => f p.1 p.2.1 p.2.2)) (x y z : ℝ) :
+    comm3 (pY ħ) (pZ ħ) f x y z = 0 := by
+  have hC' : ContDiff ℝ 2 (fun p : ℝ × ℝ => f x p.1 p.2) :=
+    hC.comp (by fun_prop : ContDiff ℝ 2 (fun p : ℝ × ℝ => (x, p.1, p.2)))
+  have key : dY (dZ f) x y z = dZ (dY f) x y z := by
+    simp only [dY, dZ]
+    exact mixed_partials_comm2 (fun a b => f x a b) hC' y z
+  have e1 : pZ ħ f = fun a b c => -I * (ħ : ℂ) * dZ f a b c := rfl
+  have e2 : pY ħ f = fun a b c => -I * (ħ : ℂ) * dY f a b c := rfl
+  show pY ħ (pZ ħ f) x y z - pZ ħ (pY ħ f) x y z = 0
+  rw [e1, e2]
+  show -I * (ħ : ℂ) * dY (fun a b c => -I * (ħ : ℂ) * dZ f a b c) x y z
+      - -I * (ħ : ℂ) * dZ (fun a b c => -I * (ħ : ℂ) * dY f a b c) x y z = 0
+  rw [dY_const_mul, dZ_const_mul]
+  dsimp only
+  rw [key]
+  ring
+
+/-! ### Problem 4.1(b) and (c) -/
+
+/-- Expectation value `⟨Q⟩ = ∫ Ψ* (QΨ) d³r` over all space (Lebesgue measure on `ℝ × ℝ × ℝ`). -/
+def expect3 (Q : (ℝ → ℝ → ℝ → ℂ) → ℝ → ℝ → ℝ → ℂ) (Ψ : ℝ → ℝ → ℝ → ℂ) : ℂ :=
+  ∫ p : ℝ × ℝ × ℝ, (starRingEnd ℂ) (Ψ p.1 p.2.1 p.2.2) * Q Ψ p.1 p.2.1 p.2.2
+
+/-- Griffiths Problem 4.1(b), statement only: three-dimensional Ehrenfest theorem, the `x`
+component of Eq. (4.11): `d⟨x⟩/dt = ⟨p_x⟩/m` and `d⟨p_x⟩/dt = ⟨−∂V/∂x⟩`. The proof requires
+integration by parts over `ℝ³` and decay/integrability hypotheses that are not part of this
+statement, so it is not formalised here. The `y` and `z` components are identical in form. -/
+def ehrenfest3D_statement : Prop :=
+  ∀ (ħ m : ℝ) (V : ℝ → ℝ → ℝ → ℝ) (Ψ : ℝ → ℝ → ℝ → ℝ → ℂ), TDSE3 ħ m V Ψ →
+    ∀ t : ℝ,
+      deriv (fun s => expect3 rX (fun x y z => Ψ x y z s)) t
+          = expect3 (pX ħ) (fun x y z => Ψ x y z t) / (m : ℂ)
+        ∧ deriv (fun s => expect3 (pX ħ) (fun x y z => Ψ x y z s)) t
+          = expect3 (fun f x y z => (-(deriv (fun u => V u y z) x : ℝ) : ℂ) * f x y z)
+              (fun x y z => Ψ x y z t)
+
+/-- Griffiths Problem 4.1(c): Heisenberg's uncertainty principle `σ_A σ_B ≥ ħ/2` for a pair of
+Hermitian operators with `[A, B] = iħ`. Applied with `A = x̂` and `B = p̂_x` (whose commutator is
+Problem 4.1(a), `comm_x_px`) this is the first inequality of Eq. (4.12); the `y` and `z`
+inequalities are identical. This is a direct consequence of the Core theorem. -/
+theorem uncertainty_eq_4_12 {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    {X P : H →ₗ[ℂ] H} {ħ : ℝ} (hħ : 0 ≤ ħ) (hX : Quantum.IsHermitian X)
+    (hP : Quantum.IsHermitian P) (hcomm : ⁅X, P⁆ = (I * (ħ : ℂ)) • (1 : H →ₗ[ℂ] H))
+    {ψ : H} (hψ : ‖ψ‖ = 1) :
+    ħ / 2 ≤ Quantum.stdDev X ψ * Quantum.stdDev P ψ :=
+  Quantum.heisenberg_uncertainty hX hP hħ hcomm hψ
+
+/-- Griffiths Problem 4.1(c), statement only: the product `σ_x σ_{p_y}` has no lower bound (the
+inequality for it is absent from Eq. 4.12). Formalised as: for every `c > 0` there is a
+normalised state with `σ_x σ_{p_y} < c`. A concrete witness needs a Hilbert space model of the
+wave functions, which is not built here. -/
+def noBoundXPy_statement : Prop :=
+  ∀ c : ℝ, 0 < c → ∃ (H : Type) (_ : NormedAddCommGroup H) (_ : InnerProductSpace ℂ H)
+    (X P : H →ₗ[ℂ] H) (ψ : H), Quantum.IsHermitian X ∧ Quantum.IsHermitian P ∧ ‖ψ‖ = 1 ∧
+      Quantum.stdDev X ψ * Quantum.stdDev P ψ < c
+
+/-! ### Equation (4.31): factorisation of the normalisation (finite-range form) -/
+
+/-- Griffiths Eq. (4.31) (finite-range version): for `ψ = R(r) Y(θ, φ)` the integral of `|ψ|² r² sin θ`
+factorises into `∫|R|² r² dr` times `∫∫|Y|² sin θ dθ dφ`, which is why `R` and `Y` can be
+normalised separately. The infinite-range case is the same identity with improper limits. -/
+theorem normalization_factorizes (R : ℝ → ℂ) (Y : ℝ → ℝ → ℂ) (a b : ℝ) :
+    ∫ r in a..b, ∫ θ in (0 : ℝ)..Real.pi, ∫ φ in (0 : ℝ)..(2 * Real.pi),
+        (starRingEnd ℂ) (R r * Y θ φ) * (R r * Y θ φ) * ((r : ℂ) ^ 2 * (Real.sin θ : ℂ))
+      = (∫ r in a..b, (starRingEnd ℂ) (R r) * R r * (r : ℂ) ^ 2)
+        * ∫ θ in (0 : ℝ)..Real.pi, ∫ φ in (0 : ℝ)..(2 * Real.pi),
+            (starRingEnd ℂ) (Y θ φ) * Y θ φ * (Real.sin θ : ℂ) := by
+  have key : ∀ r θ φ : ℝ, (starRingEnd ℂ) (R r * Y θ φ) * (R r * Y θ φ) * ((r : ℂ) ^ 2 * (Real.sin θ : ℂ))
+      = ((starRingEnd ℂ) (R r) * R r * (r : ℂ) ^ 2)
+        * ((starRingEnd ℂ) (Y θ φ) * Y θ φ * (Real.sin θ : ℂ)) := by
+    intro r θ φ
+    rw [map_mul]
+    ring
+  simp only [key]
+  simp only [intervalIntegral.integral_const_mul, intervalIntegral.integral_mul_const]
 
 end Griffiths.Ch4
