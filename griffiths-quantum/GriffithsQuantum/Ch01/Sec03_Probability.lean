@@ -350,6 +350,109 @@ theorem variance_eq_sq_sub {ρ : ℝ → ℝ} (hρ : IsNormalizedDensity ρ)
   rw [e4, e1, e2, e3, hρ]
   ring
 
+/-! ## Example 1.2: a rock dropped from height `h` -/
+
+/-- Griffiths Example 1.2: the probability density of the distance `x` fallen,
+`ρ(x) = 1/(2√(hx))` for `0 ≤ x ≤ h` (and zero outside the range). -/
+def rockDensity (h x : ℝ) : ℝ := if 0 ≤ x ∧ x ≤ h then 1 / (2 * Real.sqrt (h * x)) else 0
+
+/-- Griffiths Example 1.2, derivation: with `x(t) = g t²/2` and flight time
+`T = √(2h/g)`, the probability `dt/T` of `(t, t + dt)` gives the density
+`(1/T)·(dt/dx) = (1/T)·(1/(g t))`, and this equals `1/(2√(hx))`. -/
+theorem rock_density_from_motion {g h t : ℝ} (hg : 0 < g) (hh : 0 < h) (ht : 0 < t) :
+    (1 / Real.sqrt (2 * h / g)) * (1 / (g * t)) =
+      1 / (2 * Real.sqrt (h * (g * t ^ 2 / 2))) := by
+  have key : Real.sqrt (2 * h / g) * (g * t) = 2 * Real.sqrt (h * (g * t ^ 2 / 2)) := by
+    have h1 : (Real.sqrt (2 * h / g) * (g * t)) ^ 2 = (2 * Real.sqrt (h * (g * t ^ 2 / 2))) ^ 2 := by
+      simp only [mul_pow, Real.sq_sqrt (show (0 : ℝ) ≤ 2 * h / g by positivity),
+        Real.sq_sqrt (show (0 : ℝ) ≤ h * (g * t ^ 2 / 2) by positivity)]
+      field_simp
+    exact (pow_left_inj₀ (by positivity) (by positivity) two_ne_zero).mp h1
+  rw [one_div_mul_one_div, key]
+
+/-- Pointwise form of the Example 1.2 density: for `x ≥ 0`,
+`x^k · 1/(2√(hx)) = (1/(2√h)) · x^(k − 1/2)`. -/
+theorem rock_pointwise {h : ℝ} (hh : 0 < h) (k : ℕ) {x : ℝ} (hx : 0 ≤ x) :
+    x ^ k * (1 / (2 * Real.sqrt (h * x))) = (1 / (2 * Real.sqrt h)) * x ^ ((k : ℝ) - 1 / 2) := by
+  rcases hx.eq_or_lt with rfl | hx'
+  · have hne : (k : ℝ) - 1 / 2 ≠ 0 := by
+      intro h0
+      have h2 : ((2 * k : ℕ) : ℝ) = 1 := by push_cast; linarith
+      have h3 : 2 * k = 1 := by exact_mod_cast h2
+      omega
+    rw [Real.zero_rpow hne]
+    simp
+  · rw [Real.rpow_sub hx', Real.rpow_natCast, ← Real.sqrt_eq_rpow, Real.sqrt_mul hh.le x]
+    have hsh : 0 < Real.sqrt h := Real.sqrt_pos.mpr hh
+    have hsx : 0 < Real.sqrt x := Real.sqrt_pos.mpr hx'
+    field_simp
+
+/-- The integral of the Example 1.2 density moments up to a general upper limit `c`:
+`∫_0^c x^k · 1/(2√(hx)) dx = c^(k+1/2) / (2√h (k + 1/2))`. -/
+theorem rock_integral_upto {h c : ℝ} (hh : 0 < h) (hc : 0 ≤ c) (k : ℕ) :
+    ∫ x in (0 : ℝ)..c, x ^ k * (1 / (2 * Real.sqrt (h * x)))
+      = c ^ ((k : ℝ) + 1 / 2) / (2 * Real.sqrt h * ((k : ℝ) + 1 / 2)) := by
+  have hcongr : ∫ x in (0 : ℝ)..c, x ^ k * (1 / (2 * Real.sqrt (h * x)))
+      = ∫ x in (0 : ℝ)..c, (1 / (2 * Real.sqrt h)) * x ^ ((k : ℝ) - 1 / 2) := by
+    apply intervalIntegral.integral_congr
+    intro x hx
+    rw [Set.uIcc_of_le hc] at hx
+    exact rock_pointwise hh k hx.1
+  have hr : (-1 : ℝ) < (k : ℝ) - 1 / 2 := by
+    have := (Nat.cast_nonneg k : (0 : ℝ) ≤ k); linarith
+  rw [hcongr, intervalIntegral.integral_const_mul, integral_rpow (Or.inl hr)]
+  have hexp : (k : ℝ) - 1 / 2 + 1 = (k : ℝ) + 1 / 2 := by ring
+  have hpos : (k : ℝ) + 1 / 2 ≠ 0 := by positivity
+  have hsh : Real.sqrt h ≠ 0 := (Real.sqrt_pos.mpr hh).ne'
+  rw [hexp, sub_eq_add_neg, Real.zero_rpow hpos]
+  field_simp
+  ring
+
+/-- Griffiths Example 1.2: the density `rockDensity` integrated against `x^k`
+(`MeasureTheory` form), `∫ f(x) ρ(x) dx = ∫_0^h f(x) · 1/(2√(hx)) dx`. -/
+theorem integral_rock_eq_interval {h : ℝ} (hh : 0 < h) (f : ℝ → ℝ) :
+    ∫ x, f x * rockDensity h x = ∫ x in (0 : ℝ)..h, f x * (1 / (2 * Real.sqrt (h * x))) := by
+  have hfun : (fun x => f x * rockDensity h x)
+      = Set.indicator (Set.Icc (0 : ℝ) h) (fun x => f x * (1 / (2 * Real.sqrt (h * x)))) := by
+    funext x
+    by_cases hx : x ∈ Set.Icc (0 : ℝ) h
+    · have hx' : 0 ≤ x ∧ x ≤ h := hx
+      rw [Set.indicator_of_mem hx]
+      simp [rockDensity, hx']
+    · have hx' : ¬ (0 ≤ x ∧ x ≤ h) := fun h' => hx h'
+      rw [Set.indicator_of_notMem hx]
+      simp [rockDensity, hx']
+  rw [hfun, MeasureTheory.integral_indicator measurableSet_Icc,
+    MeasureTheory.integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le hh.le]
+
+/-- Griffiths Example 1.2 (normalization, Eq. 1.16): `∫ ρ(x) dx = 1`, i.e. the check
+`∫_0^h dx/(2√(hx)) = 1`. -/
+theorem rock_normalized {h : ℝ} (hh : 0 < h) : ∫ x, rockDensity h x = 1 := by
+  have h0 := integral_rock_eq_interval hh (fun _ => 1)
+  simp only [one_mul] at h0
+  have h1 := rock_integral_upto hh hh.le 0
+  simp only [pow_zero, one_mul, Nat.cast_zero, zero_add] at h1
+  rw [h0, h1, ← Real.sqrt_eq_rpow]
+  have hs : Real.sqrt h ≠ 0 := (Real.sqrt_pos.mpr hh).ne'
+  field_simp
+
+/-- Griffiths Example 1.2 (Eq. 1.17): the average distance `⟨x⟩ = h/3`, which is less
+than `h/2`. Moment form `⟨x^k⟩ = h^k/(2k+1)`. -/
+theorem rock_moment {h : ℝ} (hh : 0 < h) (k : ℕ) :
+    ∫ x, x ^ k * rockDensity h x = h ^ k / (2 * k + 1) := by
+  rw [integral_rock_eq_interval hh (fun x => x ^ k), rock_integral_upto hh hh.le k]
+  have hs : Real.sqrt h ≠ 0 := (Real.sqrt_pos.mpr hh).ne'
+  have e : h ^ ((k : ℝ) + 1 / 2) = h ^ k * Real.sqrt h := by
+    rw [Real.sqrt_eq_rpow, Real.rpow_add hh, Real.rpow_natCast]
+  rw [e]
+  have hpos : (k : ℝ) + 1 / 2 ≠ 0 := by positivity
+  field_simp
+
+theorem rock_average {h : ℝ} (hh : 0 < h) : ∫ x, x * rockDensity h x = h / 3 := by
+  have := rock_moment hh 1
+  norm_num at this
+  exact this
+
 end Griffiths.Ch1
 
 namespace Griffiths.Ch1.Problem1_1
