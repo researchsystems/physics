@@ -27,7 +27,8 @@ def variance (P : ι → ℝ) (f : ι → ℝ) : ℝ := ∑ i, (f i - mean P f) 
 Eq. 1.10). -/
 theorem mean_deviation_eq_zero {P : ι → ℝ} (hP : ∑ i, P i = 1) (f : ι → ℝ) :
     mean P (fun i => f i - mean P f) = 0 := by
-  sorry
+  simp only [mean, sub_mul, Finset.sum_sub_distrib]
+  rw [← Finset.mul_sum, hP, mul_one, sub_self]
 
 /-- `σ² = ⟨j²⟩ − ⟨j⟩²` (Griffiths Eq. 1.12). -/
 theorem variance_eq {P : ι → ℝ} (hP : ∑ i, P i = 1) (f : ι → ℝ) :
