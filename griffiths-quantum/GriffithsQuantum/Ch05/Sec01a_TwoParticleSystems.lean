@@ -1002,3 +1002,152 @@ theorem eq5_23_distinguishable (ψa ψb : ℝ → ℂ)
   ring
 
 end Griffiths.Ch5.Problem5_4
+
+namespace Griffiths.Ch5.Problem5_5
+
+/-! ## Problem 5.5: two-particle infinite well, symmetrized eigenstates
+
+Inside the well `V = 0`, and each one-particle state `ψₙ = wellPsi a n` satisfies
+`ψₙ'' = −(nπ/a)² ψₙ` on all of `ℝ`. The symmetrized states `ψ_σ` of Eq. (5.17) are
+finite sums of products; the lemmas below compute `∂²/∂x₁²` and `∂²/∂x₂²` of such sums
+(the factors are smooth, so the derivatives of sums split). -/
+
+open Griffiths.Ch5
+open Griffiths.Ch5.Problem5_4 (psiSign)
+
+lemma differentiable_wellPsi (a : ℝ) (n : ℕ) : Differentiable ℝ (wellPsi a n) :=
+  fun x => (hasDerivAt_wellPsi a n x).differentiableAt
+
+lemma deriv_wellPsi_eq (a : ℝ) (n : ℕ) :
+    deriv (wellPsi a n) = fun y : ℝ =>
+      ((Real.sqrt (2 / a) * (((n : ℝ) * π / a) * Real.cos (((n : ℝ) * π / a) * y)) : ℝ) : ℂ) := by
+  funext y
+  rw [(hasDerivAt_wellPsi a n y).deriv]
+  have hk : (n : ℝ) * π * y / a = ((n : ℝ) * π / a) * y := by ring
+  rw [hk]
+
+lemma differentiable_deriv_wellPsi (a : ℝ) (n : ℕ) : Differentiable ℝ (deriv (wellPsi a n)) := by
+  rw [deriv_wellPsi_eq]
+  intro x
+  exact ((((hasDerivAt_cos_lin ((n : ℝ) * π / a) x).const_mul ((n : ℝ) * π / a)).const_mul
+    (Real.sqrt (2 / a))).ofReal_comp).differentiableAt
+
+/-- Second derivative in `x₁` of a two-term sum of products (smooth factors). -/
+lemma pd11_lin (f g h k : ℝ → ℂ) (c₁ c₂ : ℂ) (hf : Differentiable ℝ f) (hh : Differentiable ℝ h)
+    (hdf : Differentiable ℝ (deriv f)) (hdh : Differentiable ℝ (deriv h)) (x y : ℝ) :
+    pd11 (fun a b => c₁ * (f a * g b) + c₂ * (h a * k b)) x y
+      = c₁ * (deriv (deriv f) x * g y) + c₂ * (deriv (deriv h) x * k y) := by
+  have hp1 : (fun z => pd1 (fun a b => c₁ * (f a * g b) + c₂ * (h a * k b)) z y)
+      = fun z => c₁ * (deriv f z * g y) + c₂ * (deriv h z * k y) := by
+    funext z
+    unfold pd1
+    exact (((hf z).hasDerivAt.mul_const (g y)).const_mul c₁ |>.add
+      (((hh z).hasDerivAt.mul_const (k y)).const_mul c₂)).deriv
+  unfold pd11
+  rw [hp1]
+  exact ((((hdf x).hasDerivAt.mul_const (g y)).const_mul c₁).add
+    (((hdh x).hasDerivAt.mul_const (k y)).const_mul c₂)).deriv
+
+/-- Second derivative in `x₂` of a two-term sum of products (smooth factors). -/
+lemma pd22_lin (f g h k : ℝ → ℂ) (c₁ c₂ : ℂ) (hg : Differentiable ℝ g) (hk : Differentiable ℝ k)
+    (hdg : Differentiable ℝ (deriv g)) (hdk : Differentiable ℝ (deriv k)) (x y : ℝ) :
+    pd22 (fun a b => c₁ * (f a * g b) + c₂ * (h a * k b)) x y
+      = c₁ * (f x * deriv (deriv g) y) + c₂ * (h x * deriv (deriv k) y) := by
+  have hp2 : (fun z => pd2 (fun a b => c₁ * (f a * g b) + c₂ * (h a * k b)) x z)
+      = fun z => c₁ * (f x * deriv g z) + c₂ * (h x * deriv k z) := by
+    funext z
+    unfold pd2
+    exact ((((hg z).hasDerivAt.const_mul (f x)).const_mul c₁).add
+      (((hk z).hasDerivAt.const_mul (h x)).const_mul c₂)).deriv
+  unfold pd22
+  rw [hp2]
+  exact ((((hdg y).hasDerivAt.const_mul (f x)).const_mul c₁).add
+    (((hdk y).hasDerivAt.const_mul (h x)).const_mul c₂)).deriv
+
+/-- Griffiths Problem 5.5(a) / Example 5.1 (general form): the symmetrized state
+`ψ_σ = A[ψ_{n₁}(x₁)ψ_{n₂}(x₂) + σ ψ_{n₂}(x₁)ψ_{n₁}(x₂)]` (Eq. 5.17; `σ = +1` bosons,
+`σ = −1` fermions) of two particles of mass `m` in the infinite well is an eigenfunction of
+the two-particle Hamiltonian `Ĥ = −(ħ²/2m)(∂₁² + ∂₂²)` with eigenvalue `(n₁² + n₂²)K`,
+`K = π²ħ²/(2ma²)`. -/
+theorem psiSign_TISE2 {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) (σ : ℝ) (A : ℂ) (n₁ n₂ : ℕ) :
+    TISE2 ħ m m (fun _ _ => 0) (psiSign σ A (wellPsi a n₁) (wellPsi a n₂))
+      (((n₁ : ℝ) ^ 2 + (n₂ : ℝ) ^ 2) * wellK ħ m a) := by
+  intro x y
+  have hpsi : psiSign σ A (wellPsi a n₁) (wellPsi a n₂)
+      = fun u v => A * (wellPsi a n₁ u * wellPsi a n₂ v)
+          + (A * (σ : ℂ)) * (wellPsi a n₂ u * wellPsi a n₁ v) := by
+    funext u v
+    unfold psiSign
+    ring
+  rw [hpsi]
+  unfold twoHam
+  rw [pd11_lin (wellPsi a n₁) (wellPsi a n₂) (wellPsi a n₂) (wellPsi a n₁) A (A * (σ : ℂ))
+      (differentiable_wellPsi a n₁) (differentiable_wellPsi a n₂)
+      (differentiable_deriv_wellPsi a n₁) (differentiable_deriv_wellPsi a n₂) x y,
+    pd22_lin (wellPsi a n₁) (wellPsi a n₂) (wellPsi a n₂) (wellPsi a n₁) A (A * (σ : ℂ))
+      (differentiable_wellPsi a n₂) (differentiable_wellPsi a n₁)
+      (differentiable_deriv_wellPsi a n₂) (differentiable_deriv_wellPsi a n₁) x y,
+    deriv2_wellPsi, deriv2_wellPsi, deriv2_wellPsi, deriv2_wellPsi]
+  unfold wellK
+  simp only [Complex.ofReal_zero, zero_mul, add_zero]
+  have hm' : (m : ℂ) ≠ 0 := by exact_mod_cast hm
+  have ha' : (a : ℂ) ≠ 0 := by exact_mod_cast ha
+  push_cast
+  field_simp
+  ring
+
+/-- Griffiths Problem 5.5(a): the fermion ground state of Example 5.1,
+`(√2/a)[sin(πx₁/a) sin(2πx₂/a) − sin(2πx₁/a) sin(πx₂/a)]`, equals
+`ψ₋` with `A = 1/√2` and is an eigenfunction with energy `5K`. -/
+theorem fermion_ground_TISE2 {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) :
+    TISE2 ħ m m (fun _ _ => 0)
+      (psiSign (-1) ((1 / Real.sqrt 2 : ℝ) : ℂ) (wellPsi a 1) (wellPsi a 2))
+      (5 * wellK ħ m a) := by
+  have h := psiSign_TISE2 (ħ := ħ) hm ha (-1) ((1 / Real.sqrt 2 : ℝ) : ℂ) 1 2
+  have hE : ((1 : ℕ) : ℝ) ^ 2 + ((2 : ℕ) : ℝ) ^ 2 = 5 := by norm_num
+  rw [hE] at h
+  exact h
+
+/-- Griffiths Example 5.1 (bosons): the symmetric first excited state, eigenvalue `5K`. -/
+theorem boson_first_excited_TISE2 {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) :
+    TISE2 ħ m m (fun _ _ => 0)
+      (psiSign 1 ((1 / Real.sqrt 2 : ℝ) : ℂ) (wellPsi a 1) (wellPsi a 2)) (5 * wellK ħ m a) := by
+  have h := psiSign_TISE2 (ħ := ħ) hm ha 1 ((1 / Real.sqrt 2 : ℝ) : ℂ) 1 2
+  have hE : ((1 : ℕ) : ℝ) ^ 2 + ((2 : ℕ) : ℝ) ^ 2 = 5 := by norm_num
+  rw [hE] at h
+  exact h
+
+/-- Griffiths Problem 5.5(b): the energy `8` (in units of `K`) is reached only by `(n₁,n₂) = (2,2)`. -/
+theorem energy_eight_only (n₁ n₂ : ℕ) :
+    (n₁ : ℝ) ^ 2 + (n₂ : ℝ) ^ 2 = 8 ↔ n₁ = 2 ∧ n₂ = 2 := by
+  constructor
+  · intro h
+    have h' : n₁ ^ 2 + n₂ ^ 2 = 8 := by exact_mod_cast h
+    have h1 : n₁ ≤ 3 := by nlinarith
+    have h2 : n₂ ≤ 3 := by nlinarith
+    interval_cases n₁ <;> interval_cases n₂ <;> simp_all
+  · rintro ⟨rfl, rfl⟩
+    norm_num
+
+/-- Griffiths Problem 5.5(b): the energy `10` (in units of `K`) is reached only by
+`(n₁,n₂) = (1,3)` and `(3,1)`. -/
+theorem energy_ten_only (n₁ n₂ : ℕ) :
+    (n₁ : ℝ) ^ 2 + (n₂ : ℝ) ^ 2 = 10 ↔ (n₁ = 1 ∧ n₂ = 3) ∨ (n₁ = 3 ∧ n₂ = 1) := by
+  constructor
+  · intro h
+    have h' : n₁ ^ 2 + n₂ ^ 2 = 10 := by exact_mod_cast h
+    have h1 : n₁ ≤ 4 := by nlinarith
+    have h2 : n₂ ≤ 4 := by nlinarith
+    interval_cases n₁ <;> interval_cases n₂ <;> simp_all
+  · rintro (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩) <;> norm_num
+
+/-- Griffiths Problem 5.5(b): for identical fermions the `(2,2)` state vanishes identically,
+so the `8K` level has no fermionic state (Pauli exclusion, Eq. 5.17 with `ψa = ψb`). -/
+theorem fermion_22_vanishes (A : ℂ) (a : ℝ) :
+    psiSign (-1) A (wellPsi a 2) (wellPsi a 2) = fun _ _ => 0 := by
+  funext u v
+  unfold psiSign
+  push_cast
+  ring
+
+end Griffiths.Ch5.Problem5_5
