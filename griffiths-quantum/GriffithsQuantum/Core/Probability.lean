@@ -45,7 +45,10 @@ theorem variance_eq {P : ι → ℝ} (hP : ∑ i, P i = 1) (f : ι → ℝ) :
 `⟨j²⟩ ≥ ⟨j⟩²` (Griffiths, remark after Eq. 1.12). -/
 theorem sq_mean_le_mean_sq {P : ι → ℝ} (hP : ∑ i, P i = 1) (hP0 : ∀ i, 0 ≤ P i)
     (f : ι → ℝ) : mean P f ^ 2 ≤ mean P (fun i => f i ^ 2) := by
-  sorry
+  have h := variance_eq hP f
+  have hv : 0 ≤ variance P f :=
+    Finset.sum_nonneg (fun i _ => mul_nonneg (sq_nonneg _) (hP0 i))
+  linarith
 
 end Discrete
 
