@@ -811,4 +811,154 @@ theorem normalization_factorizes (R : ℝ → ℂ) (Y : ℝ → ℝ → ℂ) (a 
   simp only [key]
   simp only [intervalIntegral.integral_const_mul, intervalIntegral.integral_mul_const]
 
+/-! ## 7. Problem 4.4: `Y₀⁰` and `Y₂¹` are normalised and orthogonal -/
+
+lemma conj_exp_I_mul_real (φ : ℝ) :
+    (starRingEnd ℂ) (Complex.exp (I * (φ : ℂ))) * Complex.exp (I * (φ : ℂ)) = 1 := by
+  rw [← Complex.exp_conj, ← Complex.exp_add]
+  simp
+
+/-- `∫₀^{2π} e^{iφ} dφ = 0` (used for orthogonality in Problem 4.4). -/
+lemma integral_exp_I_zero : ∫ φ in (0 : ℝ)..(2 * Real.pi), Complex.exp (I * (φ : ℂ)) = 0 := by
+  have hd : ∀ φ : ℝ, HasDerivAt (fun φ : ℝ => -I * Complex.exp (I * (φ : ℂ)))
+      (Complex.exp (I * (φ : ℂ))) φ := by
+    intro φ
+    have h0 : HasDerivAt (fun s : ℝ => (s : ℂ)) 1 φ := by
+      simpa using (hasDerivAt_id' φ).ofReal_comp
+    have h1 := ((h0.const_mul I).cexp).const_mul (-I)
+    convert h1 using 1
+    linear_combination (Complex.exp (I * (φ : ℂ))) * Complex.I_sq
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt (fun φ _ => hd φ)
+    (by apply Continuous.intervalIntegrable; fun_prop)]
+  have h2 : Complex.exp (I * ((2 * Real.pi : ℝ) : ℂ)) = 1 := by
+    rw [show I * ((2 * Real.pi : ℝ) : ℂ) = 2 * Real.pi * I by push_cast; ring]
+    exact Complex.exp_two_pi_mul_I
+  show -I * Complex.exp (I * ((2 * Real.pi : ℝ) : ℂ)) - -I * Complex.exp (I * ((0 : ℝ) : ℂ)) = 0
+  rw [h2]
+  simp
+
+/-- `∫₀^π sin³θ cos²θ dθ = 4/15`. -/
+lemma integral_sin3_cos2 : ∫ θ in (0 : ℝ)..Real.pi, Real.sin θ ^ 3 * Real.cos θ ^ 2 = 4 / 15 := by
+  have hd : ∀ θ : ℝ, HasDerivAt (fun θ : ℝ => Real.cos θ ^ 5 / 5 - Real.cos θ ^ 3 / 3)
+      (Real.sin θ ^ 3 * Real.cos θ ^ 2) θ := by
+    intro θ
+    have h5 : HasDerivAt (fun θ : ℝ => Real.cos θ ^ 5) (-(5 * Real.cos θ ^ 4 * Real.sin θ)) θ :=
+      ((hasDerivAt_pow 5 (Real.cos θ)).comp θ (Real.hasDerivAt_cos θ)).congr_deriv (by
+        simp)
+    have h3 : HasDerivAt (fun θ : ℝ => Real.cos θ ^ 3) (-(3 * Real.cos θ ^ 2 * Real.sin θ)) θ :=
+      ((hasDerivAt_pow 3 (Real.cos θ)).comp θ (Real.hasDerivAt_cos θ)).congr_deriv (by
+        simp)
+    have h := (h5.div_const 5).sub (h3.div_const 3)
+    convert h using 1
+    linear_combination (Real.sin θ * Real.cos θ ^ 2) * Real.sin_sq_add_cos_sq θ
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt (fun θ _ => hd θ)
+    (by apply Continuous.intervalIntegrable; fun_prop)]
+  simp only [Real.cos_pi, Real.cos_zero]
+  norm_num
+
+/-- Pointwise value of `|Y₂¹|² sin θ` (for `0 ≤ sin θ`): `(15/8π) sin³θ cos²θ`, times `e^{iφ}e^{−iφ}=1`. -/
+lemma sphHarm_two_one_integrand {θ φ : ℝ} (hθ : 0 ≤ Real.sin θ) :
+    (starRingEnd ℂ) (sphHarm 2 1 θ φ) * sphHarm 2 1 θ φ * (Real.sin θ : ℂ)
+      = ((15 / (8 * Real.pi) * (Real.sin θ ^ 3 * Real.cos θ ^ 2) : ℝ) : ℂ) := by
+  have he := conj_exp_I_mul_real φ
+  have hc : ((Real.sqrt (15 / (8 * Real.pi)) : ℝ) : ℂ) * ((Real.sqrt (15 / (8 * Real.pi)) : ℝ) : ℂ)
+      = ((15 / (8 * Real.pi) : ℝ) : ℂ) := by
+    rw [← Complex.ofReal_mul, Real.mul_self_sqrt (by positivity)]
+  rw [sphHarm_two_one hθ]
+  simp only [map_mul, map_neg, Complex.conj_ofReal]
+  calc _ = (((Real.sqrt (15 / (8 * Real.pi)) : ℝ) : ℂ) * ((Real.sqrt (15 / (8 * Real.pi)) : ℝ) : ℂ))
+        * ((Real.sin θ : ℂ) ^ 2 * (Real.cos θ : ℂ) ^ 2 * (Real.sin θ : ℂ))
+        * ((starRingEnd ℂ) (Complex.exp (I * (φ : ℂ))) * Complex.exp (I * (φ : ℂ))) := by ring
+    _ = ((15 / (8 * Real.pi) : ℝ) : ℂ) * ((Real.sin θ : ℂ) ^ 2 * (Real.cos θ : ℂ) ^ 2 * (Real.sin θ : ℂ))
+        * 1 := by rw [hc, he]
+    _ = _ := by push_cast; ring
+
+/-- `∫₀^{2π} (real constant) dφ = 2π·(constant)`. -/
+lemma integral_phi_const (r : ℝ) :
+    ∫ φ in (0 : ℝ)..(2 * Real.pi), ((r : ℝ) : ℂ) = ((2 * Real.pi * r : ℝ) : ℂ) := by
+  simp only [intervalIntegral.integral_const, sub_zero, Complex.real_smul]
+  push_cast
+  ring
+
+lemma sin_nonneg_of_mem_uIcc {θ : ℝ} (hθ : θ ∈ Set.uIcc 0 Real.pi) : 0 ≤ Real.sin θ := by
+  rw [Set.uIcc_of_le Real.pi_pos.le] at hθ
+  exact Real.sin_nonneg_of_nonneg_of_le_pi hθ.1 hθ.2
+
+/-- Griffiths Problem 4.4: `Y₀⁰` is normalised, `∫₀^π∫₀^{2π} |Y₀⁰|² sin θ dφ dθ = 1`. -/
+theorem problem4_4_norm_00 :
+    ∫ θ in (0 : ℝ)..Real.pi, ∫ φ in (0 : ℝ)..(2 * Real.pi),
+      (starRingEnd ℂ) (sphHarm 0 0 θ φ) * sphHarm 0 0 θ φ * (Real.sin θ : ℂ) = 1 := by
+  have h2 : Real.sqrt (1 / (4 * Real.pi)) * Real.sqrt (1 / (4 * Real.pi)) = 1 / (4 * Real.pi) :=
+    Real.mul_self_sqrt (by positivity)
+  have hpt : ∀ θ φ : ℝ, (starRingEnd ℂ) (sphHarm 0 0 θ φ) * sphHarm 0 0 θ φ * (Real.sin θ : ℂ)
+      = ((1 / (4 * Real.pi) * Real.sin θ : ℝ) : ℂ) := by
+    intro θ φ
+    rw [sphHarm_zero_zero, Complex.conj_ofReal]
+    rw [show (1 / (4 * Real.pi) * Real.sin θ : ℝ)
+      = Real.sqrt (1 / (4 * Real.pi)) * Real.sqrt (1 / (4 * Real.pi)) * Real.sin θ by rw [h2]]
+    push_cast
+    ring
+  rw [intervalIntegral.integral_congr (fun θ _ => by
+    simp only [hpt]
+    exact integral_phi_const _)]
+  rw [intervalIntegral.integral_ofReal]
+  have hr : ∫ θ in (0 : ℝ)..Real.pi, 2 * Real.pi * (1 / (4 * Real.pi) * Real.sin θ) = 1 := by
+    rw [intervalIntegral.integral_const_mul, intervalIntegral.integral_const_mul, integral_sin]
+    simp only [Real.cos_pi, Real.cos_zero]
+    field_simp
+    norm_num
+  rw [hr]
+  simp
+
+/-- Pointwise identity `|Y₂¹|² sin θ` (Problem 4.4), with `e^{iφ}` cancelling. -/
+lemma sphHarm_two_one_integrand_congr :
+    ∀ θ ∈ Set.uIcc 0 Real.pi, ∀ φ : ℝ,
+      (starRingEnd ℂ) (sphHarm 2 1 θ φ) * sphHarm 2 1 θ φ * (Real.sin θ : ℂ)
+        = ((15 / (8 * Real.pi) * (Real.sin θ ^ 3 * Real.cos θ ^ 2) : ℝ) : ℂ) :=
+  fun θ hθ φ => sphHarm_two_one_integrand (sin_nonneg_of_mem_uIcc hθ)
+
+/-- Griffiths Problem 4.4: `Y₂¹` is normalised, `∫₀^π∫₀^{2π} |Y₂¹|² sin θ dφ dθ = 1`. -/
+theorem problem4_4_norm_21 :
+    ∫ θ in (0 : ℝ)..Real.pi, ∫ φ in (0 : ℝ)..(2 * Real.pi),
+      (starRingEnd ℂ) (sphHarm 2 1 θ φ) * sphHarm 2 1 θ φ * (Real.sin θ : ℂ) = 1 := by
+  rw [intervalIntegral.integral_congr (fun θ hθ => by
+    have hfun : ∀ φ : ℝ, (starRingEnd ℂ) (sphHarm 2 1 θ φ) * sphHarm 2 1 θ φ * (Real.sin θ : ℂ)
+        = ((15 / (8 * Real.pi) * (Real.sin θ ^ 3 * Real.cos θ ^ 2) : ℝ) : ℂ) :=
+      fun φ => sphHarm_two_one_integrand (sin_nonneg_of_mem_uIcc hθ)
+    simp only [hfun]
+    exact integral_phi_const _)]
+  rw [intervalIntegral.integral_ofReal]
+  have hr : ∫ θ in (0 : ℝ)..Real.pi, 2 * Real.pi * (15 / (8 * Real.pi) * (Real.sin θ ^ 3 * Real.cos θ ^ 2))
+      = 1 := by
+    rw [intervalIntegral.integral_const_mul, intervalIntegral.integral_const_mul,
+      integral_sin3_cos2]
+    field_simp
+    norm_num
+  rw [hr]
+  simp
+
+/-- Pointwise factor of `conj(Y₀⁰) Y₂¹ sin θ`: `e^{iφ}` times a function of `θ`. -/
+lemma orth_integrand {θ φ : ℝ} (hθ : 0 ≤ Real.sin θ) :
+    (starRingEnd ℂ) (sphHarm 0 0 θ φ) * sphHarm 2 1 θ φ * (Real.sin θ : ℂ)
+      = (((Real.sqrt (1 / (4 * Real.pi)) : ℝ) : ℂ) * (-(((Real.sqrt (15 / (8 * Real.pi)) : ℝ) : ℂ))
+          * (Real.sin θ : ℂ) * (Real.cos θ : ℂ) * (Real.sin θ : ℂ)))
+        * Complex.exp (I * (φ : ℂ)) := by
+  rw [sphHarm_zero_zero, sphHarm_two_one hθ, Complex.conj_ofReal]
+  ring
+
+/-- Griffiths Problem 4.4: `Y₀⁰` and `Y₂¹` are orthogonal,
+`∫₀^π∫₀^{2π} [Y₀⁰]* Y₂¹ sin θ dφ dθ = 0` (Eq. 4.33 with `ℓ ≠ ℓ'`). -/
+theorem problem4_4_orth_00_21 :
+    ∫ θ in (0 : ℝ)..Real.pi, ∫ φ in (0 : ℝ)..(2 * Real.pi),
+      (starRingEnd ℂ) (sphHarm 0 0 θ φ) * sphHarm 2 1 θ φ * (Real.sin θ : ℂ) = 0 := by
+  rw [intervalIntegral.integral_congr (fun θ hθ => by
+    have hfun : ∀ φ : ℝ, (starRingEnd ℂ) (sphHarm 0 0 θ φ) * sphHarm 2 1 θ φ * (Real.sin θ : ℂ)
+        = (((Real.sqrt (1 / (4 * Real.pi)) : ℝ) : ℂ) * (-(((Real.sqrt (15 / (8 * Real.pi)) : ℝ) : ℂ))
+          * (Real.sin θ : ℂ) * (Real.cos θ : ℂ) * (Real.sin θ : ℂ)))
+          * Complex.exp (I * (φ : ℂ)) :=
+      fun φ => orth_integrand (sin_nonneg_of_mem_uIcc hθ)
+    simp only [hfun]
+    rw [intervalIntegral.integral_const_mul, integral_exp_I_zero, mul_zero])]
+  simp
+
 end Griffiths.Ch4
