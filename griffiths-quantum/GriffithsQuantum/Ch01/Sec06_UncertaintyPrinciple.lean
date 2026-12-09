@@ -56,20 +56,19 @@ theorem eq_1_40_heisenberg {H : Type*} [NormedAddCommGroup H] [InnerProductSpace
     ħ / 2 ≤ stdDev X ψ * stdDev P ψ :=
   Quantum.heisenberg_uncertainty hX hP hħ hcomm hψ
 
-/-- Position-space standard deviations for a wave function `Ψ(x,t)`:
-`σ_x = √(⟨(x − ⟨x⟩)²⟩)` and `σ_p = √(⟨p²⟩ − ⟨p⟩²)` (Griffiths Eqs. 1.21, 1.36, 1.37).
-`⟨x²⟩` and `⟨p²⟩` are given by the sandwiches below. -/
+/-- `⟨x²⟩ = ∫ x² |Ψ|² dx` for a wave function (the sandwich of `x̂²`; Griffiths §1.4). -/
 def expectX2 (Ψ : ℝ → ℝ → ℂ) (t : ℝ) : ℝ := ∫ x : ℝ, x ^ 2 * probDensity Ψ x t
 
-/-- `⟨p²⟩ = ∫ Ψ* (−ħ² ∂²Ψ/∂x²) dx` (Griffiths Eq. 1.37 with `p̂² = −ħ² ∂²/∂x²`). -/
+/-- `⟨p²⟩ = ∫ Ψ* (−ħ² ∂²Ψ/∂x²) dx` (Griffiths §1.5, with `p̂² = −ħ² ∂²/∂x²`). -/
 def expectP2 (ħ : ℝ) (Ψ : ℝ → ℝ → ℂ) (t : ℝ) : ℂ :=
   ∫ x : ℝ, conj (Ψ x t) * (-((ħ : ℂ) ^ 2) * pdx2 Ψ x t)
 
-/-- `σ_x = √(⟨x²⟩ − ⟨x⟩²)` for a wave function. -/
+/-- `σ_x = √(⟨x²⟩ − ⟨x⟩²)` for a wave function (the standard deviation in `x`). -/
 def sigmaX (Ψ : ℝ → ℝ → ℂ) (t : ℝ) : ℝ :=
   Real.sqrt (expectX2 Ψ t - expectX Ψ t ^ 2)
 
-/-- `σ_p = √(⟨p²⟩ − ⟨p⟩²)` for a wave function. -/
+/-- `σ_p = √(⟨p²⟩ − ⟨p⟩²)` for a wave function (the real parts are the physical
+expectation values). -/
 def sigmaP (ħ : ℝ) (Ψ : ℝ → ℝ → ℂ) (t : ℝ) : ℝ :=
   Real.sqrt ((expectP2 ħ Ψ t).re - (expectP ħ Ψ t).re ^ 2)
 
@@ -399,5 +398,32 @@ theorem problem1_9_c (A a m ħ t : ℝ) (hA : 0 < A) (ha : 0 < a) (hm : 0 < m) (
     congr 1
     field_simp
     ring
+
+/-! ### Problem 1.9(d): standard deviations and the uncertainty principle -/
+
+/-- Griffiths Problem 1.9(d): for a normalized Problem 1.9 state,
+`σ_x = √(ħ/(4am))`, `σ_p = √(ħam)`, and their product is exactly `ħ/2`, which
+satisfies the uncertainty principle `σ_x σ_p ≥ ħ/2` (Eq. 1.40) with equality
+(a minimum-uncertainty state). -/
+theorem problem1_9_d (A a m ħ t : ℝ) (hA : 0 < A) (ha : 0 < a) (hm : 0 < m) (hħ : 0 < ħ)
+    (hnorm : IsNormalizedAt (gaussPsi A a m ħ) t) :
+    sigmaX (gaussPsi A a m ħ) t = √(ħ / (4 * a * m)) ∧
+    sigmaP ħ (gaussPsi A a m ħ) t = √(ħ * a * m) ∧
+    sigmaX (gaussPsi A a m ħ) t * sigmaP ħ (gaussPsi A a m ħ) t = ħ / 2 ∧
+    ħ / 2 ≤ sigmaX (gaussPsi A a m ħ) t * sigmaP ħ (gaussPsi A a m ħ) t := by
+  obtain ⟨h1, h2, h3, h4⟩ := problem1_9_c A a m ħ t hA ha hm hħ hnorm
+  have sX : sigmaX (gaussPsi A a m ħ) t = √(ħ / (4 * a * m)) := by
+    unfold sigmaX
+    rw [h2, h1]
+    simp
+  have sP : sigmaP ħ (gaussPsi A a m ħ) t = √(ħ * a * m) := by
+    unfold sigmaP
+    rw [h4, h3]
+    simp
+  have hprod : sigmaX (gaussPsi A a m ħ) t * sigmaP ħ (gaussPsi A a m ħ) t = ħ / 2 := by
+    rw [sX, sP, ← Real.sqrt_mul (by positivity)]
+    rw [show ħ / (4 * a * m) * (ħ * a * m) = (ħ / 2) ^ 2 by field_simp; ring]
+    exact Real.sqrt_sq (by positivity)
+  exact ⟨sX, sP, hprod, hprod.ge⟩
 
 end Griffiths.Ch1
