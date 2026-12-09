@@ -210,4 +210,71 @@ theorem ode_sin_cos_form {k : ℝ} (hk : k ≠ 0) (u u1 : ℝ → ℂ)
   rw [this, hP0, hQ0]
   ring
 
+/-! ### Example 4.1: quantisation of the infinite spherical well -/
+
+/-- Griffiths Eqs. (4.43), (4.44) (Example 4.1, ℓ = 0): inside the well the solution is
+`u = A sin(kr)`, the `B cos(kr)` term being excluded by the regularity condition `u(0) = 0`
+(`R = u/r` must stay finite at the origin; see `ode_sin_cos_form`). Imposing `u(a) = 0` with
+`A ≠ 0` forces `sin(ka) = 0`, so `ka = Nπ` with `N ≥ 1` and `E = N²π²ħ²/(2ma²)`.
+The hypothesis `0 < E` is the energy range treated in Example 4.1. -/
+theorem infWell_quantization {ħ m a E : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (ha : 0 < a)
+    (hE : 0 < E) (A : ℂ) (hA : A ≠ 0)
+    (hua : A * (Real.sin (waveNumber ħ m E * a) : ℂ) = 0) :
+    ∃ N : ℕ, 1 ≤ N ∧ waveNumber ħ m E * a = N * π ∧
+      E = (N : ℝ) ^ 2 * π ^ 2 * ħ ^ 2 / (2 * m * a ^ 2) := by
+  have hsin : Real.sin (waveNumber ħ m E * a) = 0 := by
+    have h0 : (Real.sin (waveNumber ħ m E * a) : ℂ) = 0 := (mul_eq_zero.mp hua).resolve_left hA
+    exact_mod_cast h0
+  have hk_pos : 0 < waveNumber ħ m E := by
+    unfold waveNumber
+    apply div_pos _ hħ
+    apply Real.sqrt_pos.mpr
+    positivity
+  obtain ⟨n, hn⟩ := Real.sin_eq_zero_iff.mp hsin
+  have hx : 0 < waveNumber ħ m E * a := mul_pos hk_pos ha
+  have hn_pos : 0 < n := by
+    have h1 : (0 : ℝ) < (n : ℝ) * π := by rw [hn]; exact hx
+    have h2 : (0 : ℝ) < n := by
+      by_contra hcon
+      push_neg at hcon
+      nlinarith [Real.pi_pos]
+    exact_mod_cast h2
+  have hNn : ((n.toNat : ℕ) : ℤ) = n := Int.toNat_of_nonneg hn_pos.le
+  have hNr : ((n.toNat : ℕ) : ℝ) = (n : ℝ) := by exact_mod_cast hNn
+  have h2 : waveNumber ħ m E * a = (n.toNat : ℝ) * π := by rw [hNr, ← hn]
+  refine ⟨n.toNat, by omega, h2, ?_⟩
+  have hk : waveNumber ħ m E = (n.toNat : ℝ) * π / a := by
+    rw [eq_div_iff ha.ne']; exact h2
+  have h1 := waveNumber_sq hħ hm hE.le
+  rw [hk, div_pow] at h1
+  field_simp at h1
+  field_simp
+  linear_combination (-1 : ℝ) * h1
+
+/-- Griffiths Eq. (4.44): the normalised infinite-well radial function
+`u_N0(r) = √(2/a) sin(Nπr/a)` for `r ≤ a` (zero for `r > a`). -/
+def uN0 (a : ℝ) (N : ℕ) (r : ℝ) : ℝ :=
+  if r ≤ a then Real.sqrt (2 / a) * Real.sin (N * π * r / a) else 0
+
+/-- Griffiths Eq. (4.44) and the normalisation (4.39): `∫₀^a u_N0² dr = 1` for `a > 0`,
+`N ≥ 1` (the integrand vanishes for `r > a`, so this is the full integral over `r > 0`). -/
+theorem uN0_normalized {a : ℝ} (ha : 0 < a) (N : ℕ) (hN : 1 ≤ N) :
+    ∫ r in (0 : ℝ)..a, (uN0 a N r) ^ 2 = 1 := by
+  have hNr : (1 : ℝ) ≤ N := by exact_mod_cast hN
+  have hc : (N : ℝ) * π / a ≠ 0 := by positivity
+  have hcongr : ∫ r in (0 : ℝ)..a, (uN0 a N r) ^ 2
+      = ∫ r in (0 : ℝ)..a, (2 / a) * Real.sin ((N * π / a) * r) ^ 2 := by
+    apply intervalIntegral.integral_congr
+    intro r hr
+    rw [uIcc_of_le ha.le] at hr
+    simp only [uN0, if_pos hr.2]
+    rw [mul_pow, Real.sq_sqrt (by positivity), show (N : ℝ) * π * r / a = (N * π / a) * r by ring]
+  rw [hcongr, intervalIntegral.integral_const_mul,
+    intervalIntegral.integral_comp_mul_left (fun x => Real.sin x ^ 2) hc, integral_sin_sq]
+  have hca : (N : ℝ) * π / a * a = N * π := by field_simp
+  simp only [mul_zero, Real.sin_zero, Real.cos_zero, smul_eq_mul]
+  rw [hca, Real.sin_nat_mul_pi]
+  field_simp
+  ring
+
 end Griffiths.Ch4
