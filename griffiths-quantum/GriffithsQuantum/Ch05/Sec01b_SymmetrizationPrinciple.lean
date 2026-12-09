@@ -743,4 +743,117 @@ theorem threeSum_swap02 (g h : ℝ → ℂ) (x : Fin 3 → ℝ) (s : Fin 3 → F
 
 end Problem5_10b
 
+/-! ### Problem 5.11: the Laughlin wave function -/
+
+namespace Problem5_11
+
+open Finset
+
+/-- The product `∏_{j<k} (z_j − z_k)` over pairs `j < k` (Problem 5.11). -/
+def pairProd {N : ℕ} (z : Fin N → ℂ) : ℂ := ∏ j : Fin N, ∏ k ∈ Ioi j, (z j - z k)
+
+/-- The Laughlin wave function (Problem 5.11): `A [∏_{j<k} (z_j − z_k)]^q exp(−½ Σ_k |z_k|²)`,
+with `q` a positive odd integer. -/
+def laughlin {N : ℕ} (q : ℕ) (A : ℂ) (z : Fin N → ℂ) : ℂ :=
+  A * pairProd z ^ q * Complex.exp (-(1 / 2 : ℂ) * ∑ k, ((Complex.normSq (z k) : ℝ) : ℂ))
+
+/-- Vandermonde identity: `∏_{j<k}(z_j − z_k) = (−1)^{Σ_j #{k > j}} det[z_i^j]`. -/
+theorem pairProd_eq_det {N : ℕ} (z : Fin N → ℂ) :
+    pairProd z = (-1 : ℂ) ^ (∑ j : Fin N, (Ioi j).card) * Matrix.det (Matrix.vandermonde z) := by
+  have h : ∀ j : Fin N, ∏ k ∈ Ioi j, (z j - z k) =
+      (-1 : ℂ) ^ (Ioi j).card * ∏ k ∈ Ioi j, (z k - z j) := by
+    intro j
+    have e : ∏ k ∈ Ioi j, (z j - z k) = ∏ k ∈ Ioi j, ((-1 : ℂ) * (z k - z j)) :=
+      Finset.prod_congr rfl fun k _ => by ring
+    rw [e, Finset.prod_mul_distrib, Finset.prod_const]
+  unfold pairProd
+  rw [Finset.prod_congr rfl fun j _ => h j, Finset.prod_mul_distrib, Finset.prod_pow_eq_pow_sum,
+    Matrix.det_vandermonde]
+
+/-- A permutation of the arguments multiplies `∏_{j<k}(z_j − z_k)` by its sign. -/
+theorem pairProd_comp_perm {N : ℕ} (z : Fin N → ℂ) (τ : Equiv.Perm (Fin N)) :
+    pairProd (z ∘ τ) = ((Equiv.Perm.sign τ : ℤ) : ℂ) * pairProd z := by
+  rw [pairProd_eq_det, pairProd_eq_det]
+  have hV : Matrix.vandermonde (z ∘ τ) = (Matrix.vandermonde z).submatrix τ id := by
+    ext i j
+    rfl
+  rw [hV, Matrix.det_permute]
+  ring
+
+/-- Problem 5.11(a): for odd `q`, the Laughlin wave function is antisymmetric under the
+exchange of any two particles (`z_i ↔ z_j`, `i ≠ j`); the Gaussian factor is symmetric. -/
+theorem laughlin_antisymm {N : ℕ} {q : ℕ} (hq : Odd q) (A : ℂ) (z : Fin N → ℂ)
+    (i j : Fin N) (hij : i ≠ j) :
+    laughlin q A (z ∘ Equiv.swap i j) = -laughlin q A z := by
+  unfold laughlin
+  have hsum : ∑ k, ((Complex.normSq ((z ∘ Equiv.swap i j) k) : ℝ) : ℂ) =
+      ∑ k, ((Complex.normSq (z k) : ℝ) : ℂ) :=
+    Equiv.sum_comp (Equiv.swap i j) (fun k => ((Complex.normSq (z k) : ℝ) : ℂ))
+  rw [hsum, pairProd_comp_perm, Equiv.Perm.sign_swap hij]
+  push_cast
+  rw [mul_pow, Odd.neg_one_pow hq]
+  ring
+
+/-- Problem 5.11(b): for `q = 1` the Laughlin wave function is a single Slater determinant of the
+lowest-Landau-level orbitals `φ_m(w) = w^m e^{−|w|²/2}`, `m = 0, …, N−1` (the occupied
+single-particle states). -/
+def llOrb (m : ℕ) (w : ℂ) : ℂ :=
+  w ^ m * Complex.exp (-(1 / 2 : ℂ) * ((Complex.normSq w : ℝ) : ℂ))
+
+/-- The `N`-particle Slater determinant of the orbitals `llOrb 0, …, llOrb (N−1)`. -/
+def llSlater (N : ℕ) (z : Fin N → ℂ) : ℂ :=
+  Matrix.det (Matrix.of fun (i j : Fin N) => llOrb (j : ℕ) (z i))
+
+/-- Problem 5.11(b), general `N`: `ψ_{q=1} = A (−1)^{Σ} · det[φ_j(z_i)]`, a single Slater
+determinant of the lowest-Landau-level orbitals. -/
+theorem laughlin_q1_eq_slater {N : ℕ} (A : ℂ) (z : Fin N → ℂ) :
+    laughlin 1 A z = A * (-1 : ℂ) ^ (∑ j : Fin N, (Ioi j).card) * llSlater N z := by
+  unfold laughlin llSlater
+  have hexp : Complex.exp (-(1 / 2 : ℂ) * ∑ k, ((Complex.normSq (z k) : ℝ) : ℂ)) =
+      ∏ k, Complex.exp (-(1 / 2 : ℂ) * ((Complex.normSq (z k) : ℝ) : ℂ)) := by
+    rw [Finset.mul_sum, Complex.exp_sum]
+  have hM : (Matrix.of fun (i j : Fin N) => llOrb (j : ℕ) (z i)) =
+      Matrix.diagonal (fun i => Complex.exp (-(1 / 2 : ℂ) * ((Complex.normSq (z i) : ℝ) : ℂ))) *
+        Matrix.vandermonde z := by
+    ext i j
+    rw [Matrix.of_apply, Matrix.diagonal_mul, Matrix.vandermonde_apply]
+    unfold llOrb
+    ring
+  rw [pow_one, pairProd_eq_det, hexp, hM, Matrix.det_mul, Matrix.det_diagonal]
+  ring
+
+/-- Problem 5.11(b) for `N = 3`: the occupied single-particle states are the three lowest
+Landau-level orbitals `φ₀, φ₁, φ₂` (angular momenta `m = 0, 1, 2`), and
+`ψ = −A det[φ_m(z_i)]` — a single Slater determinant, so the particles are non-interacting. -/
+theorem laughlin_q1_three (A : ℂ) (z : Fin 3 → ℂ) :
+    laughlin 1 A z = -A * llSlater 3 z := by
+  rw [laughlin_q1_eq_slater]
+  have hK : (∑ j : Fin 3, (Ioi j).card) = 3 := by decide
+  rw [hK]
+  ring
+
+/-- Two-particle Slater determinant of the orbitals `llOrb a`, `llOrb b` (Problem 5.11(c)). -/
+def slater2 (a b : ℕ) (z : Fin 2 → ℂ) : ℂ :=
+  Matrix.det !![llOrb a (z 0), llOrb b (z 0); llOrb a (z 1), llOrb b (z 1)]
+
+/-- For two particles `∏_{j<k}(z_j − z_k) = z₁ − z₂`. -/
+theorem pairProd_two (z : Fin 2 → ℂ) : pairProd z = z 0 - z 1 := by
+  have h0 : Ioi (0 : Fin 2) = {1} := by decide
+  have h1 : Ioi (1 : Fin 2) = ∅ := by decide
+  unfold pairProd
+  rw [Fin.prod_univ_two, h0, h1]
+  simp
+
+/-- Problem 5.11(c): for `q = 3`, `N = 2`, the Laughlin wave function is a sum of two Slater
+determinants: `(z₁ − z₂)³ e^{…} = D(3,0) − 3 D(2,1)`, with `D(a,b)` the Slater determinant of
+the orbitals `φ_a, φ_b`. -/
+theorem laughlin_q3_two (A : ℂ) (z : Fin 2 → ℂ) :
+    laughlin 3 A z = A * (slater2 3 0 z - 3 * slater2 2 1 z) := by
+  unfold laughlin slater2 llOrb
+  rw [pairProd_two, Fin.sum_univ_two, mul_add, Complex.exp_add, Matrix.det_fin_two_of,
+    Matrix.det_fin_two_of]
+  ring
+
+end Problem5_11
+
 end Griffiths.Ch5
