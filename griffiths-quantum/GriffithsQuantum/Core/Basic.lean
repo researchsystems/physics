@@ -153,6 +153,43 @@ theorem stationaryState_solves {ħ m E : ℝ} {V : ℝ → ℝ} {ψ : ℝ → �
   linear_combination (ψ x * exp (-I * E * t / ħ)) * hk + (-exp (-I * E * t / ħ)) * hT
 
 
+/-- Real part of a derivative of a complex-valued function of a real variable. -/
+private theorem re_hasDerivAt_aux {g : ℝ → ℂ} {g' : ℂ} {x : ℝ} (h : HasDerivAt g g' x) :
+    HasDerivAt (fun y => (g y).re) g'.re x := by
+  have := Complex.reCLM.hasFDerivAt.comp_hasDerivAt x h
+  convert this using 1
+  · funext y
+    simp
+  · simp
+
+/-- Pointwise algebra behind the continuity equation: if `iħ d = −(ħ²/2m) c + V a`
+then `2 Re(d̄ a) = −Re((iħ/2m)(a c̄ − ā c))`. -/
+private theorem continuity_key (ħ m : ℝ) (hħ : ħ ≠ 0) (V : ℝ) (a c d : ℂ)
+    (hS : I * ħ * d = -((ħ : ℂ) ^ 2 / (2 * m)) * c + (V : ℂ) * a) :
+    (conj d * a + conj a * d).re = -((I * ħ / (2 * m)) * (a * conj c - conj a * c)).re := by
+  have hc0 : I * (ħ : ℂ) / (2 * m) = (((ħ / (2 * m)) : ℝ) : ℂ) * I := by push_cast; ring
+  have hsq : ((ħ : ℂ) ^ 2 / (2 * m)) = (((ħ ^ 2 / (2 * m)) : ℝ) : ℂ) := by push_cast; ring
+  rw [hc0]
+  rw [hsq] at hS
+  generalize hs : ħ ^ 2 / (2 * m) = s at hS
+  have h1 := congrArg Complex.re hS
+  have h2 := congrArg Complex.im hS
+  simp only [Complex.mul_re, Complex.mul_im, Complex.add_re, Complex.add_im, Complex.sub_re,
+    Complex.sub_im, Complex.neg_re, Complex.neg_im, Complex.ofReal_re, Complex.ofReal_im,
+    Complex.I_re, Complex.I_im] at h1 h2
+  simp only [Complex.mul_re, Complex.mul_im, Complex.add_re, Complex.add_im, Complex.sub_re,
+    Complex.sub_im, Complex.conj_re, Complex.conj_im, Complex.neg_re, Complex.neg_im,
+    Complex.ofReal_re, Complex.ofReal_im, Complex.I_re, Complex.I_im]
+  have e1 : d.re = (-s * c.im + V * a.im) / ħ := by
+    field_simp
+    linear_combination h2
+  have e2 : d.im = (s * c.re - V * a.re) / ħ := by
+    field_simp
+    linear_combination -h1
+  rw [e1, e2, ← hs]
+  field_simp
+  ring
+
 /-- The continuity equation `∂|Ψ|²/∂t = −∂J/∂x` (Griffiths Eq. 1.25 and
 Problem 1.14), for a real potential and a sufficiently smooth solution. -/
 theorem continuity_equation {ħ m : ℝ} {V : ℝ → ℝ → ℝ} {Ψ : ℝ → ℝ → ℂ}
@@ -161,6 +198,29 @@ theorem continuity_equation {ħ m : ℝ} {V : ℝ → ℝ → ℝ} {Ψ : ℝ →
     (ht : ∀ x t, DifferentiableAt ℝ (fun s => Ψ x s) t) (x t : ℝ) :
     HasDerivAt (fun s => probDensity Ψ x s)
       (-(deriv (fun y => probCurrent ħ m Ψ y t) x)) t := by
-  sorry
+  have hC : ContDiff ℝ 2 (fun y => Ψ y t) := hx t
+  have hd1 : Differentiable ℝ (fun y => Ψ y t) := hC.differentiable (by norm_num)
+  have hd2 : Differentiable ℝ (deriv (fun y => Ψ y t)) :=
+    (hC.deriv' (n := 1)).differentiable (by norm_num)
+  have hA : HasDerivAt (fun y => Ψ y t) (pdx Ψ x t) x := (hd1 x).hasDerivAt
+  have hB : HasDerivAt (fun y => pdx Ψ y t) (pdx2 Ψ x t) x := (hd2 x).hasDerivAt
+  have hAc : HasDerivAt (fun y => conj (Ψ y t)) (conj (pdx Ψ x t)) x := hA.star
+  have hBc : HasDerivAt (fun y => conj (pdx Ψ y t)) (conj (pdx2 Ψ x t)) x := hB.star
+  have hG := ((hA.mul hBc).sub (hAc.mul hB)).const_mul (I * ħ / (2 * m))
+  have hJ : HasDerivAt (fun y => probCurrent ħ m Ψ y t) _ x := re_hasDerivAt_aux hG
+  have hT : HasDerivAt (fun s => Ψ x s) (pdt Ψ x t) t := (ht x t).hasDerivAt
+  have hN : HasDerivAt (fun s => (conj (Ψ x s) * Ψ x s).re)
+      ((conj (pdt Ψ x t) * Ψ x t + conj (Ψ x t) * pdt Ψ x t).re) t :=
+    re_hasDerivAt_aux (hT.star.mul hT)
+  have hfun : (fun s => probDensity Ψ x s) = fun s => (conj (Ψ x s) * Ψ x s).re := by
+    funext s
+    unfold probDensity
+    rw [← Complex.normSq_eq_conj_mul_self]
+    simp
+  rw [hfun, hJ.deriv]
+  refine hN.congr_deriv ?_
+  rw [continuity_key ħ m hħ (V x t) (Ψ x t) (pdx2 Ψ x t) (pdt Ψ x t) (hS x t)]
+  congr 2
+  ring
 
 end Quantum
