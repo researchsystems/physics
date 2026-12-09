@@ -481,4 +481,302 @@ theorem R32_normalized {a : ℝ} (ha : 0 < a) : radExp (R32 a) (fun _ => 1) = 1 
   field_simp
   norm_num [Nat.factorial]
 
+/-! ## Explicit hydrogen states `ψ_100, ψ_200, ψ_210, ψ_321` and Eqs. (7.56), (7.57), (7.66) -/
+
+/-- Radial function of `ψ_100`: `R_10(r) = 2 a^{−3/2} e^{−r/a}` (with `a^{3/2} = a√a`). -/
+def R10 (a r : ℝ) : ℝ := 2 / (a * Real.sqrt a) * Real.exp (-r / a)
+
+/-- Radial function of `ψ_200`: `R_20(r) = (2 − r/a) e^{−r/2a} / (2√2 a^{3/2})`. -/
+def R20 (a r : ℝ) : ℝ :=
+  (2 - r / a) * Real.exp (-r / (2 * a)) / (2 * Real.sqrt 2 * (a * Real.sqrt a))
+
+/-- Radial function of `ψ_210`: `R_21(r) = (r/a) e^{−r/2a} / (2√6 a^{3/2})`. -/
+def R21 (a r : ℝ) : ℝ :=
+  (r / a) * Real.exp (-r / (2 * a)) / (2 * Real.sqrt 6 * (a * Real.sqrt a))
+
+/-- Griffiths Problem 7.16 (Eq. 7.56 check): `⟨1/r⟩ = 1/a` for `ψ_100` (`n = 1`). -/
+theorem R10_inv_r {a : ℝ} (ha : 0 < a) : radExp (R10 a) (fun r => 1 / r) = 1 / (1 ^ 2 * a) := by
+  have hs : Real.sqrt a ^ 2 = a := Real.sq_sqrt ha.le
+  have hden : (a * Real.sqrt a) ^ 2 = a ^ 3 := by rw [mul_pow, hs]; ring
+  have hfun : ∀ r ∈ Ioi (0 : ℝ), R10 a r ^ 2 * (1 / r) * r ^ 2
+      = (4 / a ^ 3) * (r ^ 1 * Real.exp (-(2 / a) * r)) := by
+    intro r hr
+    have hr0 : r ≠ 0 := ne_of_gt hr
+    have hexp : Real.exp (-r / a) ^ 2 = Real.exp (-(2 / a) * r) := by
+      rw [← Real.exp_nat_mul]
+      congr 1
+      push_cast
+      ring
+    unfold R10
+    rw [mul_pow, div_pow, hden, hexp]
+    field_simp
+    ring
+  unfold radExp
+  rw [setIntegral_congr_fun measurableSet_Ioi hfun, integral_const_mul,
+    integral_pow_mul_exp_nat (m := 1) (by positivity)]
+  have ha0 : a ≠ 0 := ha.ne'
+  norm_num [Nat.factorial]
+  field_simp
+  ring
+
+/-- Griffiths Problem 7.16 (normalization of `ψ_100`): `∫ R_10² r² dr = 1`. -/
+theorem R10_normalized {a : ℝ} (ha : 0 < a) : radExp (R10 a) (fun _ => 1) = 1 := by
+  have hs : Real.sqrt a ^ 2 = a := Real.sq_sqrt ha.le
+  have hden : (a * Real.sqrt a) ^ 2 = a ^ 3 := by rw [mul_pow, hs]; ring
+  have hfun : ∀ r ∈ Ioi (0 : ℝ), R10 a r ^ 2 * 1 * r ^ 2
+      = (4 / a ^ 3) * (r ^ 2 * Real.exp (-(2 / a) * r)) := by
+    intro r _
+    have hexp : Real.exp (-r / a) ^ 2 = Real.exp (-(2 / a) * r) := by
+      rw [← Real.exp_nat_mul]
+      congr 1
+      push_cast
+      ring
+    unfold R10
+    rw [mul_pow, div_pow, hden, hexp]
+    ring
+  unfold radExp
+  rw [setIntegral_congr_fun measurableSet_Ioi hfun, integral_const_mul,
+    integral_pow_mul_exp_nat (m := 2) (by positivity)]
+  have ha0 : a ≠ 0 := ha.ne'
+  norm_num [Nat.factorial]
+  field_simp
+  ring
+
+/-- Griffiths Eq. (7.57) for `ψ_100` (`n = 1`, `ℓ = 0`): `⟨1/r²⟩ = 1/((ℓ+½) n³ a²) = 2/a²`. -/
+theorem R10_inv_r2 {a : ℝ} (ha : 0 < a) :
+    radExp (R10 a) (fun r => 1 / r ^ 2) = 1 / ((0 + 1 / 2) * 1 ^ 3 * a ^ 2) := by
+  have hs : Real.sqrt a ^ 2 = a := Real.sq_sqrt ha.le
+  have hden : (a * Real.sqrt a) ^ 2 = a ^ 3 := by rw [mul_pow, hs]; ring
+  have hfun : ∀ r ∈ Ioi (0 : ℝ), R10 a r ^ 2 * (1 / r ^ 2) * r ^ 2
+      = (4 / a ^ 3) * (r ^ 0 * Real.exp (-(2 / a) * r)) := by
+    intro r hr
+    have hr0 : r ≠ 0 := ne_of_gt hr
+    have hexp : Real.exp (-r / a) ^ 2 = Real.exp (-(2 / a) * r) := by
+      rw [← Real.exp_nat_mul]
+      congr 1
+      push_cast
+      ring
+    unfold R10
+    rw [mul_pow, div_pow, hden, hexp]
+    field_simp
+    ring
+  unfold radExp
+  rw [setIntegral_congr_fun measurableSet_Ioi hfun, integral_const_mul,
+    integral_pow_mul_exp_nat (m := 0) (by positivity)]
+  have ha0 : a ≠ 0 := ha.ne'
+  norm_num [Nat.factorial]
+  field_simp
+  ring
+
+/-- Griffiths Eq. (7.57) for `ψ_200` (`n = 2`, `ℓ = 0`): `⟨1/r²⟩ = 1/((ℓ+½) n³ a²) = 1/(4a²)`. -/
+theorem R20_inv_r2 {a : ℝ} (ha : 0 < a) :
+    radExp (R20 a) (fun r => 1 / r ^ 2) = 1 / ((0 + 1 / 2) * 2 ^ 3 * a ^ 2) := by
+  have hs : Real.sqrt a ^ 2 = a := Real.sq_sqrt ha.le
+  have hs2 : Real.sqrt 2 ^ 2 = 2 := Real.sq_sqrt (by norm_num)
+  have hden : (2 * Real.sqrt 2 * (a * Real.sqrt a)) ^ 2 = 8 * a ^ 3 := by
+    calc (2 * Real.sqrt 2 * (a * Real.sqrt a)) ^ 2
+        = 4 * Real.sqrt 2 ^ 2 * (a ^ 2 * Real.sqrt a ^ 2) := by ring
+      _ = 8 * a ^ 3 := by rw [hs2, hs]; ring
+  have hfun : ∀ r ∈ Ioi (0 : ℝ), R20 a r ^ 2 * (1 / r ^ 2) * r ^ 2
+      = (1 / (2 * a ^ 3)) * (r ^ 0 * Real.exp (-(1 / a) * r))
+        + (-(1 / (2 * a ^ 4))) * (r ^ 1 * Real.exp (-(1 / a) * r))
+        + (1 / (8 * a ^ 5)) * (r ^ 2 * Real.exp (-(1 / a) * r)) := by
+    intro r hr
+    have hr0 : r ≠ 0 := ne_of_gt hr
+    have hexp : Real.exp (-r / (2 * a)) ^ 2 = Real.exp (-(1 / a) * r) := by
+      rw [← Real.exp_nat_mul]
+      congr 1
+      field_simp
+      ring
+    unfold R20
+    rw [div_pow, mul_pow, hexp, hden]
+    field_simp
+    ring
+  unfold radExp
+  rw [setIntegral_congr_fun measurableSet_Ioi hfun]
+  have ha1 : (0 : ℝ) < 1 / a := by positivity
+  have i0 : IntegrableOn (fun x : ℝ => 1 / (2 * a ^ 3) * (x ^ 0 * Real.exp (-(1 / a) * x))) (Ioi 0) :=
+    (integrableOn_pow_mul_exp_nat (m := 0) ha1).const_mul _
+  have i1 : IntegrableOn (fun x : ℝ => -(1 / (2 * a ^ 4)) * (x ^ 1 * Real.exp (-(1 / a) * x))) (Ioi 0) :=
+    (integrableOn_pow_mul_exp_nat (m := 1) ha1).const_mul _
+  have i2 : IntegrableOn (fun x : ℝ => 1 / (8 * a ^ 5) * (x ^ 2 * Real.exp (-(1 / a) * x))) (Ioi 0) :=
+    (integrableOn_pow_mul_exp_nat (m := 2) ha1).const_mul _
+  have i01 : IntegrableOn (fun x : ℝ => 1 / (2 * a ^ 3) * (x ^ 0 * Real.exp (-(1 / a) * x))
+      + -(1 / (2 * a ^ 4)) * (x ^ 1 * Real.exp (-(1 / a) * x))) (Ioi 0) := i0.add i1
+  rw [integral_add i01 i2, integral_add i0 i1,
+    integral_const_mul, integral_const_mul, integral_const_mul,
+    integral_pow_mul_exp_nat (m := 0) ha1, integral_pow_mul_exp_nat (m := 1) ha1,
+    integral_pow_mul_exp_nat (m := 2) ha1]
+  have ha0 : a ≠ 0 := ha.ne'
+  norm_num [Nat.factorial]
+  field_simp
+  ring
+
+/-- Griffiths Eq. (7.57) for `ψ_210` (`n = 2`, `ℓ = 1`): `⟨1/r²⟩ = 1/((ℓ+½) n³ a²) = 1/(12a²)`. -/
+theorem R21_inv_r2 {a : ℝ} (ha : 0 < a) :
+    radExp (R21 a) (fun r => 1 / r ^ 2) = 1 / ((1 + 1 / 2) * 2 ^ 3 * a ^ 2) := by
+  have hs : Real.sqrt a ^ 2 = a := Real.sq_sqrt ha.le
+  have hs6 : Real.sqrt 6 ^ 2 = 6 := Real.sq_sqrt (by norm_num)
+  have hden : (2 * Real.sqrt 6 * (a * Real.sqrt a)) ^ 2 = 24 * a ^ 3 := by
+    calc (2 * Real.sqrt 6 * (a * Real.sqrt a)) ^ 2
+        = 4 * Real.sqrt 6 ^ 2 * (a ^ 2 * Real.sqrt a ^ 2) := by ring
+      _ = 24 * a ^ 3 := by rw [hs6, hs]; ring
+  have hfun : ∀ r ∈ Ioi (0 : ℝ), R21 a r ^ 2 * (1 / r ^ 2) * r ^ 2
+      = (1 / (24 * a ^ 5)) * (r ^ 2 * Real.exp (-(1 / a) * r)) := by
+    intro r hr
+    have hr0 : r ≠ 0 := ne_of_gt hr
+    have hexp : Real.exp (-r / (2 * a)) ^ 2 = Real.exp (-(1 / a) * r) := by
+      rw [← Real.exp_nat_mul]
+      congr 1
+      field_simp
+      ring
+    unfold R21
+    rw [div_pow, mul_pow, hexp, hden]
+    field_simp
+  unfold radExp
+  rw [setIntegral_congr_fun measurableSet_Ioi hfun, integral_const_mul,
+    integral_pow_mul_exp_nat (m := 2) (by positivity)]
+  have ha0 : a ≠ 0 := ha.ne'
+  norm_num [Nat.factorial]
+  field_simp
+  ring
+
+/-- Griffiths Eq. (7.66) for `ψ_210` (`n = 2`, `ℓ = 1`): `⟨1/r³⟩ = 1/(ℓ(ℓ+½)(ℓ+1) n³ a³) = 1/(24a³)`. -/
+theorem R21_inv_r3 {a : ℝ} (ha : 0 < a) :
+    radExp (R21 a) (fun r => 1 / r ^ 3)
+      = 1 / (1 * (1 + 1 / 2) * (1 + 1) * 2 ^ 3 * a ^ 3) := by
+  have hs : Real.sqrt a ^ 2 = a := Real.sq_sqrt ha.le
+  have hs6 : Real.sqrt 6 ^ 2 = 6 := Real.sq_sqrt (by norm_num)
+  have hden : (2 * Real.sqrt 6 * (a * Real.sqrt a)) ^ 2 = 24 * a ^ 3 := by
+    calc (2 * Real.sqrt 6 * (a * Real.sqrt a)) ^ 2
+        = 4 * Real.sqrt 6 ^ 2 * (a ^ 2 * Real.sqrt a ^ 2) := by ring
+      _ = 24 * a ^ 3 := by rw [hs6, hs]; ring
+  have hfun : ∀ r ∈ Ioi (0 : ℝ), R21 a r ^ 2 * (1 / r ^ 3) * r ^ 2
+      = (1 / (24 * a ^ 5)) * (r ^ 1 * Real.exp (-(1 / a) * r)) := by
+    intro r hr
+    have hr0 : r ≠ 0 := ne_of_gt hr
+    have hexp : Real.exp (-r / (2 * a)) ^ 2 = Real.exp (-(1 / a) * r) := by
+      rw [← Real.exp_nat_mul]
+      congr 1
+      field_simp
+      ring
+    unfold R21
+    rw [div_pow, mul_pow, hexp, hden]
+    field_simp
+  unfold radExp
+  rw [setIntegral_congr_fun measurableSet_Ioi hfun, integral_const_mul,
+    integral_pow_mul_exp_nat (m := 1) (by positivity)]
+  have ha0 : a ≠ 0 := ha.ne'
+  norm_num [Nat.factorial]
+  field_simp
+
+/-- Radial function of `ψ_321`: `R_32(r) = (4/(81√30)) a^{−3/2} (r/a)² e^{−r/3a}`. -/
+theorem R32_sq_eq {a : ℝ} (ha : 0 < a) (r : ℝ) :
+    R32 a r ^ 2 = (16 / (6561 * 30 * a ^ 7)) * (r ^ 4 * Real.exp (-(2 / (3 * a)) * r)) := by
+  have hs : Real.sqrt a ^ 2 = a := Real.sq_sqrt ha.le
+  have h30 : Real.sqrt 30 ^ 2 = 30 := Real.sq_sqrt (by norm_num)
+  have hexp : Real.exp (-r / (3 * a)) ^ 2 = Real.exp (-(2 / (3 * a)) * r) := by
+    rw [← Real.exp_nat_mul]
+    congr 1
+    push_cast
+    ring
+  have hden : (a * Real.sqrt a) ^ 2 = a ^ 3 := by
+    rw [mul_pow, hs]
+    ring
+  have hR : R32 a r ^ 2 = (4 / (81 * Real.sqrt 30)) ^ 2 * (r / a) ^ 4
+      * Real.exp (-r / (3 * a)) ^ 2 / a ^ 3 := by
+    unfold R32
+    rw [div_pow, hden]
+    ring
+  rw [hR, hexp, div_pow, mul_pow, h30]
+  field_simp
+  ring
+
+/-- Griffiths Problem 7.16 (Eq. 7.56 check for `ψ_321`, `n = 3`): `⟨1/r⟩ = 1/(9a) = 1/(n²a)`. -/
+theorem R32_inv_r {a : ℝ} (ha : 0 < a) :
+    radExp (R32 a) (fun r => 1 / r) = 1 / (3 ^ 2 * a) := by
+  have hfun : ∀ r ∈ Ioi (0 : ℝ), R32 a r ^ 2 * (1 / r) * r ^ 2
+      = (16 / (6561 * 30 * a ^ 7)) * (r ^ 5 * Real.exp (-(2 / (3 * a)) * r)) := by
+    intro r hr
+    have hr0 : r ≠ 0 := ne_of_gt hr
+    rw [R32_sq_eq ha r]
+    field_simp
+  unfold radExp
+  rw [setIntegral_congr_fun measurableSet_Ioi hfun, integral_const_mul,
+    integral_pow_mul_exp_nat (m := 5) (by positivity)]
+  have ha0 : a ≠ 0 := ha.ne'
+  norm_num [Nat.factorial]
+  field_simp
+  ring
+
+/-- Griffiths Problem 7.16 (Eq. 7.57 check for `ψ_321`, `n = 3`, `ℓ = 2`):
+`⟨1/r²⟩ = 1/((ℓ+½) n³ a²) = 2/(135 a²)`. -/
+theorem R32_inv_r2 {a : ℝ} (ha : 0 < a) :
+    radExp (R32 a) (fun r => 1 / r ^ 2) = 1 / ((2 + 1 / 2) * 3 ^ 3 * a ^ 2) := by
+  have hfun : ∀ r ∈ Ioi (0 : ℝ), R32 a r ^ 2 * (1 / r ^ 2) * r ^ 2
+      = (16 / (6561 * 30 * a ^ 7)) * (r ^ 4 * Real.exp (-(2 / (3 * a)) * r)) := by
+    intro r hr
+    have hr0 : r ≠ 0 := ne_of_gt hr
+    rw [R32_sq_eq ha r]
+    field_simp
+  unfold radExp
+  rw [setIntegral_congr_fun measurableSet_Ioi hfun, integral_const_mul,
+    integral_pow_mul_exp_nat (m := 4) (by positivity)]
+  have ha0 : a ≠ 0 := ha.ne'
+  norm_num [Nat.factorial]
+  field_simp
+  ring
+
+/-- Griffiths Problem 7.16 (Eq. 7.66 check for `ψ_321`, `n = 3`, `ℓ = 2`):
+`⟨1/r³⟩ = 1/(ℓ(ℓ+½)(ℓ+1) n³ a³) = 1/(405 a³)`. -/
+theorem R32_inv_r3 {a : ℝ} (ha : 0 < a) :
+    radExp (R32 a) (fun r => 1 / r ^ 3) = 1 / (2 * (2 + 1 / 2) * (2 + 1) * 3 ^ 3 * a ^ 3) := by
+  have hfun : ∀ r ∈ Ioi (0 : ℝ), R32 a r ^ 2 * (1 / r ^ 3) * r ^ 2
+      = (16 / (6561 * 30 * a ^ 7)) * (r ^ 3 * Real.exp (-(2 / (3 * a)) * r)) := by
+    intro r hr
+    have hr0 : r ≠ 0 := ne_of_gt hr
+    rw [R32_sq_eq ha r]
+    field_simp
+  unfold radExp
+  rw [setIntegral_congr_fun measurableSet_Ioi hfun, integral_const_mul,
+    integral_pow_mul_exp_nat (m := 3) (by positivity)]
+  have ha0 : a ≠ 0 := ha.ne'
+  norm_num [Nat.factorial]
+  field_simp
+  ring
+
+/-! ## General hydrogen states: statements only -/
+
+/-- A hydrogen radial function `R(r)` of quantum numbers `(n, ℓ)`: it is normalized,
+`∫₀^∞ R² r² dr = 1`, and solves the radial Schrödinger equation with
+`V = −k/r`, energy `E_n` and centrifugal term `ℓ(ℓ+1)ħ²/(2mr²)` (Griffiths Eq. 4.? with
+`ψ = R(r) Y`). -/
+def IsHydrogenRadial (e ε₀ ħ m : ℝ) (n ℓ : ℕ) (R : ℝ → ℝ) : Prop :=
+  radExp R (fun _ => 1) = 1 ∧
+  ∀ r ∈ Ioi (0 : ℝ),
+    -(ħ ^ 2 / (2 * m)) * (deriv (fun s : ℝ => s ^ 2 * deriv R s) r / r ^ 2)
+      + (ℓ * (ℓ + 1) * ħ ^ 2 / (2 * m * r ^ 2) - coulombK e ε₀ / r) * R r
+      = bohrEnergy e ε₀ ħ m n * R r
+
+/-- Griffiths Eq. (7.56) for all hydrogen states (statement only: the general proof needs the
+radial eigenfunctions, i.e. Problem 4.48 / the virial theorem, and is not formalised here). -/
+def expect_inv_r_general_statement : Prop :=
+  ∀ (e ε₀ ħ m : ℝ) (n ℓ : ℕ) (R : ℝ → ℝ), 0 < ħ → 0 < m → 0 < e → 0 < ε₀ → 1 ≤ n → ℓ < n →
+    IsHydrogenRadial e ε₀ ħ m n ℓ R →
+    radExp R (fun r => 1 / r) = 1 / ((n : ℝ) ^ 2 * bohrRadius e ε₀ ħ m)
+
+/-- Griffiths Eq. (7.57) for all hydrogen states (statement only; see Problem 7.42). -/
+def expect_inv_r2_general_statement : Prop :=
+  ∀ (e ε₀ ħ m : ℝ) (n ℓ : ℕ) (R : ℝ → ℝ), 0 < ħ → 0 < m → 0 < e → 0 < ε₀ → 1 ≤ n → ℓ < n →
+    IsHydrogenRadial e ε₀ ħ m n ℓ R →
+    radExp R (fun r => 1 / r ^ 2) = 1 / (((ℓ : ℝ) + 1 / 2) * (n : ℝ) ^ 3 * bohrRadius e ε₀ ħ m ^ 2)
+
+/-- Griffiths Eq. (7.66) for all hydrogen states with `ℓ ≥ 1` (statement only; the case
+`ℓ = 0` is divergent and excluded, see the text after Eq. 7.66). -/
+def expect_inv_r3_general_statement : Prop :=
+  ∀ (e ε₀ ħ m : ℝ) (n ℓ : ℕ) (R : ℝ → ℝ), 0 < ħ → 0 < m → 0 < e → 0 < ε₀ → 1 ≤ ℓ → ℓ < n →
+    IsHydrogenRadial e ε₀ ħ m n ℓ R →
+    radExp R (fun r => 1 / r ^ 3)
+      = 1 / ((ℓ : ℝ) * ((ℓ : ℝ) + 1 / 2) * ((ℓ : ℝ) + 1) * (n : ℝ) ^ 3 * bohrRadius e ε₀ ħ m ^ 3)
+
 end Griffiths.Ch7
