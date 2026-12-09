@@ -283,4 +283,41 @@ theorem good_state_dichotomy (A : H →ₗ[ℂ] H) (hA : Quantum.IsHermitian A) 
     · exact absurd h hμν'
     · exact h
 
+/-! ## Concrete examples: the two-dimensional oscillator (Examples 7.2–7.4) -/
+
+/-- Griffiths Eq. (2.86), `n = 0`: `ψ₀(x) = (κ/π)^{1/4} e^{−κx²/2}` with `κ = mω/ħ`. -/
+def osc0 (κ x : ℝ) : ℝ := (κ / Real.pi) ^ ((1 : ℝ) / 4) * Real.exp (-(κ * x ^ 2 / 2))
+
+/-- Griffiths Eq. (2.86), `n = 1`: `ψ₁(x) = √2 (κ/π)^{1/4} √κ x e^{−κx²/2}`. -/
+def osc1 (κ x : ℝ) : ℝ :=
+  Real.sqrt 2 * Real.sqrt κ * (κ / Real.pi) ^ ((1 : ℝ) / 4) * x * Real.exp (-(κ * x ^ 2 / 2))
+
+/-- Griffiths Eq. (7.19): `ψₐ⁰(x,y) = ψ₀(x)ψ₁(y)`. -/
+def psiA (κ x y : ℝ) : ℂ := ((osc0 κ x * osc1 κ y : ℝ) : ℂ)
+
+/-- Griffiths Eq. (7.19): `ψ_b⁰(x,y) = ψ₁(x)ψ₀(y)`. -/
+def psiB (κ x y : ℝ) : ℂ := ((osc1 κ x * osc0 κ y : ℝ) : ℂ)
+
+/-- Griffiths Eq. (7.20)-(7.22): the rotated-coordinate pointwise identity
+`ψ₀(x′)ψ₁(y′) = (−ψₐ⁰ + ψ_b⁰)/√2` with `x′ = (x+y)/√2`, `y′ = (x−y)/√2`. -/
+theorem eq7_22_psi01 (κ x y : ℝ) :
+    osc0 κ ((x + y) / Real.sqrt 2) * osc1 κ ((x - y) / Real.sqrt 2) =
+      (-(osc0 κ x * osc1 κ y) + osc1 κ x * osc0 κ y) / Real.sqrt 2 := by
+  have h2 : Real.sqrt 2 ^ 2 = 2 := Real.sq_sqrt (by norm_num)
+  have hs : Real.sqrt 2 ≠ 0 := by positivity
+  have hx2 : ((x + y) / Real.sqrt 2) ^ 2 = (x + y) ^ 2 / 2 := by rw [div_pow, h2]
+  have hy2 : ((x - y) / Real.sqrt 2) ^ 2 = (x - y) ^ 2 / 2 := by rw [div_pow, h2]
+  have hE : Real.exp (-(κ * ((x + y) / Real.sqrt 2) ^ 2 / 2)) *
+      Real.exp (-(κ * ((x - y) / Real.sqrt 2) ^ 2 / 2)) =
+      Real.exp (-(κ * x ^ 2 / 2)) * Real.exp (-(κ * y ^ 2 / 2)) := by
+    rw [hx2, hy2, ← Real.exp_add, ← Real.exp_add]
+    congr 1
+    ring
+  have hy' : Real.sqrt 2 * ((x - y) / Real.sqrt 2) = x - y := by field_simp
+  unfold osc0 osc1
+  rw [eq_div_iff hs]
+  linear_combination (((κ / Real.pi) ^ ((1 : ℝ) / 4)) ^ 2 * Real.sqrt κ * Real.sqrt 2 * (x - y)) * hE
+    + (((κ / Real.pi) ^ ((1 : ℝ) / 4)) ^ 2 * Real.sqrt κ * Real.sqrt 2 *
+        Real.exp (-(κ * ((x + y) / Real.sqrt 2) ^ 2 / 2)) * Real.exp (-(κ * ((x - y) / Real.sqrt 2) ^ 2 / 2))) * hy'
+
 end Griffiths.Ch7
