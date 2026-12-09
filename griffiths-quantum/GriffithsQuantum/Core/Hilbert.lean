@@ -1,0 +1,96 @@
+import Mathlib
+
+/-!
+# The abstract formalism (Griffiths Chapter 3)
+
+States live in a complex inner product space `H` (Mathlib's inner product
+`⟪f, g⟫_ℂ` is conjugate-linear in the first slot, matching Griffiths'
+`⟨f|g⟩`). Observables are linear operators `H →ₗ[ℂ] H`.
+
+Griffiths works with unbounded operators on `L²` with domains left implicit;
+here operators are defined on all of `H`, which is the standard simplification
+for the algebraic results of Chapter 3.
+-/
+
+noncomputable section
+
+open Complex
+open scoped InnerProductSpace ComplexConjugate
+
+namespace Quantum
+
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+
+/-- A Hermitian operator: `⟨f|Q̂g⟩ = ⟨Q̂f|g⟩` for all `f, g`
+(Griffiths Eq. 3.17). -/
+def IsHermitian (Q : H →ₗ[ℂ] H) : Prop := ∀ f g : H, ⟪f, Q g⟫_ℂ = ⟪Q f, g⟫_ℂ
+
+/-- Griffiths' notion of Hermitian coincides with Mathlib's
+`LinearMap.IsSymmetric`. -/
+theorem isHermitian_iff_isSymmetric (Q : H →ₗ[ℂ] H) : IsHermitian Q ↔ Q.IsSymmetric := by
+  sorry
+
+/-- Expectation value `⟨Q⟩ = ⟨Ψ|Q̂Ψ⟩` (Griffiths Eq. 3.21 / 3.114). -/
+def expect (Q : H →ₗ[ℂ] H) (ψ : H) : ℂ := ⟪ψ, Q ψ⟫_ℂ
+
+/-- Expectation values of Hermitian operators are real (Griffiths Eq. 3.16,
+§3.2.1). -/
+theorem expect_im_eq_zero {Q : H →ₗ[ℂ] H} (hQ : IsHermitian Q) (ψ : H) :
+    (expect Q ψ).im = 0 := by
+  sorry
+
+/-- The deviation `(Q̂ − ⟨Q⟩) Ψ`. -/
+def deviation (Q : H →ₗ[ℂ] H) (ψ : H) : H := Q ψ - expect Q ψ • ψ
+
+/-- The variance `σ_Q² = ⟨(Q̂ − ⟨Q⟩)Ψ | (Q̂ − ⟨Q⟩)Ψ⟩` (Griffiths Eq. 3.60). -/
+def variance (Q : H →ₗ[ℂ] H) (ψ : H) : ℝ := ‖deviation Q ψ‖ ^ 2
+
+/-- The standard deviation `σ_Q`. -/
+def stdDev (Q : H →ₗ[ℂ] H) (ψ : H) : ℝ := Real.sqrt (variance Q ψ)
+
+/-- For a Hermitian operator and normalized state, `σ_Q² = ⟨Q²⟩ − ⟨Q⟩²`
+(Griffiths Eq. 1.19 in the abstract setting, Problem 3.?). -/
+theorem variance_eq {Q : H →ₗ[ℂ] H} (hQ : IsHermitian Q) {ψ : H} (hψ : ‖ψ‖ = 1) :
+    variance Q ψ = (expect (Q * Q) ψ).re - (expect Q ψ).re ^ 2 := by
+  sorry
+
+/-- Determinate states: a normalized state has zero variance in `Q` iff it is an
+eigenvector of `Q` with eigenvalue `⟨Q⟩` (Griffiths §3.2.2, Eq. 3.29). -/
+theorem variance_eq_zero_iff {Q : H →ₗ[ℂ] H} (ψ : H) :
+    variance Q ψ = 0 ↔ Q ψ = expect Q ψ • ψ := by
+  sorry
+
+/-- The eigenvalues of a Hermitian operator are real (Griffiths §3.3.1,
+Theorem 1). -/
+theorem eigenvalue_real {Q : H →ₗ[ℂ] H} (hQ : IsHermitian Q) {f : H} {q : ℂ} (hf : f ≠ 0)
+    (h : Q f = q • f) : q.im = 0 := by
+  sorry
+
+/-- Eigenfunctions of a Hermitian operator belonging to distinct eigenvalues are
+orthogonal (Griffiths §3.3.1, Theorem 2). -/
+theorem eigenvectors_orthogonal {Q : H →ₗ[ℂ] H} (hQ : IsHermitian Q) {f g : H} {q q' : ℂ}
+    (hf : Q f = q • f) (hg : Q g = q' • g) (hq : q.im = 0) (hne : q ≠ q') :
+    ⟪f, g⟫_ℂ = 0 := by
+  sorry
+
+/-- The quantity `⟨[Â, B̂]⟩ / (2i)` is real for Hermitian `Â, B̂`
+(Griffiths §3.5.1, footnote to Eq. 3.62). -/
+theorem expect_commutator_div_two_I_im {A B : H →ₗ[ℂ] H} (hA : IsHermitian A)
+    (hB : IsHermitian B) (ψ : H) : (expect ⁅A, B⁆ ψ / (2 * I)).im = 0 := by
+  sorry
+
+/-- **The generalized uncertainty principle** (Griffiths Eq. 3.62):
+`σ_A² σ_B² ≥ ((1/2i) ⟨[Â, B̂]⟩)²`. -/
+theorem uncertainty_principle {A B : H →ₗ[ℂ] H} (hA : IsHermitian A) (hB : IsHermitian B)
+    {ψ : H} (hψ : ‖ψ‖ = 1) :
+    ((expect ⁅A, B⁆ ψ / (2 * I)).re) ^ 2 ≤ variance A ψ * variance B ψ := by
+  sorry
+
+/-- **Heisenberg's uncertainty principle** (Griffiths Eqs. 1.40, 3.63): if
+`[x̂, p̂] = iħ` then `σ_x σ_p ≥ ħ/2`. -/
+theorem heisenberg_uncertainty {X P : H →ₗ[ℂ] H} (hX : IsHermitian X) (hP : IsHermitian P)
+    {ħ : ℝ} (hħ : 0 ≤ ħ) (hcomm : ⁅X, P⁆ = (I * ħ) • (1 : H →ₗ[ℂ] H)) {ψ : H} (hψ : ‖ψ‖ = 1) :
+    ħ / 2 ≤ stdDev X ψ * stdDev P ψ := by
+  sorry
+
+end Quantum

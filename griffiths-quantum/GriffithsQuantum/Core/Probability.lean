@@ -1,0 +1,62 @@
+import Mathlib
+
+/-!
+# Probability (Griffiths §1.3)
+
+Discrete distributions over a finite index type and continuous
+distributions given by a density on `ℝ`.
+-/
+
+noncomputable section
+
+open MeasureTheory
+
+namespace Quantum
+
+namespace Discrete
+
+variable {ι : Type*} [Fintype ι]
+
+/-- Average `⟨f⟩ = Σ f(j) P(j)` (Griffiths Eqs. 1.7, 1.9). -/
+def mean (P : ι → ℝ) (f : ι → ℝ) : ℝ := ∑ i, f i * P i
+
+/-- Variance `σ² = ⟨(Δj)²⟩` (Griffiths Eq. 1.11). -/
+def variance (P : ι → ℝ) (f : ι → ℝ) : ℝ := ∑ i, (f i - mean P f) ^ 2 * P i
+
+/-- The average deviation from the mean vanishes (Griffiths, display after
+Eq. 1.10). -/
+theorem mean_deviation_eq_zero {P : ι → ℝ} (hP : ∑ i, P i = 1) (f : ι → ℝ) :
+    mean P (fun i => f i - mean P f) = 0 := by
+  sorry
+
+/-- `σ² = ⟨j²⟩ − ⟨j⟩²` (Griffiths Eq. 1.12). -/
+theorem variance_eq {P : ι → ℝ} (hP : ∑ i, P i = 1) (f : ι → ℝ) :
+    variance P f = mean P (fun i => f i ^ 2) - mean P f ^ 2 := by
+  sorry
+
+/-- The variance of a probability distribution is non-negative, hence
+`⟨j²⟩ ≥ ⟨j⟩²` (Griffiths, remark after Eq. 1.12). -/
+theorem sq_mean_le_mean_sq {P : ι → ℝ} (hP : ∑ i, P i = 1) (hP0 : ∀ i, 0 ≤ P i)
+    (f : ι → ℝ) : mean P f ^ 2 ≤ mean P (fun i => f i ^ 2) := by
+  sorry
+
+end Discrete
+
+namespace Continuous
+
+/-- Average of `f` with respect to the probability density `ρ`
+(Griffiths Eqs. 1.17, 1.18). -/
+def mean (ρ : ℝ → ℝ) (f : ℝ → ℝ) : ℝ := ∫ x, f x * ρ x
+
+/-- Variance with respect to the density `ρ` (Griffiths Eq. 1.19). -/
+def variance (ρ : ℝ → ℝ) (f : ℝ → ℝ) : ℝ := ∫ x, (f x - mean ρ f) ^ 2 * ρ x
+
+/-- `σ² = ⟨x²⟩ − ⟨x⟩²` for a continuous distribution (Griffiths Eq. 1.19). -/
+theorem variance_eq {ρ f : ℝ → ℝ} (hρ : ∫ x, ρ x = 1) (hi0 : Integrable ρ)
+    (hi1 : Integrable (fun x => f x * ρ x)) (hi2 : Integrable (fun x => f x ^ 2 * ρ x)) :
+    variance ρ f = mean ρ (fun x => f x ^ 2) - mean ρ f ^ 2 := by
+  sorry
+
+end Continuous
+
+end Quantum

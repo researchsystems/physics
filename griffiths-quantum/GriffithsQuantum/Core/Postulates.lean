@@ -1,0 +1,136 @@
+import GriffithsQuantum.Core.Hilbert
+
+/-!
+# The postulates of quantum mechanics (as used in Griffiths)
+
+1. **States.** The state of a system is a normalized vector `Ψ` of an inner
+   product space `H` (Griffiths §1.2, §3.1, §3.6).
+2. **Observables.** Observables are represented by Hermitian operators
+   (Griffiths §3.2).
+3. **Generalized statistical interpretation.** Measuring an observable with
+   discrete spectrum yields an eigenvalue `q_n`, with probability `|c_n|²`
+   where `c_n = ⟨f_n|Ψ⟩` (Griffiths §3.4, Eq. 3.43).
+4. **Collapse.** Immediately after the measurement the state is the
+   corresponding eigenvector (Griffiths §3.4).
+5. **Dynamics.** The state evolves by the Schrödinger equation
+   `iħ dΨ/dt = Ĥ Ψ` (Griffiths Eqs. 1.1, 3.?).
+
+Postulate 6 (symmetrization for identical particles, Griffiths §5.1) is
+formalised in Chapter 5.
+
+`H` is an inner product space that need not be complete (e.g. a space of
+Schwartz functions, on which `x̂` and `p̂` are genuinely everywhere defined).
+-/
+
+noncomputable section
+
+open Complex
+open scoped InnerProductSpace ComplexConjugate
+
+namespace Quantum
+
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+
+/-- **Postulate 1.** A (pure) state: a normalized vector. -/
+structure State (H : Type*) [NormedAddCommGroup H] [InnerProductSpace ℂ H] where
+  /-- the state vector `|Ψ⟩` -/
+  vec : H
+  /-- normalization `⟨Ψ|Ψ⟩ = 1` -/
+  norm_eq_one : ‖vec‖ = 1
+
+/-- **Postulate 2.** An observable: a Hermitian operator. -/
+structure Observable (H : Type*) [NormedAddCommGroup H] [InnerProductSpace ℂ H] where
+  /-- the operator `Q̂` -/
+  op : H →ₗ[ℂ] H
+  /-- `Q̂` is Hermitian -/
+  hermitian : IsHermitian op
+
+/-- An observable with a *discrete* spectrum, given by a complete orthonormal set of
+eigenvectors `f_n` with (real) eigenvalues `q_n` (Griffiths §3.3.1, Eq. 3.?). -/
+structure DiscreteObservable (ι H : Type*) [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    extends Observable H where
+  /-- the complete orthonormal eigenbasis `f_n` -/
+  basis : HilbertBasis ι ℂ H
+  /-- the eigenvalues `q_n` -/
+  eigenvalue : ι → ℝ
+  /-- `Q̂ f_n = q_n f_n` -/
+  eigen : ∀ n, op (basis n) = (eigenvalue n : ℂ) • basis n
+
+namespace DiscreteObservable
+
+variable {ι : Type*} (Q : DiscreteObservable ι H)
+
+/-- The coefficient `c_n = ⟨f_n|Ψ⟩` (Griffiths Eq. 3.46). -/
+def coeff (ψ : H) (n : ι) : ℂ := ⟪Q.basis n, ψ⟫_ℂ
+
+/-- **Postulate 3.** Probability of obtaining the eigenvalue `q_n`:
+`|c_n|²` (Griffiths Eq. 3.43). -/
+def prob (ψ : H) (n : ι) : ℝ := ‖Q.coeff ψ n‖ ^ 2
+
+theorem prob_nonneg (ψ : H) (n : ι) : 0 ≤ Q.prob ψ n := by
+  sorry
+
+/-- The probabilities sum to one (Griffiths Eq. 3.49). -/
+theorem hasSum_prob (ψ : State H) : HasSum (fun n => Q.prob ψ.vec n) 1 := by
+  sorry
+
+/-- The expansion `Ψ = Σ c_n f_n` (Griffiths Eq. 3.45). -/
+theorem hasSum_coeff_smul (ψ : H) : HasSum (fun n => Q.coeff ψ n • Q.basis n) ψ := by
+  sorry
+
+/-- `⟨Q⟩ = Σ q_n |c_n|²` (Griffiths Eq. 3.51), for a finite spectrum. -/
+theorem expect_eq_sum [Fintype ι] (ψ : H) :
+    expect Q.op ψ = ∑ n, (Q.eigenvalue n : ℂ) * (Q.prob ψ n : ℂ) := by
+  sorry
+
+/-- **Postulate 4 (collapse).** After a measurement yielding `q_n`, the state
+is the eigenvector `f_n` (Griffiths §3.4). -/
+def collapse (n : ι) : State H := ⟨Q.basis n, Q.basis.orthonormal.1 n⟩
+
+/-- A second measurement immediately after collapse onto `f_n` gives `q_n`
+with certainty (Griffiths §3.4). -/
+theorem prob_collapse [DecidableEq ι] (n k : ι) :
+    Q.prob (Q.collapse n).vec k = if k = n then 1 else 0 := by
+  sorry
+
+end DiscreteObservable
+
+/-! ## Dynamics -/
+
+/-- **Postulate 5.** `Ψ(t)` solves the Schrödinger equation
+`iħ dΨ/dt = Ĥ Ψ`, i.e. `dΨ/dt = −(i/ħ) Ĥ Ψ`, for a (bounded) Hamiltonian. -/
+def SolvesSchrodinger (ħ : ℝ) (Ham : H →L[ℂ] H) (ψ : ℝ → H) : Prop :=
+  ∀ t, HasDerivAt ψ (-(I / ħ) • Ham (ψ t)) t
+
+/-- Conservation of probability: a Hermitian Hamiltonian preserves the norm
+(Griffiths §1.4, Eq. 1.27, in the abstract setting). -/
+theorem norm_conserved {ħ : ℝ} {Ham : H →L[ℂ] H} (hH : IsHermitian (Ham : H →ₗ[ℂ] H))
+    {ψ : ℝ → H} (hψ : SolvesSchrodinger ħ Ham ψ) (t : ℝ) : ‖ψ t‖ = ‖ψ 0‖ := by
+  sorry
+
+/-- **Generalized Ehrenfest theorem** (Griffiths Eq. 3.73) for a
+time-independent observable:
+`d⟨Q⟩/dt = (i/ħ) ⟨[Ĥ, Q̂]⟩`. -/
+theorem ehrenfest {ħ : ℝ} {Ham : H →L[ℂ] H} (hH : IsHermitian (Ham : H →ₗ[ℂ] H))
+    {ψ : ℝ → H} (hψ : SolvesSchrodinger ħ Ham ψ) (Q : H →L[ℂ] H) (t : ℝ) :
+    HasDerivAt (fun s => expect (Q : H →ₗ[ℂ] H) (ψ s))
+      ((I / ħ) * expect ((⁅Ham, Q⁆ : H →L[ℂ] H) : H →ₗ[ℂ] H) (ψ t)) t := by
+  sorry
+
+/-- A stationary state: if `Ĥ ψ₀ = E ψ₀` then `Ψ(t) = e^{−iEt/ħ} ψ₀` solves the
+Schrödinger equation (Griffiths §2.1 in the abstract setting). -/
+theorem stationary_solves {ħ E : ℝ} {Ham : H →L[ℂ] H} {ψ₀ : H}
+    (h : Ham ψ₀ = (E : ℂ) • ψ₀) :
+    SolvesSchrodinger ħ Ham (fun t => exp (-I * E * t / ħ) • ψ₀) := by
+  sorry
+
+/-- **Energy–time uncertainty principle** (Griffiths Eq. 3.76):
+`σ_H σ_Q ≥ (ħ/2) |d⟨Q⟩/dt|`. -/
+theorem energy_time_uncertainty {ħ : ℝ} (hħ : 0 < ħ) {Ham Q : H →L[ℂ] H}
+    (hH : IsHermitian (Ham : H →ₗ[ℂ] H)) (hQ : IsHermitian (Q : H →ₗ[ℂ] H))
+    {ψ : ℝ → H} (hψ : SolvesSchrodinger ħ Ham ψ) (hnorm : ‖ψ 0‖ = 1) (t : ℝ) :
+    ħ / 2 * ‖deriv (fun s => expect (Q : H →ₗ[ℂ] H) (ψ s)) t‖ ≤
+      stdDev (Ham : H →ₗ[ℂ] H) (ψ t) * stdDev (Q : H →ₗ[ℂ] H) (ψ t) := by
+  sorry
+
+end Quantum
