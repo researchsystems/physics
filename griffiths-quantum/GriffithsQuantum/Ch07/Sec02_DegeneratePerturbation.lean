@@ -641,6 +641,22 @@ theorem problem7_12d_first_order {V0 ε : ℝ} (hV : 0 ≤ V0) (hε : ε ^ 2 ≤
 
 end Problem7_12
 
+/-- Griffiths Example 7.3, statement only (proof needs the Gaussian second moment
+`∫x² e^{−κx²}`, not in this Mathlib version in closed form): the off-diagonal element
+`W_ab = εmω² · (∫ψ₀ x ψ₁ dx)(∫ψ₁ y ψ₀ dy)` of Eq. (7.27)-(7.30), with `κ = mω/ħ`, equals
+`εħω/2`. -/
+def example7_3_Wab_statement (ħ m ω ε : ℝ) : Prop :=
+  ε * m * ω ^ 2 * (∫ x : ℝ, osc0 (m * ω / ħ) x * x * osc1 (m * ω / ħ) x) *
+      (∫ y : ℝ, osc1 (m * ω / ħ) y * y * osc0 (m * ω / ħ) y) = ε * ħ * ω / 2
+
+/-- Griffiths Problem 7.9(b), statement only (the off-diagonal element `⟨ψₙ|H'|ψ₋ₙ⟩`, with the
+Gaussian Fourier integral extended to `ℝ` as the hint instructs; the closed form
+`∫ e^{−ikx} e^{−x²/a²} dx = a√π e^{−k²a²/4}` is not proved here). -/
+def problem7_9b_offdiag_statement (V0 a L : ℝ) (n : ℤ) : Prop :=
+  (∫ x : ℝ, ((-V0 * Real.exp (-(x ^ 2 / a ^ 2)) : ℝ) : ℂ) *
+      Complex.exp (-(4 * Real.pi * Complex.I * (n : ℂ) * (x : ℂ) / (L : ℂ))) / (L : ℂ)) =
+    ((-(V0 * a * Real.sqrt Real.pi / L) * Real.exp (-((2 * Real.pi * n * a / L) ^ 2)) : ℝ) : ℂ)
+
 /-! ## Problem 7.11: delta-function bump in the infinite cubical well -/
 
 namespace Problem7_11
@@ -701,6 +717,78 @@ theorem problem7_11_ground {a V0 : ℝ} (ha : 0 < a) :
   have hinv : a * a⁻¹ = 1 := mul_inv_cancel₀ ha.ne'
   linear_combination (a ^ 3 * V0 * (Real.sqrt 2 ^ 2) ^ 2 / 16) * hg + (V0 * (Real.sqrt 2 ^ 2 + 2) / 2) * h2
     + (V0 * (Real.sqrt 2 ^ 2) ^ 2 / 2 * ((a * a⁻¹) ^ 2 + a * a⁻¹ + 1)) * hinv
+
+/-- Problem 7.11, excited states: `ψ₂₁₁(p) = g√2/2`, `ψ₁₂₁(p) = 0`, `ψ₁₁₂(p) = −g√2/2`. -/
+theorem excited_at_p {a : ℝ} (ha : 0 < a) :
+    cube a 2 1 1 (1 / 4 * a) (1 / 2 * a) (3 / 4 * a) = (2 / a) * Real.sqrt (2 / a) * (Real.sqrt 2 / 2) ∧
+    cube a 1 2 1 (1 / 4 * a) (1 / 2 * a) (3 / 4 * a) = 0 ∧
+    cube a 1 1 2 (1 / 4 * a) (1 / 2 * a) (3 / 4 * a) = -((2 / a) * Real.sqrt (2 / a) * (Real.sqrt 2 / 2)) := by
+  obtain ⟨s1, s2, s3, s4, s5⟩ := sin_values
+  have e1 : ((2 : ℕ) : ℝ) * Real.pi * (1 / 4) = Real.pi / 2 := by push_cast; ring
+  have e2 : ((1 : ℕ) : ℝ) * Real.pi * (1 / 2) = Real.pi / 2 := by push_cast; ring
+  have e3 : ((1 : ℕ) : ℝ) * Real.pi * (3 / 4) = 3 * Real.pi / 4 := by push_cast; ring
+  have f1 : ((1 : ℕ) : ℝ) * Real.pi * (1 / 4) = Real.pi / 4 := by push_cast; ring
+  have f2 : ((2 : ℕ) : ℝ) * Real.pi * (1 / 2) = Real.pi := by push_cast; ring
+  have f3 : ((2 : ℕ) : ℝ) * Real.pi * (3 / 4) = 3 * Real.pi / 2 := by push_cast; ring
+  refine ⟨?_, ?_, ?_⟩
+  · rw [cube_at_p ha.ne', e1, e2, e3, s2, s3]
+    ring
+  · rw [cube_at_p ha.ne', f1, f2, e3, s1, s3, s4]
+    ring
+  · rw [cube_at_p ha.ne', f1, e2, f3, s1, s2, s5]
+    ring
+
+/-- Problem 7.11, excited-state matrix: the entries `⟨ψᵢ|H'|ψⱼ⟩` in the basis
+`(ψ₂₁₁, ψ₁₂₁, ψ₁₁₂)` are `4V₀ [[1,0,−1],[0,0,0],[−1,0,1]]`. -/
+theorem excited_matrix {a V0 : ℝ} (ha : 0 < a) :
+    deltaME a V0 (cube a 2 1 1) (cube a 2 1 1) = 4 * V0 ∧
+    deltaME a V0 (cube a 2 1 1) (cube a 1 1 2) = -(4 * V0) ∧
+    deltaME a V0 (cube a 1 1 2) (cube a 1 1 2) = 4 * V0 ∧
+    deltaME a V0 (cube a 1 2 1) (cube a 2 1 1) = 0 ∧
+    deltaME a V0 (cube a 1 2 1) (cube a 1 1 2) = 0 ∧
+    deltaME a V0 (cube a 1 2 1) (cube a 1 2 1) = 0 := by
+  obtain ⟨p1, p2, p3⟩ := excited_at_p ha
+  have hg := g_sq ha
+  have hx : (Real.sqrt 2 / 2) ^ 2 = 1 / 2 := by
+    rw [div_pow, Real.sq_sqrt (by norm_num)]; norm_num
+  have ha3 : a ^ 3 ≠ 0 := pow_ne_zero 3 ha.ne'
+  unfold deltaME
+  rw [p1, p2, p3]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  · have e : a ^ 3 * V0 * ((2 / a) * Real.sqrt (2 / a) * (Real.sqrt 2 / 2)) *
+        ((2 / a) * Real.sqrt (2 / a) * (Real.sqrt 2 / 2)) =
+        a ^ 3 * V0 * ((2 / a) * Real.sqrt (2 / a)) ^ 2 * (Real.sqrt 2 / 2) ^ 2 := by ring
+    rw [e, hg, hx]
+    field_simp
+    ring
+  · have e : a ^ 3 * V0 * ((2 / a) * Real.sqrt (2 / a) * (Real.sqrt 2 / 2)) *
+        (-((2 / a) * Real.sqrt (2 / a) * (Real.sqrt 2 / 2))) =
+        -(a ^ 3 * V0 * ((2 / a) * Real.sqrt (2 / a)) ^ 2 * (Real.sqrt 2 / 2) ^ 2) := by ring
+    rw [e, hg, hx]
+    field_simp
+    ring
+  · have e : a ^ 3 * V0 * (-((2 / a) * Real.sqrt (2 / a) * (Real.sqrt 2 / 2))) *
+        (-((2 / a) * Real.sqrt (2 / a) * (Real.sqrt 2 / 2))) =
+        a ^ 3 * V0 * ((2 / a) * Real.sqrt (2 / a)) ^ 2 * (Real.sqrt 2 / 2) ^ 2 := by ring
+    rw [e, hg, hx]
+    field_simp
+    ring
+  · ring
+  · ring
+  · ring
+
+/-- Problem 7.11, excited states: in the basis `(ψ₂₁₁, ψ₁₂₁, ψ₁₁₂)` the matrix
+`W = 4V₀ [[1,0,−1],[0,0,0],[−1,0,1]]` has eigenvalues `8V₀, 0, 0`: the good states are
+`(ψ₂₁₁ − ψ₁₁₂)/√2` (energy `8V₀`), `ψ₁₂₁` and `(ψ₂₁₁ + ψ₁₁₂)/√2` (energy `0`). -/
+theorem excited_eigen (V0 : ℝ) :
+    (!![4 * V0, 0, -(4 * V0); 0, 0, 0; -(4 * V0), 0, 4 * V0]).mulVec ![1, 0, -1] =
+        (8 * V0) • ![1, 0, -1] ∧
+    (!![4 * V0, 0, -(4 * V0); 0, 0, 0; -(4 * V0), 0, 4 * V0]).mulVec ![0, 1, 0] = 0 ∧
+    (!![4 * V0, 0, -(4 * V0); 0, 0, 0; -(4 * V0), 0, 4 * V0]).mulVec ![1, 0, 1] = 0 := by
+  refine ⟨?_, ?_, ?_⟩
+  · ext i; fin_cases i <;> simp [Matrix.mulVec, dotProduct, Fin.sum_univ_three] <;> ring
+  · ext i; fin_cases i <;> simp [Matrix.mulVec, dotProduct, Fin.sum_univ_three]
+  · ext i; fin_cases i <;> simp [Matrix.mulVec, dotProduct, Fin.sum_univ_three] <;> ring
 
 end Problem7_11
 
