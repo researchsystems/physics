@@ -320,4 +320,44 @@ theorem eq7_22_psi01 (κ x y : ℝ) :
     + (((κ / Real.pi) ^ ((1 : ℝ) / 4)) ^ 2 * Real.sqrt κ * Real.sqrt 2 *
         Real.exp (-(κ * ((x + y) / Real.sqrt 2) ^ 2 / 2)) * Real.exp (-(κ * ((x - y) / Real.sqrt 2) ^ 2 / 2))) * hy'
 
+/-- Griffiths Eq. (7.22), second line: `ψ₁(x′)ψ₀(y′) = (ψₐ⁰ + ψ_b⁰)/√2`. -/
+theorem eq7_22_psi10 (κ x y : ℝ) :
+    osc1 κ ((x + y) / Real.sqrt 2) * osc0 κ ((x - y) / Real.sqrt 2) =
+      (osc0 κ x * osc1 κ y + osc1 κ x * osc0 κ y) / Real.sqrt 2 := by
+  have h2 : Real.sqrt 2 ^ 2 = 2 := Real.sq_sqrt (by norm_num)
+  have hs : Real.sqrt 2 ≠ 0 := by positivity
+  have hx2 : ((x + y) / Real.sqrt 2) ^ 2 = (x + y) ^ 2 / 2 := by rw [div_pow, h2]
+  have hy2 : ((x - y) / Real.sqrt 2) ^ 2 = (x - y) ^ 2 / 2 := by rw [div_pow, h2]
+  have hE : Real.exp (-(κ * ((x + y) / Real.sqrt 2) ^ 2 / 2)) *
+      Real.exp (-(κ * ((x - y) / Real.sqrt 2) ^ 2 / 2)) =
+      Real.exp (-(κ * x ^ 2 / 2)) * Real.exp (-(κ * y ^ 2 / 2)) := by
+    rw [hx2, hy2, ← Real.exp_add, ← Real.exp_add]
+    congr 1
+    ring
+  have hx' : Real.sqrt 2 * ((x + y) / Real.sqrt 2) = x + y := by field_simp
+  unfold osc0 osc1
+  rw [eq_div_iff hs]
+  linear_combination (((κ / Real.pi) ^ ((1 : ℝ) / 4)) ^ 2 * Real.sqrt κ * Real.sqrt 2 * (x + y)) * hE
+    + (((κ / Real.pi) ^ ((1 : ℝ) / 4)) ^ 2 * Real.sqrt κ * Real.sqrt 2 *
+        Real.exp (-(κ * ((x + y) / Real.sqrt 2) ^ 2 / 2)) * Real.exp (-(κ * ((x - y) / Real.sqrt 2) ^ 2 / 2))) * hx'
+
+/-- Griffiths Eq. (7.22), first line, as a limit: the oscillator frequencies of Example 7.2
+are `ω± = √(1±ε) ω`, so `κ± = mω±/ħ = κ √(1±ε)`; the state `ψ₀⁺(x′)ψ₁⁻(y′)` tends to
+`(−ψₐ⁰ + ψ_b⁰)/√2` as `ε → 0`. (Here `κ > 0` is `mω/ħ`.) -/
+theorem example7_2_limit_psi01 {κ : ℝ} (hκ : 0 < κ) (x y : ℝ) :
+    Filter.Tendsto
+      (fun ε : ℝ => osc0 (κ * Real.sqrt (1 + ε)) ((x + y) / Real.sqrt 2) *
+        osc1 (κ * Real.sqrt (1 - ε)) ((x - y) / Real.sqrt 2))
+      (nhds 0)
+      (nhds ((-(osc0 κ x * osc1 κ y) + osc1 κ x * osc0 κ y) / Real.sqrt 2)) := by
+  have hc : ContinuousAt (fun ε : ℝ =>
+      osc0 (κ * Real.sqrt (1 + ε)) ((x + y) / Real.sqrt 2) *
+        osc1 (κ * Real.sqrt (1 - ε)) ((x - y) / Real.sqrt 2)) 0 := by
+    unfold osc0 osc1
+    fun_prop (disch := first | positivity | norm_num | exact Or.inr (by norm_num))
+  have := hc.tendsto
+  simp only [add_zero, sub_zero, Real.sqrt_one, mul_one] at this
+  rw [eq7_22_psi01] at this
+  exact this
+
 end Griffiths.Ch7
