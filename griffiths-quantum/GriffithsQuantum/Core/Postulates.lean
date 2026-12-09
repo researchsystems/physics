@@ -68,7 +68,8 @@ def coeff (ψ : H) (n : ι) : ℂ := ⟪Q.basis n, ψ⟫_ℂ
 def prob (ψ : H) (n : ι) : ℝ := ‖Q.coeff ψ n‖ ^ 2
 
 theorem prob_nonneg (ψ : H) (n : ι) : 0 ≤ Q.prob ψ n := by
-  sorry
+  unfold prob
+  positivity
 
 /-- The probabilities sum to one (Griffiths Eq. 3.49). -/
 theorem hasSum_prob (ψ : State H) : HasSum (fun n => Q.prob ψ.vec n) 1 := by
