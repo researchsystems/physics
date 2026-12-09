@@ -95,7 +95,9 @@ theorem hasSum_prob (ψ : State H) : HasSum (fun n => Q.prob ψ.vec n) 1 :=
 
 /-- The expansion `Ψ = Σ c_n f_n` (Griffiths Eq. 3.45). -/
 theorem hasSum_coeff_smul (ψ : H) : HasSum (fun n => Q.coeff ψ n • Q.basis n) ψ := by
-  sorry
+  have h := Q.basis.hasSum_repr ψ
+  have hc : ∀ n, Q.basis.repr ψ n = Q.coeff ψ n := fun n => Q.basis.repr_apply_apply ψ n
+  simpa [hc] using h
 
 /-- `⟨Q⟩ = Σ q_n |c_n|²` (Griffiths Eq. 3.51), for a finite spectrum. -/
 theorem expect_eq_sum [Fintype ι] (ψ : H) :
