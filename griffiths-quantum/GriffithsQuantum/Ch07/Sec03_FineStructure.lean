@@ -1064,4 +1064,109 @@ def sho_p4_statement : Prop :=
         (Quantum.pOp ħ (Quantum.pOp ħ (Quantum.pOp ħ (Quantum.pOp ħ ψ))))
       = (3 / 4) * (2 * (n : ℂ) ^ 2 + 2 * n + 1) * ((m : ℂ) * ħ * ω) ^ 2
 
+/-! ## Problem 7.18: hermiticity of `p̂²` on radial functions -/
+
+/-- Radial part of `p̂²` for `ℓ = 0` states: `p̂² = −ħ² (1/r²) d/dr (r² d/dr)` (Griffiths
+Problem 7.18, Eq. 4.13). -/
+def radP2 (ħ : ℝ) (g : ℝ → ℝ) (r : ℝ) : ℝ :=
+  -(ħ ^ 2) * (deriv (fun s : ℝ => s ^ 2 * deriv g s) r / r ^ 2)
+
+/-- Griffiths Problem 7.18 (integration by parts): Green's identity for the radial operator
+`(r² g')'` on `[a, b]`:
+`∫ f (r²g')' − ∫ g (r²f')' = [r²(f g' − g f')]_a^b`. -/
+theorem radial_green_718 {f g : ℝ → ℝ} (hf : ContDiff ℝ 2 f) (hg : ContDiff ℝ 2 g) (a b : ℝ) :
+    (∫ r in a..b, f r * deriv (fun s : ℝ => s ^ 2 * deriv g s) r)
+      - (∫ r in a..b, g r * deriv (fun s : ℝ => s ^ 2 * deriv f s) r)
+      = b ^ 2 * (f b * deriv g b - g b * deriv f b)
+        - a ^ 2 * (f a * deriv g a - g a * deriv f a) := by
+  have hdg : ContDiff ℝ 1 (deriv g) := hg.deriv' (n := 1)
+  have hdf : ContDiff ℝ 1 (deriv f) := hf.deriv' (n := 1)
+  have hWg : ContDiff ℝ 1 (fun s : ℝ => s ^ 2 * deriv g s) := (contDiff_id.pow 2).mul hdg
+  have hWf : ContDiff ℝ 1 (fun s : ℝ => s ^ 2 * deriv f s) := (contDiff_id.pow 2).mul hdf
+  have hf1 : ∀ x ∈ uIcc a b, HasDerivAt f (deriv f x) x := fun x _ =>
+    ((hf.differentiable (by norm_num)) x).hasDerivAt
+  have hg1 : ∀ x ∈ uIcc a b, HasDerivAt g (deriv g x) x := fun x _ =>
+    ((hg.differentiable (by norm_num)) x).hasDerivAt
+  have hWg1 : ∀ x ∈ uIcc a b, HasDerivAt (fun s : ℝ => s ^ 2 * deriv g s)
+      (deriv (fun s : ℝ => s ^ 2 * deriv g s) x) x := fun x _ =>
+    ((hWg.differentiable (by norm_num)) x).hasDerivAt
+  have hWf1 : ∀ x ∈ uIcc a b, HasDerivAt (fun s : ℝ => s ^ 2 * deriv f s)
+      (deriv (fun s : ℝ => s ^ 2 * deriv f s) x) x := fun x _ =>
+    ((hWf.differentiable (by norm_num)) x).hasDerivAt
+  have hi1 : IntervalIntegrable (deriv f) MeasureTheory.volume a b :=
+    (hdf.continuous).intervalIntegrable a b
+  have hi2 : IntervalIntegrable (deriv g) MeasureTheory.volume a b :=
+    (hdg.continuous).intervalIntegrable a b
+  have hi3 : IntervalIntegrable (deriv (fun s : ℝ => s ^ 2 * deriv g s)) MeasureTheory.volume a b :=
+    (hWg.continuous_deriv (by norm_num)).intervalIntegrable a b
+  have hi4 : IntervalIntegrable (deriv (fun s : ℝ => s ^ 2 * deriv f s)) MeasureTheory.volume a b :=
+    (hWf.continuous_deriv (by norm_num)).intervalIntegrable a b
+  have e1 := intervalIntegral.integral_mul_deriv_eq_deriv_mul hf1 hWg1 hi1 hi3
+  have e2 := intervalIntegral.integral_mul_deriv_eq_deriv_mul hg1 hWf1 hi2 hi4
+  have e3 : (∫ x in a..b, deriv f x * (x ^ 2 * deriv g x))
+      = ∫ x in a..b, deriv g x * (x ^ 2 * deriv f x) := by
+    congr 1
+    funext x
+    ring
+  linear_combination e1 - e2 - e3
+
+/-- The boundary term `r² (f g' − g f')` vanishes at the origin for `C¹` functions:
+`r² (f g' − g f') → 0` as `r → 0⁺` (Griffiths Problem 7.18, "the boundary term vanishes"). -/
+theorem radial_boundary_zero {f g : ℝ → ℝ} (hf : ContDiff ℝ 1 f) (hg : ContDiff ℝ 1 g) :
+    Filter.Tendsto (fun r : ℝ => r ^ 2 * (f r * deriv g r - g r * deriv f r))
+      (nhdsWithin 0 (Ioi 0)) (nhds 0) := by
+  have hc : Continuous (fun r : ℝ => f r * deriv g r - g r * deriv f r) :=
+    (hf.continuous.mul (hg.continuous_deriv le_rfl)).sub (hg.continuous.mul (hf.continuous_deriv le_rfl))
+  have ht : Filter.Tendsto (fun r : ℝ => r ^ 2 * (f r * deriv g r - g r * deriv f r))
+      (nhds 0) (nhds (0 ^ 2 * (f 0 * deriv g 0 - g 0 * deriv f 0))) :=
+    ((continuous_pow 2).tendsto 0).mul (hc.tendsto 0)
+  simp only [zero_pow two_ne_zero, zero_mul] at ht
+  exact ht.mono_left nhdsWithin_le_nhds
+
+/-- Griffiths Problem 7.18(a) for the two `ℓ = 0` states `ψ_100` and `ψ_200`
+(radial functions `R_10`, `R_20`): the boundary term `r²(R_10 R_20' − R_20 R_10')` vanishes at
+the origin, so the integration by parts of `p̂²` produces no surface term there. -/
+theorem R10_R20_boundary_zero {a : ℝ} :
+    Filter.Tendsto
+      (fun r : ℝ => r ^ 2 * (R10 a r * deriv (R20 a) r - R20 a r * deriv (R10 a) r))
+      (nhdsWithin 0 (Ioi 0)) (nhds 0) := by
+  have h10 : ContDiff ℝ 1 (R10 a) := by
+    unfold R10
+    fun_prop
+  have h20 : ContDiff ℝ 1 (R20 a) := by
+    unfold R20
+    fun_prop
+  exact radial_boundary_zero h10 h20
+
+/-- Griffiths Problem 7.18 (hermiticity of `p̂²` on radial functions, finite interval):
+with the `4πr²` measure of Eq. (4.? ) for `ℓ = 0` states,
+`∫ 4πr² f (p̂²g) − ∫ 4πr² (p̂²f) g = −4πħ² [r²(fg' − gf')]_a^b` for `0 < a ≤ b`. -/
+theorem radial_p2_hermitian_718 (ħ : ℝ) {f g : ℝ → ℝ} (hf : ContDiff ℝ 2 f)
+    (hg : ContDiff ℝ 2 g) {a b : ℝ} (ha : 0 < a) (hab : a ≤ b) :
+    (∫ r in a..b, 4 * Real.pi * r ^ 2 * (f r * radP2 ħ g r))
+      - (∫ r in a..b, 4 * Real.pi * r ^ 2 * (radP2 ħ f r * g r))
+      = -(4 * Real.pi * ħ ^ 2) * (b ^ 2 * (f b * deriv g b - g b * deriv f b)
+        - a ^ 2 * (f a * deriv g a - g a * deriv f a)) := by
+  have hpos : ∀ x ∈ uIcc a b, x ≠ 0 := by
+    intro x hx
+    rw [Set.uIcc_of_le hab] at hx
+    exact ne_of_gt (lt_of_lt_of_le ha hx.1)
+  have e1 : (∫ r in a..b, 4 * Real.pi * r ^ 2 * (f r * radP2 ħ g r))
+      = -(4 * Real.pi * ħ ^ 2) * ∫ r in a..b, f r * deriv (fun s : ℝ => s ^ 2 * deriv g s) r := by
+    rw [← intervalIntegral.integral_const_mul]
+    apply intervalIntegral.integral_congr
+    intro x hx
+    have hx0 := hpos x hx
+    simp only [radP2]
+    field_simp
+  have e2 : (∫ r in a..b, 4 * Real.pi * r ^ 2 * (radP2 ħ f r * g r))
+      = -(4 * Real.pi * ħ ^ 2) * ∫ r in a..b, g r * deriv (fun s : ℝ => s ^ 2 * deriv f s) r := by
+    rw [← intervalIntegral.integral_const_mul]
+    apply intervalIntegral.integral_congr
+    intro x hx
+    have hx0 := hpos x hx
+    simp only [radP2]
+    field_simp
+  rw [e1, e2, ← mul_sub, radial_green_718 hf hg a b]
+
 end Griffiths.Ch7
