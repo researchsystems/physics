@@ -7,25 +7,28 @@ Mechanics*, 3rd ed., pp. 16–18), with Problems 1.6–1.8
 
 This file formalises the definitions of expectation values of position and
 momentum, the "sandwich" recipe for dynamical variables, the time derivative of
-`⟨x⟩` (which gives the momentum), and the Ehrenfest-type relation for `⟨p⟩`.
+`⟨x⟩` (which gives the momentum), and the Ehrenfest relation for `⟨p⟩`.
 
 * Eq. (1.28): `⟨x⟩ = ∫ x |Ψ|² dx` (`expectX_eq_1_28`).
-* Eq. (1.29)–(1.31): `d⟨x⟩/dt` computed from the Schrödinger equation, with the
-  integrations by parts (`ddt_expectX_eq_1_31`).
-* Eq. (1.32)–(1.33): `⟨v⟩ = d⟨x⟩/dt` and `⟨p⟩ = m d⟨x⟩/dt = −iħ ∫ Ψ* ∂Ψ/∂x dx`.
-* Eq. (1.34)–(1.35): the sandwich forms of `⟨x⟩` and `⟨p⟩`.
-* Eq. (1.36)–(1.37): the recipe `⟨Q(x,p)⟩ = ∫ Ψ* Q(x, −iħ∂/∂x) Ψ dx` and the kinetic
-  energy `⟨T⟩ = −(ħ²/2m) ∫ Ψ* ∂²Ψ/∂x² dx`.
-* Footnote 17: integration by parts on an interval.
-* Problem 1.6 is a discursive question (skipped, see the coverage report).
-* Problem 1.7 (Ehrenfest, Eq. 1.38): `d⟨p⟩/dt = −⟨∂V/∂x⟩`
-  (`Griffiths.Ch1.Problem1_7`).
-* Problem 1.8 (constant shift of `V`): the phase factor `exp(−iV₀t/ħ)` and the
-  invariance of expectation values (`Griffiths.Ch1.Problem1_8`).
+* Eq. (1.25): continuity equation in the bracket form (`eq_1_25_continuity`).
+* Eq. (1.29)–(1.30): `d⟨x⟩/dt` from the Schrödinger equation, with one integration by
+  parts (`eq_1_30_ddt_expectX`).
+* Eq. (1.31): `d⟨x⟩/dt = −(iħ/m) ∫ Ψ* ∂Ψ/∂x dx` (`eq_1_31_ddt_expectX`).
+* Eq. (1.32)–(1.33): `⟨v⟩ = d⟨x⟩/dt` and `⟨p⟩ = m d⟨x⟩/dt` (`eq_1_33_momentum`).
+* Eq. (1.34)–(1.35): sandwich forms of `⟨x⟩` and `⟨p⟩` (`eq_1_34_position`,
+  `eq_1_35_momentum`).
+* Eq. (1.36)–(1.37): the recipe `⟨Q(x,p)⟩ = ∫ Ψ* Q(x, −iħ∂/∂x) Ψ dx` (`expectOp`) and the
+  kinetic energy `⟨T⟩ = −(ħ²/2m) ∫ Ψ* ∂²Ψ/∂x² dx` (`eq_1_37_kinetic`).
+* Footnote 17: integration by parts on an interval (`footnote17_integration_by_parts`).
+* Problem 1.6 is a discursive question (skipped; see the coverage report).
+* Problem 1.7 (Ehrenfest, Eq. 1.38): `d⟨p⟩/dt = −⟨∂V/∂x⟩` (`Griffiths.Ch1.Problem1_7`).
+* Problem 1.8 (constant shift of `V`): phase factor `exp(−iV₀t/ħ)`, and invariance of
+  expectation values (`Griffiths.Ch1.Problem1_8`).
 
-Regularity. Where the book differentiates under the integral sign or drops
-boundary terms at `±∞`, these steps are stated as explicit hypotheses
-(`hint`, `hbdry`, `hint_f`, …). No conclusion is assumed.
+Regularity. Where the book differentiates under the integral sign, uses Schwarz's
+theorem for mixed partials, or drops boundary terms at `±∞`, these steps are explicit
+hypotheses (`hdiff`, `hdiffP`, `hmix`, `hA`, `hK`, `hxJb`, `hGb`, …). No conclusion is
+assumed.
 -/
 
 noncomputable section
@@ -110,6 +113,8 @@ theorem footnote17_integration_by_parts (f g f' g' : ℝ → ℂ) (a b : ℝ)
   intervalIntegral.integral_mul_deriv_eq_deriv_mul (fun x _ => hf x) (fun x _ => hg x) hf' hg'
 
 /-! ## Problem 1.8: a constant added to the potential -/
+namespace Problem1_8
+
 
 /-- The phase factor `exp(−i V₀ t/ħ)` of Griffiths Problem 1.8. -/
 def momentumPhase (ħ V0 t : ℝ) : ℂ := exp (-I * V0 * t / ħ)
@@ -211,6 +216,8 @@ theorem problem1_8_momentum_invariant (ħ V0 : ℝ) (Ψ : ℝ → ℝ → ℂ) (
     (momentumPhase ħ V0 t) (momentumPhase_conj_mul ħ V0 t) (fun y => Ψ y t)
   show expectOp (pOp ħ) (fun y => momentumPhase ħ V0 t * Ψ y t) = expectOp (pOp ħ) (fun y => Ψ y t)
   exact key
+
+end Problem1_8
 
 /-! ## Part B. The time derivative of `⟨x⟩` (Eqs. 1.25, 1.29–1.31) -/
 
@@ -436,5 +443,140 @@ theorem eq_1_33_momentum (ħ m : ℝ) (V : ℝ → ℝ → ℝ) (Ψ : ℝ → �
   unfold expectVelocity
   rw [hint, h31]
   field_simp
+
+/-! ## Problem 1.7: Ehrenfest's theorem for momentum (Eq. 1.38) -/
+
+namespace Problem1_7
+
+/-- Griffiths Problem 1.7, Eq. (1.38) (pointwise form): the Schrödinger equation solved
+for `∂Ψ/∂t`, `∂Ψ/∂t = (iħ/2m) ∂²Ψ/∂x² − (i/ħ) V Ψ`. -/
+theorem pdt_eq_schrodinger {ħ m : ℝ} {V : ℝ → ℝ → ℝ} {Ψ : ℝ → ℝ → ℂ}
+    (hħ : ħ ≠ 0) (hm : m ≠ 0) (hS : SchrodingerEq ħ m V Ψ) (y t : ℝ) :
+    pdt Ψ y t = (I * ħ / (2 * m)) * pdx2 Ψ y t - (I / ħ) * (V y t : ℂ) * Ψ y t := by
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  have hmc : (m : ℂ) ≠ 0 := by exact_mod_cast hm
+  have hħinv : (ħ : ℂ) * (ħ : ℂ)⁻¹ = 1 := mul_inv_cancel₀ hħc
+  have hIħ : I * (ħ : ℂ) ≠ 0 := mul_ne_zero Complex.I_ne_zero hħc
+  apply mul_left_cancel₀ hIħ
+  have h := hS y t
+  linear_combination h
+    + (-(((ħ : ℂ) ^ 2) / (2 * (m : ℂ))) * pdx2 Ψ y t + (V y t : ℂ) * Ψ y t) * Complex.I_sq
+    + ((V y t : ℂ) * Ψ y t * I ^ 2) * hħinv
+
+/-- Derivative in `x` of the right-hand side of the Schrödinger solution above (uses
+`Ψ ∈ C³` in `x` and differentiability of `V` in `x`). -/
+theorem rhs_hasDerivAt {ħ m : ℝ} {V : ℝ → ℝ → ℝ} {Ψ : ℝ → ℝ → ℂ} {t : ℝ}
+    (hC3 : ContDiff ℝ 3 (fun y => Ψ y t)) (hVd : Differentiable ℝ (fun y => V y t)) (x : ℝ) :
+    HasDerivAt (fun y => (I * ħ / (2 * m)) * pdx2 Ψ y t - (I / ħ) * (V y t : ℂ) * Ψ y t)
+      ((I * ħ / (2 * m)) * deriv (fun y => pdx2 Ψ y t) x
+        - (I / ħ) * ((deriv (fun z => V z t) x : ℝ) * Ψ x t + (V x t : ℂ) * pdx Ψ x t)) x := by
+  have hC2d : ContDiff ℝ 2 (deriv (fun y => Ψ y t)) := hC3.deriv' (n := 2)
+  have hC1dd : ContDiff ℝ 1 (deriv (deriv (fun y => Ψ y t))) := hC2d.deriv' (n := 1)
+  have hf1 : Differentiable ℝ (fun y => pdx Ψ y t) := hC2d.differentiable (by norm_num)
+  have hf2 : Differentiable ℝ (fun y => pdx2 Ψ y t) := hC1dd.differentiable (by norm_num)
+  have hfΨ : HasDerivAt (fun y => Ψ y t) (pdx Ψ x t) x :=
+    ((hC3.differentiable (by norm_num)) x).hasDerivAt
+  have hV : HasDerivAt (fun y => (V y t : ℂ)) ((deriv (fun z => V z t) x : ℝ) : ℂ) x :=
+    HasDerivAt.ofReal_comp (hVd x).hasDerivAt
+  have hf := (hf2 x).hasDerivAt
+  have h2 := ((hf.const_mul (I * ħ / (2 * m))).sub
+    ((hV.mul hfΨ).const_mul (I / ħ)))
+  have hfun : (fun y => (I * ħ / (2 * m)) * pdx2 Ψ y t - (I / ħ) * (V y t : ℂ) * Ψ y t)
+      = fun y => (I * ħ / (2 * m)) * pdx2 Ψ y t - (I / ħ) * ((V y t : ℂ) * Ψ y t) :=
+    funext fun y => by ring
+  rw [hfun]
+  exact h2
+
+/-- Integrand of `d⟨p⟩/dt` (Griffiths Eq. 1.33 differentiated, with the product rule) written
+with the Schrödinger equation: pointwise it equals `(ħ²/2m)(Ψ* ∂³Ψ/∂x³ − ∂²Ψ*/∂x² ∂Ψ/∂x)
+− Ψ* (∂V/∂x) Ψ`. -/
+theorem integrand_identity {ħ m : ℝ} {V : ℝ → ℝ → ℝ} {Ψ : ℝ → ℝ → ℂ} {t : ℝ}
+    (hħ : ħ ≠ 0) (hm : m ≠ 0) (hS : SchrodingerEq ħ m V Ψ)
+    (hC3 : ContDiff ℝ 3 (fun y => Ψ y t)) (hVd : Differentiable ℝ (fun y => V y t))
+    (x : ℝ) (hmix : deriv (fun s => pdx Ψ x s) t = deriv (fun y => pdt Ψ y t) x) :
+    conj (pdt Ψ x t) * (-I * ħ * pdx Ψ x t)
+        + conj (Ψ x t) * (-I * ħ * deriv (fun s => pdx Ψ x s) t)
+      = ((ħ : ℂ) ^ 2 / (2 * m)) * (conj (Ψ x t) * deriv (fun y => pdx2 Ψ y t) x
+          - conj (pdx2 Ψ x t) * pdx Ψ x t)
+        - conj (Ψ x t) * ((deriv (fun z => V z t) x : ℝ) : ℂ) * Ψ x t := by
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  have hmc : (m : ℂ) ≠ 0 := by exact_mod_cast hm
+  have hħinv : (ħ : ℂ) * (ħ : ℂ)⁻¹ = 1 := mul_inv_cancel₀ hħc
+  have hfunR : (fun y => pdt Ψ y t) = fun y => (I * ħ / (2 * m)) * pdx2 Ψ y t
+      - (I / ħ) * (V y t : ℂ) * Ψ y t :=
+    funext fun y => pdt_eq_schrodinger hħ hm hS y t
+  rw [hmix, hfunR, (rhs_hasDerivAt hC3 hVd x).deriv, pdt_eq_schrodinger hħ hm hS x t]
+  simp only [map_mul, map_sub, map_div₀, Complex.conj_I, Complex.conj_ofReal, map_ofNat]
+  linear_combination ((conj (pdx2 Ψ x t) * pdx Ψ x t - conj (Ψ x t) * deriv (fun y => pdx2 Ψ y t) x)
+      * ((ħ : ℂ) ^ 2 / (2 * m)) + ((deriv (fun z => V z t) x : ℝ) : ℂ) * conj (Ψ x t) * Ψ x t)
+      * Complex.I_sq
+    + (((deriv (fun z => V z t) x : ℝ) : ℂ) * conj (Ψ x t) * Ψ x t * I ^ 2) * hħinv
+
+/-- Griffiths Problem 1.7, Eq. (1.38) (Ehrenfest): `d⟨p⟩/dt = −⟨∂V/∂x⟩ = −∫ Ψ* (∂V/∂x) Ψ dx`.
+
+Hypotheses (regularity, as in the book's manipulations):
+* `hS`: `Ψ` solves the Schrödinger equation with potential `V(x,t)`; `hC3`: `Ψ` is `C³` in `x`;
+  `hVd`: `V` is differentiable in `x`.
+* `hdt`: `Ψ` is differentiable in `t`; `hmix` (Schwarz): `∂_t ∂_x Ψ = ∂_x ∂_t Ψ`.
+* `hdiffP`: differentiation of `⟨p⟩ = ∫ Ψ*(−iħ∂_xΨ)dx` under the integral sign, with
+  the product-rule integrand.
+* `hGb`, `hDint`, `hVint`: the boundary term `Ψ*∂²Ψ/∂x² − ∂Ψ*/∂x ∂Ψ/∂x` vanishes at `±∞`,
+  and the integrands are integrable. -/
+theorem ehrenfest_momentum (ħ m : ℝ) (V : ℝ → ℝ → ℝ) (Ψ : ℝ → ℝ → ℂ)
+    (hħ : ħ ≠ 0) (hm : m ≠ 0) (hS : SchrodingerEq ħ m V Ψ)
+    (hC3 : ∀ t, ContDiff ℝ 3 (fun y => Ψ y t))
+    (hVd : ∀ t, Differentiable ℝ (fun y => V y t))
+    (hmix : ∀ x t, deriv (fun s => pdx Ψ x s) t = deriv (fun y => pdt Ψ y t) x)
+    (hdiffP : ∀ t, HasDerivAt (fun s => expectP ħ Ψ s)
+      (∫ x, (conj (pdt Ψ x t) * (-I * ħ * pdx Ψ x t)
+        + conj (Ψ x t) * (-I * ħ * deriv (fun s => pdx Ψ x s) t))) t)
+    (hGb : ∀ t, Tendsto (fun y => conj (Ψ y t) * pdx2 Ψ y t - conj (pdx Ψ y t) * pdx Ψ y t)
+        atBot (𝓝 0) ∧
+      Tendsto (fun y => conj (Ψ y t) * pdx2 Ψ y t - conj (pdx Ψ y t) * pdx Ψ y t) atTop (𝓝 0))
+    (hDint : ∀ t, Integrable (fun x => conj (Ψ x t) * deriv (fun y => pdx2 Ψ y t) x
+        - conj (pdx2 Ψ x t) * pdx Ψ x t))
+    (hVint : ∀ t, Integrable (fun x => conj (Ψ x t) * ((deriv (fun z => V z t) x : ℝ) : ℂ)
+        * Ψ x t))
+    (t : ℝ) :
+    deriv (fun s => expectP ħ Ψ s) t
+      = -∫ x, conj (Ψ x t) * ((deriv (fun z => V z t) x : ℝ) : ℂ) * Ψ x t := by
+  have hC := hC3 t
+  have hC2d : ContDiff ℝ 2 (deriv (fun y => Ψ y t)) := hC.deriv' (n := 2)
+  have hC1dd : ContDiff ℝ 1 (deriv (deriv (fun y => Ψ y t))) := hC2d.deriv' (n := 1)
+  have hf1 : Differentiable ℝ (fun y => pdx Ψ y t) := hC2d.differentiable (by norm_num)
+  have hf2 : Differentiable ℝ (fun y => pdx2 Ψ y t) := hC1dd.differentiable (by norm_num)
+  have hvd : ∀ x, HasDerivAt (fun y => Ψ y t) (pdx Ψ x t) x := fun x =>
+    ((hC.differentiable (by norm_num)) x).hasDerivAt
+  have hAc : ∀ x, HasDerivAt (fun y => conj (Ψ y t)) (conj (pdx Ψ x t)) x := fun x =>
+    (hvd x).star
+  have hf1d : ∀ x, HasDerivAt (fun y => pdx Ψ y t) (pdx2 Ψ x t) x := fun x =>
+    (hf1 x).hasDerivAt
+  have hf2d : ∀ x, HasDerivAt (fun y => pdx2 Ψ y t) (deriv (fun y => pdx2 Ψ y t) x) x :=
+    fun x => (hf2 x).hasDerivAt
+  have hf1c : ∀ x, HasDerivAt (fun y => conj (pdx Ψ y t)) (conj (pdx2 Ψ x t)) x := fun x =>
+    (hf1d x).star
+  have hG : ∀ x, HasDerivAt
+      (fun y => conj (Ψ y t) * pdx2 Ψ y t - conj (pdx Ψ y t) * pdx Ψ y t)
+      (conj (Ψ x t) * deriv (fun y => pdx2 Ψ y t) x - conj (pdx2 Ψ x t) * pdx Ψ x t) x := by
+    intro x
+    have h := ((hAc x).mul (hf2d x)).sub ((hf1c x).mul (hf1d x))
+    exact h.congr_deriv (by ring)
+  have hGint : ∫ x, (conj (Ψ x t) * deriv (fun y => pdx2 Ψ y t) x
+      - conj (pdx2 Ψ x t) * pdx Ψ x t) = 0 := by
+    have h := integral_of_hasDerivAt_of_tendsto hG (hDint t) (hGb t).1 (hGb t).2
+    simpa using h
+  have hcongr : (∫ x, (conj (pdt Ψ x t) * (-I * ħ * pdx Ψ x t)
+        + conj (Ψ x t) * (-I * ħ * deriv (fun s => pdx Ψ x s) t)))
+      = ∫ x, (((ħ : ℂ) ^ 2 / (2 * m)) * (conj (Ψ x t) * deriv (fun y => pdx2 Ψ y t) x
+          - conj (pdx2 Ψ x t) * pdx Ψ x t)
+        - conj (Ψ x t) * ((deriv (fun z => V z t) x : ℝ) : ℂ) * Ψ x t) := by
+    congr 1
+    funext x
+    exact integrand_identity hħ hm hS hC (hVd t) x (hmix x t)
+  rw [(hdiffP t).deriv, hcongr, MeasureTheory.integral_sub ((hDint t).const_mul _) (hVint t),
+    MeasureTheory.integral_const_mul, hGint]
+  simp
+
+end Problem1_7
 
 end Griffiths.Ch1
