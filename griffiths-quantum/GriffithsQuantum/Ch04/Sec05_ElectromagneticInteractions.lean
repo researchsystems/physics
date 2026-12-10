@@ -228,4 +228,139 @@ theorem Dop_sq_gauge_phase {ħ q : ℝ} (hħ : ħ ≠ 0) (A g : ℝ → ℝ)
   rw [h1, h2, ((hf' x).hasDerivAt.const_mul (-I * (ħ : ℂ))).deriv]
   linear_combination (exp (I * (g x : ℂ)) * (ħ : ℂ) ^ 2 * deriv (deriv f) x) * I_sq
 
+/-! ## Problem 4.45(a): expansion of `(−iħ∂ₓ − qA)²` (one-dimensional form of Eq. 4.199)
+
+In three dimensions `(−iħ∇ − qA)² = −ħ²∇² + 2iħq A·∇ + iħq(∇·A) + q²A²`; the
+term `iħq(∇·A)` vanishes in the Griffiths gauge `∇·A = 0` (Example 4.6). The
+one-dimensional identity below is the x-component computation. -/
+
+/-- Griffiths Problem 4.45(a), one-dimensional form: for `A` differentiable and `f`
+twice differentiable,
+`(−iħ∂ − qA)² f = −ħ² f'' + 2iħqA f' + iħq A' f + q²A² f`. -/
+theorem Dop_sq_expand {ħ q : ℝ} (A : ℝ → ℝ) (hA : Differentiable ℝ A)
+    (f : ℝ → ℂ) (hf : Differentiable ℝ f) (hf' : Differentiable ℝ (deriv f)) (x : ℝ) :
+    Dop ħ q A (Dop ħ q A f) x
+      = -((ħ : ℂ) ^ 2) * deriv (deriv f) x + 2 * I * ħ * q * A x * deriv f x
+        + I * ħ * q * deriv A x * f x + ((q : ℂ) * A x) ^ 2 * f x := by
+  have hA' : HasDerivAt (fun y => (q * A y : ℂ)) ((q * deriv A x : ℝ) : ℂ) x := by
+    have h := ((hA x).hasDerivAt.const_mul q).ofReal_comp
+    simpa using h
+  have hDf : HasDerivAt (fun y => -I * ħ * deriv f y - (q * A y : ℂ) * f y)
+      (-I * ħ * deriv (deriv f) x - ((q * deriv A x : ℝ) : ℂ) * f x
+        - (q * A x : ℂ) * deriv f x) x := by
+    have h1 := (hf' x).hasDerivAt.const_mul (-I * (ħ : ℂ))
+    have h2 := hA'.mul (hf x).hasDerivAt
+    convert h1.sub h2 using 1 <;> first | rfl | (push_cast; ring)
+  have hDd : deriv (Dop ħ q A f) x
+      = -I * ħ * deriv (deriv f) x - ((q * deriv A x : ℝ) : ℂ) * f x
+        - (q * A x : ℂ) * deriv f x := hDf.deriv
+  show -I * ħ * deriv (Dop ħ q A f) x - (q * A x : ℂ) * Dop ħ q A f x = _
+  rw [hDd]
+  unfold Dop
+  push_cast
+  linear_combination ((ħ : ℂ) ^ 2 * deriv (deriv f) x) * I_sq
+
+/-- The derivative of `x ↦ x ψ(x)` (Griffiths Problem 4.42(a) bookkeeping). -/
+theorem deriv_xOp {ψ : ℝ → ℂ} (hψ : Differentiable ℝ ψ) (x : ℝ) :
+    deriv (xOp ψ) x = ψ x + (x : ℂ) * deriv ψ x := by
+  have hx : HasDerivAt (fun y : ℝ => (y : ℂ)) 1 x := by
+    simpa using (hasDerivAt_id x).ofReal_comp
+  have h := hx.mul (hψ x).hasDerivAt
+  have h' : HasDerivAt (fun y : ℝ => (y : ℂ) * ψ y) (1 * ψ x + (x : ℂ) * deriv ψ x) x := h
+  unfold xOp
+  rw [h'.deriv]
+  ring
+
+/-- Griffiths Problem 4.42(a), operator form: the commutator of the kinetic operator
+`K = (1/2m)(−iħ∂ − qA)²` with position is `[K, x̂] = −(iħ/m)(−iħ∂ − qA)`, i.e.
+`K(xψ) − x Kψ = −(iħ/m) D ψ`. Hence `(i/ħ)[K, x̂] = (1/m) D`, which is the
+Ehrenfest relation `d⟨x⟩/dt = ⟨p − qA⟩/m` of Eq. (4.192) (the expectation-value
+step is the generalized Ehrenfest theorem (3.73), `Quantum.ehrenfest`). -/
+theorem commutator_kinetic_x {ħ m q : ℝ} (A : ℝ → ℝ) (hA : Differentiable ℝ A)
+    (ψ : ℝ → ℂ) (hψ : Differentiable ℝ ψ) (hψ' : Differentiable ℝ (deriv ψ)) (x : ℝ) :
+    (1 / (2 * (m : ℂ))) * Dop ħ q A (Dop ħ q A (xOp ψ)) x
+      - (x : ℂ) * ((1 / (2 * (m : ℂ))) * Dop ħ q A (Dop ħ q A ψ) x)
+      = -(I * (ħ : ℂ) / (m : ℂ)) * Dop ħ q A ψ x := by
+  have hxd : Differentiable ℝ (xOp ψ) := by
+    intro y
+    have hx : HasDerivAt (fun y : ℝ => (y : ℂ)) 1 y := by
+      simpa using (hasDerivAt_id y).ofReal_comp
+    exact (hx.mul (hψ y).hasDerivAt).differentiableAt
+  have hxd' : Differentiable ℝ (deriv (xOp ψ)) := by
+    intro y
+    have hfun : deriv (xOp ψ) = fun y => ψ y + (y : ℂ) * deriv ψ y := funext (deriv_xOp hψ)
+    rw [hfun]
+    have hx : HasDerivAt (fun y : ℝ => (y : ℂ)) 1 y := by
+      simpa using (hasDerivAt_id y).ofReal_comp
+    exact ((hψ y).hasDerivAt.add (hx.mul (hψ' y).hasDerivAt)).differentiableAt
+  rw [Dop_sq_expand A hA (xOp ψ) hxd hxd' x, Dop_sq_expand A hA ψ hψ hψ' x]
+  have hfun : deriv (xOp ψ) = fun y => ψ y + (y : ℂ) * deriv ψ y := funext (deriv_xOp hψ)
+  have hdd : deriv (deriv (xOp ψ)) x = deriv ψ x + (1 * deriv ψ x + (x : ℂ) * deriv (deriv ψ) x) := by
+    rw [hfun]
+    have hx : HasDerivAt (fun y : ℝ => (y : ℂ)) 1 x := by
+      simpa using (hasDerivAt_id x).ofReal_comp
+    exact ((hψ x).hasDerivAt.add (hx.mul (hψ' x).hasDerivAt)).deriv
+  rw [hdd, hfun]
+  unfold Dop
+  simp only [xOp]
+  push_cast
+  linear_combination (-((ħ : ℂ) ^ 2 * deriv ψ x / (m : ℂ))) * I_sq
+
+/-! ## Problem 4.42(b),(c): the uniform-field Lorentz law (algebraic core)
+
+Eq. (4.193) gives `m dv/dt = qE + (q/2m)(p×B − B×p) − (q²/m)(A×B)`. For a uniform
+`B` the components of `B` commute with those of `p`, so `B×p = −p×B` (Griffiths
+Problem 4.42(c)); the right-hand side is then `qE + (q/m)(p − qA)×B`, the
+Lorentz force `q(E + v×B)` with `m v = p − qA` (Eq. 4.194). -/
+
+/-- Griffiths Eq. (4.193)–(4.194), algebraic core of Problem 4.42(c): for vectors
+`p, A, B` whose components commute (uniform `B`),
+`qE + (q/2m)(p×B − B×p) − (q²/m)(A×B) = qE + (q/m)(p − qA)×B`. -/
+theorem eq_4_194_core (q m : ℂ) (hm : m ≠ 0) (E p A B : Fin 3 → ℂ) :
+    q • E + (q / (2 * m)) • (crossProduct p B - crossProduct B p) - (q ^ 2 / m) • (crossProduct A B)
+      = q • E + (q / m) • (crossProduct (p - q • A) B) := by
+  have hs : crossProduct (p - q • A) B = crossProduct p B - q • crossProduct A B := by
+    simp only [map_sub, map_smul, LinearMap.sub_apply, LinearMap.smul_apply]
+  rw [← cross_anticomm p B, hs]
+  module
+
+/-! ## Aharonov–Bohm phases (Griffiths Eqs. 4.213–4.214)
+
+Along a circle of radius `r > a`, `A·dr = (Φ/2πr) φ̂·(r φ̂ dφ) = Φ dφ/(2π)`. -/
+
+/-- The line integral of the solenoid vector potential along an arc `φ ∈ [0, θ]`
+of the circle: `∫ A·dr = ∫₀^θ Φ/(2π) dφ` (Griffiths Eq. 4.213, integrand). -/
+theorem AB_arc_integral (Φ θ : ℝ) :
+    ∫ _φ in (0 : ℝ)..θ, Φ / (2 * π) = Φ * θ / (2 * π) := by
+  simp only [intervalIntegral.integral_const, smul_eq_mul]
+  ring
+
+/-- Griffiths Eq. (4.213): the phase `g = (q/ħ)∫A·dr` along the upper half of the ring
+(`φ` from `0` to `π`) equals `qΦ/2ħ`. -/
+theorem AB_phase_upper {ħ q Φ : ℝ} (hħ : ħ ≠ 0) :
+    q / ħ * ∫ φ in (0 : ℝ)..π, Φ / (2 * π) = q * Φ / (2 * ħ) := by
+  rw [AB_arc_integral]
+  field_simp
+
+/-- Griffiths Eq. (4.213): along the lower half (`φ` from `0` to `−π`) the phase is
+`−qΦ/2ħ`, the sign reversal of the path direction. -/
+theorem AB_phase_lower {ħ q Φ : ℝ} (hħ : ħ ≠ 0) :
+    q / ħ * ∫ φ in (0 : ℝ)..(-π), Φ / (2 * π) = -(q * Φ / (2 * ħ)) := by
+  rw [AB_arc_integral]
+  field_simp
+
+/-- Griffiths Eq. (4.214): the phase difference between the two arms of the
+Aharonov–Bohm interferometer is `qΦ/ħ` (the enclosed flux). -/
+theorem AB_phase_difference {ħ q Φ : ℝ} (hħ : ħ ≠ 0) :
+    (q / ħ * ∫ φ in (0 : ℝ)..π, Φ / (2 * π)) - (q / ħ * ∫ φ in (0 : ℝ)..(-π), Φ / (2 * π))
+      = q * Φ / ħ := by
+  rw [AB_phase_upper hħ, AB_phase_lower hħ]
+  field_simp
+  ring
+
+/-- Full circuit: `∮ A·dr = Φ` (flux through the solenoid, Griffiths Eq. 4.198). -/
+theorem AB_full_loop (Φ : ℝ) : ∫ _φ in (0 : ℝ)..(2 * π), Φ / (2 * π) = Φ := by
+  rw [AB_arc_integral]
+  field_simp
+
 end Griffiths.Ch4
