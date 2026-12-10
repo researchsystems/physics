@@ -938,12 +938,25 @@ theorem comm_py_pz (ħ : ℝ) (f : ℝ → ℝ → ℝ → ℂ)
 def expect3 (Q : (ℝ → ℝ → ℝ → ℂ) → ℝ → ℝ → ℝ → ℂ) (Ψ : ℝ → ℝ → ℝ → ℂ) : ℂ :=
   ∫ p : ℝ × ℝ × ℝ, (starRingEnd ℂ) (Ψ p.1 p.2.1 p.2.2) * Q Ψ p.1 p.2.1 p.2.2
 
-/-- Griffiths Problem 4.1(b), statement only: three-dimensional Ehrenfest theorem, the `x`
-component of Eq. (4.11): `d⟨x⟩/dt = ⟨p_x⟩/m` and `d⟨p_x⟩/dt = ⟨−∂V/∂x⟩`. The proof requires
-integration by parts over `ℝ³` and decay/integrability hypotheses that are not part of this
-statement, so it is not formalised here. The `y` and `z` components are identical in form. -/
+/-- Griffiths Problem 4.1(b), statement only: three-dimensional Ehrenfest theorem for the `x` and
+`p_x` components of Eq. (4.11): `d⟨x⟩/dt = ⟨p_x⟩/m` and `d⟨p_x⟩/dt = ⟨−∂V/∂x⟩`.
+Hypotheses (standard side conditions, all needed for the integration by parts over `ℝ³`):
+`ħ, m > 0`; `V` is `C¹`; `Ψ` is jointly `C²` in `(x, y, z, t)` and solves (4.4); `Ψ(·, t)` is
+normalised for every `t`; `xΨ` and `p_xΨ` are square integrable (finite `⟨x²⟩`, `⟨p_x²⟩`); and
+`(∂V/∂x) Ψ` is integrable. The boundary terms of the integration by parts are assumed to vanish
+via decay of `Ψ`, which is what the square-integrability conditions encode. The proof (integration
+by parts in `ℝ³`) is not formalised here; the abstract Core `Quantum.ehrenfest` needs bounded
+operators and does not apply to `x̂`. The `y` and `z` components are identical in form. -/
 def ehrenfest3D_statement : Prop :=
-  ∀ (ħ m : ℝ) (V : ℝ → ℝ → ℝ → ℝ) (Ψ : ℝ → ℝ → ℝ → ℝ → ℂ), TDSE3 ħ m V Ψ →
+  ∀ (ħ m : ℝ) (V : ℝ → ℝ → ℝ → ℝ) (Ψ : ℝ → ℝ → ℝ → ℝ → ℂ), 0 < ħ → 0 < m →
+    ContDiff ℝ 1 (fun p : ℝ × ℝ × ℝ => V p.1 p.2.1 p.2.2) →
+    ContDiff ℝ 2 (fun q : ℝ × ℝ × ℝ × ℝ => Ψ q.1 q.2.1 q.2.2.1 q.2.2.2) →
+    TDSE3 ħ m V Ψ →
+    (∀ t : ℝ, Normalized3 (fun x y z => Ψ x y z t)) →
+    (∀ t : ℝ, Integrable (fun p : ℝ × ℝ × ℝ => ‖rX (fun x y z => Ψ x y z t) p.1 p.2.1 p.2.2‖ ^ 2)) →
+    (∀ t : ℝ, Integrable (fun p : ℝ × ℝ × ℝ => ‖pX ħ (fun x y z => Ψ x y z t) p.1 p.2.1 p.2.2‖ ^ 2)) →
+    (∀ t : ℝ, Integrable (fun p : ℝ × ℝ × ℝ =>
+        ‖deriv (fun u => V u p.2.1 p.2.2) p.1 * Ψ p.1 p.2.1 p.2.2 t‖)) →
     ∀ t : ℝ,
       deriv (fun s => expect3 rX (fun x y z => Ψ x y z s)) t
           = expect3 (pX ħ) (fun x y z => Ψ x y z t) / (m : ℂ)
@@ -962,14 +975,26 @@ theorem uncertainty_eq_4_12 {H : Type*} [NormedAddCommGroup H] [InnerProductSpac
     ħ / 2 ≤ Quantum.stdDev X ψ * Quantum.stdDev P ψ :=
   Quantum.heisenberg_uncertainty hX hP hħ hcomm hψ
 
-/-- Griffiths Problem 4.1(c), statement only: the product `σ_x σ_{p_y}` has no lower bound (the
-inequality for it is absent from Eq. 4.12). Formalised as: for every `c > 0` there is a
-normalised state with `σ_x σ_{p_y} < c`. A concrete witness needs a Hilbert space model of the
-wave functions, which is not built here. -/
+/-- Variance `⟨Q²⟩ − ⟨Q⟩²` of an observable `Q` (acting on `ℝ³` wave functions) in the state `Ψ`.
+For Hermitian `Q` and normalised `Ψ` the first term is `∫ |QΨ|² d³r` (Griffiths Eq. 1.19 analogue). -/
+def variance3 (Q : (ℝ → ℝ → ℝ → ℂ) → ℝ → ℝ → ℝ → ℂ) (Ψ : ℝ → ℝ → ℝ → ℂ) : ℝ :=
+  (∫ p : ℝ × ℝ × ℝ, ‖Q Ψ p.1 p.2.1 p.2.2‖ ^ 2) - (expect3 Q Ψ).re ^ 2
+
+/-- Standard deviation `σ_Q = √(⟨Q²⟩ − ⟨Q⟩²)` in the state `Ψ`. -/
+def stdDev3 (Q : (ℝ → ℝ → ℝ → ℂ) → ℝ → ℝ → ℝ → ℂ) (Ψ : ℝ → ℝ → ℝ → ℂ) : ℝ :=
+  Real.sqrt (variance3 Q Ψ)
+
+/-- Griffiths Problem 4.1(c), statement only: since `[x, p_y] = 0` (Problem 4.1(a), `comm_x_py`),
+the Heisenberg bound `σ_x σ_{p_y} ≥ ħ/2` does not hold: for every `ħ, c > 0` there is a
+normalised wave function `Ψ`, square integrable against `x` and `p_y`, with `σ_x σ_{p_y} < c`.
+(A product of a narrow Gaussian in `x` and a wide Gaussian in `y`.) The witness is a
+concrete three-dimensional Gaussian; computing its integrals is not formalised here. -/
 def noBoundXPy_statement : Prop :=
-  ∀ c : ℝ, 0 < c → ∃ (H : Type) (_ : NormedAddCommGroup H) (_ : InnerProductSpace ℂ H)
-    (X P : H →ₗ[ℂ] H) (ψ : H), Quantum.IsHermitian X ∧ Quantum.IsHermitian P ∧ ‖ψ‖ = 1 ∧
-      Quantum.stdDev X ψ * Quantum.stdDev P ψ < c
+  ∀ ħ : ℝ, 0 < ħ → ∀ c : ℝ, 0 < c → ∃ Ψ : ℝ → ℝ → ℝ → ℂ,
+    Normalized3 Ψ ∧
+    Integrable (fun p : ℝ × ℝ × ℝ => ‖rX Ψ p.1 p.2.1 p.2.2‖ ^ 2) ∧
+    Integrable (fun p : ℝ × ℝ × ℝ => ‖pY ħ Ψ p.1 p.2.1 p.2.2‖ ^ 2) ∧
+    stdDev3 rX Ψ * stdDev3 (pY ħ) Ψ < c
 
 /-! ### Equation (4.31): factorisation of the normalisation (finite-range form) -/
 
