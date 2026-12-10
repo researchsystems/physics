@@ -482,6 +482,18 @@ def swapXY (f : ℝ → ℝ → ℂ) : ℝ → ℝ → ℂ := fun x y => f y x
 /-- Griffiths Example 7.4: the rotation `R(π)`, `(R f)(x,y) = f(−x,−y)`. -/
 def rotPi (f : ℝ → ℝ → ℂ) : ℝ → ℝ → ℂ := fun x y => f (-x) (-y)
 
+/-- Griffiths Example 7.4 (commutation with `D`, potential part): the perturbation `H' = εmω²xy`
+and the unperturbed potential `½mω²(x²+y²)` are invariant under `D` (`(x,y) ↦ (y,x)`), so
+`D H' = H' D` and `D H⁰ = H⁰ D` on the potential terms. (The kinetic term is not treated.) -/
+theorem example7_4_potential_swap (m ω ε : ℝ) :
+    swapXY (fun x y => ((ε * m * ω ^ 2 * x * y : ℝ) : ℂ)) =
+        (fun x y => ((ε * m * ω ^ 2 * x * y : ℝ) : ℂ)) ∧
+    swapXY (fun x y => ((1 / 2 * m * ω ^ 2 * (x ^ 2 + y ^ 2) : ℝ) : ℂ)) =
+        (fun x y => ((1 / 2 * m * ω ^ 2 * (x ^ 2 + y ^ 2) : ℝ) : ℂ)) := by
+  constructor
+  · funext x y; simp only [swapXY]; push_cast; ring
+  · funext x y; simp only [swapXY]; push_cast; ring
+
 /-- Griffiths Example 7.4: `D ψₐ⁰ = ψ_b⁰` and `D ψ_b⁰ = ψₐ⁰` (Eq. 7.19 states). -/
 theorem example7_4_swap (κ : ℝ) :
     swapXY (psiA κ) = psiB κ ∧ swapXY (psiB κ) = psiA κ := by
@@ -766,6 +778,13 @@ theorem problem7_9b_first_order (V0 a L : ℝ) (ha : 0 < a) (hL : 0 < L) (n : �
     problem7_9b_offdiag_ring V0 a L ha hL n⟩
 
 end Offdiag
+
+/-- Griffiths Problem 7.9(a): the two states `ψₙ` and `ψ₋ₙ` have the same energy,
+`E₋ₙ = Eₙ` (the degeneracy of the ring). -/
+theorem ringEnergy_neg (ħ m L : ℝ) (n : ℤ) : ringEnergy ħ m L (-n) = ringEnergy ħ m L n := by
+  unfold ringEnergy
+  push_cast
+  ring
 
 end Problem7_9
 
