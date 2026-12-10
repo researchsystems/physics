@@ -216,4 +216,268 @@ lemma power_solutions_459 (ℓ : ℕ) (C D ρ : ℝ) (hρ : 0 < ρ) :
   push_cast
   field_simp
   ring
+
+/-! ## §4.2.1 (continued): the substitution, the series, and the Bohr energies (Eqs. 4.60–4.73) -/
+
+/-- The substituted function `u(ρ) = ρ^{ℓ+1} e^{−ρ} v(ρ)` of Griffiths Eq. (4.60). -/
+def usub (ℓ : ℕ) (v : ℝ → ℝ) (ρ : ℝ) : ℝ := ρ ^ (ℓ + 1) * Real.exp (-ρ) * v ρ
+
+/-- Griffiths Eq. (4.60), first derivative: `du/dρ = ρ^ℓ e^{−ρ} [(ℓ+1−ρ) v + ρ dv/dρ]`
+(at a point where `v` is differentiable). -/
+lemma usub_deriv (ℓ : ℕ) (v : ℝ → ℝ) (ρ : ℝ) (hv : HasDerivAt v (deriv v ρ) ρ) :
+    deriv (usub ℓ v) ρ
+      = ρ ^ ℓ * Real.exp (-ρ) * (((ℓ : ℝ) + 1 - ρ) * v ρ + ρ * deriv v ρ) := by
+  have hp : HasDerivAt (fun x : ℝ => x ^ (ℓ + 1)) (((ℓ + 1 : ℕ) : ℝ) * ρ ^ (ℓ + 1 - 1)) ρ :=
+    hasDerivAt_pow (ℓ + 1) ρ
+  have he : HasDerivAt (fun x : ℝ => Real.exp (-x)) (Real.exp (-ρ) * -1) ρ :=
+    (hasDerivAt_neg ρ).exp
+  have h := (hp.mul he).mul hv
+  unfold usub
+  refine h.deriv.trans ?_
+  simp only [Pi.mul_apply, Nat.add_sub_cancel]
+  rw [pow_succ]
+  push_cast
+  ring
+
+/-- Griffiths Eq. (4.60), second derivative:
+`d²u/dρ² = ρ^ℓ e^{−ρ} {[−2ℓ−2+ρ+ℓ(ℓ+1)/ρ] v + 2(ℓ+1−ρ) dv/dρ + ρ d²v/dρ²}`
+(for `v` twice differentiable on `(0, ∞)`). -/
+lemma usub_second_deriv (ℓ : ℕ) (v : ℝ → ℝ) (ρ : ℝ) (hρ : 0 < ρ)
+    (hv : ∀ x : ℝ, 0 < x → HasDerivAt v (deriv v x) x)
+    (hv2 : ∀ x : ℝ, 0 < x → HasDerivAt (deriv v) (deriv (deriv v) x) x) :
+    deriv (deriv (usub ℓ v)) ρ
+      = ρ ^ ℓ * Real.exp (-ρ) *
+          ((-2 * (ℓ : ℝ) - 2 + ρ + (ℓ : ℝ) * ((ℓ : ℝ) + 1) / ρ) * v ρ
+            + 2 * ((ℓ : ℝ) + 1 - ρ) * deriv v ρ + ρ * deriv (deriv v) ρ) := by
+  have hρ0 : ρ ≠ 0 := hρ.ne'
+  have hev : deriv (usub ℓ v) =ᶠ[nhds ρ]
+      fun x => x ^ ℓ * Real.exp (-x) * (((ℓ : ℝ) + 1 - x) * v x + x * deriv v x) := by
+    filter_upwards [Ioi_mem_nhds hρ] with x hx
+    exact usub_deriv ℓ v x (hv x hx)
+  rw [hev.deriv_eq]
+  have hA : HasDerivAt (fun x : ℝ => x ^ ℓ * Real.exp (-x))
+      ((ℓ : ℝ) * ρ ^ (ℓ - 1) * Real.exp (-ρ) + ρ ^ ℓ * (Real.exp (-ρ) * -1)) ρ :=
+    (hasDerivAt_pow ℓ ρ).mul ((hasDerivAt_neg ρ).exp)
+  have hl : HasDerivAt (fun x : ℝ => (ℓ : ℝ) + 1 - x) (-1) ρ := by
+    simpa using (hasDerivAt_id ρ).const_sub ((ℓ : ℝ) + 1)
+  have hB : HasDerivAt (fun x : ℝ => ((ℓ : ℝ) + 1 - x) * v x + x * deriv v x)
+      (-1 * v ρ + ((ℓ : ℝ) + 1 - ρ) * deriv v ρ + (1 * deriv v ρ + ρ * deriv (deriv v) ρ)) ρ :=
+    (hl.mul (hv ρ hρ)).add ((hasDerivAt_id' ρ).mul (hv2 ρ hρ))
+  refine (hA.mul hB).deriv.trans ?_
+  have hpow : (ℓ : ℝ) * ρ ^ (ℓ - 1) = (ℓ : ℝ) * ρ ^ ℓ / ρ := by
+    cases ℓ with
+    | zero => simp
+    | succ k =>
+      rw [Nat.add_sub_cancel, pow_succ]
+      field_simp
+  rw [hpow]
+  field_simp
+  ring
+
+/-- Griffiths Eq. (4.61): if `U = ρ^{ℓ+1} e^{−ρ} v` solves the dimensionless radial equation
+(4.56) at `ρ > 0`, then `v` satisfies `ρ v'' + 2(ℓ+1−ρ) v' + [ρ₀ − 2(ℓ+1)] v = 0` at `ρ`. -/
+lemma v_equation_461 (ℓ : ℕ) (ρ0 : ℝ) (v : ℝ → ℝ) (ρ : ℝ) (hρ : 0 < ρ)
+    (hv : ∀ x : ℝ, 0 < x → HasDerivAt v (deriv v x) x)
+    (hv2 : ∀ x : ℝ, 0 < x → HasDerivAt (deriv v) (deriv (deriv v) x) x)
+    (hode : deriv (deriv (usub ℓ v)) ρ
+      = (1 - ρ0 / ρ + (ℓ : ℝ) * ((ℓ : ℝ) + 1) / ρ ^ 2) * usub ℓ v ρ) :
+    ρ * deriv (deriv v) ρ + 2 * ((ℓ : ℝ) + 1 - ρ) * deriv v ρ
+      + (ρ0 - 2 * ((ℓ : ℝ) + 1)) * v ρ = 0 := by
+  rw [usub_second_deriv ℓ v ρ hρ hv hv2] at hode
+  unfold usub at hode
+  have hF : ρ ^ ℓ * Real.exp (-ρ) ≠ 0 := by positivity
+  have hq : ρ * ρ⁻¹ = 1 := mul_inv_cancel₀ hρ.ne'
+  have key : ρ ^ ℓ * Real.exp (-ρ) *
+      (ρ * deriv (deriv v) ρ + 2 * ((ℓ : ℝ) + 1 - ρ) * deriv v ρ
+        + (ρ0 - 2 * ((ℓ : ℝ) + 1)) * v ρ) = 0 := by
+    linear_combination hode
+      + (ρ ^ ℓ * Real.exp (-ρ) * v ρ * ((ℓ : ℝ) * ((ℓ : ℝ) + 1) * ρ⁻¹ - ρ0)) * hq
+  exact (mul_eq_zero.mp key).resolve_left hF
+
+/-- Griffiths Eq. (4.63): the recursion `c_{j+1} = [2(j+ℓ+1) − ρ₀]/[(j+1)(j+2ℓ+2)] c_j`,
+obtained from the coefficient equation
+`j(j+1)c_{j+1} + 2(ℓ+1)(j+1)c_{j+1} − 2j c_j + [ρ₀ − 2(ℓ+1)] c_j = 0` (the coefficient of
+`ρ^j` in Eq. (4.61) for `v = Σ c_j ρ^j`, Eq. (4.62)). -/
+lemma recursion_463 (ℓ j : ℕ) (ρ0 cj cj1 : ℝ)
+    (h : (j : ℝ) * ((j : ℝ) + 1) * cj1 + 2 * ((ℓ : ℝ) + 1) * ((j : ℝ) + 1) * cj1
+      - 2 * (j : ℝ) * cj + (ρ0 - 2 * ((ℓ : ℝ) + 1)) * cj = 0) :
+    cj1 = (2 * ((j : ℝ) + ℓ + 1) - ρ0) / (((j : ℝ) + 1) * ((j : ℝ) + 2 * ℓ + 2)) * cj := by
+  have hD : ((j : ℝ) + 1) * ((j : ℝ) + 2 * ℓ + 2) ≠ 0 := by positivity
+  rw [div_mul_eq_mul_div, eq_div_iff hD]
+  linear_combination h
+
+/-- Griffiths Eq. (4.64) (exact content): if the large-`j` recursion takes the form
+`c_{j+1} = 2c_j/(j+1)`, then `c_j = (2^j/j!) c_0`. -/
+lemma coeff_large_j_464 (c : ℕ → ℝ) (hc : ∀ j : ℕ, c (j + 1) = 2 / ((j : ℝ) + 1) * c j)
+    (j : ℕ) : c j = 2 ^ j / (j.factorial : ℝ) * c 0 := by
+  induction j with
+  | zero => simp
+  | succ k ih =>
+    have hf : (k.factorial : ℝ) ≠ 0 := by positivity
+    rw [hc k, ih, Nat.factorial_succ]
+    push_cast
+    field_simp
+    ring
+
+/-- Griffiths Eq. (4.65): the exact series `Σ_j c_0 (2^j/j!) ρ^j = c_0 e^{2ρ}`, hence
+`u = ρ^{ℓ+1} e^{−ρ} v = c_0 ρ^{ℓ+1} e^{ρ}` (the blow-up that the series must avoid). -/
+lemma exp_series_465 (ρ c0 : ℝ) (ℓ : ℕ) :
+    HasSum (fun j : ℕ => c0 * (2 ^ j / (j.factorial : ℝ)) * ρ ^ j) (c0 * Real.exp (2 * ρ))
+    ∧ ρ ^ (ℓ + 1) * Real.exp (-ρ) * (c0 * Real.exp (2 * ρ)) = c0 * ρ ^ (ℓ + 1) * Real.exp ρ := by
+  refine ⟨?_, ?_⟩
+  · have h : HasSum (fun j : ℕ => (2 * ρ) ^ j / (j.factorial : ℝ)) (Real.exp (2 * ρ)) := by
+      rw [Real.exp_eq_exp_ℝ]
+      exact NormedSpace.expSeries_div_hasSum_exp (2 * ρ)
+    convert h.mul_left c0 using 1
+    funext j
+    rw [mul_pow]
+    ring
+  · have h2 : Real.exp (2 * ρ) = Real.exp ρ * Real.exp ρ := by
+      rw [← Real.exp_add]; ring_nf
+    have h1 : Real.exp (-ρ) * Real.exp ρ = 1 := by
+      rw [← Real.exp_add]; simp
+    rw [h2]
+    linear_combination (c0 * ρ ^ (ℓ + 1) * Real.exp ρ) * h1
+
+/-- Griffiths Eqs. (4.66)–(4.68): if the series terminates, i.e. `c_{N−1} ≠ 0` but `c_N = 0`
+for the recursion (4.63), then `ρ₀ = 2(N + ℓ)`; with `n ≡ N + ℓ` (Eq. 4.67) this is `ρ₀ = 2n`. -/
+lemma truncation_468 (ℓ N : ℕ) (ρ0 : ℝ) (c : ℕ → ℝ) (hN : 1 ≤ N)
+    (hrec : ∀ j : ℕ, c (j + 1)
+      = (2 * ((j : ℝ) + ℓ + 1) - ρ0) / (((j : ℝ) + 1) * ((j : ℝ) + 2 * ℓ + 2)) * c j)
+    (hnz : c (N - 1) ≠ 0) (hzero : c N = 0) :
+    ρ0 = 2 * ((N : ℝ) + ℓ) := by
+  obtain ⟨j, rfl⟩ : ∃ j, N = j + 1 := ⟨N - 1, by omega⟩
+  have h := hrec j
+  simp only [Nat.add_sub_cancel] at hnz
+  rw [hzero] at h
+  have hD : ((j : ℝ) + 1) * ((j : ℝ) + 2 * ℓ + 2) ≠ 0 := by positivity
+  have h2 : (2 * ((j : ℝ) + ℓ + 1) - ρ0) / (((j : ℝ) + 1) * ((j : ℝ) + 2 * ℓ + 2)) = 0 := by
+    rcases mul_eq_zero.mp h.symm with h3 | h3
+    · exact h3
+    · exact absurd h3 hnz
+  have h4 : 2 * ((j : ℝ) + ℓ + 1) - ρ0 = 0 := by
+    rcases div_eq_zero_iff.mp h2 with h5 | h5
+    · exact h5
+    · exact absurd h5 hD
+  push_cast
+  linarith
+
+/-- Griffiths Eq. (4.69): the energy in terms of `ρ₀`:
+`E = −m_e e⁴/(8π² ε₀² ħ² ρ₀²)`, from `E = −ħ²κ²/(2m_e)` and `ρ₀ = m_e e²/(2π ε₀ ħ² κ)`. -/
+lemma energy_from_rho0_469 {ħ me e ε₀ κ E : ℝ} (hħ : 0 < ħ) (hm : 0 < me) (hε : 0 < ε₀)
+    (he : e ≠ 0) (hκ : 0 < κ) (hE : E = -(ħ ^ 2 * κ ^ 2) / (2 * me)) :
+    E = -(me * e ^ 4) / (8 * π ^ 2 * ε₀ ^ 2 * ħ ^ 2 * (rho0 me e ε₀ ħ κ) ^ 2) := by
+  have h0 : ħ ≠ 0 := hħ.ne'
+  have h1 : me ≠ 0 := hm.ne'
+  have h2 : ε₀ ≠ 0 := hε.ne'
+  have h3 : κ ≠ 0 := hκ.ne'
+  have hπ : π ≠ 0 := Real.pi_ne_zero
+  rw [hE]
+  unfold rho0
+  field_simp
+  ring
+
+/-- Griffiths Eq. (4.70): the Bohr energies `E_n = −(m_e/2ħ²)(e²/4πε₀)² (1/n²)`. -/
+def bohrEnergy (me e ε₀ ħ : ℝ) (n : ℕ) : ℝ :=
+  -(me / (2 * ħ ^ 2)) * (e ^ 2 / (4 * π * ε₀)) ^ 2 * (1 / (n : ℝ) ^ 2)
+
+/-- Griffiths Eq. (4.70): with `ρ₀ = 2n` (Eq. 4.68), the energy of Eq. (4.69) is the Bohr
+energy `E_n` (for `n ≥ 1`). -/
+lemma energy_eq_bohr_470 {ħ me e ε₀ ρ0 E : ℝ} (hħ : 0 < ħ) (hε : 0 < ε₀) (he : e ≠ 0)
+    (n : ℕ) (hn : 1 ≤ n) (hρ0 : ρ0 = 2 * (n : ℝ))
+    (hE : E = -(me * e ^ 4) / (8 * π ^ 2 * ε₀ ^ 2 * ħ ^ 2 * ρ0 ^ 2)) :
+    E = bohrEnergy me e ε₀ ħ n := by
+  have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast (show n ≠ 0 by omega)
+  have h0 : ħ ≠ 0 := hħ.ne'
+  have h2 : ε₀ ≠ 0 := hε.ne'
+  have hπ : π ≠ 0 := Real.pi_ne_zero
+  rw [hE, hρ0]
+  unfold bohrEnergy
+  field_simp
+  ring
+
+/-- Griffiths Eq. (4.72): the Bohr radius `a ≡ 4π ε₀ ħ²/(m_e e²)`. -/
+def bohrRadius (me e ε₀ ħ : ℝ) : ℝ := 4 * π * ε₀ * ħ ^ 2 / (me * e ^ 2)
+
+/-- Griffiths Eq. (4.71): for `ρ₀ = 2n`, `κ = (m_e e²/(4π ε₀ ħ²))(1/n) = 1/(a n)`. -/
+lemma kappa_eq_bohr_471 {me e ε₀ ħ κ : ℝ} (hħ : 0 < ħ) (hm : 0 < me) (hε : 0 < ε₀)
+    (he : e ≠ 0) (hκ : 0 < κ) (n : ℕ) (hn : 1 ≤ n) (hρ : rho0 me e ε₀ ħ κ = 2 * (n : ℝ)) :
+    κ = 1 / (bohrRadius me e ε₀ ħ * n) := by
+  have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast (show n ≠ 0 by omega)
+  have h0 : ħ ≠ 0 := hħ.ne'
+  have h1 : me ≠ 0 := hm.ne'
+  have h2 : ε₀ ≠ 0 := hε.ne'
+  have h3 : κ ≠ 0 := hκ.ne'
+  have hπ : π ≠ 0 := Real.pi_ne_zero
+  unfold rho0 at hρ
+  unfold bohrRadius
+  field_simp at hρ ⊢
+  linear_combination (-1 : ℝ) * hρ
+
+/-- Griffiths Eq. (4.73): `ρ = κ r = r/(a n)` for `κ = 1/(a n)`. -/
+lemma rho_eq_473 (a n r κ : ℝ) (hκ : κ = 1 / (a * n)) : κ * r = r / (a * n) := by
+  rw [hκ]; ring
+
+/-- Griffiths Eq. (4.72) (numerical value): `a = 0.529 × 10⁻¹⁰ m`, evaluated with the SI values
+`m_e = 9.109×10⁻³¹ kg`, `e = 1.602×10⁻¹⁹ C`, `ε₀ = 8.854×10⁻¹² C²/J m`,
+`ħ = 1.054573×10⁻³⁴ J s`. -/
+lemma bohrRadius_numeric :
+    (0.5293e-10 : ℝ) < bohrRadius 9.109e-31 1.602e-19 8.854e-12 1.054573e-34 ∧
+    bohrRadius 9.109e-31 1.602e-19 8.854e-12 1.054573e-34 < 0.5294e-10 := by
+  have hp1 := Real.pi_gt_d6
+  have hp2 := Real.pi_lt_d6
+  unfold bohrRadius
+  constructor
+  · rw [lt_div_iff₀ (by norm_num)]
+    norm_num
+    linarith
+  · rw [div_lt_iff₀ (by norm_num)]
+    norm_num
+    linarith
+
+/-- Griffiths Eq. (4.76): the coefficients of the series (4.62) for `v`, generated by the
+recursion `c_{j+1} = 2(j+ℓ+1−n)/[(j+1)(j+2ℓ+2)] c_j` with normalisation `c_0 = 1`
+(the overall constant `c_0` of the text is restored in `hydR`). -/
+def hydCoeff (n ℓ : ℕ) : ℕ → ℝ
+  | 0 => 1
+  | j + 1 => 2 * ((j : ℝ) + ℓ + 1 - n) / (((j : ℝ) + 1) * ((j : ℝ) + 2 * ℓ + 2)) * hydCoeff n ℓ j
+
+/-- The polynomial `v(ρ) = Σ_{j ≤ n} c_j ρ^j` of Griffiths Eq. (4.75) (with `c_0 = 1`); the
+series terminates at `N = n − ℓ − 1 + 1` by Eq. (4.66), so the finite sum is exact. -/
+def hydV (n ℓ : ℕ) (ρ : ℝ) : ℝ := ∑ j ∈ Finset.range (n + 1), hydCoeff n ℓ j * ρ ^ j
+
+/-- Griffiths Eq. (4.75): the radial wave function `R_{nℓ}(r) = (1/r) ρ^{ℓ+1} e^{−ρ} v(ρ)` with
+`ρ = r/(n a)` (Eq. 4.73) and overall constant `c₀`. -/
+def hydR (n ℓ : ℕ) (a c0 r : ℝ) : ℝ :=
+  c0 * (1 / r) * (r / (n * a)) ^ (ℓ + 1) * Real.exp (-(r / (n * a))) * hydV n ℓ (r / (n * a))
+
+/-- Griffiths Eq. (4.74): `ψ_{nℓm}(r,θ,φ) = R_{nℓ}(r) Y_ℓ^m(θ,φ)`. -/
+def hydPsi (R : ℝ → ℝ) (Y : ℝ → ℝ → ℂ) (r θ φ : ℝ) : ℂ := (R r : ℂ) * Y θ φ
+
+/-- Griffiths Eq. (4.76) is the recursion (4.63) with `ρ₀ = 2n` (Eq. 4.68): `2(n) − ρ₀ = 0`
+is absorbed, leaving `2(j+ℓ+1−n)`. -/
+lemma hydCoeff_is_476 (n ℓ j : ℕ) :
+    hydCoeff n ℓ (j + 1)
+      = (2 * ((j : ℝ) + ℓ + 1) - 2 * (n : ℝ)) / (((j : ℝ) + 1) * ((j : ℝ) + 2 * ℓ + 2))
+          * hydCoeff n ℓ j := by
+  simp only [hydCoeff]
+  ring
+
+/-- Griffiths Eq. (4.84): the allowed azimuthal quantum numbers `ℓ = 0, …, n−1` are exactly
+those with `n = N + ℓ` for some `N ≥ 1` (Eq. 4.67). -/
+lemma allowed_ell_484 (n ℓ : ℕ) : ℓ < n ↔ ∃ N : ℕ, 1 ≤ N ∧ n = N + ℓ := by
+  constructor
+  · intro h
+    exact ⟨n - ℓ, by omega, by omega⟩
+  · rintro ⟨N, hN, rfl⟩
+    omega
+
+/-- Griffiths Eq. (4.85): the total degeneracy `d(n) = Σ_{ℓ=0}^{n−1} (2ℓ+1) = n²`. -/
+theorem degeneracy_485 (n : ℕ) : ∑ ℓ ∈ Finset.range n, (2 * ℓ + 1) = n ^ 2 := by
+  induction n with
+  | zero => simp
+  | succ k ih =>
+    rw [Finset.sum_range_succ, ih]
+    ring
+
 end Griffiths.Ch4
