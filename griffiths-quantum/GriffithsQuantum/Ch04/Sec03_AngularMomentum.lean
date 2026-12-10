@@ -318,4 +318,183 @@ end AngAlg
 
 end Algebra
 
+section Ladder
+
+variable {R : Type*} [Ring R] [Algebra ℂ R]
+variable {ħ : ℝ} {H : Type*} [AddCommGroup H] [Module ℂ H]
+
+namespace AngAlg
+
+/-- Griffiths Eq. (4.106), lowering version: `[L_z, L_−] = −ħ L_−`. -/
+theorem comm_Lz_Lm (A : AngAlg (H →ₗ[ℂ] H) ħ) : ⁅A.Lz, A.Lm⁆ = (-(ħ : ℂ)) • A.Lm := by
+  have e1 : A.Lz * A.Lx = A.Lx * A.Lz + (I * ħ : ℂ) • A.Ly := by
+    have h' : (I * ħ : ℂ) • A.Ly = -((-(I * ħ : ℂ)) • A.Ly) := by rw [neg_smul, neg_neg]
+    rw [h', ← A.hzx]; abel
+  have e2 : A.Lz * A.Ly = A.Ly * A.Lz - (I * ħ : ℂ) • A.Lx := by
+    rw [← A.hyz]; abel
+  have hII : I * (I * (ħ : ℂ)) = -(ħ : ℂ) := by rw [← mul_assoc, I_mul_I]; ring
+  simp only [Lm, Ring.lie_def, mul_sub, sub_mul, mul_smul_comm, smul_mul_assoc, smul_sub,
+    smul_smul]
+  rw [e1, e2]
+  simp only [smul_add, smul_sub, smul_smul, hII]
+  module
+
+/-- `L²` commutes with `L_−` (Eq. 4.107 for the lowering operator). -/
+theorem comm_Lsq_Lm (A : AngAlg R ħ) : ⁅A.Lsq, A.Lm⁆ = 0 := by
+  have h1 : A.Lsq * A.Lx - A.Lx * A.Lsq = 0 := by
+    have := A.comm_Lsq_Lx; rwa [Ring.lie_def] at this
+  have h2 : A.Lsq * A.Ly - A.Ly * A.Lsq = 0 := by
+    have := A.comm_Lsq_Ly; rwa [Ring.lie_def] at this
+  rw [Lm, Ring.lie_def]
+  calc A.Lsq * (A.Lx - I • A.Ly) - (A.Lx - I • A.Ly) * A.Lsq
+      = (A.Lsq * A.Lx - A.Lx * A.Lsq) - I • (A.Lsq * A.Ly - A.Ly * A.Lsq) := by
+        simp only [mul_sub, sub_mul, mul_smul_comm, smul_mul_assoc, smul_sub]; abel
+    _ = 0 := by rw [h1, h2]; simp
+
+/-- `L²` commutes with `L_+` (Eq. 4.107). -/
+theorem comm_Lsq_Lp (A : AngAlg R ħ) : ⁅A.Lsq, A.Lp⁆ = 0 := by
+  have h1 : A.Lsq * A.Lx - A.Lx * A.Lsq = 0 := by
+    have := A.comm_Lsq_Lx; rwa [Ring.lie_def] at this
+  have h2 : A.Lsq * A.Ly - A.Ly * A.Lsq = 0 := by
+    have := A.comm_Lsq_Ly; rwa [Ring.lie_def] at this
+  rw [Lp, Ring.lie_def]
+  calc A.Lsq * (A.Lx + I • A.Ly) - (A.Lx + I • A.Ly) * A.Lsq
+      = (A.Lsq * A.Lx - A.Lx * A.Lsq) + I • (A.Lsq * A.Ly - A.Ly * A.Lsq) := by
+        simp only [mul_add, add_mul, mul_smul_comm, smul_mul_assoc, smul_add, smul_sub]; abel
+    _ = 0 := by rw [h1, h2]; simp
+
+/-- Griffiths Eq. (4.108): if `L² f = λ f` then `L² (L_+ f) = λ L_+ f`. -/
+theorem Lsq_Lp_eigen (A : AngAlg (H →ₗ[ℂ] H) ħ) {f : H} {lam : ℂ} (hf : A.Lsq f = lam • f) :
+    A.Lsq (A.Lp f) = lam • A.Lp f := by
+  have hc : A.Lsq * A.Lp = A.Lp * A.Lsq := sub_eq_zero.mp (A.comm_Lsq_Lp)
+  have := congrArg (fun T : H →ₗ[ℂ] H => T f) hc
+  simp only [mul_apply_eq_comp] at this
+  rw [this, hf, map_smul]
+
+/-- Griffiths Eq. (4.108), lowering version: `L² (L_− f) = λ L_− f`. -/
+theorem Lsq_Lm_eigen (A : AngAlg (H →ₗ[ℂ] H) ħ) {f : H} {lam : ℂ} (hf : A.Lsq f = lam • f) :
+    A.Lsq (A.Lm f) = lam • A.Lm f := by
+  have hc : A.Lsq * A.Lm = A.Lm * A.Lsq := sub_eq_zero.mp (A.comm_Lsq_Lm)
+  have := congrArg (fun T : H →ₗ[ℂ] H => T f) hc
+  simp only [mul_apply_eq_comp] at this
+  rw [this, hf, map_smul]
+
+/-- Griffiths Eq. (4.109): if `L_z f = μ f` then `L_z (L_+ f) = (μ + ħ) L_+ f`. -/
+theorem Lz_Lp_eigen (A : AngAlg (H →ₗ[ℂ] H) ħ) {f : H} {μ : ℂ} (hf : A.Lz f = μ • f) :
+    A.Lz (A.Lp f) = (μ + (ħ : ℂ)) • A.Lp f := by
+  have h := A.comm_Lz_Lp
+  rw [Ring.lie_def] at h
+  have h2 := congrArg (fun T : H →ₗ[ℂ] H => T f) h
+  simp only [LinearMap.sub_apply, mul_apply_eq_comp, LinearMap.smul_apply, hf, map_smul]
+    at h2
+  rw [add_smul, ← h2]; abel
+
+/-- Griffiths Eq. (4.109), lowering version: `L_z (L_− f) = (μ − ħ) L_− f`. -/
+theorem Lz_Lm_eigen (A : AngAlg (H →ₗ[ℂ] H) ħ) {f : H} {μ : ℂ} (hf : A.Lz f = μ • f) :
+    A.Lz (A.Lm f) = (μ - (ħ : ℂ)) • A.Lm f := by
+  have h := A.comm_Lz_Lm
+  rw [Ring.lie_def] at h
+  have h2 := congrArg (fun T : H →ₗ[ℂ] H => T f) h
+  simp only [LinearMap.sub_apply, mul_apply_eq_comp, LinearMap.smul_apply, hf, map_smul]
+    at h2
+  have h3 : A.Lz (A.Lm f) = μ • A.Lm f + (-(ħ : ℂ)) • A.Lm f := by
+    rw [← h2]; abel
+  rw [h3]; module
+
+/-- Griffiths Eq. (4.113): at the top rung (`L_+ f_t = 0`, `L_z f_t = ħℓ f_t`),
+`L² f_t = ħ² ℓ(ℓ+1) f_t`. -/
+theorem Lsq_top (A : AngAlg (H →ₗ[ℂ] H) ħ) {f : H} {ℓ : ℝ} (hup : A.Lp f = 0)
+    (hz : A.Lz f = ((ħ : ℂ) * (ℓ : ℂ)) • f) :
+    A.Lsq f = ((ħ : ℂ) ^ 2 * ((ℓ : ℂ) * ((ℓ : ℂ) + 1))) • f := by
+  have hsq : A.Lsq = A.Lm * A.Lp + A.Lz * A.Lz + (ħ : ℂ) • A.Lz := by
+    rw [A.Lm_mul_Lp]; abel
+  rw [hsq]
+  simp only [LinearMap.add_apply, mul_apply_eq_comp, LinearMap.smul_apply, hup, map_zero,
+    hz, map_smul, smul_smul]
+  module
+
+/-- Griffiths Eqs. (4.114)–(4.116): at the bottom rung (`L_− f_b = 0`, `L_z f_b = ħℓ̄ f_b`),
+`L² f_b = ħ² ℓ̄(ℓ̄ − 1) f_b`. -/
+theorem Lsq_bottom (A : AngAlg (H →ₗ[ℂ] H) ħ) {g : H} {lb : ℝ} (hdown : A.Lm g = 0)
+    (hz : A.Lz g = ((ħ : ℂ) * (lb : ℂ)) • g) :
+    A.Lsq g = ((ħ : ℂ) ^ 2 * ((lb : ℂ) * (lb : ℂ) - (lb : ℂ))) • g := by
+  have hsq : A.Lsq = A.Lp * A.Lm + A.Lz * A.Lz - (ħ : ℂ) • A.Lz := by
+    rw [A.Lp_mul_Lm]; abel
+  rw [hsq]
+  simp only [LinearMap.sub_apply, LinearMap.add_apply, mul_apply_eq_comp, LinearMap.smul_apply,
+    hdown, map_zero, hz, map_smul, smul_smul]
+  module
+
+/-- The `L_z` eigenvalues along the lowering ladder (Eq. 4.109 iterated): the vector
+`L_−^k f` has `L_z` eigenvalue `ħ(ℓ − k)`. -/
+theorem Lz_ladder (A : AngAlg (H →ₗ[ℂ] H) ħ) {f : H} {ℓ : ℝ}
+    (hz : A.Lz f = ((ħ : ℂ) * (ℓ : ℂ)) • f) (k : ℕ) :
+    A.Lz ((A.Lm ^ k) f) = ((ħ : ℂ) * ((ℓ : ℂ) - (k : ℂ))) • (A.Lm ^ k) f := by
+  induction k with
+  | zero => simp [hz]
+  | succ k ih =>
+    rw [pow_succ', mul_apply_eq_comp, Lz_Lm_eigen A ih]
+    rw [show ((ħ : ℂ) * ((ℓ : ℂ) - ((k + 1 : ℕ) : ℂ))) = (ħ : ℂ) * ((ℓ : ℂ) - (k : ℂ)) - ħ by
+      push_cast; ring]
+
+/-- `L²` is constant along the lowering ladder: `L² (L_−^k f) = ħ² ℓ(ℓ+1) L_−^k f`. -/
+theorem Lsq_ladder (A : AngAlg (H →ₗ[ℂ] H) ħ) {f : H} {ℓ : ℝ} (hup : A.Lp f = 0)
+    (hz : A.Lz f = ((ħ : ℂ) * (ℓ : ℂ)) • f) (k : ℕ) :
+    A.Lsq ((A.Lm ^ k) f) = ((ħ : ℂ) ^ 2 * ((ℓ : ℂ) * ((ℓ : ℂ) + 1))) • (A.Lm ^ k) f := by
+  induction k with
+  | zero =>
+    simp only [pow_zero, Module.End.one_apply]
+    exact Lsq_top A hup hz
+  | succ k ih =>
+    rw [pow_succ', mul_apply_eq_comp]
+    exact Lsq_Lm_eigen A ih
+
+/-- **Quantisation of the ladder** (Griffiths Eqs. 4.110–4.119). Suppose `f ≠ 0` is a top
+rung (`L_+ f = 0`, `L_z f = ħℓ f`) and the lowering ladder terminates after `N` steps at a
+nonzero bottom rung `g = L_−^N f` (`L_− g = 0`). Then `2ℓ = N`, so `ℓ` is an integer or a
+half-integer, `ℓ = N/2`, and the `L_z` eigenvalues `ħ(ℓ − k)`, `k = 0, …, N`, are `ħm` with
+`m = −ℓ, …, ℓ`. (The ladder must terminate because `L²` is bounded below by `L_z²`; that
+input is the finite-length hypothesis here.) -/
+theorem ladder_quantization (A : AngAlg (H →ₗ[ℂ] H) ħ) (hħ : ħ ≠ 0) {f : H} {ℓ : ℝ}
+    (hup : A.Lp f = 0) (hz : A.Lz f = ((ħ : ℂ) * (ℓ : ℂ)) • f)
+    (N : ℕ) (hg : (A.Lm ^ N) f ≠ 0) (hbot : A.Lm ((A.Lm ^ N) f) = 0) :
+    2 * ℓ = (N : ℝ) := by
+  have hb1 := Lsq_bottom (lb := ℓ - (N : ℝ)) A hbot (by
+    rw [Lz_ladder A hz N]
+    congr 1
+    push_cast
+    ring)
+  have hb2 := Lsq_ladder A hup hz N
+  have hdiff : ((ħ : ℂ) ^ 2 * ((ℓ : ℂ) * ((ℓ : ℂ) + 1))
+      - (ħ : ℂ) ^ 2 * (((ℓ - N : ℝ) : ℂ) * ((ℓ - N : ℝ) : ℂ) - ((ℓ - N : ℝ) : ℂ)))
+      • (A.Lm ^ N) f = 0 := by
+    rw [sub_smul, ← hb2, ← hb1, sub_self]
+  have hcoef : (ħ : ℂ) ^ 2 * (((ℓ : ℂ) * ((ℓ : ℂ) + 1))
+      - (((ℓ - N : ℝ) : ℂ) * ((ℓ - N : ℝ) : ℂ) - ((ℓ - N : ℝ) : ℂ))) = 0 := by
+    rcases smul_eq_zero.mp hdiff with h | h
+    · rw [mul_sub]; exact h
+    · exact absurd h hg
+  have hfac : (ħ : ℂ) ^ 2 * (((N : ℂ) + 1) * (2 * (ℓ : ℂ) - (N : ℂ))) = 0 := by
+    push_cast at hcoef
+    linear_combination hcoef
+  have hħC : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  rcases mul_eq_zero.mp hfac with h | h
+  · exact absurd h (pow_ne_zero 2 hħC)
+  rcases mul_eq_zero.mp h with h | h
+  · exact absurd h (Nat.cast_add_one_ne_zero N)
+  have h2 : (2 : ℂ) * (ℓ : ℂ) = (N : ℂ) := sub_eq_zero.mp h
+  exact_mod_cast h2
+
+/-- Griffiths Eq. (4.119): under the hypotheses of `ladder_quantization`, `ℓ = N/2` for some
+natural number `N`, i.e. `ℓ` is an integer or a half-integer. -/
+theorem ladder_half_integer (A : AngAlg (H →ₗ[ℂ] H) ħ) (hħ : ħ ≠ 0) {f : H} {ℓ : ℝ}
+    (hup : A.Lp f = 0) (hz : A.Lz f = ((ħ : ℂ) * (ℓ : ℂ)) • f)
+    (N : ℕ) (hg : (A.Lm ^ N) f ≠ 0) (hbot : A.Lm ((A.Lm ^ N) f) = 0) :
+    ∃ N : ℕ, ℓ = (N : ℝ) / 2 :=
+  ⟨N, by linarith [ladder_quantization A hħ hup hz N hg hbot]⟩
+
+end AngAlg
+
+end Ladder
+
 end Griffiths.Ch4
