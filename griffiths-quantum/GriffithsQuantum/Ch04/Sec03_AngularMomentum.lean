@@ -228,6 +228,94 @@ theorem comm_Lz_p2 : ⁅C.Lz, C.px * C.px + C.py * C.py + C.pz * C.pz⁆ = 0 := 
 
 end Canonical
 
+/-- The angular-momentum algebra of Griffiths Eq. (4.99): operators `L_x, L_y, L_z` with
+`[L_x, L_y] = iħ L_z` and cyclic permutations, in an arbitrary `ℂ`-algebra `R`. -/
+structure AngAlg (R : Type*) [Ring R] [Algebra ℂ R] (ħ : ℝ) where
+  Lx : R
+  Ly : R
+  Lz : R
+  /-- `[L_x, L_y] = iħ L_z` (Eq. 4.99). -/
+  hxy : Lx * Ly - Ly * Lx = (I * ħ : ℂ) • Lz
+  /-- `[L_y, L_z] = iħ L_x` (Eq. 4.99). -/
+  hyz : Ly * Lz - Lz * Ly = (I * ħ : ℂ) • Lx
+  /-- `[L_z, L_x] = iħ L_y` (Eq. 4.99), written as `[L_x, L_z] = −iħ L_y`. -/
+  hzx : Lx * Lz - Lz * Lx = (-(I * ħ : ℂ)) • Ly
+
+namespace AngAlg
+
+variable {ħ : ℝ} (A : AngAlg R ħ)
+
+/-- The square of the total angular momentum, `L² = L_x² + L_y² + L_z²` (Eq. 4.101). -/
+def Lsq : R := A.Lx * A.Lx + A.Ly * A.Ly + A.Lz * A.Lz
+
+/-- The raising operator `L_+ = L_x + i L_y` (Eq. 4.105). -/
+def Lp : R := A.Lx + I • A.Ly
+
+/-- The lowering operator `L_- = L_x − i L_y` (Eq. 4.105). -/
+def Lm : R := A.Lx - I • A.Ly
+
+/-- Griffiths Eq. (4.102): `[L², L_x] = 0`. -/
+theorem comm_Lsq_Lx : ⁅A.Lsq, A.Lx⁆ = 0 := by
+  simp only [Lsq, Ring.lie_def, mul_add, add_mul, mul_sub, sub_mul, mul_assoc,
+    smul_mul_assoc, mul_smul_comm, smul_sub, smul_add, one_mul, mul_one, zero_mul, mul_zero,
+    sub_zero, zero_sub, ang_swap A.hxy, ang_swap A.hyz, ang_swap A.hzx,
+    ang_swap1 A.hxy, ang_swap1 A.hyz, ang_swap1 A.hzx]
+  module
+
+/-- Griffiths Eq. (4.102): `[L², L_y] = 0`. -/
+theorem comm_Lsq_Ly : ⁅A.Lsq, A.Ly⁆ = 0 := by
+  simp only [Lsq, Ring.lie_def, mul_add, add_mul, mul_sub, sub_mul, mul_assoc,
+    smul_mul_assoc, mul_smul_comm, smul_sub, smul_add, one_mul, mul_one, zero_mul, mul_zero,
+    sub_zero, zero_sub, ang_swap A.hxy, ang_swap A.hyz, ang_swap A.hzx,
+    ang_swap1 A.hxy, ang_swap1 A.hyz, ang_swap1 A.hzx]
+  module
+
+/-- Griffiths Eq. (4.102): `[L², L_z] = 0`. -/
+theorem comm_Lsq_Lz : ⁅A.Lsq, A.Lz⁆ = 0 := by
+  simp only [Lsq, Ring.lie_def, mul_add, add_mul, mul_sub, sub_mul, mul_assoc,
+    smul_mul_assoc, mul_smul_comm, smul_sub, smul_add, one_mul, mul_one, zero_mul, mul_zero,
+    sub_zero, zero_sub, ang_swap A.hxy, ang_swap A.hyz, ang_swap A.hzx,
+    ang_swap1 A.hxy, ang_swap1 A.hyz, ang_swap1 A.hzx]
+  module
+
+/-- Griffiths Eq. (4.112), lowering after raising: `L_- L_+ = L² − L_z² − ħ L_z`. -/
+theorem Lm_mul_Lp : A.Lm * A.Lp = A.Lsq - A.Lz * A.Lz - (ħ : ℂ) • A.Lz := by
+  have h : A.Lx * A.Ly = A.Ly * A.Lx + (I * ħ : ℂ) • A.Lz := by
+    rw [← sub_eq_iff_eq_add']; exact A.hxy
+  have hII : I * (I * (ħ : ℂ)) = -(ħ : ℂ) := by rw [← mul_assoc, I_mul_I]; ring
+  simp only [Lm, Lp, Lsq, sub_mul, mul_sub, add_mul, mul_add, smul_mul_assoc, mul_smul_comm,
+    smul_smul, smul_add, smul_sub]
+  rw [h]
+  simp only [smul_add, smul_smul, hII, I_mul_I]
+  module
+
+/-- Griffiths Eq. (4.112), raising after lowering: `L_+ L_- = L² − L_z² + ħ L_z`. -/
+theorem Lp_mul_Lm : A.Lp * A.Lm = A.Lsq - A.Lz * A.Lz + (ħ : ℂ) • A.Lz := by
+  have h : A.Lx * A.Ly = A.Ly * A.Lx + (I * ħ : ℂ) • A.Lz := by
+    rw [← sub_eq_iff_eq_add']; exact A.hxy
+  have hII : I * (I * (ħ : ℂ)) = -(ħ : ℂ) := by rw [← mul_assoc, I_mul_I]; ring
+  simp only [Lm, Lp, Lsq, sub_mul, mul_sub, add_mul, mul_add, smul_mul_assoc, mul_smul_comm,
+    smul_smul, smul_add, smul_sub]
+  rw [h]
+  simp only [smul_add, smul_smul, hII, I_mul_I]
+  module
+
+/-- Griffiths Eq. (4.106): `[L_z, L_+] = ħ L_+`. -/
+theorem comm_Lz_Lp : ⁅A.Lz, A.Lp⁆ = (ħ : ℂ) • A.Lp := by
+  have e1 : A.Lz * A.Lx = A.Lx * A.Lz + (I * ħ : ℂ) • A.Ly := by
+    have h' : (I * ħ : ℂ) • A.Ly = -((-(I * ħ : ℂ)) • A.Ly) := by rw [neg_smul, neg_neg]
+    rw [h', ← A.hzx]; abel
+  have e2 : A.Lz * A.Ly = A.Ly * A.Lz - (I * ħ : ℂ) • A.Lx := by
+    rw [← A.hyz]; abel
+  have hII : I * (I * (ħ : ℂ)) = -(ħ : ℂ) := by rw [← mul_assoc, I_mul_I]; ring
+  simp only [Lp, Ring.lie_def, mul_add, add_mul, mul_smul_comm, smul_mul_assoc, smul_add,
+    smul_smul]
+  rw [e1, e2]
+  simp only [smul_add, smul_sub, smul_smul, hII]
+  module
+
+end AngAlg
+
 end Algebra
 
 end Griffiths.Ch4
