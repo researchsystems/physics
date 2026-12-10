@@ -14,9 +14,12 @@ This file formalises the text of §3.3 (PDF pp. 105–110, book pp. 97–102):
 * §3.3.1 (discrete spectra): Theorem 1 (real eigenvalues), Theorem 2 (orthogonality of
   eigenfunctions with distinct eigenvalues), the remark that degenerate eigenfunctions
   can be orthonormalised (Gram–Schmidt), and the completeness axiom (statement only).
-* §3.3.2 (continuous spectra): Example 3.2 (momentum eigenfunctions, Eqs. 3.30–3.36),
-  Example 3.3 (position eigenfunctions, Eqs. 3.37–3.42).
-* Problems 3.7(a),(b), 3.8(a),(b), 3.9 (discursive, see the coverage report), 3.10.
+* §3.3.2 (continuous spectra): Example 3.2 (momentum eigenfunctions, Eqs. 3.30–3.36; the
+  completeness Eqs. 3.34–3.35 are proved from Fourier inversion, the Dirac orthonormality
+  Eqs. 3.31–3.33 are Gaussian-regularised statements), the non-normalisability of Example 3.2
+  (also for complex `p`, footnote 14), and Example 3.3 (position eigenfunctions, Eqs. 3.37–3.42,
+  with the Dirac delta modelled by `Measure.dirac`; Eqs. 3.38–3.40 Gaussian statement).
+* Problems 3.7(a),(b), 3.8(a),(b), 3.9(a),(b) (witnesses) and (c) (statement), 3.10.
 
 Problem 3.6 (the operator `d²/dφ²`) is in the preceding section's unit and is not part
 of this formalisation's scope, except that Problem 3.8(b) refers to that operator; it is
@@ -24,10 +27,10 @@ defined locally below.
 
 Conventions. Functions of the azimuthal angle `φ` are `ℝ → ℂ`, and the inner product on
 `[0, 2π]` is `ipPer f g = ∫₀^{2π} f* g dφ`. Dirac delta functions are not elements of
-Mathlib; they are handled through their action on test functions (sifting) or through
-Gaussian-regularised limits, as explained at each declaration. Where the book's claim
-is distributional and no faithful finite formulation is practical, the claim is given as
-a `_statement : Prop` definition.
+Mathlib: a position eigenfunction `δ(x − y)` is the Dirac measure `Measure.dirac y`, acting on test
+functions by integration, and the Gaussian-regularised limits are stated explicitly where the book
+uses an improper integral. Where a claim is not formalised in full, it is given as a `_statement : Prop`
+definition and recorded as such in the coverage report.
 -/
 
 noncomputable section
@@ -660,16 +663,63 @@ def momentumDirac33_statement (ħ : ℝ) (_hħ : 0 < ħ) : Prop :=
         φ p * (((1 / (2 * π * ħ) : ℝ) : ℂ) * momentumGaussOverlap ħ ε p p₀))
       (𝓝[>] 0) (𝓝 (φ p₀))
 
-/-- Griffiths Eqs. (3.34)–(3.35) (statement only): completeness of the momentum eigenfunctions
+open scoped FourierTransform in
+/-- Griffiths Eqs. (3.34)–(3.35): completeness of the momentum eigenfunctions
 `f_p(x) = e^{ipx/ħ}/√(2πħ)` (Eq. 3.32) with real eigenvalues. For a Schwartz function `f`, the
 coefficient `c(p) = ⟨f_p|f⟩ = (1/√2πħ) ∫ e^{−ipy/ħ} f(y) dy` (Eq. 3.35) reconstructs `f`:
-`f(x) = ∫ c(p) f_p(x) dp` (Eq. 3.34). This is Fourier inversion for the scaled Fourier transform;
-it is stated here and not proved. -/
-def momentumCompleteness_statement (ħ : ℝ) : Prop :=
-  ∀ f : SchwartzMap ℝ ℂ, ∀ x : ℝ,
+`f(x) = ∫ c(p) f_p(x) dp` (Eq. 3.34). Proved from Fourier inversion for Schwartz functions
+(Mathlib `Continuous.fourierInv_fourier_eq`) and the change of variables `w = p/(2πħ)`. -/
+theorem momentumCompleteness (ħ : ℝ) (hħ : 0 < ħ) (f : SchwartzMap ℝ ℂ) (x : ℝ) :
     f x = ∫ p : ℝ, (1 / Real.sqrt (2 * π * ħ) : ℂ) *
         (∫ y : ℝ, (1 / Real.sqrt (2 * π * ħ) : ℂ) * exp (-I * (p : ℂ) * (y : ℂ) / (ħ : ℂ)) * f y)
-        * exp (I * (p : ℂ) * (x : ℂ) / (ħ : ℂ))
+        * exp (I * (p : ℂ) * (x : ℂ) / (ħ : ℂ)) := by
+  have hc : (0 : ℝ) < 2 * π * ħ := by positivity
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ.ne'
+  have hint : Integrable (f : ℝ → ℂ) := f.integrable
+  have hfour_int : Integrable (𝓕 (f : ℝ → ℂ)) :=
+    (SchwartzMap.fourierTransformCLM ℂ f).integrable
+  have hinv := congrFun (Continuous.fourierInv_fourier_eq f.continuous hint hfour_int) x
+  rw [Real.fourierInv_eq'] at hinv
+  -- the Fourier transform at `w = p/(2πħ)` is the momentum overlap integral
+  have hF : ∀ p : ℝ, 𝓕 (f : ℝ → ℂ) ((2 * π * ħ)⁻¹ * p)
+      = ∫ y : ℝ, exp (-I * (p : ℂ) * (y : ℂ) / (ħ : ℂ)) * f y := by
+    intro p
+    have hexp : ∀ y : ℝ, Complex.exp (↑(-2 * π * y * ((2 * π * ħ)⁻¹ * p)) * I)
+        = exp (-I * (p : ℂ) * (y : ℂ) / (ħ : ℂ)) := by
+      intro y
+      congr 1
+      push_cast
+      field_simp
+    rw [Real.fourier_real_eq_integral_exp_smul]
+    simp only [smul_eq_mul, hexp]
+  have hG := MeasureTheory.Measure.integral_comp_mul_left
+    (fun w : ℝ => exp (↑(2 * π * ⟪w, x⟫_ℝ) * I) • 𝓕 (f : ℝ → ℂ) w) (2 * π * ħ)⁻¹
+  have key : ∫ w : ℝ, exp (↑(2 * π * ⟪w, x⟫_ℝ) * I) • 𝓕 (f : ℝ → ℂ) w
+      = ((2 * π * ħ : ℝ) : ℂ)⁻¹ * ∫ p : ℝ, exp (↑(2 * π * ⟪(2 * π * ħ)⁻¹ * p, x⟫_ℝ) * I) •
+          𝓕 (f : ℝ → ℂ) ((2 * π * ħ)⁻¹ * p) := by
+    have hcc : ((2 * π * ħ : ℝ) : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hc.ne'
+    rw [hG, inv_inv, abs_of_pos hc, Complex.real_smul, ← mul_assoc, inv_mul_cancel₀ hcc, one_mul]
+  have hsq : (1 / (Real.sqrt (2 * π * ħ) : ℂ)) * (1 / (Real.sqrt (2 * π * ħ) : ℂ))
+      = ((2 * π * ħ : ℝ) : ℂ)⁻¹ := by
+    rw [div_mul_div_comm, one_mul, ← Complex.ofReal_mul, Real.mul_self_sqrt hc.le, one_div]
+  rw [← hinv, key, ← MeasureTheory.integral_const_mul]
+  congr 1
+  funext p
+  rw [smul_eq_mul, hF p]
+  have hE : exp (↑(2 * π * ⟪(2 * π * ħ)⁻¹ * p, x⟫_ℝ) * I) = exp (I * (p : ℂ) * (x : ℂ) / (ħ : ℂ)) := by
+    congr 1
+    simp only [RCLike.inner_apply, conj_trivial]
+    push_cast
+    field_simp
+  have hJ : ∫ y : ℝ, (1 / (Real.sqrt (2 * π * ħ) : ℂ)) * exp (-I * (p : ℂ) * (y : ℂ) / (ħ : ℂ)) * f y
+      = (1 / (Real.sqrt (2 * π * ħ) : ℂ)) * ∫ y : ℝ, exp (-I * (p : ℂ) * (y : ℂ) / (ħ : ℂ)) * f y := by
+    rw [← MeasureTheory.integral_const_mul]
+    congr 1
+    funext y
+    ring
+  rw [hE, hJ]
+  linear_combination (-(∫ y : ℝ, exp (-I * (p : ℂ) * (y : ℂ) / (ħ : ℂ)) * f y)
+    * exp (I * (p : ℂ) * (x : ℂ) / (ħ : ℂ))) * hsq
 
 /-- Griffiths Eq. (3.36): the momentum eigenfunction `e^{ipx/ħ}` (for `p > 0`) has
 wavelength `λ = 2πħ/p`. It is periodic with period `λ`, and `λ` is the smallest positive period. -/
