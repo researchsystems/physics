@@ -35,7 +35,7 @@ Contents (book equation numbers in the docstrings):
   Uses `ψ = e^{+iqx} u` (see the known erratum for Page 241, Problem 6.6, line 4).
 * Problem 6.7: two-particle translation (`hamTwo_translation_invariant`, statement only for
   the exponential form).
-* Problem 6.2: unitarity of `exp(iQ̂)` for Hermitian `Q̂` (`unitary_exp_statement`).
+* Problem 6.2: unitarity of `exp(iQ̂)` for Hermitian (self-adjoint) bounded `Q̂` (`unitary_exp_iQ`).
 
 Not formalised: Problems 6.6(b) and 6.6(c) (numerical diagonalisation and a plot), the
 footnotes that are references, and the figures (pictorial content).
@@ -582,12 +582,17 @@ def twoParticle_translation_statement : Prop :=
 
 /-- Griffiths Problem 6.7(b) (statement only). The total momentum `P̂ = −iħ(∂₁ + ∂₂)` commutes
 with the two-particle Hamiltonian on smooth wave functions, so `⟨P̂⟩` is conserved (Eq. 3.73).
-Key input (proved above as `hamTwo_translation_invariant`): the potential depends only on
-`x₁ − x₂`, which is unchanged by a joint shift. -/
+Regularity hypotheses (needed for the statement to be meaningful, since Lean's `deriv` returns
+junk at non-differentiable points): `Ψ` is `C³`, and `x ↦ V(|x|)` is differentiable (so that
+`V(|x₁ − x₂|)` is a differentiable function of `x₁ − x₂`, the only place `V` enters).
+Key input (proved above as `hamTwo_translation_invariant`) is the joint-shift invariance; the
+proof of the commutator additionally needs the symmetry of mixed partial derivatives, not
+formalised here. -/
 def twoParticle_momentum_commutes_statement : Prop :=
-  ∀ (ħ m₁ m₂ : ℝ) (V : ℝ → ℝ) (Ψ : ℝ → ℝ → ℂ), ContDiff ℝ ⊤ (fun p : ℝ × ℝ => Ψ p.1 p.2) →
-    ∀ x₁ x₂ : ℝ,
-      sumDeriv (hamTwo ħ m₁ m₂ V Ψ) x₁ x₂ = hamTwo ħ m₁ m₂ V (sumDeriv Ψ) x₁ x₂
+  ∀ (ħ m₁ m₂ : ℝ) (V : ℝ → ℝ), Differentiable ℝ (fun u : ℝ => V |u|) →
+    ∀ Ψ : ℝ → ℝ → ℂ, ContDiff ℝ 3 (fun p : ℝ × ℝ => Ψ p.1 p.2) →
+      ∀ x₁ x₂ : ℝ,
+        sumDeriv (hamTwo ħ m₁ m₂ V Ψ) x₁ x₂ = hamTwo ħ m₁ m₂ V (sumDeriv Ψ) x₁ x₂
 
 /-- One step of `1 − i a p̂/(N ħ)` acting on a wave function (Griffiths §6.2.2, footnote 9). -/
 def oneMinusStep (ħ a : ℝ) (N : ℕ) (ψ : ℝ → ℂ) : ℝ → ℂ :=
