@@ -51,7 +51,7 @@ def IsHermitianDiag (Q : H →ₗ[ℂ] H) : Prop := ∀ f : H, ⟪f, Q f⟫_ℂ 
 `⟨f|Q̂g⟩ = ⟨Q̂†f|g⟩` for all `f, g`. -/
 def IsAdjointOf (Q Qd : H →ₗ[ℂ] H) : Prop := ∀ f g : H, ⟪f, Q g⟫_ℂ = ⟪Qd f, g⟫_ℂ
 
-/-- Griffiths Eq. (3.13): `⟨Q⟩ = ∫ Ψ* Q̂ Ψ dx = ⟨Ψ|Q̂Ψ⟩`, in the abstract setting
+/-- Griffiths Eq. (3.13) (definitional): `⟨Q⟩ = ∫ Ψ* Q̂ Ψ dx = ⟨Ψ|Q̂Ψ⟩`, in the abstract setting
 (this is the Core definition `Quantum.expect`). -/
 theorem eq3_13 (Q : H →ₗ[ℂ] H) (ψ : H) : expect Q ψ = ⟪ψ, Q ψ⟫_ℂ := rfl
 
@@ -106,7 +106,7 @@ theorem isHermitian_iff_isAdjointOf_self (Q : H →ₗ[ℂ] H) : IsHermitian Q �
   Iff.rfl
 
 /-- **Problem 3.4(b).** For a hermitian `Q̂ ≠ 0`, the multiple `α Q̂` is hermitian iff
-`α` is real. -/
+`α` is real. (The hypothesis `Q̂ ≠ 0` is needed: for `Q̂ = 0` every `α` works.) -/
 theorem problem3_4b {Q : H →ₗ[ℂ] H} (hQ : IsHermitian Q) (hQ0 : Q ≠ 0) (α : ℂ) :
     IsHermitian (α • Q) ↔ α.im = 0 := by
   rw [← Complex.conj_eq_iff_im]
@@ -114,7 +114,7 @@ theorem problem3_4b {Q : H →ₗ[ℂ] H} (hQ : IsHermitian Q) (hQ0 : Q ≠ 0) (
   · intro h
     obtain ⟨g, hg⟩ : ∃ g, Q g ≠ 0 := by
       by_contra hcon
-      push_neg at hcon
+      push Not at hcon
       exact hQ0 (LinearMap.ext hcon)
     have h1 := h (Q g) g
     have h2 := hQ (Q g) g
@@ -188,8 +188,24 @@ theorem eq3_21 {Q : H →ₗ[ℂ] H} (hQ : IsHermitian Q) (q : ℝ) (ψ : H) :
       inner_sub_right, inner_smul_left, inner_smul_right, hQ f g, Complex.conj_ofReal]
   exact hA ψ _
 
-/-- Griffiths Eq. (3.21)–(3.22): if a normalized `Ψ` has `⟨Ψ|(Q̂ − q)²Ψ⟩ = 0`
-(i.e. `σ² = 0` at `⟨Q⟩ = q`), then `Q̂Ψ = qΨ`. -/
+/-- Griffiths Eq. (3.21), first equality, `σ² = ⟨(Q̂ − ⟨Q⟩)²⟩`: for hermitian `Q̂` and real
+`q` with `⟨Q⟩ = q`, the Core variance `σ² = ‖(Q̂ − ⟨Q⟩)Ψ‖²` equals `⟨Ψ|(Q̂ − q)²Ψ⟩`
+(no normalization is needed). -/
+theorem eq3_21_variance {Q : H →ₗ[ℂ] H} (hQ : IsHermitian Q) {ψ : H} {q : ℝ}
+    (hq : expect Q ψ = (q : ℂ)) :
+    (variance Q ψ : ℂ)
+      = ⟪ψ, (Q - (q : ℂ) • (1 : H →ₗ[ℂ] H)) ((Q - (q : ℂ) • (1 : H →ₗ[ℂ] H)) ψ)⟫_ℂ := by
+  rw [eq3_21 hQ q ψ, inner_self_eq_norm_sq_to_K]
+  have hdev : (Q - (q : ℂ) • (1 : H →ₗ[ℂ] H)) ψ = deviation Q ψ := by
+    unfold deviation
+    rw [hq]
+    simp [LinearMap.sub_apply, LinearMap.smul_apply]
+  rw [hdev]
+  unfold variance
+  norm_cast
+
+/-- Griffiths Eq. (3.21)–(3.22): if `⟨Ψ|(Q̂ − q)²Ψ⟩ = 0` (i.e. `σ² = 0` at `⟨Q⟩ = q`),
+then `Q̂Ψ = qΨ`. -/
 theorem eq3_22 {Q : H →ₗ[ℂ] H} (hQ : IsHermitian Q) (q : ℝ) (ψ : H)
     (h : ⟪ψ, (Q - (q : ℂ) • (1 : H →ₗ[ℂ] H)) ((Q - (q : ℂ) • (1 : H →ₗ[ℂ] H)) ψ)⟫_ℂ = 0) :
     Q ψ = (q : ℂ) • ψ := by
@@ -198,9 +214,18 @@ theorem eq3_22 {Q : H →ₗ[ℂ] H} (hQ : IsHermitian Q) (q : ℝ) (ψ : H)
   rw [LinearMap.sub_apply, LinearMap.smul_apply, one_apply_eq_self, sub_eq_zero] at h0
   exact h0
 
+/-- Griffiths Eq. (3.21)–(3.22) from the variance: if `⟨Q⟩ = q` and `σ² = 0`, then
+`Q̂Ψ = qΨ` (the determinate-state condition stated through the Core `variance`). -/
+theorem eq3_22_of_variance {Q : H →ₗ[ℂ] H} (hQ : IsHermitian Q) {ψ : H} {q : ℝ}
+    (hq : expect Q ψ = (q : ℂ)) (hvar : variance Q ψ = 0) : Q ψ = (q : ℂ) • ψ := by
+  apply eq3_22 hQ q ψ
+  have h := eq3_21_variance hQ hq
+  rw [hvar, Complex.ofReal_zero] at h
+  exact h.symm
+
 /-- Griffiths Eq. (3.23): a normalized state of zero variance in `Q̂` is an eigenfunction
 of `Q̂`, with eigenvalue `⟨Q⟩` (which is real). -/
-theorem eq3_23 {Q : H →ₗ[ℂ] H} (hQ : IsHermitian Q) {ψ : H} (hψ : ‖ψ‖ = 1)
+theorem eq3_23 {Q : H →ₗ[ℂ] H} (hQ : IsHermitian Q) {ψ : H} (_hψ : ‖ψ‖ = 1)
     (hvar : variance Q ψ = 0) : ∃ q : ℝ, Q ψ = (q : ℂ) • ψ := by
   refine ⟨(expect Q ψ).re, ?_⟩
   have h := (variance_eq_zero_iff ψ).mp hvar
@@ -273,7 +298,7 @@ theorem footnote8_matrix {n : ℕ} (T : Matrix (Fin n) (Fin n) ℂ) :
     simp only [Matrix.map_apply, Matrix.transpose_apply] at this
     rw [Matrix.conjTranspose_apply, this, Complex.star_def, Complex.conj_conj]
 
-/-- Griffiths Eq. (3.13) for momentum: `⟨p⟩ = ∫ Ψ* (−iħ ∂Ψ/∂x) dx = ⟨Ψ|p̂Ψ⟩`, matching the
+/-- Griffiths Eq. (3.13) for momentum (definitional): `⟨p⟩ = ∫ Ψ* (−iħ ∂Ψ/∂x) dx = ⟨Ψ|p̂Ψ⟩`, matching the
 Core definition `Quantum.expectP` (time is a fixed parameter here). -/
 theorem eq3_13_momentum (ħ : ℝ) (Ψ : ℝ → ℝ → ℂ) (t : ℝ) :
     expectP ħ Ψ t = l2inner (fun x => Ψ x t) (pOp ħ (fun x => Ψ x t)) := rfl
@@ -515,7 +540,8 @@ theorem problem3_5c (ħ m ω : ℝ) {f g : ℝ → ℂ} (hf : Differentiable ℝ
   have hxf : l2inner f (xOp g) = l2inner (xOp f) g := problem3_4d_position f g
   have eA : aPlus ħ m ω g = fun x => (c * (-I)) * pOp ħ g x + (c * ((m * ω : ℝ) : ℂ)) * xOp g x := by
     funext x
-    simp only [aPlus, hc_def] <;> ring
+    simp only [aPlus, hc_def]
+    ring
   have eB : aMinus ħ m ω f = fun x => (c * I) * pOp ħ f x + (c * ((m * ω : ℝ) : ℂ)) * xOp f x := by
     funext x
     simp only [aMinus, hc_def]
@@ -557,8 +583,9 @@ theorem example3_1_form {f : ℝ → ℂ} {q : ℂ} (hf : Differentiable ℝ f)
   simp only [Complex.ofReal_zero, mul_zero, exp_zero, mul_one] at hconst
   linear_combination (exp (-I * q * (φ : ℂ))) * hconst - f φ * hprod
 
-/-- Griffiths §3.3 Example 3.1 (degeneracy): all eigenfunctions of `i d/dφ` with a given
-eigenvalue are proportional, so the spectrum is nondegenerate. -/
+/-- Griffiths §3.2 Example 3.1 (degeneracy, book p. 97): all eigenfunctions of `i d/dφ` with a
+given eigenvalue are proportional, so the spectrum is nondegenerate. Periodicity is not used:
+the proof holds for all differentiable solutions on `ℝ`. -/
 theorem example3_1_nondegenerate {f₁ f₂ : ℝ → ℂ} {q : ℂ} (h₁ : Differentiable ℝ f₁)
     (h₂ : Differentiable ℝ f₂) (e₁ : ∀ φ, I * deriv f₁ φ = q * f₁ φ)
     (e₂ : ∀ φ, I * deriv f₂ φ = q * f₂ φ) (hne : f₂ ≠ 0) :
@@ -575,7 +602,7 @@ theorem example3_1_nondegenerate {f₁ f₂ : ℝ → ℂ} {q : ℂ} (h₁ : Dif
 
 /-- Griffiths Example 3.1 (hermiticity): `i d/dφ` is hermitian on `2π`-periodic functions
 (Eq. 3.26): `∫₀^{2π} f* (i g') dφ = ∫₀^{2π} (i f')* g dφ`. -/
-theorem example3_1_hermitian {f g : ℝ → ℂ} (hf : ContDiff ℝ 2 f) (hg : ContDiff ℝ 2 g)
+theorem example3_1_hermitian {f g : ℝ → ℂ} (hf : ContDiff ℝ 1 f) (hg : ContDiff ℝ 1 g)
     (hpf : Function.Periodic f (2 * π)) (hpg : Function.Periodic g (2 * π)) :
     ∫ φ in (0 : ℝ)..(2 * π), conj (f φ) * (I * deriv g φ)
       = ∫ φ in (0 : ℝ)..(2 * π), conj (I * deriv f φ) * g φ := by
@@ -632,7 +659,7 @@ theorem example3_1_spectrum :
     {q : ℂ | ∃ f : ℝ → ℂ, ContDiff ℝ 1 f ∧ Function.Periodic f (2 * π) ∧ f ≠ 0 ∧
         ∀ φ, I * deriv f φ = q * f φ} = Set.range (fun n : ℤ => (n : ℂ)) := by
   ext q
-  simp only [Set.mem_setOf_eq, Set.mem_range]
+  simp only [Set.mem_ofPred_eq, Set.mem_range]
   constructor
   · rintro ⟨f, hf, hper, hne, heig⟩
     have hfd : Differentiable ℝ f := hf.differentiable (by norm_num)
@@ -773,7 +800,7 @@ theorem two_exp_zero {a b r : ℂ} (hr : r ≠ 0)
     ((hlin r 0).const_mul a).add ((hlin (-r) 0).const_mul b)
   rw [hfun] at hkd
   have hz := (hasDerivAt_const (0 : ℝ) (0 : ℂ)).unique hkd
-  simp only [Complex.ofReal_zero, mul_zero, Complex.exp_zero, one_mul, mul_one] at hz
+  simp only [Complex.ofReal_zero, mul_zero, Complex.exp_zero, one_mul] at hz
   have hd : r * (a - b) = 0 := by linear_combination -hz
   have hd' : a - b = 0 := (mul_eq_zero.mp hd).resolve_left hr
   have hs : a + b = 0 := by
@@ -981,8 +1008,8 @@ theorem problem3_6_spectrum :
 
 /-! ## Eq. (3.24): the time-independent Schrödinger equation as an eigenvalue equation -/
 
-/-- Griffiths Eq. (3.24): `Ĥψ = Eψ` (as functions) is the time-independent Schrödinger
-equation `TISE`. -/
+/-- Griffiths Eq. (3.24) (definitional unfolding of `TISE`): `Ĥψ = Eψ` (as functions) is the
+time-independent Schrödinger equation. -/
 theorem eq3_24_iff (ħ m : ℝ) (V : ℝ → ℝ) (ψ : ℝ → ℂ) (E : ℝ) :
     TISE ħ m V ψ E ↔ hamiltonian ħ m V ψ = fun x => (E : ℂ) * ψ x :=
   ⟨fun h => funext h, fun h x => congrFun h x⟩
