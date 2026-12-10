@@ -278,8 +278,10 @@ theorem heliumE0_approx : |heliumEnergy 1 1 - (-109)| < 0.5 := by
   rw [heliumE0_value]
   norm_num [abs_of_nonneg]
 
-/-- Griffiths Eq. (5.43) (the excited separable states `ψ_{nℓm}(r₁) ψ₁₀₀(r₂)`): the
-energy of such a product state is `4(E_n + E_1)`, by Eq. (5.39). -/
+/-- Energy bookkeeping for Eq. (5.43) (the excited separable states `ψ_{nℓm}(r₁) ψ₁₀₀(r₂)`):
+the energy of such a product state is `4(E_n + E_1)`, by Eq. (5.40). The wave function of the
+excited level is not constructed here (only its energy label `n` enters); the symmetrized
+combinations of the product are in `antisymmetrize_product_two`. -/
 theorem excited_product_energy (n : ℕ) : heliumEnergy n 1 = 4 * (hydrogenEnergy n + hydrogenEnergy 1) := rfl
 
 /-- Griffiths Problem 5.13(a): both electrons start in `n = 2`, total energy `4(E₂+E₂) = −27.2 eV`.
@@ -304,27 +306,42 @@ theorem heliumIon_wavelength (hc lam : ℝ) (hhc : 0 < hc) (hlam : 0 < lam) (ni 
   field_simp
   ring
 
-/-- Griffiths Problem 5.15(a) (statement only). `⟨1/|r₁ − r₂|⟩` in the ground state `ψ₀`
-(Eq. 5.41), with `ψ₀ = (8/(πa³)) e^{−2(r₁+r₂)/a}` on `ℝ³ × ℝ³` (Lebesgue measure):
-the book's answer is `5/(4a)`. Not evaluated here (the six-dimensional integral needs
-spherical coordinates and a radial integral with the `|r₁ − r₂|` splitting). -/
-def problem515a_statement (a : ℝ) : Prop :=
+/-- The expectation value `⟨1/|r₁ − r₂|⟩` in the ground state `ψ₀` (Eq. 5.41) on `ℝ³ × ℝ³`
+(Lebesgue measure), i.e. `∫ |ψ₀|² / |r₁ − r₂| d³r₁ d³r₂`. -/
+def expRepulsion (a : ℝ) : ℝ :=
   ∫ p : E3 × E3,
       (8 / (π * a ^ 3) * Real.exp (-2 * (‖p.1‖ + ‖p.2‖) / a)) ^ 2 / ‖p.1 - p.2‖
-    ∂(volume : Measure (E3 × E3)) = 5 / (4 * a)
+    ∂(volume : Measure (E3 × E3))
 
-/-- Griffiths Problem 5.15(b): the first-order electron repulsion energy is
-`k ⟨1/|r₁−r₂|⟩ = (5/4)(e²/(4πε₀a)) = (5/4)(27.2 eV)` (`e²/(4πε₀a)` is the Hartree energy
-`2 · 13.6 eV`), so the corrected energy is `−108.8 + 34.0 = −74.8 eV`.
+/-- Griffiths Problem 5.15(a) (statement only; the six-dimensional integral is not evaluated
+here). For a Bohr radius `a > 0` (the hypothesis is needed: for `a < 0` the integrand is not
+integrable and the Bochner integral is `0`), `⟨1/|r₁ − r₂|⟩ = 5/(4a)`. -/
+def problem515a_statement (a : ℝ) (_ha : 0 < a) : Prop :=
+  expRepulsion a = 5 / (4 * a)
+
+/-- Griffiths Problem 5.15(b): the first-order electron-repulsion energy is `k ⟨1/|r₁−r₂|⟩`.
+Given the result of 5.15(a) (hypothesis `h`) and `k/a = e²/(4πε₀a) = 2·13.6 eV = 27.2 eV`
+(the Hartree energy), the corrected energy is `E₀ + k⟨1/|r₁−r₂|⟩ = −108.8 + 34.0 = −74.8 eV`,
+which lies within 5 eV of the experimental `−78.975 eV`.
 
 ERRATUM CANDIDATE: the text on book p. 211 says that the electron repulsion term "brings the
 total energy up from −109 to −79 eV (see Problem 5.15)". The first-order value obtained from
 Problem 5.15(a) is `−74.8 eV ≈ −75 eV`; the value −79 eV is the experimental ground-state
 energy (−78.975 eV) quoted on p. 211, not the result of this estimate. -/
-theorem problem515b_corrected_energy :
-    heliumEnergy 1 1 + (5 / 4) * (2 * 13.6) = -74.8 := by
-  unfold heliumEnergy hydrogenEnergy
-  norm_num
+theorem problem515b_corrected_energy (a k : ℝ) (ha : 0 < a) (h : problem515a_statement a ha)
+    (hka : k / a = 2 * 13.6) :
+    heliumEnergy 1 1 + k * expRepulsion a = -74.8 ∧
+      |(-74.8 : ℝ) - (-78.975)| < 5 := by
+  unfold problem515a_statement at h
+  have hk : k = 2 * 13.6 * a := by
+    field_simp at hka
+    linarith
+  rw [h, hk]
+  constructor
+  · unfold heliumEnergy hydrogenEnergy
+    field_simp
+    norm_num
+  · norm_num [abs_of_nonneg]
 
 /-- Griffiths Problem 5.16: ground state of lithium, `1s² 2s` with `Z = 3`, ignoring
 electron repulsion. Hydrogenic levels scale as `Z² E_n`, so
@@ -335,9 +352,10 @@ theorem liEnergy_value : liEnergy = -275.4 := by
   unfold liEnergy hydrogenEnergy
   norm_num
 
-/-- Griffiths Problem 5.16 (degeneracy): the spatial `2s` orbital has `2ℓ+1 = 1` state
+/-- Griffiths Problem 5.16 (degeneracy, partial): the spatial `2s` orbital has `2ℓ+1 = 1` state
 (`m = 0`), and the spin doublet of the unpaired electron `S = 1/2` has `2S + 1 = 2` states,
-so the ground-state degeneracy is `1 · 2 = 2`. -/
+so the ground-state degeneracy is `1 · 2 = 2`. Only this counting is formalised; the explicit
+antisymmetrized three-electron state (with its spin factor) is not constructed. -/
 theorem liGround_degeneracy : (2 * 0 + 1) * 2 = 2 := by norm_num
 
 /-! ### Triangle rule and Hund's rules (§5.2.2) -/
@@ -349,9 +367,20 @@ def jTwiceValues (twoL twoS : ℕ) : Finset ℕ :=
     Int.natAbs ((twoL : ℤ) - twoS) ≤ k ∧ (k + twoL + twoS) % 2 = 0
 
 /-- Hund's third rule (Problem 5.18(c)), doubled: `J = |L−S|` if the subshell (capacity `cap`)
-is at most half filled with `k` electrons, `J = L+S` otherwise. -/
+is no more than half filled with `k` electrons (`2k ≤ cap`), `J = L+S` if it is more than half
+filled (`2k > cap`). -/
 def hund3TwiceJ (twoL twoS k cap : ℕ) : ℕ :=
-  if 2 * k < cap then Int.natAbs ((twoL : ℤ) - twoS) else twoL + twoS
+  if 2 * k ≤ cap then Int.natAbs ((twoL : ℤ) - twoS) else twoL + twoS
+
+/-- Boundary case of Hund's third rule: an exactly half-filled subshell (`2k = cap`) takes the
+`|L−S|` branch, as Problem 5.18(c) says ("no more than half filled"). Tested with `L = 1`,
+`S = 1/2` (doubled `2, 1`), `k = 3` of `cap = 6`, where the two branches differ (`1` versus `3`). -/
+theorem hund3_half_filled_boundary : hund3TwiceJ 2 1 3 6 = 1 := by decide
+
+/-- Hund's third rule for a half-filled subshell with `L = 0` (`2k = cap`): `J = S`. -/
+theorem hund3_half_filled_L0 (twoS : ℕ) : hund3TwiceJ 0 twoS 3 6 = twoS := by
+  unfold hund3TwiceJ
+  simp
 
 /-- Griffiths Problem 5.17(b), boron: a single `2p` electron has `L = 1`, `S = 1/2`, so
 `J = 1/2` or `3/2` (doubled values `{1, 3}`). -/
@@ -369,9 +398,11 @@ theorem boron_hund3 : hund3TwiceJ 2 1 1 6 = 1 ∧ hund3TwiceJ 2 1 1 6 ∈ jTwice
 `J = |L−S| = 0`, i.e. `³P₀` as in Table 5.1. -/
 theorem carbon_hund3 : hund3TwiceJ 2 2 2 6 = 0 := by decide
 
-/-- Problem 5.18(c) applied to nitrogen (`2p³`, `⁴S`, `L = 0`, `S = 3/2`, half filled): `J = 3/2`
-(doubled value 3), i.e. `⁴S_{3/2}` as in Table 5.1. -/
-theorem nitrogen_hund3 : hund3TwiceJ 0 3 3 6 = 3 := by decide
+/-- Problem 5.18(c) applied to nitrogen (`2p³`, `⁴S`, `L = 0`, `S = 3/2`, exactly half filled, so
+the `|L−S|` branch applies): `J = 3/2` (doubled value 3), i.e. `⁴S_{3/2}` as in Table 5.1. -/
+theorem nitrogen_hund3 : hund3TwiceJ 0 3 3 6 = 3 := by
+  have := hund3_half_filled_L0 3
+  simpa using this
 
 /-- Problem 5.18(c) applied to oxygen (`2p⁴`, `³P`, more than half filled): `J = L+S = 2`
 (doubled value 4), i.e. `³P₂` as in Table 5.1. -/
