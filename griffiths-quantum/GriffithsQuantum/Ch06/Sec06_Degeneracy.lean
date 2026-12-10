@@ -429,4 +429,217 @@ theorem problem18c_degenerate {ħ m p a : ℝ} (hħ : 0 < ħ) (hm : m ≠ 0) (hp
 
 end Problem6_18
 
+/-! ## Problem 6.19: raising and lowering operators for a vector operator -/
+
+namespace Problem6_19
+
+variable {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℂ V]
+
+/-- Angular-momentum commutation relations `[L_x,L_y] = iħL_z` (and cyclic). -/
+structure IsAngularMomentum (ħ : ℂ) (Lx Ly Lz : V →ₗ[ℂ] V) : Prop where
+  xy : ⁅Lx, Ly⁆ = (I * ħ) • Lz
+  yz : ⁅Ly, Lz⁆ = (I * ħ) • Lx
+  zx : ⁅Lz, Lx⁆ = (I * ħ) • Ly
+
+/-- Griffiths Eq. (6.33): `[L_i, V_j] = iħ Σ_k ε_{ijk} V_k` for a vector operator `V`. -/
+structure IsVectorOperator (ħ : ℂ) (Lx Ly Lz Vx Vy Vz : V →ₗ[ℂ] V) : Prop where
+  xx : ⁅Lx, Vx⁆ = 0
+  xy : ⁅Lx, Vy⁆ = (I * ħ) • Vz
+  xz : ⁅Lx, Vz⁆ = (-(I * ħ)) • Vy
+  yx : ⁅Ly, Vx⁆ = (-(I * ħ)) • Vz
+  yy : ⁅Ly, Vy⁆ = 0
+  yz : ⁅Ly, Vz⁆ = (I * ħ) • Vx
+  zx : ⁅Lz, Vx⁆ = (I * ħ) • Vy
+  zy : ⁅Lz, Vy⁆ = (-(I * ħ)) • Vx
+  zz : ⁅Lz, Vz⁆ = 0
+
+/-- `A B = B A + C` from `[A,B] = C`. -/
+theorem mul_eq_of_lie {A B C : V →ₗ[ℂ] V} (h : ⁅A, B⁆ = C) : A * B = B * A + C := by
+  rw [Ring.lie_def] at h
+  calc A * B = (A * B - B * A) + B * A := by abel
+    _ = C + B * A := by rw [h]
+    _ = B * A + C := add_comm _ _
+
+/-- `[L_x² + L_y² + L_z², X] = Σ_i (L_i [L_i, X] + [L_i, X] L_i)`. -/
+theorem lie_sq_sum (A B C X : V →ₗ[ℂ] V) :
+    ⁅A * A + B * B + C * C, X⁆ = A * ⁅A, X⁆ + ⁅A, X⁆ * A + (B * ⁅B, X⁆ + ⁅B, X⁆ * B)
+      + (C * ⁅C, X⁆ + ⁅C, X⁆ * C) := by
+  simp only [Ring.lie_def]
+  noncomm_ring
+
+/-- Griffiths Problem 6.19(a): `[L̂_z, V̂₊] = ħV̂₊` (with `V̂₊ = V̂_x + iV̂_y`). -/
+theorem lz_raise {ħ : ℂ} {Lx Ly Lz Vx Vy Vz : V →ₗ[ℂ] V} (h : IsVectorOperator ħ Lx Ly Lz Vx Vy Vz) :
+    ⁅Lz, Vx + I • Vy⁆ = ħ • (Vx + I • Vy) := by
+  have hII : I * I = -1 := Complex.I_mul_I
+  have a1 := mul_eq_of_lie h.zx
+  have a2 := mul_eq_of_lie h.zy
+  rw [Ring.lie_def]
+  simp only [mul_add, add_mul, mul_smul_comm, smul_mul_assoc]
+  rw [a1, a2]
+  linear_combination (norm := module) hII • ((-ħ) • Vx)
+
+/-- Griffiths Problem 6.19(a): `[L̂_z, V̂₋] = −ħV̂₋`. -/
+theorem lz_lower {ħ : ℂ} {Lx Ly Lz Vx Vy Vz : V →ₗ[ℂ] V} (h : IsVectorOperator ħ Lx Ly Lz Vx Vy Vz) :
+    ⁅Lz, Vx - I • Vy⁆ = (-ħ) • (Vx - I • Vy) := by
+  have hII : I * I = -1 := Complex.I_mul_I
+  have a1 := mul_eq_of_lie h.zx
+  have a2 := mul_eq_of_lie h.zy
+  rw [Ring.lie_def]
+  simp only [mul_sub, sub_mul, mul_smul_comm, smul_mul_assoc]
+  rw [a1, a2]
+  linear_combination (norm := module) hII • (ħ • Vx)
+
+/-- `[L̂_x, V̂₊] = −ħV̂_z`. -/
+theorem lx_raise {ħ : ℂ} {Lx Ly Lz Vx Vy Vz : V →ₗ[ℂ] V} (h : IsVectorOperator ħ Lx Ly Lz Vx Vy Vz) :
+    ⁅Lx, Vx + I • Vy⁆ = (-ħ) • Vz := by
+  have hII : I * I = -1 := Complex.I_mul_I
+  have a1 := mul_eq_of_lie h.xx
+  have a2 := mul_eq_of_lie h.xy
+  rw [Ring.lie_def]
+  simp only [mul_add, add_mul, mul_smul_comm, smul_mul_assoc]
+  rw [a1, a2]
+  linear_combination (norm := module) hII • (ħ • Vz)
+
+/-- `[L̂_y, V̂₊] = −iħV̂_z`. -/
+theorem ly_raise {ħ : ℂ} {Lx Ly Lz Vx Vy Vz : V →ₗ[ℂ] V} (h : IsVectorOperator ħ Lx Ly Lz Vx Vy Vz) :
+    ⁅Ly, Vx + I • Vy⁆ = (-(I * ħ)) • Vz := by
+  have a1 := mul_eq_of_lie h.yx
+  have a2 := mul_eq_of_lie h.yy
+  rw [Ring.lie_def]
+  simp only [mul_add, add_mul, mul_smul_comm, smul_mul_assoc]
+  rw [a1, a2]
+  module
+
+/-- `[L̂_x, V̂₋] = ħV̂_z`. -/
+theorem lx_lower {ħ : ℂ} {Lx Ly Lz Vx Vy Vz : V →ₗ[ℂ] V} (h : IsVectorOperator ħ Lx Ly Lz Vx Vy Vz) :
+    ⁅Lx, Vx - I • Vy⁆ = ħ • Vz := by
+  have hII : I * I = -1 := Complex.I_mul_I
+  have a1 := mul_eq_of_lie h.xx
+  have a2 := mul_eq_of_lie h.xy
+  rw [Ring.lie_def]
+  simp only [mul_sub, sub_mul, mul_smul_comm, smul_mul_assoc]
+  rw [a1, a2]
+  linear_combination (norm := module) hII • ((-ħ) • Vz)
+
+/-- `[L̂_y, V̂₋] = −iħV̂_z`. -/
+theorem ly_lower {ħ : ℂ} {Lx Ly Lz Vx Vy Vz : V →ₗ[ℂ] V} (h : IsVectorOperator ħ Lx Ly Lz Vx Vy Vz) :
+    ⁅Ly, Vx - I • Vy⁆ = (-(I * ħ)) • Vz := by
+  have a1 := mul_eq_of_lie h.yx
+  have a2 := mul_eq_of_lie h.yy
+  rw [Ring.lie_def]
+  simp only [mul_sub, sub_mul, mul_smul_comm, smul_mul_assoc]
+  rw [a1, a2]
+  module
+
+/-- Griffiths Problem 6.19(a), second identity, upper sign:
+`[L̂², V̂₊] = 2ħ²V̂₊ + 2ħV̂₊L̂_z − 2ħV̂_zL̂₊`. -/
+theorem lsq_raise {ħ : ℂ} {Lx Ly Lz Vx Vy Vz : V →ₗ[ℂ] V} (h : IsVectorOperator ħ Lx Ly Lz Vx Vy Vz) :
+    ⁅Lx * Lx + Ly * Ly + Lz * Lz, Vx + I • Vy⁆ =
+      (2 * ħ ^ 2) • (Vx + I • Vy) + (2 * ħ) • ((Vx + I • Vy) * Lz)
+        - (2 * ħ) • (Vz * (Lx + I • Ly)) := by
+  have hII : I * I = -1 := Complex.I_mul_I
+  have e1 := mul_eq_of_lie h.xz
+  have e2 := mul_eq_of_lie h.yz
+  have e3 := mul_eq_of_lie (lz_raise h)
+  rw [lie_sq_sum, lx_raise h, ly_raise h, lz_raise h]
+  simp only [mul_smul_comm, smul_mul_assoc]
+  rw [e1, e2, e3]
+  simp only [mul_add, add_mul, smul_add, smul_sub, sub_mul, mul_sub, smul_smul, mul_smul_comm,
+    smul_mul_assoc]
+  linear_combination (norm := module) hII • ((-ħ ^ 2) • Vx)
+
+/-- Griffiths Problem 6.19(a), second identity, lower sign:
+`[L̂², V̂₋] = 2ħ²V̂₋ − 2ħV̂₋L̂_z + 2ħV̂_zL̂₋`. -/
+theorem lsq_lower {ħ : ℂ} {Lx Ly Lz Vx Vy Vz : V →ₗ[ℂ] V} (h : IsVectorOperator ħ Lx Ly Lz Vx Vy Vz) :
+    ⁅Lx * Lx + Ly * Ly + Lz * Lz, Vx - I • Vy⁆ =
+      (2 * ħ ^ 2) • (Vx - I • Vy) - (2 * ħ) • ((Vx - I • Vy) * Lz)
+        + (2 * ħ) • (Vz * (Lx - I • Ly)) := by
+  have hII : I * I = -1 := Complex.I_mul_I
+  have e1 := mul_eq_of_lie h.xz
+  have e2 := mul_eq_of_lie h.yz
+  have e3 := mul_eq_of_lie (lz_lower h)
+  rw [lie_sq_sum, lx_lower h, ly_lower h, lz_lower h]
+  simp only [mul_smul_comm, smul_mul_assoc]
+  rw [e1, e2, e3]
+  simp only [mul_add, add_mul, smul_add, smul_sub, sub_mul, mul_sub, smul_smul, mul_smul_comm,
+    smul_mul_assoc]
+  linear_combination (norm := module) hII • ((-ħ ^ 2) • Vx)
+
+/-- Adjoint of the raising operator: `(L̂_x + iL̂_y)† = L̂_x − iL̂_y` for Hermitian `L̂_x, L̂_y`. -/
+theorem adj_raise {Lx Ly : V →ₗ[ℂ] V} (hx : Quantum.IsHermitian Lx) (hy : Quantum.IsHermitian Ly)
+    (x y : V) : ⟪(Lx + I • Ly) x, y⟫_ℂ = ⟪x, (Lx - I • Ly) y⟫_ℂ := by
+  simp only [LinearMap.add_apply, LinearMap.sub_apply, LinearMap.smul_apply, inner_add_left,
+    inner_sub_right, inner_smul_left, inner_smul_right, Complex.conj_I, ← hx x y, ← hy x y]
+  ring
+
+/-- Griffiths Problem 6.19(b). Let `ψ` be an eigenstate of `L̂²` and `L̂_z` with eigenvalues
+`ℓ(ℓ+1)ħ²` and `ℓħ` (so `m_ℓ = ℓ` is the maximal value, which forces `L̂₊ψ = 0`, proved
+below from the Hermiticity of `L̂_x, L̂_y`). Then `V̂₊ψ` is an eigenstate of `L̂²` with
+eigenvalue `(ℓ+1)(ℓ+2)ħ²` and of `L̂_z` with eigenvalue `(ℓ+1)ħ` (the zero vector
+satisfies these equations trivially, so the book's "either zero or eigenstate" is included).
+`ħ` is a complex parameter and `ℓ` a complex parameter (the proof is algebraic; physically
+both are real). -/
+theorem raise_eigen {ħ l : ℂ} {Lx Ly Lz Vx Vy Vz : V →ₗ[ℂ] V}
+    (hAM : IsAngularMomentum ħ Lx Ly Lz) (hV : IsVectorOperator ħ Lx Ly Lz Vx Vy Vz)
+    (hLx : Quantum.IsHermitian Lx) (hLy : Quantum.IsHermitian Ly) {ψ : V}
+    (hL2 : (Lx * Lx + Ly * Ly + Lz * Lz) ψ = (l * (l + 1) * ħ ^ 2) • ψ)
+    (hLz : Lz ψ = (l * ħ) • ψ) :
+    Lz ((Vx + I • Vy) ψ) = ((l + 1) * ħ) • ((Vx + I • Vy) ψ) ∧
+      (Lx * Lx + Ly * Ly + Lz * Lz) ((Vx + I • Vy) ψ) =
+        ((l + 1) * (l + 2) * ħ ^ 2) • ((Vx + I • Vy) ψ) := by
+  have hII : I * I = -1 := Complex.I_mul_I
+  -- L̂₊ψ = 0: since L̂₋L̂₊ = L̂² − L̂_z² − ħL̂_z and ψ has ℓ(ℓ+1), ℓ eigenvalues.
+  have hmid : (Lx - I • Ly) * (Lx + I • Ly) = Lx * Lx + Ly * Ly - ħ • Lz := by
+    have hc : Lx * Ly - Ly * Lx = (I * ħ) • Lz := by
+      rw [← Ring.lie_def]
+      exact hAM.xy
+    simp only [sub_mul, mul_add, add_mul, mul_smul_comm, smul_mul_assoc, smul_smul]
+    linear_combination (norm := module) I • hc + hII • (-(Ly * Ly) + ħ • Lz)
+  have hA : (Lx * Lx + Ly * Ly) ψ = (Lx * Lx + Ly * Ly + Lz * Lz) ψ - (Lz * Lz) ψ := by
+    simp only [LinearMap.add_apply, add_sub_cancel_right]
+  have hLzLz : (Lz * Lz) ψ = ((l * ħ) * (l * ħ)) • ψ := by
+    rw [Module.End.mul_apply, hLz, map_smul, hLz, smul_smul]
+  have hzero : (Lx - I • Ly) ((Lx + I • Ly) ψ) = 0 := by
+    have h0 : ((Lx - I • Ly) * (Lx + I • Ly)) ψ = 0 := by
+      rw [hmid, LinearMap.sub_apply, LinearMap.smul_apply, hA, hL2, hLzLz, hLz]
+      module
+    exact h0
+  have hLp0 : (Lx + I • Ly) ψ = 0 := by
+    have hz : ⟪(Lx + I • Ly) ψ, (Lx + I • Ly) ψ⟫_ℂ = 0 := by
+      rw [adj_raise hLx hLy ψ ((Lx + I • Ly) ψ), hzero, inner_zero_right]
+    exact inner_self_eq_zero.mp hz
+  -- L̂_z eigenvalue of V̂₊ψ
+  have e3 := mul_eq_of_lie (lz_raise hV)
+  have eZ : Lz ((Vx + I • Vy) ψ) = ((l + 1) * ħ) • ((Vx + I • Vy) ψ) := by
+    have h1 : Lz ((Vx + I • Vy) ψ) = (Lz * (Vx + I • Vy)) ψ := rfl
+    rw [h1, e3, LinearMap.add_apply, LinearMap.smul_apply, Module.End.mul_apply, hLz, map_smul]
+    module
+  -- L̂² eigenvalue of V̂₊ψ
+  have e4 := mul_eq_of_lie (lsq_raise hV)
+  have hLp0s : Lx ψ + I • Ly ψ = 0 := by
+    simpa only [LinearMap.add_apply, LinearMap.smul_apply] using hLp0
+  have hP : ((Vx + I • Vy) * (Lx * Lx + Ly * Ly + Lz * Lz)) ψ =
+      (l * (l + 1) * ħ ^ 2) • ((Vx + I • Vy) ψ) := by
+    rw [Module.End.mul_apply, hL2, map_smul]
+  have hE : ((2 * ħ ^ 2) • (Vx + I • Vy) + (2 * ħ) • ((Vx + I • Vy) * Lz)
+      - (2 * ħ) • (Vz * (Lx + I • Ly))) ψ = (2 * ħ ^ 2 + 2 * ħ ^ 2 * l) • ((Vx + I • Vy) ψ) := by
+    simp only [LinearMap.sub_apply, LinearMap.add_apply, LinearMap.smul_apply,
+      Module.End.mul_apply, hLz, hLp0s, map_smul, map_zero, smul_zero, sub_zero]
+    module
+  have eL2 : (Lx * Lx + Ly * Ly + Lz * Lz) ((Vx + I • Vy) ψ) =
+      ((l + 1) * (l + 2) * ħ ^ 2) • ((Vx + I • Vy) ψ) := by
+    have h1 : (Lx * Lx + Ly * Ly + Lz * Lz) ((Vx + I • Vy) ψ) =
+        ((Lx * Lx + Ly * Ly + Lz * Lz) * (Vx + I • Vy)) ψ := rfl
+    have hfull : ((Lx * Lx + Ly * Ly + Lz * Lz) * (Vx + I • Vy)) ψ =
+        ((Vx + I • Vy) * (Lx * Lx + Ly * Ly + Lz * Lz)) ψ
+          + ((2 * ħ ^ 2) • (Vx + I • Vy) + (2 * ħ) • ((Vx + I • Vy) * Lz)
+            - (2 * ħ) • (Vz * (Lx + I • Ly))) ψ := by
+      rw [e4]
+      rfl
+    rw [h1, hfull, hP, hE]
+    module
+  exact ⟨eZ, eL2⟩
+
+end Problem6_19
+
 end Griffiths.Ch6
