@@ -597,4 +597,71 @@ theorem energy_coefficient_time {N : ℕ} (a b : ℝ) (ψ : Fin N → ℝ → �
 
 end Problem3_30
 
+/-! ### Problem 3.27 — spectral decomposition and functions of an operator
+
+Stated for a finite-dimensional space `H` with an orthonormal eigenbasis `{eₙ}` of `Q̂`
+(the case `dim H < ∞`; the infinite-dimensional case needs domain considerations and is not
+formalised). -/
+
+namespace Problem3_27
+
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+
+/-- The operator `|u⟩⟨v|`: `w ↦ ⟨v|w⟩ |u⟩`. -/
+def ketBra (u v : H) : H →ₗ[ℂ] H :=
+  LinearMap.smulRight (innerSL ℂ v : H →L[ℂ] ℂ).toLinearMap u
+
+@[simp] theorem ketBra_apply (u v w : H) : ketBra u v w = ⟪v, w⟫_ℂ • u := rfl
+
+/-- Griffiths Problem 3.27(a) (finite-dimensional case), Eq. (3.103): if `{eₙ}` is an orthonormal
+basis with `Q̂ eₙ = qₙ eₙ`, then `Q̂ = ∑ₙ qₙ |eₙ⟩⟨eₙ|`. -/
+theorem spectral_decomposition {ι : Type*} [Fintype ι] (b : OrthonormalBasis ι ℂ H)
+    (q : ι → ℂ) (Q : H →ₗ[ℂ] H) (hQ : ∀ n, Q (b n) = q n • b n) :
+    Q = ∑ n, q n • ketBra (b n) (b n) := by
+  refine LinearMap.ext fun α => ?_
+  have h1 : Q α = ∑ n, ⟪b n, α⟫_ℂ • Q (b n) := by
+    conv_lhs => rw [← b.sum_repr' α]
+    simp [map_sum]
+  simp only [h1, hQ, LinearMap.sum_apply, LinearMap.smul_apply, ketBra_apply, smul_smul]
+  exact Finset.sum_congr rfl fun n _ => by rw [mul_comm]
+
+/-- Griffiths Problem 3.27(b) (finite-dimensional case): the power series `∑ₖ Q̂ᵏ/k!` of Eq. (3.100)
+applied to `|α⟩` converges to `∑ₙ eˣᵖ(qₙ) |eₙ⟩⟨eₙ| α⟩`, i.e. the spectral definition
+`f(Q̂) = ∑ₙ f(qₙ)|eₙ⟩⟨eₙ|` (Eq. (3.104)) with `f = exp`. -/
+theorem exp_series_eq_spectral {ι : Type*} [Fintype ι] (b : OrthonormalBasis ι ℂ H)
+    (q : ι → ℂ) (Q : H →ₗ[ℂ] H) (hQ : ∀ n, Q (b n) = q n • b n) (α : H) :
+    HasSum (fun k : ℕ => ((k.factorial : ℂ)⁻¹) • (Q ^ k) α)
+      (∑ n, Complex.exp (q n) • ⟪b n, α⟫_ℂ • b n) := by
+  -- `Q̂ᵏ α = ∑ₙ qₙᵏ ⟨eₙ|α⟩ eₙ`
+  have hpow : ∀ k : ℕ, (Q ^ k) α = ∑ n, (q n ^ k) • ⟪b n, α⟫_ℂ • b n := by
+    intro k
+    induction k with
+    | zero =>
+      simp only [pow_zero, Module.End.one_apply, one_smul]
+      exact (b.sum_repr' α).symm
+    | succ k ih =>
+      rw [pow_succ', Module.End.mul_apply, ih, map_sum]
+      refine Finset.sum_congr rfl fun n _ => ?_
+      simp only [map_smul, hQ, smul_smul, pow_succ]
+      congr 1
+      ring
+  -- each eigen-component is the exponential series of a scalar
+  have hterm : ∀ n : ι, HasSum (fun k : ℕ => (q n ^ k / (k.factorial : ℂ)) • (⟪b n, α⟫_ℂ • b n))
+      (Complex.exp (q n) • ⟪b n, α⟫_ℂ • b n) := by
+    intro n
+    have h : HasSum (fun k : ℕ => q n ^ k / (k.factorial : ℂ)) (Complex.exp (q n)) := by
+      rw [Complex.exp_eq_exp_ℂ]
+      exact NormedSpace.expSeries_div_hasSum_exp (q n)
+    exact h.smul_const _
+  have hsum := hasSum_sum (s := Finset.univ) (fun n (_ : n ∈ Finset.univ) => hterm n)
+  convert hsum using 1
+  funext k
+  rw [hpow k, Finset.smul_sum]
+  refine Finset.sum_congr rfl fun n _ => ?_
+  simp only [smul_smul, div_eq_mul_inv]
+  congr 1
+  ring
+
+end Problem3_27
+
 end Griffiths.Ch3
