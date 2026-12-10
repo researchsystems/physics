@@ -1296,4 +1296,308 @@ theorem problem2_8_probability : Complex.normSq ((2 / π : ℝ) : ℂ) = 4 / π 
   rw [Complex.normSq_ofReal]
   ring
 
+
+/-! ## General finite expansions in the well states (Eqs. 2.20, 2.21, 2.41) -/
+
+/-- The well states `ψₙ` are of class `C²` on `ℝ`. -/
+theorem wellState_contDiff (a : ℝ) (n : ℕ) : ContDiff ℝ 2 (wellState a n) := by
+  have hsin : ContDiff ℝ 2 (fun x : ℝ => Real.sin (n * π * x / a)) := by fun_prop
+  have hc : ContDiff ℝ 2 (fun x : ℝ => ((Real.sin (n * π * x / a) : ℝ) : ℂ)) :=
+    Complex.ofRealCLM.contDiff.comp hsin
+  exact contDiff_const.mul hc
+
+/-- The second derivative of a finite linear combination of `C²` functions, taken termwise. -/
+theorem deriv_deriv_finset_sum (S : Finset ℕ) (c : ℕ → ℂ) (ψ : ℕ → ℝ → ℂ)
+    (hψ : ∀ n, ContDiff ℝ 2 (ψ n)) :
+    deriv (deriv (fun y => ∑ n ∈ S, c n * ψ n y))
+      = fun x => ∑ n ∈ S, c n * deriv (deriv (ψ n)) x := by
+  have h1 : deriv (fun y => ∑ n ∈ S, c n * ψ n y) = fun y => ∑ n ∈ S, c n * deriv (ψ n) y := by
+    funext y
+    have hA : ∀ n ∈ S, HasDerivAt (fun z => c n * ψ n z) (c n * deriv (ψ n) y) y := by
+      intro n _
+      exact (((hψ n).differentiable (by norm_num) y).hasDerivAt).const_mul (c n)
+    exact (HasDerivAt.fun_sum hA).deriv
+  rw [h1]
+  funext x
+  have hB : ∀ n ∈ S, HasDerivAt (fun z => c n * deriv (ψ n) z)
+      (c n * deriv (deriv (ψ n)) x) x := by
+    intro n _
+    have hd : ContDiff ℝ 1 (deriv (ψ n)) := (hψ n : ContDiff ℝ (1 + 1) (ψ n)).deriv'
+    exact (((hd.differentiable (by norm_num) x).hasDerivAt)).const_mul (c n)
+  exact (HasDerivAt.fun_sum hB).deriv
+
+/-- Griffiths Eq. (2.41) for linear combinations: `Ĥ(∑ cₙψₙ) = ∑ cₙ Ĥψₙ` (with `V = 0`). -/
+theorem hamiltonian_wellState_linear (ħ m : ℝ) (S : Finset ℕ) (c : ℕ → ℂ) (ψ : ℕ → ℝ → ℂ)
+    (hψ : ∀ n, ContDiff ℝ 2 (ψ n)) (x : ℝ) :
+    Quantum.hamiltonian ħ m (fun _ => 0) (fun y => ∑ n ∈ S, c n * ψ n y) x
+      = ∑ n ∈ S, c n * Quantum.hamiltonian ħ m (fun _ => 0) (ψ n) x := by
+  simp only [Quantum.hamiltonian]
+  rw [deriv_deriv_finset_sum S c ψ hψ, Finset.mul_sum]
+  simp only [Complex.ofReal_zero, zero_mul, add_zero]
+  refine Finset.sum_congr rfl fun n _ => ?_
+  ring
+
+/-- Griffiths Eq. (2.41) for a finite combination of well states (pointwise):
+`Ĥ(∑ cₙψₙ)(x) = ∑ cₙ Eₙ ψₙ(x)`. -/
+theorem hamiltonian_wellState_sum {ħ m a : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (ha : a ≠ 0)
+    (S : Finset ℕ) (c : ℕ → ℂ) (x : ℝ) :
+    Quantum.hamiltonian ħ m (fun _ => 0) (fun y => ∑ n ∈ S, c n * wellState a n y) x
+      = ∑ n ∈ S, (c n * (energyLevel ħ m a n : ℂ)) * wellState a n x := by
+  refine (hamiltonian_wellState_linear ħ m S c (fun n => wellState a n)
+    (fun n => wellState_contDiff a n) x).trans ?_
+  refine Finset.sum_congr rfl fun n _ => ?_
+  have h : Quantum.hamiltonian ħ m (fun _ => 0) (wellState a n) x
+      = (energyLevel ħ m a n : ℂ) * wellState a n x := wellState_TISE hħ hm ha n x
+  rw [h]
+  ring
+
+/-- Orthogonality on finite sums: `∫₀ᵃ (∑ₘ cₘψₘ)* (∑ₙ dₙψₙ) dx = ∑ₘ cₘ* dₘ`
+(Eq. 2.33 used termwise; this is the computation behind Eqs. 2.20 and 2.21). -/
+theorem integral_conj_finset_sum {a : ℝ} (ha : 0 < a) (S : Finset ℕ) (hS : ∀ n ∈ S, 0 < n)
+    (c d : ℕ → ℂ) :
+    ∫ x in (0 : ℝ)..a, conj (∑ m ∈ S, c m * wellState a m x) * (∑ n ∈ S, d n * wellState a n x)
+      = ∑ m ∈ S, conj (c m) * d m := by
+  have hpt : ∀ x : ℝ, conj (∑ m ∈ S, c m * wellState a m x) * (∑ n ∈ S, d n * wellState a n x)
+      = ∑ m ∈ S, ∑ n ∈ S, (conj (c m) * d n) * (conj (wellState a m x) * wellState a n x) := by
+    intro x
+    rw [map_sum, Finset.sum_mul]
+    refine Finset.sum_congr rfl fun m _ => ?_
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun n _ => ?_
+    rw [map_mul]
+    ring
+  have hcont : ∀ m n : ℕ, Continuous (fun x : ℝ => conj (wellState a m x) * wellState a n x) := by
+    intro m n
+    unfold wellState
+    fun_prop
+  have hterm_cont : ∀ m n : ℕ, Continuous (fun x : ℝ =>
+      (conj (c m) * d n) * (conj (wellState a m x) * wellState a n x)) :=
+    fun m n => continuous_const.mul (hcont m n)
+  have hsum_cont : ∀ m : ℕ, Continuous (fun x : ℝ =>
+      ∑ n ∈ S, (conj (c m) * d n) * (conj (wellState a m x) * wellState a n x)) :=
+    fun m => continuous_finsetSum S fun n _ => hterm_cont m n
+  simp only [hpt]
+  rw [intervalIntegral.integral_finsetSum (fun m _ => (hsum_cont m).intervalIntegrable _ _)]
+  refine Finset.sum_congr rfl fun m hm => ?_
+  rw [intervalIntegral.integral_finsetSum
+    (fun n _ => (hterm_cont m n).intervalIntegrable _ _)]
+  have hterm : ∀ n ∈ S, ∫ x in (0 : ℝ)..a,
+      (conj (c m) * d n) * (conj (wellState a m x) * wellState a n x)
+        = conj (c m) * d n * kroneckerDelta m n := by
+    intro n hn
+    rw [intervalIntegral.integral_const_mul, wellState_orthonormal ha (hS m hm) (hS n hn)]
+  rw [Finset.sum_congr rfl hterm]
+  simp [kroneckerDelta, hm]
+
+/-- Griffiths Eq. (2.20) for a finite expansion `f = ∑ₙ cₙψₙ`: `∫₀ᵃ |f|² dx = ∑ₙ |cₙ|²`. -/
+theorem parseval_finset {a : ℝ} (ha : 0 < a) (S : Finset ℕ) (hS : ∀ n ∈ S, 0 < n)
+    (c : ℕ → ℂ) :
+    ∫ x in (0 : ℝ)..a, conj (∑ n ∈ S, c n * wellState a n x) * (∑ n ∈ S, c n * wellState a n x)
+      = ∑ n ∈ S, ((Complex.normSq (c n) : ℝ) : ℂ) := by
+  rw [integral_conj_finset_sum ha S hS c c]
+  refine Finset.sum_congr rfl fun n _ => ?_
+  rw [Complex.normSq_eq_conj_mul_self]
+
+/-- Griffiths Eq. (2.21) for a finite expansion `Ψ = ∑ₙ cₙψₙ`:
+`⟨H⟩ = ∫ Ψ* Ĥ Ψ dx = ∑ₙ |cₙ|² Eₙ`. -/
+theorem expectation_energy_finset {ħ m a : ℝ} (ha : 0 < a) (hħ : ħ ≠ 0) (hm : m ≠ 0)
+    (ha0 : a ≠ 0) (S : Finset ℕ) (hS : ∀ n ∈ S, 0 < n) (c : ℕ → ℂ) :
+    ∫ x in (0 : ℝ)..a, conj (∑ n ∈ S, c n * wellState a n x)
+        * Quantum.hamiltonian ħ m (fun _ => 0) (fun y => ∑ n ∈ S, c n * wellState a n y) x
+      = ∑ n ∈ S, ((Complex.normSq (c n) : ℝ) : ℂ) * (energyLevel ħ m a n : ℂ) := by
+  have hpt : ∀ x : ℝ, conj (∑ n ∈ S, c n * wellState a n x)
+        * Quantum.hamiltonian ħ m (fun _ => 0) (fun y => ∑ n ∈ S, c n * wellState a n y) x
+      = conj (∑ n ∈ S, c n * wellState a n x)
+        * ∑ n ∈ S, (c n * (energyLevel ħ m a n : ℂ)) * wellState a n x := by
+    intro x
+    rw [hamiltonian_wellState_sum hħ hm ha0 S c x]
+  simp only [hpt]
+  calc _ = ∑ n ∈ S, conj (c n) * (c n * (energyLevel ħ m a n : ℂ)) :=
+        integral_conj_finset_sum ha S hS c (fun n => c n * (energyLevel ħ m a n : ℂ))
+    _ = _ := by
+      refine Finset.sum_congr rfl fun n _ => ?_
+      rw [Complex.normSq_eq_conj_mul_self]
+      ring
+
+/-! ## Properties of the stationary states (§2.2, properties 1 and 2) -/
+
+/-- Griffiths §2.2, property 1: `ψₙ(a − x) = (−1)ⁿ⁺¹ ψₙ(x)`. So `ψₙ` is even about the centre
+of the well for odd `n` and odd for even `n`. -/
+theorem wellState_parity {a : ℝ} (ha : a ≠ 0) (n : ℕ) (x : ℝ) :
+    wellState a n (a - x) = (((-1 : ℝ) ^ (n + 1) : ℝ) : ℂ) * wellState a n x := by
+  have hs : Real.sin (n * π * (a - x) / a) = (-1 : ℝ) ^ (n + 1) * Real.sin (n * π * x / a) := by
+    have h : (n : ℝ) * π * (a - x) / a = n * π - n * π * x / a := by
+      field_simp
+    rw [h, Real.sin_nat_mul_pi_sub, pow_succ]
+    ring
+  unfold wellState
+  rw [hs]
+  push_cast
+  ring
+
+/-- Griffiths §2.2, property 2: for `0 < x < a`, `ψₙ(x) = 0` exactly at the points `x = k a/n`
+with `1 ≤ k ≤ n − 1`. Thus `ψₙ` has `n − 1` interior nodes (the walls do not count). -/
+theorem wellState_zero_iff {a : ℝ} (ha : 0 < a) {n : ℕ} (hn : 0 < n) {x : ℝ}
+    (hx0 : 0 < x) (hxa : x < a) :
+    wellState a n x = 0 ↔ ∃ k : ℕ, 1 ≤ k ∧ k < n ∧ x = k * a / n := by
+  have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn.ne'
+  have ha0 : a ≠ 0 := ha.ne'
+  have hsq : ((Real.sqrt (2 / a) : ℝ) : ℂ) ≠ 0 := by
+    have : Real.sqrt (2 / a) ≠ 0 := by positivity
+    exact_mod_cast this
+  constructor
+  · intro h
+    have hsin : Real.sin (n * π * x / a) = 0 := by
+      unfold wellState at h
+      rcases mul_eq_zero.mp h with h1 | h1
+      · exact absurd h1 hsq
+      · exact_mod_cast h1
+    obtain ⟨k, hk⟩ := Real.sin_eq_zero_iff.mp hsin
+    have h2 : (k : ℝ) * π * a = n * π * x := by
+      rw [hk]
+      field_simp
+    have h3 : (k : ℝ) * a = n * x := mul_right_cancel₀ Real.pi_ne_zero (by linear_combination h2)
+    have hk0 : (0 : ℝ) < k := by
+      nlinarith [mul_pos (Nat.cast_pos.mpr hn) hx0]
+    have hkn : (k : ℝ) < n := by
+      nlinarith [mul_lt_mul_of_pos_left hxa (Nat.cast_pos.mpr hn)]
+    have hk0' : (0 : ℤ) < k := by exact_mod_cast hk0
+    have hkn' : k < (n : ℤ) := by exact_mod_cast hkn
+    lift k to ℕ using hk0'.le with j
+    push_cast at h3 hkn
+    refine ⟨j, by omega, by omega, ?_⟩
+    have hxj : x = (j : ℝ) * a / n := by
+      rw [eq_div_iff hn']
+      linear_combination -h3
+    exact hxj
+  · rintro ⟨k, _, _, hkx⟩
+    have harg : (n : ℝ) * π * x / a = (k : ℝ) * π := by
+      rw [hkx]
+      field_simp
+    unfold wellState
+    rw [harg, Real.sin_nat_mul_pi]
+    simp
+
+/-! ## Time evolution and the coefficient series (Eqs. 2.39–2.40, 2.36) -/
+
+/-- Griffiths Eq. (2.39) (statement only). For coefficients with `∑ₙ |cₙ|(1+n²) < ∞`, the series
+`Ψ(x,t) = ∑ₙ cₙ ψₙ(x) e^{−iEₙt/ħ}` solves the time-dependent Schrödinger equation on the well
+(`V = 0`). Termwise differentiation under the summability bound is not formalised here. -/
+def eq239_statement (ħ m a : ℝ) : Prop :=
+  ∀ c : ℕ → ℂ, Summable (fun n : ℕ => ‖c n‖ * (1 + (n : ℝ) ^ 2)) →
+    Quantum.SchrodingerEq ħ m (fun _ _ => 0)
+      (fun x t => ∑' n : ℕ, Quantum.stationaryState ħ (energyLevel ħ m a n)
+        (fun y => c n * wellState a n y) x t)
+
+/-- Griffiths Eqs. (2.36)–(2.37) for infinite expansions (statement only). If `∑ₙ |cₙ| < ∞`, then
+`f = ∑ₙ cₙψₙ` converges uniformly on `[0,a]` and `∫₀ᵃ ψₘ* f dx = cₘ` for every `m ≥ 1`
+(orthonormality, Eq. 2.33, applied termwise). Not formalised: the interchange of sum and integral. -/
+def fourierTrick_infinite_statement (a : ℝ) : Prop :=
+  ∀ c : ℕ → ℂ, Summable (fun n : ℕ => ‖c n‖) → ∀ m : ℕ, 0 < m →
+    ∫ x in (0 : ℝ)..a, conj (wellState a m x) * (∑' n : ℕ, c n * wellState a n x) = c m
+
+/-- Splitting a time-dependent series over `n` into odd terms: if `cₙ = 0` for every even `n`,
+the sum over all `n` equals the sum over `n = 2j+1`. -/
+theorem tsum_odd_reindex {ħ m a : ℝ} (c : ℕ → ℂ) (hc : ∀ j : ℕ, c (2 * j) = 0) (x t : ℝ) :
+    ∑' n : ℕ, Quantum.stationaryState ħ (energyLevel ħ m a n) (fun y => c n * wellState a n y) x t
+      = ∑' j : ℕ, Quantum.stationaryState ħ (energyLevel ħ m a (2 * j + 1))
+          (fun y => c (2 * j + 1) * wellState a (2 * j + 1) y) x t := by
+  have hinj : Function.Injective (fun j : ℕ => 2 * j + 1) := by
+    intro i j hij
+    simp only at hij
+    omega
+  have hsupp : Function.support (fun n : ℕ => Quantum.stationaryState ħ (energyLevel ħ m a n)
+      (fun y => c n * wellState a n y) x t) ⊆ Set.range (fun j : ℕ => 2 * j + 1) := by
+    intro n hn
+    rcases Nat.even_or_odd' n with ⟨k, rfl | rfl⟩
+    · simp [Quantum.stationaryState, hc k] at hn
+    · exact ⟨k, rfl⟩
+  exact (Function.Injective.tsum_eq hinj hsupp).symm
+
+/-- The coefficients of Example 2.2 vanish for even `n`. -/
+theorem ex22CoeffR_even (j : ℕ) : ex22CoeffR (2 * j) = 0 := by
+  unfold ex22CoeffR
+  rw [pow_mul]
+  norm_num
+
+/-- Griffiths Example 2.2 (Eq. 2.39 with the coefficients `cₙ` of Example 2.2): the time-dependent
+wave function `Ψ(x,t) = ∑ₙ cₙ ψₙ(x) e^{−iEₙt/ħ}`, with `cₙ = ex22CoeffR n`. -/
+def ex22Psi (ħ m a : ℝ) (x t : ℝ) : ℂ :=
+  ∑' n : ℕ, Quantum.stationaryState ħ (energyLevel ħ m a n)
+    (fun y => ((ex22CoeffR n : ℝ) : ℂ) * wellState a n y) x t
+
+/-- Griffiths Example 2.2, displayed result (after Eq. 2.39):
+`Ψ(x,t) = √(30/a) (2/π)³ ∑_{n = 1,3,5,…} (1/n³) sin(nπx/a) e^{−iEₙt/ħ}`, written with `n = 2j+1`. -/
+def ex22Closed (ħ m a : ℝ) (x t : ℝ) : ℂ :=
+  ∑' j : ℕ, Quantum.stationaryState ħ (energyLevel ħ m a (2 * j + 1))
+    (fun y => ((Real.sqrt (30 / a) * (2 / π) ^ 3 * (1 / ((2 * j + 1 : ℕ) : ℝ) ^ 3) : ℝ) : ℂ)
+      * ((Real.sin (((2 * j + 1 : ℕ) : ℝ) * π * y / a) : ℝ) : ℂ)) x t
+
+/-- Griffiths Example 2.2: the wave function obtained from Eq. 2.39 equals the displayed odd-`n`
+result. -/
+theorem ex22Psi_eq_closed (x t : ℝ) {ħ m a : ℝ} :
+    ex22Psi ħ m a x t = ex22Closed ħ m a x t := by
+  refine (tsum_odd_reindex (ħ := ħ) (m := m) (a := a)
+    (fun n => ((ex22CoeffR n : ℝ) : ℂ)) (fun j => by simp [ex22CoeffR_even j]) x t).trans
+    (tsum_congr ?_)
+  intro j
+  have hreal : ∀ y : ℝ, ex22CoeffR (2 * j + 1)
+      * (Real.sqrt (2 / a) * Real.sin (((2 * j + 1 : ℕ) : ℝ) * π * y / a))
+      = Real.sqrt (30 / a) * (2 / π) ^ 3 * (1 / ((2 * j + 1 : ℕ) : ℝ) ^ 3)
+        * Real.sin (((2 * j + 1 : ℕ) : ℝ) * π * y / a) := by
+    intro y
+    have h15 : Real.sqrt 15 * Real.sqrt (2 / a) = Real.sqrt (30 / a) := by
+      rw [← Real.sqrt_mul (by norm_num)]
+      congr 1
+      ring
+    have hneg : ((-1 : ℝ)) ^ (2 * j + 1) = -1 := by
+      rw [pow_succ, pow_mul]
+      norm_num
+    have hn : ((2 * j + 1 : ℕ) : ℝ) ≠ 0 := by positivity
+    have hπ : π ≠ 0 := Real.pi_ne_zero
+    rw [← h15]
+    unfold ex22CoeffR
+    rw [hneg]
+    field_simp
+    ring
+  have hψ : ∀ y : ℝ, ((ex22CoeffR (2 * j + 1) : ℝ) : ℂ) * wellState a (2 * j + 1) y
+      = (((Real.sqrt (30 / a) * (2 / π) ^ 3 * (1 / ((2 * j + 1 : ℕ) : ℝ) ^ 3) : ℝ) : ℂ))
+        * ((Real.sin (((2 * j + 1 : ℕ) : ℝ) * π * y / a) : ℝ) : ℂ) := by
+    intro y
+    unfold wellState
+    have := hreal y
+    exact_mod_cast this
+  simp only [Quantum.stationaryState, hψ]
+
+/-! ## Example 2.3: the dominant term and the energy expectation value -/
+
+/-- Griffiths Example 2.3: the most probable energy is `E₁`: `|cₙ|² < |c₁|²` for every odd `n ≥ 3`. -/
+theorem ex23_c1_dominant (j : ℕ) (hj : 1 ≤ j) :
+    (ex22CoeffR (2 * j + 1)) ^ 2 < (ex22CoeffR 1) ^ 2 := by
+  have h1 : (ex22CoeffR 1) ^ 2 = 960 / π ^ 6 := ex23_c1_sq
+  rw [h1, ex22CoeffR_sq_odd]
+  have h3 : (1 : ℝ) < (((2 * j + 1 : ℕ)) : ℝ) := by
+    have h3' : (3 : ℝ) ≤ (((2 * j + 1 : ℕ)) : ℝ) := by
+      exact_mod_cast (by omega : 3 ≤ 2 * j + 1)
+    linarith
+  have hn : (1 : ℝ) < (((2 * j + 1 : ℕ)) : ℝ) ^ 6 := one_lt_pow₀ h3 (by norm_num)
+  have hk : 1 / (((2 * j + 1 : ℕ)) : ℝ) ^ 6 < 1 := by
+    rw [div_lt_one (by positivity)]
+    exact hn
+  have hpos : 0 < 960 / π ^ 6 := by positivity
+  exact mul_lt_of_lt_one_right hpos hk
+
+/-- Griffiths Example 2.3: `E₁ = π²ħ²/(2ma²) < 5ħ²/(ma²) = ⟨H⟩`, so the expectation value lies
+slightly above `E₁` (the book's `5` in place of `π²/2 ≈ 4.935`). -/
+theorem ex23_E1_lt_expect {ħ m a : ℝ} (hħ : ħ ≠ 0) (hm : 0 < m) (ha : a ≠ 0) :
+    energyLevel ħ m a 1 < 5 * ħ ^ 2 / (m * a ^ 2) := by
+  have hq : π ^ 2 < 10 := by nlinarith [Real.pi_lt_d2, Real.pi_pos]
+  have hħ2 : 0 < ħ ^ 2 := lt_of_le_of_ne (sq_nonneg ħ) (Ne.symm (pow_ne_zero 2 hħ))
+  have ha2 : 0 < a ^ 2 := lt_of_le_of_ne (sq_nonneg a) (Ne.symm (pow_ne_zero 2 ha))
+  have hpos : 0 < ħ ^ 2 * (m * a ^ 2) := mul_pos hħ2 (mul_pos hm ha2)
+  unfold energyLevel
+  rw [Nat.cast_one, one_pow, one_mul,
+    div_lt_div_iff₀ (mul_pos (mul_pos two_pos hm) ha2) (mul_pos hm ha2)]
+  nlinarith [mul_lt_mul_of_pos_right hq hpos]
+
 end Griffiths.Ch2
