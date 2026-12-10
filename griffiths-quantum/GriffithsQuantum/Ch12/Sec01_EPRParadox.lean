@@ -214,7 +214,9 @@ theorem prob_right_half (a : ℝ) (ha : 0 < a) : ∫ x in (a / 2)..a, gs a x ^ 2
 function vanishes at every point of `B₂ = [a/2, a]`: the particle is not found there. -/
 theorem postB1_zero_on_B2 (a x : ℝ) (hx : a / 2 ≤ x) : postB1 a x = 0 := by
   unfold postB1
-  rw [if_neg (not_lt.mpr hx)]
+  rw [ite_eq_right_iff]
+  intro h
+  exact absurd h (not_lt.mpr hx)
 
 /-- Griffiths Problem 12.2(b): the probability of finding the particle in `B₂` right after the
 "yes" measurement on `B₁` is zero, `∫_{B₂} |Ψ|² dx = 0`. -/
@@ -236,7 +238,8 @@ theorem postB1_normalized (a : ℝ) (ha : 0 < a) :
   have hn : ∀ x, x < a / 2 → ‖postB1 a x‖ ^ 2 = 2 * gs a x ^ 2 := by
     intro x hx
     unfold postB1
-    rw [if_pos hx, Complex.norm_real, Real.norm_eq_abs, sq_abs, mul_pow,
+    simp only [hx, ite_true]
+    rw [Complex.norm_real, Real.norm_eq_abs, sq_abs, mul_pow,
       Real.sq_sqrt (by norm_num)]
   have hae : ∀ᵐ x ∂(MeasureTheory.volume : MeasureTheory.Measure ℝ), x ≠ a / 2 := by
     rw [MeasureTheory.ae_iff]
