@@ -221,4 +221,229 @@ theorem components_neg {V : Type*} [AddCommGroup V] [Module ℂ V] {n : ℕ}
     b.equivFun (-α) i = -b.equivFun α i := by
   rw [map_neg]; rfl
 
+/-! ## Problem A.1: ordinary vectors `aₓ î + a_y ĵ + a_z k̂` with complex components -/
+
+/-- A subset `S` of a vector space is a vector space in its own right (with the same operations)
+when it contains the null vector and is closed under vector addition and scalar multiplication.
+This is the test used for the subsets in Problems A.1 and A.2. -/
+def IsLinearSubspaceSet {V : Type*} [Add V] [Zero V] [SMul ℂ V] (S : Set V) : Prop :=
+  (0 : V) ∈ S ∧ (∀ x ∈ S, ∀ y ∈ S, x + y ∈ S) ∧ (∀ (c : ℂ) (x : V), x ∈ S → c • x ∈ S)
+
+/-- The carrier of a submodule satisfies `IsLinearSubspaceSet`. -/
+theorem isLinearSubspaceSet_of_submodule {V : Type*} [AddCommGroup V] [Module ℂ V]
+    (W : Submodule ℂ V) : IsLinearSubspaceSet (W : Set V) :=
+  ⟨W.zero_mem, fun _ hx _ hy => W.add_mem hx hy, fun c _ hx => W.smul_mem c hx⟩
+
+/-- Griffiths Problem A.1(a): the vectors with `a_z = 0` form a vector space, spanned by `î`
+and `ĵ`. -/
+def ProblemA1a_set : Set (Fin 3 → ℂ) := {v | v 2 = 0}
+
+/-- Problem A.1(a): the set `{a_z = 0}` is the span of `î` and `ĵ`. -/
+theorem problemA1a_span_carrier :
+    ProblemA1a_set = ↑(Submodule.span ℂ (Set.range ![ihat, jhat])) := by
+  ext v
+  rw [SetLike.mem_coe, Submodule.mem_span_range_iff_exists_fun]
+  constructor
+  · intro hv
+    have hv' : v 2 = 0 := hv
+    refine ⟨![v 0, v 1], ?_⟩
+    funext i
+    fin_cases i <;> simp [Fin.sum_univ_two, ihat, jhat, hv']
+  · rintro ⟨c, rfl⟩
+    simp [ProblemA1a_set, Fin.sum_univ_two, ihat, jhat]
+
+/-- Problem A.1(a): `{a_z = 0}` has dimension 2 (basis `î`, `ĵ`). -/
+theorem problemA1a_dim :
+    Module.finrank ℂ (Submodule.span ℂ (Set.range ![ihat, jhat])) = 2 := by
+  have hli : LinearIndependent ℂ ![ihat, jhat] := by
+    rw [Fintype.linearIndependent_iff]
+    intro g hg
+    have h0 := congrFun hg 0
+    have h1 := congrFun hg 1
+    simp [Fin.sum_univ_two, ihat, jhat] at h0 h1
+    intro i
+    fin_cases i <;> simp_all
+  rw [finrank_span_eq_card hli]
+  simp
+
+/-- Griffiths Problem A.1(a): the vectors with `a_z = 0` constitute a vector space, of dimension 2. -/
+theorem problemA1a :
+    IsLinearSubspaceSet ProblemA1a_set ∧
+      ProblemA1a_set = ↑(Submodule.span ℂ (Set.range ![ihat, jhat])) ∧
+      Module.finrank ℂ (Submodule.span ℂ (Set.range ![ihat, jhat])) = 2 := by
+  refine ⟨?_, problemA1a_span_carrier, problemA1a_dim⟩
+  rw [problemA1a_span_carrier]
+  exact isLinearSubspaceSet_of_submodule _
+
+/-- Griffiths Problem A.1(b): the vectors whose `z` component is 1. -/
+def ProblemA1b_set : Set (Fin 3 → ℂ) := {v | v 2 = 1}
+
+/-- Problem A.1(b): the null vector is not in `{a_z = 1}`. -/
+theorem problemA1b_zero_not_mem : (0 : Fin 3 → ℂ) ∉ ProblemA1b_set := by
+  simp [ProblemA1b_set]
+
+/-- Problem A.1(b) (hint): `k̂` lies in `{a_z = 1}`, but the sum `k̂ + k̂` of two such vectors
+does not. -/
+theorem problemA1b_not_closed : khat ∈ ProblemA1b_set ∧ khat + khat ∉ ProblemA1b_set := by
+  simp [ProblemA1b_set, khat]
+
+/-- Griffiths Problem A.1(b): the vectors with `a_z = 1` do not form a vector space (no null vector,
+and not closed under addition). -/
+theorem problemA1b_not_subspace : ¬ IsLinearSubspaceSet ProblemA1b_set := by
+  rintro ⟨h0, -, -⟩
+  exact problemA1b_zero_not_mem h0
+
+/-- Griffiths Problem A.1(c): the vectors whose components are all equal. -/
+def ProblemA1c_set : Set (Fin 3 → ℂ) := {v | v 0 = v 1 ∧ v 1 = v 2}
+
+/-- The vector `(1, 1, 1)`, i.e. `î + ĵ + k̂`. -/
+def onesVec : Fin 3 → ℂ := ![1, 1, 1]
+
+/-- Problem A.1(c): `{all components equal}` is the span of `(1,1,1)`. -/
+theorem problemA1c_span_carrier : ProblemA1c_set = ↑(Submodule.span ℂ {onesVec}) := by
+  ext v
+  rw [SetLike.mem_coe, Submodule.mem_span_singleton]
+  constructor
+  · rintro ⟨h01, h12⟩
+    refine ⟨v 0, ?_⟩
+    funext i
+    fin_cases i <;> simp [onesVec, h01, h12]
+  · rintro ⟨a, rfl⟩
+    simp [ProblemA1c_set, onesVec]
+
+/-- Problem A.1(c): `{all components equal}` has dimension 1 (basis `(1,1,1)`). -/
+theorem problemA1c_dim : Module.finrank ℂ (Submodule.span ℂ {onesVec}) = 1 := by
+  apply finrank_span_singleton
+  intro h
+  have := congrFun h 0
+  simp [onesVec] at this
+
+/-- Griffiths Problem A.1(c): the vectors with all components equal form a vector space, of
+dimension 1. -/
+theorem problemA1c :
+    IsLinearSubspaceSet ProblemA1c_set ∧
+      ProblemA1c_set = ↑(Submodule.span ℂ {onesVec}) ∧
+      Module.finrank ℂ (Submodule.span ℂ {onesVec}) = 1 := by
+  refine ⟨?_, problemA1c_span_carrier, problemA1c_dim⟩
+  rw [problemA1c_span_carrier]
+  exact isLinearSubspaceSet_of_submodule _
+
+/-! ## Problem A.2: polynomials (complex coefficients) of degree `< N` in `x` -/
+
+section ProblemA2
+
+open Polynomial
+
+/-- Griffiths Problem A.2(a): the polynomials of degree `< N` form a vector space; in Mathlib this
+is the submodule `degreeLT ℂ N`. -/
+theorem problemA2a_isSubspace (N : ℕ) :
+    IsLinearSubspaceSet ((degreeLT ℂ N : Submodule ℂ ℂ[X]) : Set ℂ[X]) :=
+  isLinearSubspaceSet_of_submodule _
+
+/-- Problem A.2(a): the monomials `1, x, …, x^{N−1}` are linearly independent. -/
+theorem problemA2a_monomials_linearIndependent (N : ℕ) :
+    LinearIndependent ℂ (fun k : Fin N => (X : ℂ[X]) ^ (k : ℕ)) := by
+  rw [Fintype.linearIndependent_iff]
+  intro g hg j
+  have hc := congrArg (fun p : ℂ[X] => p.coeff (j : ℕ)) hg
+  simp [Polynomial.coeff_X_pow, mul_ite, Fin.val_inj] at hc
+  simpa using hc
+
+/-- Problem A.2(a): the monomials `1, x, …, x^{N−1}` span the polynomials of degree `< N`. -/
+theorem problemA2a_monomials_span (N : ℕ) :
+    Submodule.span ℂ (Set.range fun k : Fin N => (X : ℂ[X]) ^ (k : ℕ)) = degreeLT ℂ N := by
+  apply le_antisymm
+  · rw [Submodule.span_le]
+    rintro _ ⟨k, rfl⟩
+    exact mem_degreeLT.mpr (lt_of_le_of_lt (degree_X_pow_le _) (by exact_mod_cast k.isLt))
+  · intro p hp
+    have hsum : p = ∑ i : Fin N, (degreeLTEquiv ℂ N ⟨p, hp⟩ i) • (X : ℂ[X]) ^ (i : ℕ) := by
+      have h := congrArg Subtype.val ((degreeLTEquiv ℂ N).symm_apply_apply ⟨p, hp⟩)
+      have h' : p = ∑ i : Fin N, monomial (i : ℕ) (degreeLTEquiv ℂ N ⟨p, hp⟩ i) := h.symm
+      refine h'.trans (Finset.sum_congr rfl fun i _ => ?_)
+      rw [smul_eq_C_mul, ← C_mul_X_pow_eq_monomial]
+    rw [hsum]
+    exact Submodule.sum_mem _ fun i _ =>
+      Submodule.smul_mem _ _ (Submodule.subset_span ⟨i, rfl⟩)
+
+/-- Griffiths Problem A.2(a): the dimension of the space of polynomials of degree `< N` is `N`. -/
+theorem problemA2a_dim (N : ℕ) : Module.finrank ℂ (degreeLT ℂ N) = N := by
+  rw [(degreeLTEquiv ℂ N).finrank_eq]
+  simp
+
+/-- Griffiths Problem A.2(b): the even polynomials of degree `< N`, i.e. those with
+`p(−x) = p(x)` for all `x`. -/
+def ProblemA2b_set (N : ℕ) : Set ℂ[X] :=
+  {p | p ∈ degreeLT ℂ N ∧ ∀ x : ℂ, p.eval (-x) = p.eval x}
+
+/-- Problem A.2(b): the even polynomials of degree `< N` still form a vector space (a subspace). -/
+theorem problemA2b_isSubspace (N : ℕ) : IsLinearSubspaceSet (ProblemA2b_set N) := by
+  refine ⟨⟨(degreeLT ℂ N).zero_mem, fun x => by simp⟩, ?_, ?_⟩
+  · rintro p ⟨hp, hpe⟩ q ⟨hq, hqe⟩
+    exact ⟨(degreeLT ℂ N).add_mem hp hq, fun x => by simp [eval_add, hpe x, hqe x]⟩
+  · rintro c p ⟨hp, hpe⟩
+    exact ⟨(degreeLT ℂ N).smul_mem c hp, fun x => by simp [eval_smul, hpe x]⟩
+
+/-- Griffiths Problem A.2(c): the polynomials of degree `< N` whose coefficient of `x^{N−1}` is 1. -/
+def ProblemA2c_set (N : ℕ) : Set ℂ[X] :=
+  {p | p ∈ degreeLT ℂ N ∧ p.coeff (N - 1) = 1}
+
+/-- Problem A.2(c): the polynomials with leading coefficient 1 do not form a vector space: the
+null polynomial is not among them. -/
+theorem problemA2c_zero_not_mem (N : ℕ) : (0 : ℂ[X]) ∉ ProblemA2c_set N := by
+  simp [ProblemA2c_set]
+
+/-- Problem A.2(c): the polynomials with leading coefficient 1 are not closed under addition:
+for `N ≥ 1`, `x^{N−1}` is in the set but `x^{N−1} + x^{N−1}` is not. -/
+theorem problemA2c_not_closed (N : ℕ) (hN : 1 ≤ N) :
+    (X : ℂ[X]) ^ (N - 1) ∈ ProblemA2c_set N ∧
+      (X : ℂ[X]) ^ (N - 1) + (X : ℂ[X]) ^ (N - 1) ∉ ProblemA2c_set N := by
+  have hdeg : (X : ℂ[X]) ^ (N - 1) ∈ degreeLT ℂ N :=
+    mem_degreeLT.mpr (by rw [degree_X_pow]; exact_mod_cast (by omega : N - 1 < N))
+  refine ⟨⟨hdeg, by simp⟩, fun h => ?_⟩
+  have h2 := h.2
+  simp [coeff_X_pow] at h2
+
+/-- Problem A.2(c): the polynomials with leading coefficient 1 do not form a vector space. -/
+theorem problemA2c_not_subspace (N : ℕ) : ¬ IsLinearSubspaceSet (ProblemA2c_set N) := by
+  rintro ⟨h0, -, -⟩
+  exact problemA2c_zero_not_mem N h0
+
+/-- Griffiths Problem A.2(d): the polynomials of degree `< N` with value 0 at `x = 1`. -/
+def ProblemA2d_set (N : ℕ) : Set ℂ[X] :=
+  {p | p ∈ degreeLT ℂ N ∧ p.eval 1 = 0}
+
+/-- Problem A.2(d): the polynomials of degree `< N` vanishing at `x = 1` form a vector space. -/
+theorem problemA2d_isSubspace (N : ℕ) : IsLinearSubspaceSet (ProblemA2d_set N) := by
+  refine ⟨⟨(degreeLT ℂ N).zero_mem, by simp⟩, ?_, ?_⟩
+  · rintro p ⟨hp, hpe⟩ q ⟨hq, hqe⟩
+    exact ⟨(degreeLT ℂ N).add_mem hp hq, by simp [eval_add, hpe, hqe]⟩
+  · rintro c p ⟨hp, hpe⟩
+    exact ⟨(degreeLT ℂ N).smul_mem c hp, by simp [eval_smul, hpe]⟩
+
+/-- Griffiths Problem A.2(e): the polynomials of degree `< N` with value 1 at `x = 0`. -/
+def ProblemA2e_set (N : ℕ) : Set ℂ[X] :=
+  {p | p ∈ degreeLT ℂ N ∧ p.eval 0 = 1}
+
+/-- Problem A.2(e): the polynomials with value 1 at `x = 0` do not form a vector space: the null
+polynomial has value 0 there. -/
+theorem problemA2e_zero_not_mem (N : ℕ) : (0 : ℂ[X]) ∉ ProblemA2e_set N := by
+  simp [ProblemA2e_set]
+
+/-- Problem A.2(e): for `N ≥ 1` the constant polynomial `1` is in the set, but `1 + 1` is not. -/
+theorem problemA2e_not_closed (N : ℕ) (hN : 1 ≤ N) :
+    (1 : ℂ[X]) ∈ ProblemA2e_set N ∧ (1 : ℂ[X]) + 1 ∉ ProblemA2e_set N := by
+  have h1 : (1 : ℂ[X]) ∈ degreeLT ℂ N :=
+    mem_degreeLT.mpr (by rw [degree_one]; exact_mod_cast (by omega : (0 : ℕ) < N))
+  refine ⟨⟨h1, by simp⟩, fun h => ?_⟩
+  have h2 := h.2
+  norm_num at h2
+
+/-- Problem A.2(e): the polynomials with value 1 at `x = 0` do not form a vector space. -/
+theorem problemA2e_not_subspace (N : ℕ) : ¬ IsLinearSubspaceSet (ProblemA2e_set N) := by
+  rintro ⟨h0, -, -⟩
+  exact problemA2e_zero_not_mem N h0
+
+end ProblemA2
+
 end Griffiths.ChA
