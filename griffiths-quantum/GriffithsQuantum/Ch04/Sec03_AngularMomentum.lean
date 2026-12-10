@@ -643,4 +643,100 @@ end AngAlg
 
 end Hilbert
 
+section Torque
+
+variable {R : Type*} [Ring R] [Algebra ℂ R]
+
+namespace Canonical
+
+variable {ħ : ℝ} (C : Canonical R ħ)
+
+/-- If `a` commutes with `L`, then `⁅k • a + V, L⁆ = ⁅V, L⁆`. -/
+theorem bracket_smul_add_of_comm (a V L : R) (k : ℝ) (h : a * L = L * a) :
+    ⁅k • a + V, L⁆ = ⁅V, L⁆ := by
+  simp only [Ring.lie_def, add_mul, mul_add, smul_mul_assoc, mul_smul_comm, h]
+  abel
+
+/-- Griffiths Problem 4.22(d), operator form: the kinetic term `p²` commutes with `L_z`
+(Problem 4.22(c)), so `[H, L_z] = [V, L_z]` for `H = p²/(2m) + V`. -/
+theorem comm_kinetic_Lz (m : ℝ) (V : R) :
+    ⁅(1 / (2 * m) : ℝ) • (C.px * C.px + C.py * C.py + C.pz * C.pz) + V, C.Lz⁆
+      = ⁅V, C.Lz⁆ := by
+  have h := C.comm_Lz_p2
+  rw [Ring.lie_def, sub_eq_zero] at h
+  exact bracket_smul_add_of_comm _ V C.Lz _ h.symm
+
+/-- Griffiths Problem 4.23(a), operator form: with `[p_x, V] = −iħ ∂_xV` and
+`[p_y, V] = −iħ ∂_yV` (Vx, Vy the partial derivatives of `V`), and `V` commuting with the
+positions, `[L_z, V] = −iħ(x ∂_yV − y ∂_xV)`. -/
+theorem comm_Lz_V (V Vx Vy : R) (hxV : ⁅C.x, V⁆ = 0) (hyV : ⁅C.y, V⁆ = 0)
+    (hpxV : ⁅C.px, V⁆ = (-(I * ħ : ℂ)) • Vx) (hpyV : ⁅C.py, V⁆ = (-(I * ħ : ℂ)) • Vy) :
+    ⁅C.Lz, V⁆ = (-(I * ħ : ℂ)) • (C.x * Vy - C.y * Vx) := by
+  have e : ⁅C.Lz, V⁆ = C.x * ⁅C.py, V⁆ + ⁅C.x, V⁆ * C.py
+      - (C.y * ⁅C.px, V⁆ + ⁅C.y, V⁆ * C.px) := by
+    simp only [Lz, Ring.lie_def]
+    noncomm_ring
+  rw [e, hxV, hyV, hpxV, hpyV]
+  simp only [zero_mul, add_zero, zero_add, mul_smul_comm, smul_sub]
+
+/-- Griffiths Problem 4.23(a), operator form of the torque theorem: the Ehrenfest factor
+`(i/ħ)[H, L_z]` equals `N_z = −(x ∂_yV − y ∂_xV)`, the `z`-component of `r × (−∇V)`.
+Hence `d⟨L_z⟩/dt = (i/ħ)⟨[H, L_z]⟩ = ⟨N_z⟩` (Core `Quantum.ehrenfest` supplies the
+time-derivative identity for a bounded Hamiltonian). -/
+theorem torque_operator (m : ℝ) (V Vx Vy : R) (hħ : (ħ : ℂ) ≠ 0)
+    (hxV : ⁅C.x, V⁆ = 0) (hyV : ⁅C.y, V⁆ = 0)
+    (hpxV : ⁅C.px, V⁆ = (-(I * ħ : ℂ)) • Vx) (hpyV : ⁅C.py, V⁆ = (-(I * ħ : ℂ)) • Vy) :
+    (I / (ħ : ℂ)) • ⁅(1 / (2 * m) : ℝ) • (C.px * C.px + C.py * C.py + C.pz * C.pz) + V, C.Lz⁆
+      = -(C.x * Vy - C.y * Vx) := by
+  rw [comm_kinetic_Lz C m V]
+  have hVL : ⁅V, C.Lz⁆ = (I * ħ : ℂ) • (C.x * Vy - C.y * Vx) := by
+    have hskew : ⁅V, C.Lz⁆ = -⁅C.Lz, V⁆ := by
+      simp only [Ring.lie_def]; noncomm_ring
+    rw [hskew, C.comm_Lz_V V Vx Vy hxV hyV hpxV hpyV, neg_smul, neg_neg]
+  rw [hVL, smul_smul]
+  have hc : I / (ħ : ℂ) * (I * ħ) = -1 := by
+    have h : I / (ħ : ℂ) * (I * ħ) = I * I * ((ħ : ℂ) / ħ) := by ring
+    rw [h, div_self hħ, mul_one, I_mul_I]
+  rw [hc, neg_one_smul]
+
+end Canonical
+
+/-- The radial potential `V(x, y, z) = F(r)`, `r = √(x² + y² + z²)`. -/
+def radialPot (F : ℝ → ℂ) (x y z : ℝ) : ℂ := F (Real.sqrt (x ^ 2 + y ^ 2 + z ^ 2))
+
+/-- Griffiths Problem 4.23(b) and 4.22(d): for a spherically symmetric potential `V(r)`,
+the torque `x ∂_yV − y ∂_xV` vanishes everywhere, so `[L_z, V] = 0` and `d⟨L_z⟩/dt = 0`. -/
+theorem radial_torque_zero (F : ℝ → ℂ) (hF : Differentiable ℝ F) (x y z : ℝ) :
+    x * deriv (fun s => radialPot F x s z) y - y * deriv (fun t => radialPot F t y z) x = 0 := by
+  by_cases h0 : x ^ 2 + y ^ 2 + z ^ 2 = 0
+  · have hx2 : x ^ 2 = 0 := by nlinarith [sq_nonneg x, sq_nonneg y, sq_nonneg z]
+    have hy2 : y ^ 2 = 0 := by nlinarith [sq_nonneg x, sq_nonneg y, sq_nonneg z]
+    have hx : x = 0 := (pow_eq_zero_iff two_ne_zero).mp hx2
+    have hy : y = 0 := (pow_eq_zero_iff two_ne_zero).mp hy2
+    subst hx; subst hy; simp
+  · have hA : HasDerivAt (fun s : ℝ => s ^ 2) (2 * y) y := by
+      simpa using hasDerivAt_pow 2 y
+    have hB : HasDerivAt (fun s : ℝ => x ^ 2 + s ^ 2 + z ^ 2) (2 * y) y :=
+      (hA.const_add (x ^ 2)).add_const (z ^ 2)
+    have hA' : HasDerivAt (fun t : ℝ => t ^ 2) (2 * x) x := by
+      simpa using hasDerivAt_pow 2 x
+    have hB' : HasDerivAt (fun t : ℝ => t ^ 2 + y ^ 2 + z ^ 2) (2 * x) x :=
+      (hA'.add_const (y ^ 2)).add_const (z ^ 2)
+    have hC := hB.sqrt h0
+    have hC' := hB'.sqrt h0
+    have hDy : HasDerivAt (fun s => F (Real.sqrt (x ^ 2 + s ^ 2 + z ^ 2)))
+        ((2 * y / (2 * Real.sqrt (x ^ 2 + y ^ 2 + z ^ 2)))
+          • deriv F (Real.sqrt (x ^ 2 + y ^ 2 + z ^ 2))) y :=
+      (hF _).hasDerivAt.scomp y hC
+    have hDx : HasDerivAt (fun t => F (Real.sqrt (t ^ 2 + y ^ 2 + z ^ 2)))
+        ((2 * x / (2 * Real.sqrt (x ^ 2 + y ^ 2 + z ^ 2)))
+          • deriv F (Real.sqrt (x ^ 2 + y ^ 2 + z ^ 2))) x :=
+      (hF _).hasDerivAt.scomp x hC'
+    unfold radialPot
+    rw [hDy.deriv, hDx.deriv, Complex.real_smul, Complex.real_smul]
+    push_cast
+    ring
+
+end Torque
+
 end Griffiths.Ch4
