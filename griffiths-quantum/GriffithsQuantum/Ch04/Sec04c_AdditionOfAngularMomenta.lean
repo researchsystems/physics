@@ -317,4 +317,77 @@ theorem sq_sum_expand {R : Type*} [Ring R] (a b : Fin 3 → R) (hab : ∀ i j, C
       _ = _ := by rw [← h]; abel
   simp only [key, Finset.sum_add_distrib, Finset.mul_sum, two_mul]
 
+/-! ## Commutators of total spin (Griffiths Problem 4.41) -/
+
+/-- The Levi-Civita symbol `ε_{ijk}` (values in `ℂ`), indices in `Fin 3` (`0 = x`, `1 = y`, `2 = z`). -/
+def levi : Fin 3 → Fin 3 → Fin 3 → ℂ :=
+  ![![![0, 0, 0], ![0, 0, 1], ![0, -1, 0]],
+    ![![0, 0, -1], ![0, 0, 0], ![1, 0, 0]],
+    ![![0, 1, 0], ![-1, 0, 0], ![0, 0, 0]]]
+
+lemma levi_cyc (m k l : Fin 3) : levi m k l = levi k l m := by
+  fin_cases m <;> fin_cases k <;> fin_cases l <;> simp [levi]
+
+/-- The part of `Σ_{i,l} ε_{ikl}(a_i a_l + a_l a_i)` that vanishes by antisymmetry of `ε`. -/
+lemma sym_sum_zero {R : Type*} [Ring R] [Algebra ℂ R] (a : Fin 3 → R) (k : Fin 3) :
+    ∑ i, ∑ l, levi i k l • (a i * a l + a l * a i) = 0 := by
+  fin_cases k <;> simp [Fin.sum_univ_three, levi] <;> abel
+
+/-- One index `i` of the commutator `[S², S_k⁽¹⁾]`: the term coming from `(S⁽¹⁾_i + S⁽²⁾_i)²`
+(the commutation of `S⁽¹⁾` with `S⁽²⁾` is used, and `[S_i⁽¹⁾, S_k⁽¹⁾] = κ ε_{ikl} S_l⁽¹⁾`). -/
+lemma problem4_41_term {R : Type*} [Ring R] [Algebra ℂ R] (κ : ℂ) (a b : Fin 3 → R)
+    (hab : ∀ i j, Commute (a i) (b j))
+    (hA : ∀ i j, a i * a j - a j * a i = κ • ∑ l, levi i j l • a l) (i k : Fin 3) :
+    (a i + b i) * (a i + b i) * a k - a k * ((a i + b i) * (a i + b i)) =
+      κ • ∑ l, levi i k l • (a i * a l + a l * a i + (a l * b i + a l * b i)) := by
+  have hbz : Commute (b i) (a k) := (hab k i).symm
+  have hbb : Commute (b i * b i) (a k) := hbz.mul_left hbz
+  have hyz : b i * a k = a k * b i := hbz.eq
+  have hyx : b i * a i = a i * b i := (hab i i).symm.eq
+  have hC := hA i k
+  have hsq : (a i + b i) * (a i + b i) = a i * a i + b i * b i + (a i * b i + a i * b i) := by
+    calc (a i + b i) * (a i + b i) = a i * a i + a i * b i + b i * a i + b i * b i := by noncomm_ring
+      _ = _ := by rw [hyx]; abel
+  rw [hsq]
+  have e1 : a i * a i * a k - a k * (a i * a i) =
+      a i * (a i * a k - a k * a i) + (a i * a k - a k * a i) * a i := by noncomm_ring
+  have e2 : a i * b i * a k - a k * (a i * b i) = (a i * a k - a k * a i) * b i := by
+    have h1 : a i * b i * a k = a i * a k * b i := by
+      rw [mul_assoc, hyz, ← mul_assoc]
+    rw [h1, sub_mul]
+    simp only [mul_assoc]
+  have e3 : b i * b i * a k - a k * (b i * b i) = 0 := sub_eq_zero.mpr hbb.eq
+  have expand : (a i * a i + b i * b i + (a i * b i + a i * b i)) * a k
+      - a k * (a i * a i + b i * b i + (a i * b i + a i * b i)) =
+      (a i * a i * a k - a k * (a i * a i)) + (b i * b i * a k - a k * (b i * b i)) +
+        ((a i * b i * a k - a k * (a i * b i)) + (a i * b i * a k - a k * (a i * b i))) := by
+    noncomm_ring
+  rw [expand, e1, e2, e3, hC]
+  simp only [Finset.mul_sum, Finset.sum_mul, mul_smul_comm, smul_mul_assoc, smul_add,
+    Finset.smul_sum, Finset.sum_add_distrib, add_zero]
+
+/-- Griffiths Problem 4.41 (generalised): if the `S⁽¹⁾_i` satisfy `[S_i, S_j] = κ ε_{ijl} S_l`
+(for `κ = iħ`) and commute with the `S⁽²⁾_j`, then for the total `S² = (S⁽¹⁾+S⁽²⁾)·(S⁽¹⁾+S⁽²⁾)`,
+`[S², S_k⁽¹⁾] = 2κ Σ_{l,m} ε_{klm} S_l⁽¹⁾ S_m⁽²⁾`, i.e. `[S², S⁽¹⁾] = 2iħ (S⁽¹⁾ × S⁽²⁾)` (Eq. 4.185). -/
+theorem problem4_41_generic {R : Type*} [Ring R] [Algebra ℂ R] (κ : ℂ) (a b : Fin 3 → R)
+    (hab : ∀ i j, Commute (a i) (b j))
+    (hA : ∀ i j, a i * a j - a j * a i = κ • ∑ l, levi i j l • a l) (k : Fin 3) :
+    (∑ i, (a i + b i) * (a i + b i)) * a k - a k * (∑ i, (a i + b i) * (a i + b i)) =
+      (2 * κ) • ∑ l, ∑ m, levi k l m • (a l * b m) := by
+  rw [Finset.sum_mul, Finset.mul_sum, ← Finset.sum_sub_distrib]
+  rw [Finset.sum_congr rfl (fun i _ => problem4_41_term κ a b hab hA i k)]
+  rw [← Finset.smul_sum]
+  have h0 := sym_sum_zero a k
+  simp only [smul_add, Finset.sum_add_distrib] at h0
+  have hY : ∑ x, ∑ x_1, levi x k x_1 • (a x_1 * b x) = ∑ l, ∑ m, levi k l m • (a l * b m) := by
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl fun l _ => Finset.sum_congr rfl fun m _ => ?_
+    rw [levi_cyc]
+  simp only [Finset.sum_add_distrib, smul_add]
+  have hX : κ • ∑ x, ∑ x_1, levi x k x_1 • (a x * a x_1) + κ • ∑ x, ∑ x_1, levi x k x_1 • (a x_1 * a x) = 0 := by
+    rw [← smul_add, h0, smul_zero]
+  rw [hX, zero_add, hY, ← add_smul]
+  congr 1
+  ring
+
 end Griffiths.Ch4.AddAM
