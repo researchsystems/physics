@@ -72,21 +72,402 @@ expectation values). -/
 def sigmaP (ħ : ℝ) (Ψ : ℝ → ℝ → ℂ) (t : ℝ) : ℝ :=
   Real.sqrt ((expectP2 ħ Ψ t).re - (expectP ħ Ψ t).re ^ 2)
 
-/-- Griffiths Eq. (1.40) for wave functions (statement only). For a normalized
-`Ψ(·,t)` that is `C²` in `x`, with the regularity needed for the integrations by
-parts in `⟨p²⟩ = ∫|∂Ψ/∂x|² dx`: the integrals `⟨x²⟩`, `⟨p²⟩` converge absolutely,
-`|∂Ψ/∂x|²` is integrable, and the boundary terms `Ψ* ∂Ψ/∂x → 0` at `±∞`, one has
-`σ_x σ_p ≥ ħ/2`. The general proof needs integration by parts and Cauchy–Schwarz on
-`L²`, which the Core does not yet provide in position space. -/
-def eq_1_40_wave_statement : Prop :=
-  ∀ (ħ : ℝ) (Ψ : ℝ → ℝ → ℂ) (t : ℝ), 0 ≤ ħ → IsNormalizedAt Ψ t →
-    ContDiff ℝ 2 (fun y => Ψ y t) →
-    Integrable (fun x : ℝ => x ^ 2 * probDensity Ψ x t) →
-    Integrable (fun x : ℝ => conj (Ψ x t) * pdx2 Ψ x t) →
-    Integrable (fun x : ℝ => ‖pdx Ψ x t‖ ^ 2) →
-    Tendsto (fun x : ℝ => conj (Ψ x t) * pdx Ψ x t) atTop (𝓝 0) →
-    Tendsto (fun x : ℝ => conj (Ψ x t) * pdx Ψ x t) atBot (𝓝 0) →
-    ħ / 2 ≤ sigmaX Ψ t * sigmaP ħ Ψ t
+lemma unc_int_mono {E : Type*} [NormedAddCommGroup E] {f : ℝ → E} {g : ℝ → ℝ}
+    (hg : Integrable g) (hf : Continuous f) (h : ∀ x, ‖f x‖ ≤ g x) : Integrable f :=
+  hg.mono' hf.aestronglyMeasurable (ae_of_all _ h)
+
+lemma unc_int_congr_ofReal {r : ℝ → ℝ} {F : ℝ → ℂ} (hr : Integrable r)
+    (h : ∀ x, F x = (r x : ℂ)) : Integrable F :=
+  (hr.ofReal).congr (ae_of_all _ fun x => (h x).symm)
+
+lemma unc_integrable_shift {S : ℝ → ℂ} (h1 : Integrable (fun x : ℝ => (x : ℂ) * S x))
+    (h0 : Integrable S) (c : ℂ) : Integrable (fun x : ℝ => ((x : ℂ) - c) * S x) := by
+  have := h1.sub (h0.const_mul c)
+  convert this using 2 with x
+  simp only [Pi.sub_apply]
+  ring
+
+lemma unc_cd_facts {φ : ℝ → ℂ} (hφ : ContDiff ℝ 2 φ) :
+    Continuous φ ∧ Continuous (deriv φ) ∧ Continuous (deriv (deriv φ)) ∧
+    (∀ x, HasDerivAt φ (deriv φ x) x) ∧ (∀ x, HasDerivAt (deriv φ) (deriv (deriv φ) x) x) := by
+  have h1 : ContDiff ℝ 1 (deriv φ) := ((contDiff_succ_iff_deriv (n := 1)).mp hφ).2.2
+  have h2 : ContDiff ℝ 0 (deriv (deriv φ)) := ((contDiff_succ_iff_deriv (n := 0)).mp h1).2.2
+  have hd1 : Differentiable ℝ φ := hφ.differentiable (by norm_num)
+  have hd2 : Differentiable ℝ (deriv φ) := h1.differentiable (by norm_num)
+  exact ⟨hφ.continuous, h1.continuous, h2.continuous,
+    fun x => (hd1 x).hasDerivAt, fun x => (hd2 x).hasDerivAt⟩
+
+lemma unc_quad {A B R : ℝ} (hA : 0 ≤ A) (h : ∀ s : ℝ, 0 ≤ s ^ 2 * A - 2 * s * R + B) :
+    R ^ 2 ≤ A * B := by
+  have hB : 0 ≤ B := by simpa using h 0
+  rcases eq_or_ne R 0 with hR | hR
+  · subst hR
+    simpa using mul_nonneg hA hB
+  rcases eq_or_lt_of_le hA with hA0 | hApos
+  · exfalso
+    have := h ((B + 1) / (2 * R))
+    rw [← hA0] at this
+    have e : 2 * ((B + 1) / (2 * R)) * R = B + 1 := by field_simp
+    linarith
+  · have := h (R / A)
+    have e : (R / A) ^ 2 * A - 2 * (R / A) * R = -(R ^ 2 / A) := by
+      field_simp
+      ring
+    have h2 : R ^ 2 / A ≤ B := by linarith
+    rw [div_le_iff₀ hApos] at h2
+    linarith [mul_comm A B]
+
+/-- Cauchy–Schwarz for complex `L²` pairs, in quadratic form: `|⟨f|g⟩|² ≤ ‖f‖²‖g‖²`
+(real parts). -/
+lemma unc_cs {f g : ℝ → ℂ} (hff : Integrable (fun x => conj (f x) * f x))
+    (hfg : Integrable (fun x => conj (f x) * g x)) (hgf : Integrable (fun x => conj (g x) * f x))
+    (hgg : Integrable (fun x => conj (g x) * g x)) :
+    (∫ x, conj (f x) * g x).re ^ 2 ≤ (∫ x, conj (f x) * f x).re * (∫ x, conj (g x) * g x).re := by
+  have hgf_eq : ∫ x, conj (g x) * f x = conj (∫ x, conj (f x) * g x) := by
+    rw [← integral_conj]
+    congr 1
+    funext x
+    simp [mul_comm]
+  have hA : 0 ≤ (∫ x, conj (f x) * f x).re := by
+    have : ∫ x, conj (f x) * f x = ((∫ x, ‖f x‖ ^ 2 : ℝ) : ℂ) := by
+      rw [← integral_complex_ofReal]
+      congr 1
+      funext x
+      push_cast
+      rw [Complex.conj_mul']
+    rw [this, Complex.ofReal_re]
+    exact integral_nonneg fun x => by positivity
+  have key : ∀ s : ℝ, 0 ≤ s ^ 2 * (∫ x, conj (f x) * f x).re
+      - 2 * s * (∫ x, conj (f x) * g x).re + (∫ x, conj (g x) * g x).re := by
+    intro s
+    have hpt : ∀ x, ((‖(s : ℂ) * f x - g x‖ ^ 2 : ℝ) : ℂ)
+        = ((s ^ 2 : ℝ) : ℂ) * (conj (f x) * f x) - (s : ℂ) * (conj (f x) * g x)
+          - (s : ℂ) * (conj (g x) * f x) + conj (g x) * g x := by
+      intro x
+      push_cast
+      rw [← Complex.conj_mul']
+      simp only [map_sub, map_mul, Complex.conj_ofReal]
+      ring
+    have hL : ∫ x, ((‖(s : ℂ) * f x - g x‖ ^ 2 : ℝ) : ℂ) = ((∫ x, ‖(s : ℂ) * f x - g x‖ ^ 2 : ℝ) : ℂ) :=
+      integral_ofReal
+    have hI : ∫ x, ((‖(s : ℂ) * f x - g x‖ ^ 2 : ℝ) : ℂ)
+        = ((s ^ 2 : ℝ) : ℂ) * (∫ x, conj (f x) * f x) - (s : ℂ) * (∫ x, conj (f x) * g x)
+          - (s : ℂ) * conj (∫ x, conj (f x) * g x) + ∫ x, conj (g x) * g x := by
+      have i1 : Integrable (fun x => ((s ^ 2 : ℝ) : ℂ) * (conj (f x) * f x)) := hff.const_mul _
+      have i2 : Integrable (fun x => (s : ℂ) * (conj (f x) * g x)) := hfg.const_mul _
+      have i3 : Integrable (fun x => (s : ℂ) * (conj (g x) * f x)) := hgf.const_mul _
+      have j1 : Integrable (fun x => ((s ^ 2 : ℝ) : ℂ) * (conj (f x) * f x)
+          - (s : ℂ) * (conj (f x) * g x)) := i1.sub i2
+      have j2 : Integrable (fun x => ((s ^ 2 : ℝ) : ℂ) * (conj (f x) * f x)
+          - (s : ℂ) * (conj (f x) * g x) - (s : ℂ) * (conj (g x) * f x)) := j1.sub i3
+      simp_rw [hpt]
+      rw [integral_add j2 hgg, integral_sub j1 i3, integral_sub i1 i2, integral_const_mul,
+        integral_const_mul, integral_const_mul, hgf_eq]
+    have hnn : 0 ≤ ∫ x, ‖(s : ℂ) * f x - g x‖ ^ 2 := integral_nonneg fun x => by positivity
+    have h := congrArg Complex.re (hL.symm.trans hI)
+    simp only [Complex.add_re, Complex.sub_re, Complex.conj_re,
+      Complex.ofReal_re, Complex.mul_re, Complex.ofReal_im, zero_mul, sub_zero] at h
+    nlinarith [h, hnn]
+  exact unc_quad hA key
+
+
+lemma unc_key_ineq (x a b : ℝ) : |x| * (a * b) ≤ (x ^ 2 * a ^ 2 + b ^ 2) / 2 := by
+  have h1 : (|x| * a) ^ 2 = x ^ 2 * a ^ 2 := by rw [mul_pow, sq_abs]
+  nlinarith [sq_nonneg (|x| * a - b), h1]
+
+/-- Core of Eq. (1.40) for a wave function `φ` of one variable (time fixed):
+`σ_x σ_p ≥ ħ/2` with `⟨x⟩`, `⟨x²⟩`, `⟨p⟩`, `⟨p²⟩` written as in Griffiths §1.4–1.5.
+Proof: Cauchy–Schwarz applied to `f = (x−⟨x⟩)φ` and `g = φ' − ⟨φ'|φ⟩ φ`, with
+`Re∫f*g = −1/2` from integration by parts and `Re⟨φ|φ'⟩ = 0`. -/
+theorem unc_core (φ : ℝ → ℂ) (ħ : ℝ) (hħ : 0 < ħ) (hφ : ContDiff ℝ 2 φ)
+    (hN : ∫ x, ‖φ x‖ ^ 2 = 1)
+    (hX2 : Integrable (fun x : ℝ => x ^ 2 * ‖φ x‖ ^ 2))
+    (hP2 : Integrable (fun x : ℝ => conj (φ x) * deriv (deriv φ) x))
+    (hD : Integrable (fun x : ℝ => ‖deriv φ x‖ ^ 2)) :
+    ħ / 2 ≤ √((∫ x, x ^ 2 * ‖φ x‖ ^ 2) - (∫ x, x * ‖φ x‖ ^ 2) ^ 2) *
+      √((∫ x, conj (φ x) * (-((ħ : ℂ) ^ 2) * deriv (deriv φ) x)).re
+        - (∫ x, conj (φ x) * (-I * ħ * deriv φ x)).re ^ 2) := by
+  obtain ⟨hcφ, hcd, hcdd, hdφ, hddφ⟩ := unc_cd_facts hφ
+  have hcj : Continuous (fun x => conj (φ x)) := Complex.continuous_conj.comp hcφ
+  have hρ : Integrable (fun x : ℝ => ‖φ x‖ ^ 2) := by
+    by_contra h
+    rw [integral_undef h] at hN
+    norm_num at hN
+  have hXρ : Integrable (fun x : ℝ => x * ‖φ x‖ ^ 2) :=
+    unc_int_mono ((hX2.add hρ).div_const 2) (continuous_id.mul (hcφ.norm.pow 2)) (fun x => by
+      simp only [Pi.add_apply]
+      have := unc_key_ineq x ‖φ x‖ ‖φ x‖
+      rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg (sq_nonneg ‖φ x‖)]
+      nlinarith [this])
+  have hF1 : Integrable (fun x : ℝ => conj (φ x) * deriv φ x) :=
+    unc_int_mono ((hρ.add hD).div_const 2) (hcj.mul hcd) (fun x => by
+      simp only [Pi.add_apply]
+      rw [norm_mul, Complex.norm_conj]
+      nlinarith [sq_nonneg (‖φ x‖ - ‖deriv φ x‖)])
+  have hF2 : Integrable (fun x : ℝ => conj (deriv φ x) * φ x) :=
+    unc_int_mono ((hρ.add hD).div_const 2) ((Complex.continuous_conj.comp hcd).mul hcφ) (fun x => by
+      simp only [Pi.add_apply]
+      rw [norm_mul, Complex.norm_conj]
+      nlinarith [sq_nonneg (‖φ x‖ - ‖deriv φ x‖)])
+  have hXF1 : Integrable (fun x : ℝ => (x : ℂ) * (conj (φ x) * deriv φ x)) :=
+    unc_int_mono ((hX2.add hD).div_const 2) (Complex.continuous_ofReal.mul (hcj.mul hcd))
+      (fun x => by
+        simp only [Pi.add_apply]
+        rw [norm_mul, norm_mul, Complex.norm_conj, Complex.norm_real, Real.norm_eq_abs]
+        have := unc_key_ineq x ‖φ x‖ ‖deriv φ x‖
+        nlinarith [this])
+  have hXF2 : Integrable (fun x : ℝ => (x : ℂ) * (conj (deriv φ x) * φ x)) :=
+    unc_int_mono ((hX2.add hD).div_const 2)
+      (Complex.continuous_ofReal.mul ((Complex.continuous_conj.comp hcd).mul hcφ))
+      (fun x => by
+        simp only [Pi.add_apply]
+        rw [norm_mul, norm_mul, Complex.norm_conj, Complex.norm_real, Real.norm_eq_abs]
+        have := unc_key_ineq x ‖φ x‖ ‖deriv φ x‖
+        nlinarith [this])
+  have hρC : Integrable (fun x : ℝ => conj (φ x) * φ x) :=
+    unc_int_congr_ofReal hρ (fun x => by simp [Complex.conj_mul'])
+  have hDC : Integrable (fun x : ℝ => conj (deriv φ x) * deriv φ x) :=
+    unc_int_congr_ofReal hD (fun x => by simp [Complex.conj_mul'])
+  have hXρC : Integrable (fun x : ℝ => (x : ℂ) * (conj (φ x) * φ x)) :=
+    unc_int_congr_ofReal hXρ (fun x => by simp [Complex.conj_mul'])
+  have hderiv : ∀ x, HasDerivAt (fun y => conj (φ y) * φ y)
+      (conj (deriv φ x) * φ x + conj (φ x) * deriv φ x) x := fun x => by
+    have hs : HasDerivAt (fun y => conj (φ y)) (conj (deriv φ x)) x := (hdφ x).star
+    have h : HasDerivAt (fun y => φ y * conj (φ y))
+        (deriv φ x * conj (φ x) + φ x * conj (deriv φ x)) x := (hdφ x).mul hs
+    rw [show (fun y => conj (φ y) * φ y) = fun y => φ y * conj (φ y) from
+      funext fun y => mul_comm _ _]
+    convert h using 1
+    ring
+  -- Re ∫ conj φ' φ = 0 ... J has zero real part
+  have hIBP1 : ∫ x, (conj (deriv φ x) * φ x + conj (φ x) * deriv φ x) = 0 :=
+    integral_eq_zero_of_hasDerivAt_of_integrable (f := fun y => conj (φ y) * φ y)
+      (f' := fun x => conj (deriv φ x) * φ x + conj (φ x) * deriv φ x) hderiv
+      (hF2.add hF1) hρC
+  set J : ℂ := ∫ x, conj (φ x) * deriv φ x with hJ
+  have hc2 : ∫ x, conj (deriv φ x) * φ x = conj J := by
+    rw [hJ, ← integral_conj]
+    congr 1
+    funext x
+    simp only [map_mul, Complex.conj_conj]
+    ring
+  have hJre : J.re = 0 := by
+    rw [integral_add hF2 hF1, hc2] at hIBP1
+    have := congrArg Complex.re hIBP1
+    simp only [Complex.add_re, Complex.conj_re, Complex.zero_re] at this
+    linarith
+  -- ∫ conj φ φ'' = − ∫ |φ'|²
+  have hIBP2 : ∫ x, conj (φ x) * deriv (deriv φ) x = -∫ x, conj (deriv φ x) * deriv φ x :=
+    integral_mul_deriv_eq_deriv_mul_of_integrable (u := fun x => conj (φ x))
+      (v := deriv φ) (u' := fun x => conj (deriv φ x)) (v' := deriv (deriv φ))
+      (fun x _ => (hdφ x).star) (fun x _ => hddφ x) hP2 hDC hF1
+  have hDval : ∫ x, conj (deriv φ x) * deriv φ x = ((∫ x, ‖deriv φ x‖ ^ 2 : ℝ) : ℂ) := by
+    rw [← integral_complex_ofReal]
+    congr 1
+    funext x
+    simp [Complex.conj_mul']
+  have hP2val : ∫ x, conj (φ x) * (-((ħ : ℂ) ^ 2) * deriv (deriv φ) x)
+      = ((ħ ^ 2 * ∫ x, ‖deriv φ x‖ ^ 2 : ℝ) : ℂ) := by
+    have e : (fun x => conj (φ x) * (-((ħ : ℂ) ^ 2) * deriv (deriv φ) x))
+        = fun x => (-((ħ : ℂ) ^ 2)) * (conj (φ x) * deriv (deriv φ) x) := by
+      funext x; ring
+    rw [e, integral_const_mul, hIBP2, hDval]
+    push_cast
+    ring
+  have hP1val : ∫ x, conj (φ x) * (-I * ħ * deriv φ x) = (-I * ħ) * J := by
+    have e : (fun x => conj (φ x) * (-I * ħ * deriv φ x))
+        = fun x => (-I * ħ) * (conj (φ x) * deriv φ x) := by
+      funext x; ring
+    rw [e, integral_const_mul]
+  have hP1re : ((-I * ħ) * J).re = ħ * J.im := by
+    simp [Complex.mul_re, Complex.mul_im, hJre]
+  have hρCint : ∫ x : ℝ, conj (φ x) * φ x = 1 := by
+    have : ∫ x : ℝ, conj (φ x) * φ x = ((∫ x : ℝ, ‖φ x‖ ^ 2 : ℝ) : ℂ) := by
+      rw [← integral_complex_ofReal]
+      congr 1
+      funext x
+      simp [Complex.conj_mul']
+    rw [this, hN]
+    simp
+  obtain ⟨x0, hx0⟩ : ∃ r : ℝ, ∫ x : ℝ, x * ‖φ x‖ ^ 2 = r := ⟨_, rfl⟩
+  rw [hx0]
+  have hfin : Integrable (fun x : ℝ => (x - x0) ^ 2 * ‖φ x‖ ^ 2) := by
+    refine ((hX2.sub (hXρ.const_mul (2 * x0))).add (hρ.const_mul (x0 ^ 2))).congr
+      (ae_of_all _ fun x => ?_)
+    simp only [Pi.add_apply, Pi.sub_apply]
+    ring
+  have hVexpr : ∫ x : ℝ, (x - x0) ^ 2 * ‖φ x‖ ^ 2 = (∫ x, x ^ 2 * ‖φ x‖ ^ 2) - x0 ^ 2 := by
+    have e : (fun x : ℝ => (x - x0) ^ 2 * ‖φ x‖ ^ 2)
+        = fun x => (x ^ 2 * ‖φ x‖ ^ 2 - (2 * x0) * (x * ‖φ x‖ ^ 2)) + x0 ^ 2 * ‖φ x‖ ^ 2 := by
+      funext x; ring
+    have ia : Integrable (fun x : ℝ => x ^ 2 * ‖φ x‖ ^ 2 - (2 * x0) * (x * ‖φ x‖ ^ 2)) :=
+      hX2.sub (hXρ.const_mul (2 * x0))
+    have ib : Integrable (fun x : ℝ => x0 ^ 2 * ‖φ x‖ ^ 2) := hρ.const_mul (x0 ^ 2)
+    rw [e, integral_add ia ib, integral_sub hX2 (hXρ.const_mul (2 * x0))]
+    simp only [integral_const_mul]
+    rw [hN, hx0]
+    ring
+  have hVnn : 0 ≤ (∫ x : ℝ, x ^ 2 * ‖φ x‖ ^ 2) - x0 ^ 2 := by
+    rw [← hVexpr]
+    exact integral_nonneg fun x => by positivity
+  have h1 : Integrable (fun x : ℝ => conj (((x : ℂ) - x0) * φ x) * (((x : ℂ) - x0) * φ x)) :=
+    unc_int_congr_ofReal hfin (fun x => by
+      simp only [map_mul, map_sub, Complex.conj_ofReal]
+      push_cast
+      linear_combination ((x : ℂ) - x0) ^ 2 * Complex.conj_mul' (φ x))
+  have e2 : ∀ x : ℝ, conj (((x : ℂ) - x0) * φ x) * (deriv φ x - J * φ x)
+      = ((x : ℂ) - x0) * (conj (φ x) * deriv φ x) - J * (((x : ℂ) - x0) * (conj (φ x) * φ x)) := by
+    intro x
+    simp only [map_mul, map_sub, Complex.conj_ofReal]
+    ring
+  have h2 : Integrable (fun x : ℝ => conj (((x : ℂ) - x0) * φ x) * (deriv φ x - J * φ x)) := by
+    simp_rw [e2]
+    exact (unc_integrable_shift hXF1 hF1 (x0 : ℂ)).sub
+      ((unc_integrable_shift hXρC hρC (x0 : ℂ)).const_mul J)
+  have e3 : ∀ x : ℝ, conj (deriv φ x - J * φ x) * (((x : ℂ) - x0) * φ x)
+      = ((x : ℂ) - x0) * (conj (deriv φ x) * φ x)
+        - conj J * (((x : ℂ) - x0) * (conj (φ x) * φ x)) := by
+    intro x
+    simp only [map_mul, map_sub]
+    ring
+  have h3 : Integrable (fun x : ℝ => conj (deriv φ x - J * φ x) * (((x : ℂ) - x0) * φ x)) := by
+    simp_rw [e3]
+    exact (unc_integrable_shift hXF2 hF2 (x0 : ℂ)).sub
+      ((unc_integrable_shift hXρC hρC (x0 : ℂ)).const_mul (conj J))
+  have e4 : ∀ x : ℝ, conj (deriv φ x - J * φ x) * (deriv φ x - J * φ x)
+      = conj (deriv φ x) * deriv φ x - J * (conj (deriv φ x) * φ x)
+        - conj J * (conj (φ x) * deriv φ x) + (J * conj J) * (conj (φ x) * φ x) := by
+    intro x
+    simp only [map_mul, map_sub]
+    ring
+  have h4 : Integrable (fun x : ℝ => conj (deriv φ x - J * φ x) * (deriv φ x - J * φ x)) := by
+    simp_rw [e4]
+    exact ((hDC.sub (hF2.const_mul J)).sub (hF1.const_mul (conj J))).add
+      (hρC.const_mul (J * conj J))
+  have hIff : ∫ x : ℝ, conj (((x : ℂ) - x0) * φ x) * (((x : ℂ) - x0) * φ x)
+      = ((∫ x : ℝ, (x - x0) ^ 2 * ‖φ x‖ ^ 2 : ℝ) : ℂ) := by
+    rw [← integral_complex_ofReal]
+    congr 1
+    funext x
+    simp only [map_mul, map_sub, Complex.conj_ofReal]
+    push_cast
+    linear_combination ((x : ℂ) - x0) ^ 2 * Complex.conj_mul' (φ x)
+  have hB0 : ∫ x : ℝ, ((x : ℂ) - x0) * (conj (φ x) * φ x) = 0 := by
+    have e1 : ∫ x : ℝ, (x : ℂ) * (conj (φ x) * φ x) = (x0 : ℂ) := by
+      rw [← hx0, ← integral_complex_ofReal]
+      congr 1
+      funext x
+      simp [Complex.conj_mul']
+    simp_rw [sub_mul]
+    rw [integral_sub hXρC (hρC.const_mul (x0 : ℂ)), integral_const_mul, e1, hρCint]
+    ring
+  have hKfg : ∫ x : ℝ, conj (((x : ℂ) - x0) * φ x) * (deriv φ x - J * φ x)
+      = ∫ x : ℝ, ((x : ℂ) - x0) * (conj (φ x) * deriv φ x) := by
+    simp_rw [e2]
+    rw [integral_sub (unc_integrable_shift hXF1 hF1 (x0 : ℂ))
+      ((unc_integrable_shift hXρC hρC (x0 : ℂ)).const_mul J), integral_const_mul, hB0, mul_zero,
+      sub_zero]
+  obtain ⟨K, hK⟩ : ∃ K : ℂ, ∫ x : ℝ, ((x : ℂ) - x0) * (conj (φ x) * deriv φ x) = K := ⟨_, rfl⟩
+  have hXS : Integrable (fun x : ℝ => (x : ℂ) * (conj (deriv φ x) * φ x + conj (φ x) * deriv φ x)) := by
+    refine (hXF2.add hXF1).congr (ae_of_all _ fun x => ?_)
+    simp only [Pi.add_apply, mul_add]
+  have hS : Integrable (fun x : ℝ => conj (deriv φ x) * φ x + conj (φ x) * deriv φ x) :=
+    hF2.add hF1
+  have hIBP3 : ∫ x : ℝ, ((x : ℂ) - x0) * (conj (deriv φ x) * φ x + conj (φ x) * deriv φ x)
+      = -∫ x : ℝ, conj (φ x) * φ x := by
+    have := integral_mul_deriv_eq_deriv_mul_of_integrable (u := fun x : ℝ => (x : ℂ) - x0)
+      (v := fun x : ℝ => conj (φ x) * φ x) (u' := fun _ => (1 : ℂ))
+      (v' := fun x : ℝ => conj (deriv φ x) * φ x + conj (φ x) * deriv φ x)
+      (fun x _ => by simpa using ((hasDerivAt_id x).ofReal_comp).sub_const (x0 : ℂ))
+      (fun x _ => hderiv x) (unc_integrable_shift hXS hS (x0 : ℂ))
+      (hρC.congr (ae_of_all _ fun x => by simp))
+      (unc_integrable_shift hXρC hρC (x0 : ℂ))
+    simpa only [one_mul] using this
+  have hconjK : conj K = ∫ x : ℝ, ((x : ℂ) - x0) * (conj (deriv φ x) * φ x) := by
+    rw [← hK, ← integral_conj]
+    congr 1
+    funext x
+    simp only [map_mul, map_sub, Complex.conj_ofReal, Complex.conj_conj]
+    ring
+  have hsplit : ∫ x : ℝ, ((x : ℂ) - x0) * (conj (deriv φ x) * φ x + conj (φ x) * deriv φ x)
+      = conj K + K := by
+    simp_rw [mul_add]
+    rw [integral_add (unc_integrable_shift hXF2 hF2 (x0 : ℂ)) (unc_integrable_shift hXF1 hF1 (x0 : ℂ)),
+      ← hconjK, hK]
+  have hF5 : conj K + K = -1 := by
+    rw [← hsplit, hIBP3, hρCint]
+  have hKre : K.re = -1 / 2 := by
+    have := congrArg Complex.re hF5
+    simp only [Complex.add_re, Complex.conj_re, Complex.neg_re, Complex.one_re] at this
+    linarith
+  have hcJ : conj J * J = (normSq J : ℂ) := by
+    rw [mul_comm]
+    exact Complex.mul_conj J
+  have hIgg : ∫ x : ℝ, conj (deriv φ x - J * φ x) * (deriv φ x - J * φ x)
+      = (((∫ x : ℝ, ‖deriv φ x‖ ^ 2) - normSq J : ℝ) : ℂ) := by
+    simp_rw [e4]
+    have i1 : Integrable (fun x : ℝ => conj (deriv φ x) * deriv φ x - J * (conj (deriv φ x) * φ x)) :=
+      hDC.sub (hF2.const_mul J)
+    have i2 : Integrable (fun x : ℝ => conj (deriv φ x) * deriv φ x - J * (conj (deriv φ x) * φ x)
+        - conj J * (conj (φ x) * deriv φ x)) := i1.sub (hF1.const_mul (conj J))
+    rw [integral_add i2 (hρC.const_mul (J * conj J)), integral_sub i1 (hF1.const_mul (conj J)),
+      integral_sub hDC (hF2.const_mul J), integral_const_mul, integral_const_mul,
+      integral_const_mul, hDval, ← hJ, hc2, hρCint]
+    rw [Complex.mul_conj, hcJ]
+    push_cast
+    ring
+  have hCS := unc_cs (f := fun x : ℝ => ((x : ℂ) - x0) * φ x)
+    (g := fun x : ℝ => deriv φ x - J * φ x) h1 h2 h3 h4
+  beta_reduce at hCS
+  rw [hKfg, hK, hIff, hIgg, hKre, Complex.ofReal_re, Complex.ofReal_re, hVexpr] at hCS
+  have hVB : 1 / 4 ≤ ((∫ x : ℝ, x ^ 2 * ‖φ x‖ ^ 2) - x0 ^ 2)
+      * ((∫ x : ℝ, ‖deriv φ x‖ ^ 2) - normSq J) := by
+    norm_num at hCS
+    linarith
+  have hBnn : 0 ≤ (∫ x : ℝ, ‖deriv φ x‖ ^ 2) - normSq J := by
+    by_contra hc
+    rw [not_le] at hc
+    nlinarith [mul_nonneg hVnn (neg_nonneg.mpr hc.le)]
+  have hW : (∫ x, conj (φ x) * (-((ħ : ℂ) ^ 2) * deriv (deriv φ) x)).re
+      - (∫ x, conj (φ x) * (-I * ħ * deriv φ x)).re ^ 2
+      = ħ ^ 2 * ((∫ x : ℝ, ‖deriv φ x‖ ^ 2) - normSq J) := by
+    rw [hP2val, hP1val, hP1re, Complex.ofReal_re, Complex.normSq_apply, hJre]
+    ring
+  rw [hW, ← Real.sqrt_mul hVnn]
+  calc ħ / 2 = √((ħ / 2) ^ 2) := (Real.sqrt_sq (by positivity)).symm
+    _ ≤ √(((∫ x : ℝ, x ^ 2 * ‖φ x‖ ^ 2) - x0 ^ 2) * (ħ ^ 2 * ((∫ x : ℝ, ‖deriv φ x‖ ^ 2) - normSq J))) :=
+      Real.sqrt_le_sqrt (by nlinarith [mul_le_mul_of_nonneg_left hVB (sq_nonneg ħ)])
+
+/-- Griffiths Eq. (1.40) for wave functions in position space (proved; the proof
+is `unc_core` after rewriting `probDensity` as `‖Ψ‖²`). For a normalized
+`Ψ(·,t)` that is `C²` in `x`, with `x²|Ψ|²`, `Ψ* ∂²Ψ/∂x²` and `|∂Ψ/∂x|²` integrable (the
+regularity side conditions of the integrations by parts), one has `σ_x σ_p ≥ ħ/2` with the
+`σ`'s of `sigmaX`, `sigmaP`. The book's boundary condition `Ψ* ∂Ψ/∂x → 0` at `±∞` is not
+assumed: integrability of the integrands forces the boundary terms of the integrations by
+parts to vanish, so the theorem is slightly stronger than the printed hypotheses. -/
+theorem eq_1_40_wave (ħ : ℝ) (Ψ : ℝ → ℝ → ℂ) (t : ℝ) (hħ : 0 ≤ ħ) (hN : IsNormalizedAt Ψ t)
+    (hC : ContDiff ℝ 2 (fun y => Ψ y t))
+    (hX2 : Integrable (fun x : ℝ => x ^ 2 * probDensity Ψ x t))
+    (hP2 : Integrable (fun x : ℝ => conj (Ψ x t) * pdx2 Ψ x t))
+    (hD : Integrable (fun x : ℝ => ‖pdx Ψ x t‖ ^ 2)) :
+    ħ / 2 ≤ sigmaX Ψ t * sigmaP ħ Ψ t := by
+  rcases hħ.eq_or_lt with h0 | hpos
+  · rw [← h0, zero_div]
+    unfold sigmaX sigmaP
+    positivity
+  · have hpd : ∀ x, probDensity Ψ x t = ‖Ψ x t‖ ^ 2 := fun x => by
+      unfold probDensity
+      rw [Complex.normSq_eq_norm_sq]
+    have hN' : ∫ x : ℝ, ‖Ψ x t‖ ^ 2 = 1 := by
+      unfold IsNormalizedAt at hN
+      simpa only [hpd] using hN
+    have hX2' : Integrable (fun x : ℝ => x ^ 2 * ‖Ψ x t‖ ^ 2) := by
+      simpa only [hpd] using hX2
+    have key := unc_core (fun y => Ψ y t) ħ hpos hC hN' hX2' hP2 hD
+    unfold sigmaX sigmaP expectX2 expectX expectP2 expectP
+    simp only [hpd]
+    exact key
+
 
 /-! ## Problem 1.9: the Gaussian wave packet -/
 
