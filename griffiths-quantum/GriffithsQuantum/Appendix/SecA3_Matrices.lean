@@ -128,6 +128,13 @@ theorem A40_product_matrix (S T : V →ₗ[ℂ] V) :
 
 end Transformations
 
+/-- Griffiths Eq. (A.35): in an orthonormal basis, `Tᵢⱼ = ⟨eᵢ|T̂|eⱼ⟩`. -/
+theorem A35_orthonormal_matrix {n : ℕ} {E : Type*} [NormedAddCommGroup E]
+    [InnerProductSpace ℂ E] (b : OrthonormalBasis (Fin n) ℂ E) (T : E →ₗ[ℂ] E) (i j : Fin n) :
+    LinearMap.toMatrix b.toBasis b.toBasis T i j = ⟪b i, T (b j)⟫_ℂ := by
+  rw [LinearMap.toMatrix_apply]
+  simp [OrthonormalBasis.coe_toBasis_repr_apply, OrthonormalBasis.repr_apply_apply]
+
 /-- Griffiths Eq. (A.42): the transformation rule `a' = T a` for column matrices,
 `a'ᵢ = Σⱼ Tᵢⱼ aⱼ`. -/
 theorem A42_matrix_vector {n : ℕ} (T : Matrix (Fin n) (Fin n) ℂ) (a : Fin n → ℂ) :
