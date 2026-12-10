@@ -298,4 +298,160 @@ theorem integrable_abs_gauss {c : ℝ} (hc : 0 < c) :
   have := integrable_rpow_mul_exp_neg_mul_sq hc (s := 1) (by norm_num)
   simpa using this.abs
 
+/-! ### Example 8.1: gaussian trial function for the harmonic oscillator -/
+
+/-- Griffiths Eq. (8.2): the gaussian trial wave function `ψ(x) = A e^{-bx²}`. -/
+def gaussTrial (A b : ℝ) : ℝ → ℝ := fun x => A * Real.exp (-b * x ^ 2)
+
+/-- The first derivative of the gaussian trial function: `ψ' = -2bx ψ`. -/
+theorem gaussTrial_hasDerivAt (A b x : ℝ) :
+    HasDerivAt (gaussTrial A b) (-(2 * b * x) * gaussTrial A b x) x := by
+  have h1 : HasDerivAt (fun x : ℝ => -b * x ^ 2) (-b * (2 * x)) x := by
+    have := (hasDerivAt_pow 2 x).const_mul (-b)
+    convert this using 1
+    norm_num
+  have h2 := (h1.exp).const_mul A
+  have e : -(2 * b * x) * gaussTrial A b x = A * (Real.exp (-b * x ^ 2) * (-b * (2 * x))) := by
+    unfold gaussTrial
+    ring
+  rw [e]
+  exact h2
+
+/-- Griffiths Example 8.1: `ψ'' = (4b²x² − 2b) ψ` for the gaussian trial function. -/
+theorem gaussTrial_deriv_deriv (A b x : ℝ) :
+    deriv (deriv (gaussTrial A b)) x = (4 * b ^ 2 * x ^ 2 - 2 * b) * gaussTrial A b x := by
+  have hfun : deriv (gaussTrial A b) = fun x => -(2 * b * x) * gaussTrial A b x :=
+    funext (fun y => (gaussTrial_hasDerivAt A b y).deriv)
+  rw [hfun]
+  have hf : HasDerivAt (fun x : ℝ => -(2 * b * x)) (-(2 * b)) x := by
+    have h := ((hasDerivAt_id x).const_mul (2 * b)).neg
+    simp only [mul_one, id] at h
+    exact h
+  have hm := hf.mul (gaussTrial_hasDerivAt A b x)
+  show deriv ((fun x : ℝ => -(2 * b * x)) * gaussTrial A b) x = _
+  rw [hm.deriv]
+  ring
+
+/-- Pointwise identity `ψ(x)² = A² e^{-2bx²}`. -/
+theorem gaussTrial_sq (A b x : ℝ) :
+    gaussTrial A b x * gaussTrial A b x = A ^ 2 * Real.exp (-(2 * b) * x ^ 2) := by
+  unfold gaussTrial
+  rw [show A * Real.exp (-b * x ^ 2) * (A * Real.exp (-b * x ^ 2))
+      = A ^ 2 * (Real.exp (-b * x ^ 2) * Real.exp (-b * x ^ 2)) by ring, ← Real.exp_add]
+  congr 2
+  ring
+
+/-- The normalization integral `∫ψ² dx = A² √(π/2b)`. -/
+theorem gaussTrial_norm (A b : ℝ) :
+    ∫ x, gaussTrial A b x * gaussTrial A b x = A ^ 2 * Real.sqrt (π / (2 * b)) := by
+  simp_rw [gaussTrial_sq]
+  rw [integral_const_mul, integral_gaussian]
+
+/-- Griffiths Eq. (8.3): normalization of the gaussian trial function fixes
+`A = (2b/π)^{1/4}` (for `A > 0`). -/
+theorem example81_normalization (b A : ℝ) (hb : 0 < b) (hA : 0 < A) :
+    ∫ x, gaussTrial A b x * gaussTrial A b x = 1 ↔ A = (2 * b / π) ^ ((1:ℝ) / 4) := by
+  rw [gaussTrial_norm A b]
+  have hq0 : 0 < π / (2 * b) := by positivity
+  have hs2 : (Real.sqrt (π / (2 * b))) ^ 2 = π / (2 * b) := Real.sq_sqrt hq0.le
+  have ht : 0 < (2 * b / π) ^ ((1:ℝ) / 4) := by positivity
+  have ht4 : ((2 * b / π) ^ ((1:ℝ) / 4)) ^ 4 = 2 * b / π := by
+    rw [← Real.rpow_natCast, ← Real.rpow_mul (by positivity)]
+    norm_num
+  constructor
+  · intro h
+    have h4 : A ^ 4 = ((2 * b / π) ^ ((1:ℝ) / 4)) ^ 4 := by
+      rw [ht4]
+      have e : (A ^ 2 * Real.sqrt (π / (2 * b))) ^ 2 = A ^ 4 * (π / (2 * b)) := by
+        rw [mul_pow, hs2]; ring
+      have h1 : A ^ 4 * (π / (2 * b)) = 1 := by rw [← e, h]; norm_num
+      field_simp at h1 ⊢
+      linarith
+    exact (pow_left_inj₀ hA.le ht.le (n := 4) (by norm_num)).mp h4
+  · intro h
+    have hA4 : A ^ 4 = 2 * b / π := by rw [h, ht4]
+    have hy2 : (A ^ 2 * Real.sqrt (π / (2 * b))) ^ 2 = 1 := by
+      have e : (A ^ 2 * Real.sqrt (π / (2 * b))) ^ 2 = A ^ 4 * (π / (2 * b)) := by
+        rw [mul_pow, hs2]; ring
+      rw [e, hA4]
+      field_simp
+    have hy : 0 ≤ A ^ 2 * Real.sqrt (π / (2 * b)) := by positivity
+    exact (pow_left_inj₀ hy zero_le_one (n := 2) (by norm_num)).mp (by rw [hy2]; norm_num)
+
+/-- Griffiths Eq. (8.5)-type kinetic expectation value `⟨T⟩ = -(ħ²/2m)∫ψ ψ'' dx`
+for a real trial function `ψ`. -/
+def kineticExp (ħ m : ℝ) (ψ : ℝ → ℝ) : ℝ :=
+  ∫ x, ψ x * (-(ħ ^ 2 / (2 * m)) * deriv (deriv ψ) x)
+
+/-- Potential energy expectation value `⟨V⟩ = ∫ V(x) ψ(x)² dx`. -/
+def potentialExp (V : ℝ → ℝ) (ψ : ℝ → ℝ) : ℝ :=
+  ∫ x, ψ x * (V x * ψ x)
+
+/-- Griffiths Eq. (8.5): `⟨T⟩ = ħ²b/2m` for the normalized gaussian trial function. -/
+theorem example81_kinetic (ħ m b A : ℝ) (hb : 0 < b)
+    (hN : ∫ x, gaussTrial A b x * gaussTrial A b x = 1) :
+    kineticExp ħ m (gaussTrial A b) = ħ ^ 2 * b / (2 * m) := by
+  rw [gaussTrial_norm A b] at hN
+  have h2b : (0:ℝ) < 2 * b := by positivity
+  have hf : ∀ x, gaussTrial A b x * (-(ħ ^ 2 / (2 * m)) * deriv (deriv (gaussTrial A b)) x)
+      = -(ħ ^ 2 / (2 * m)) * (4 * b ^ 2 * (A ^ 2 * (x ^ 2 * Real.exp (-(2 * b) * x ^ 2)))
+        - 2 * b * (A ^ 2 * Real.exp (-(2 * b) * x ^ 2))) := by
+    intro x
+    rw [gaussTrial_deriv_deriv]
+    linear_combination (-(ħ ^ 2 / (2 * m)) * (4 * b ^ 2 * x ^ 2 - 2 * b)) * gaussTrial_sq A b x
+  unfold kineticExp
+  simp_rw [hf]
+  have i1 : Integrable (fun x : ℝ => 4 * b ^ 2 * (A ^ 2 * (x ^ 2 * Real.exp (-(2 * b) * x ^ 2)))) :=
+    ((integrable_sq_gauss h2b).const_mul (A ^ 2)).const_mul (4 * b ^ 2)
+  have i2 : Integrable (fun x : ℝ => 2 * b * (A ^ 2 * Real.exp (-(2 * b) * x ^ 2))) :=
+    ((integrable_exp_neg_mul_sq h2b).const_mul (A ^ 2)).const_mul (2 * b)
+  rw [integral_const_mul, integral_sub i1 i2, integral_const_mul, integral_const_mul]
+  simp only [integral_const_mul]
+  rw [gauss_second_moment h2b, integral_gaussian]
+  have key : 4 * b ^ 2 * (A ^ 2 * ((1 / (2 * (2 * b))) * Real.sqrt (π / (2 * b))))
+      = b * (A ^ 2 * Real.sqrt (π / (2 * b))) := by
+    field_simp
+    ring
+  rw [key]
+  linear_combination (ħ ^ 2 / (2 * m)) * b * hN
+
+/-- Griffiths Eq. (8.6), potential part: `⟨V⟩ = mω²/8b` for `V = ½mω²x²`. -/
+theorem example81_potential (m ω b A : ℝ) (hb : 0 < b)
+    (hN : ∫ x, gaussTrial A b x * gaussTrial A b x = 1) :
+    potentialExp (fun x => 1 / 2 * m * ω ^ 2 * x ^ 2) (gaussTrial A b) = m * ω ^ 2 / (8 * b) := by
+  rw [gaussTrial_norm A b] at hN
+  have h2b : (0:ℝ) < 2 * b := by positivity
+  unfold potentialExp
+  have hf : ∀ x, gaussTrial A b x * ((fun x : ℝ => 1 / 2 * m * ω ^ 2 * x ^ 2) x * gaussTrial A b x)
+      = (1 / 2 * m * ω ^ 2) * (A ^ 2 * (x ^ 2 * Real.exp (-(2 * b) * x ^ 2))) := by
+    intro x
+    show gaussTrial A b x * (1 / 2 * m * ω ^ 2 * x ^ 2 * gaussTrial A b x) = _
+    linear_combination (1 / 2 * m * ω ^ 2 * x ^ 2) * gaussTrial_sq A b x
+  simp_rw [hf]
+  rw [integral_const_mul, integral_const_mul, gauss_second_moment h2b]
+  linear_combination (m * ω ^ 2 / (8 * b)) * hN
+
+/-- Griffiths Eq. (8.6): the gaussian trial energy `⟨H⟩ = ħ²b/2m + mω²/8b`. -/
+theorem example81_energy (ħ m ω b A : ℝ) (hb : 0 < b)
+    (hN : ∫ x, gaussTrial A b x * gaussTrial A b x = 1) :
+    kineticExp ħ m (gaussTrial A b)
+      + potentialExp (fun x => 1 / 2 * m * ω ^ 2 * x ^ 2) (gaussTrial A b)
+      = ħ ^ 2 * b / (2 * m) + m * ω ^ 2 / (8 * b) := by
+  rw [example81_kinetic ħ m b A hb hN, example81_potential m ω b A hb hN]
+
+/-- Griffiths Eq. (8.7): the minimization of `⟨H⟩(b)`. The trial energy satisfies
+`⟨H⟩(b) = ħω/2 + (ħb − mω/2)²/(2mb)`, so it is minimized at `b = mω/2ħ`, where
+`⟨H⟩_min = ħω/2`, the exact ground state energy (Eq. 2.62). -/
+theorem example81_minimum (ħ m ω b : ℝ) (hm : 0 < m) (hb : 0 < b) :
+    ħ ^ 2 * b / (2 * m) + m * ω ^ 2 / (8 * b)
+      = ħ * ω / 2 + (ħ * b - m * ω / 2) ^ 2 / (2 * m * b) := by
+  field_simp
+  ring
+
+theorem example81_min_value (ħ m ω : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    ħ ^ 2 * (m * ω / (2 * ħ)) / (2 * m) + m * ω ^ 2 / (8 * (m * ω / (2 * ħ)))
+      = ħ * ω / 2 := by
+  field_simp
+  ring
+
 end Griffiths.Ch8
