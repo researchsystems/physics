@@ -1113,4 +1113,64 @@ def eq490_radial_statement : Prop :=
     ∫ r in Ioi (0 : ℝ), radial89 n ℓ a r * radial89 n' ℓ a r * r ^ 2
       = if n = n' then 1 else 0
 
+/-! ## Remaining items: the large-`j` limit (Eq. 4.64), numerical ⟨V⟩, and claim statements -/
+
+/-- Griffiths Eq. (4.64) (the `≈` in the large-`j` recursion): the ratio of the exact recursion
+coefficient (4.63) to `2/(j+1)` tends to `1` as `j → ∞`. -/
+theorem ratio_464_tendsto_one (ℓ : ℕ) (ρ0 : ℝ) :
+    Tendsto (fun j : ℕ => ((2 * ((j : ℝ) + ℓ + 1) - ρ0)
+        / (((j : ℝ) + 1) * ((j : ℝ) + 2 * ℓ + 2))) / (2 / ((j : ℝ) + 1)))
+      atTop (nhds 1) := by
+  have hf : (fun j : ℕ => ((2 * ((j : ℝ) + ℓ + 1) - ρ0)
+        / (((j : ℝ) + 1) * ((j : ℝ) + 2 * ℓ + 2))) / (2 / ((j : ℝ) + 1)))
+      = fun j : ℕ => 1 - (2 * (ℓ : ℝ) + 2 + ρ0) / (2 * ((j : ℝ) + 2 * ℓ + 2)) := by
+    funext j
+    have h1 : ((j : ℝ) + 1) ≠ 0 := by positivity
+    have h2 : ((j : ℝ) + 2 * ℓ + 2) ≠ 0 := by positivity
+    field_simp
+    ring
+  rw [hf]
+  have hlim : Tendsto (fun j : ℕ => (2 * (ℓ : ℝ) + 2 + ρ0) / (2 * ((j : ℝ) + 2 * ℓ + 2)))
+      atTop (nhds 0) := by
+    apply Tendsto.div_atTop tendsto_const_nhds
+    apply Tendsto.const_mul_atTop (by norm_num)
+    refine Filter.tendsto_atTop_add_const_right _ _ ?_
+    refine Filter.tendsto_atTop_add_const_right _ _ ?_
+    exact tendsto_natCast_atTop_atTop
+  have h := (tendsto_const_nhds : Tendsto (fun _ : ℕ => (1 : ℝ)) atTop (nhds 1)).sub hlim
+  simpa using h
+
+/-- Griffiths Problem 4.18(b) (numerical value): `⟨V⟩ = 2E₂ ≈ −6.8 eV`. -/
+theorem V_numeric :
+    (-6.82 : ℝ) < 2 * bohrEnergy 9.109e-31 1.602e-19 8.854e-12 1.054573e-34 2 / 1.602e-19
+    ∧ 2 * bohrEnergy 9.109e-31 1.602e-19 8.854e-12 1.054573e-34 2 / 1.602e-19 < -6.78 := by
+  rw [mul_div_assoc]
+  have h := E2_numeric
+  constructor <;> linarith [h.1, h.2]
+
+/-- Griffiths Problem 4.15(b),(c) (statement only): for the ground state, `⟨x⟩ = 0` and
+`⟨x²⟩ = a²` (with `⟨x²⟩ = ⟨r²⟩/3`), evaluated with the defining iterated integral
+`expect3_radial_angular` (`|ψ₁₀₀|² = R₁₀² Y₀₀²`). Not proved: the angular integrals are
+not yet discharged. -/
+def problem415b_statement (a : ℝ) : Prop :=
+  expect3_radial_angular (fun r => R10 a r ^ 2) (fun _ _ => Y00 ^ 2)
+      (fun r θ φ => r * Real.sin θ * Real.cos φ) = 0
+  ∧ expect3_radial_angular (fun r => R10 a r ^ 2) (fun _ _ => Y00 ^ 2)
+      (fun r θ φ => (r * Real.sin θ * Real.cos φ) ^ 2) = a ^ 2
+
+/-- Griffiths Problem 4.15(c) (defining integral only): `⟨x²⟩` in the state `ψ₂₁₁`, with
+`|ψ₂₁₁|² = R₂₁² |Y₁¹|²` and `|Y₁¹|² = (3/8π) sin²θ`. The book asks for this value; no closed
+form is claimed here. -/
+def problem415c_expectation (a : ℝ) : ℝ :=
+  expect3_radial_angular (fun r => R21 a r ^ 2) (fun θ _ => 3 / (8 * π) * Real.sin θ ^ 2)
+    (fun r θ φ => (r * Real.sin θ * Real.cos φ) ^ 2)
+
+/-- Griffiths Table 4.2 / Problem 4.13: normalisation of the angular functions (statement only,
+not yet proved): `∫∫ |Y|² sin θ dθ dφ = 1` for `Y₀₀`, `Y₁⁰`, `Y₁¹`, `Y₁⁻¹`. -/
+def sph_norm_statement : Prop :=
+  (∫ φ in (0 : ℝ)..(2 * π), ∫ θ in (0 : ℝ)..π, Y00 ^ 2 * Real.sin θ) = 1
+  ∧ (∫ φ in (0 : ℝ)..(2 * π), ∫ θ in (0 : ℝ)..π, Y10 θ ^ 2 * Real.sin θ) = 1
+  ∧ (∫ φ in (0 : ℝ)..(2 * π), ∫ θ in (0 : ℝ)..π, ‖Y11 θ φ‖ ^ 2 * Real.sin θ) = 1
+  ∧ (∫ φ in (0 : ℝ)..(2 * π), ∫ θ in (0 : ℝ)..π, ‖Y1m1 θ φ‖ ^ 2 * Real.sin θ) = 1
+
 end Griffiths.Ch4
