@@ -14,7 +14,11 @@ Formalises Griffiths & Schroeter, *Introduction to Quantum Mechanics* (3rd ed.),
   and three dimensions, and the rotation operator about the `z` axis in polar coordinates
   (Eq. 6.2).
 * Problem 6.1: (a) parity = mirror reflection followed by a rotation; (b) parity in polar
-  coordinates; (c) parity eigenvalue `(-1)^ℓ` of the hydrogenic orbitals `ψ_{nℓm}`.
+  coordinates; (c) parity eigenvalue `(-1)^ℓ` of the hydrogenic orbitals `ψ_{nℓm}`, proved for
+  all `ℓ, m` (`c_hydrogenic_parity_eigen`) from the Rodrigues form of the Legendre polynomials.
+* Symmetry of a Hamiltonian (`IsSymmetryOf`, `H (T ψ) = T (H ψ)`): translation for a constant
+  potential, parity for an even potential, and the rotations `nπ/2` for the square-well
+  potential (the indicator function of the square).
 
 Conventions. One-dimensional wave functions are `ℝ → ℂ`. Three-dimensional wave functions
 are `ℝ × ℝ × ℝ → ℂ` in Cartesian coordinates `(x, y, z)`; their polar form is
@@ -22,9 +26,9 @@ are `ℝ × ℝ × ℝ → ℂ` in Cartesian coordinates `(x, y, z)`; their pola
 Operators are defined, as in the book, by how they act on an arbitrary function.
 
 Not part of this unit: Eqs. (6.3)–(6.4), Problem 6.2 and §6.2.1 (they belong to unit 6.2).
-Not formalised: the figures (pictorial content), footnote 1 (the dihedral group `D₄`), and the
-physical remark that a Hamiltonian is "unchanged" by a symmetry (it is the definition used
-for the symmetries formalised below).
+Not formalised: the figures (pictorial content, except the statements they illustrate, e.g.
+`transl_moves_feature`, `polarOf_rotZ_moves_feature`), and footnote 1 (the dihedral group `D₄`
+of the square's mirror symmetries, which is a remark, not a claim of the unit).
 -/
 
 noncomputable section
