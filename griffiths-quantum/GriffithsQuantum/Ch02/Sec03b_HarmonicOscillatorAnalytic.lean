@@ -902,3 +902,132 @@ theorem H1_H2_H3_from_generating (ξ : ℝ) :
     by rw [gen_at_zero_eq, hermite_three]⟩
 
 end Griffiths.Ch2.Problem2_16d
+
+/-! ## Problem 2.14: ground-state probability outside the classically allowed region -/
+
+namespace Griffiths.Ch2.Problem2_14
+
+open Griffiths.Ch2 MeasureTheory
+
+/-- Ground-state probability density `|ψ₀(x)|² = √(mω/πħ) e^{−mωx²/ħ}` (Griffiths Eq. 2.59). -/
+def rho0 (ħ m ω x : ℝ) : ℝ := Real.sqrt (m * ω / (Real.pi * ħ)) * Real.exp (-(m * ω / ħ) * x ^ 2)
+
+/-- The classical amplitude `a = √(2E/(mω²))` of an oscillator of energy `E = ħω/2`
+(hint of Problem 2.14); this is the boundary of the classically allowed region. -/
+def classicalAmp (ħ m ω : ℝ) : ℝ := Real.sqrt (2 * (ħ * ω / 2) / (m * ω ^ 2))
+
+/-- The probability of finding the ground-state particle outside the classically allowed region
+`[−a, a]` (Problem 2.14). -/
+def outsideProb (ħ m ω : ℝ) : ℝ :=
+  ∫ x in (Set.Icc (-classicalAmp ħ m ω) (classicalAmp ħ m ω))ᶜ, rho0 ħ m ω x
+
+theorem rho0_integrable (ħ m ω : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    Integrable (rho0 ħ m ω) := by
+  have hb : 0 < m * ω / ħ := by positivity
+  unfold rho0
+  exact (integrable_exp_neg_mul_sq hb).const_mul _
+
+/-- Griffiths Eq. (2.86) for `n = 0` (normalisation): `∫ |ψ₀|² dx = 1`. -/
+theorem rho0_normalized (ħ m ω : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    ∫ x, rho0 ħ m ω x = 1 := by
+  unfold rho0
+  rw [integral_const_mul, integral_gaussian]
+  have hpi : Real.pi ≠ 0 := Real.pi_pos.ne'
+  have hħ' : ħ ≠ 0 := hħ.ne'
+  have hm' : m ≠ 0 := hm.ne'
+  have hω' : ω ≠ 0 := hω.ne'
+  rw [← Real.sqrt_mul (by positivity)]
+  rw [show m * ω / (Real.pi * ħ) * (Real.pi / (m * ω / ħ)) = 1 by
+    field_simp]
+  exact Real.sqrt_one
+
+/-- Griffiths Problem 2.14 (exact form): the outside probability is the complement of the
+probability inside the classically allowed region, `P = 1 − ∫_{−a}^{a}|ψ₀|² dx`. -/
+theorem outsideProb_eq (ħ m ω : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    outsideProb ħ m ω
+      = 1 - ∫ x in Set.Icc (-classicalAmp ħ m ω) (classicalAmp ħ m ω), rho0 ħ m ω x := by
+  have h := integral_add_compl (μ := volume) (f := rho0 ħ m ω)
+    (s := Set.Icc (-classicalAmp ħ m ω) (classicalAmp ħ m ω))
+    (measurableSet_Icc (a := -classicalAmp ħ m ω) (b := classicalAmp ħ m ω))
+    (rho0_integrable ħ m ω hħ hm hω)
+  rw [rho0_normalized ħ m ω hħ hm hω] at h
+  unfold outsideProb
+  linarith
+
+/-- The classical amplitude times `√(mω/ħ)` is `1`. -/
+theorem sqrt_mul_amp (ħ m ω : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    Real.sqrt (m * ω / ħ) * classicalAmp ħ m ω = 1 := by
+  unfold classicalAmp
+  rw [← Real.sqrt_mul (by positivity)]
+  rw [show m * ω / ħ * (2 * (ħ * ω / 2) / (m * ω ^ 2)) = 1 by
+    field_simp]
+  exact Real.sqrt_one
+
+/-- Griffiths Problem 2.14 in the dimensionless variable `ξ = √(mω/ħ) x`: the inside probability is
+`∫_{−a}^{a}|ψ₀|² dx = (1/√π) ∫_{−1}^{1} e^{−ξ²} dξ`, so the outside probability is
+`1 − (1/√π) ∫_{−1}^{1} e^{−ξ²} dξ` (that is, `erfc(1)`). -/
+theorem inside_eq_xi (ħ m ω : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    ∫ x in Set.Icc (-classicalAmp ħ m ω) (classicalAmp ħ m ω), rho0 ħ m ω x
+      = (1 / Real.sqrt Real.pi) * ∫ ξ in Set.Icc (-1 : ℝ) 1, Real.exp (-ξ ^ 2) := by
+  set c := Real.sqrt (m * ω / ħ) with hc_def
+  have hcpos : 0 < c := Real.sqrt_pos.2 (by positivity)
+  have hc2 : c ^ 2 = m * ω / ħ := Real.sq_sqrt (by positivity)
+  have hca : c * classicalAmp ħ m ω = 1 := sqrt_mul_amp ħ m ω hħ hm hω
+  have ha0 : 0 ≤ classicalAmp ħ m ω := Real.sqrt_nonneg _
+  have hrho : ∀ x : ℝ, rho0 ħ m ω x = (c / Real.sqrt Real.pi) * Real.exp (-(c * x) ^ 2) := by
+    intro x
+    unfold rho0
+    have h1 : Real.sqrt (m * ω / (Real.pi * ħ)) = c / Real.sqrt Real.pi := by
+      rw [show m * ω / (Real.pi * ħ) = (m * ω / ħ) / Real.pi by field_simp, Real.sqrt_div (by positivity)]
+    have h2 : -(m * ω / ħ) * x ^ 2 = -(c * x) ^ 2 := by
+      rw [mul_pow, hc2]
+      ring
+    rw [h1, h2]
+  have hint := intervalIntegral.integral_comp_mul_left (a := -classicalAmp ħ m ω)
+    (b := classicalAmp ħ m ω) (fun ξ : ℝ => Real.exp (-ξ ^ 2)) hcpos.ne'
+  rw [show c * -classicalAmp ħ m ω = -1 by rw [mul_neg, hca],
+    show c * classicalAmp ħ m ω = 1 from hca, smul_eq_mul] at hint
+  rw [integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le (by linarith),
+    integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le (by norm_num)]
+  simp only [hrho]
+  rw [intervalIntegral.integral_const_mul, hint]
+  field_simp
+
+/-- Problem 2.14, numerical value (statement only): the outside probability is `0.157` to three
+significant digits. The closed form `1 − erfc`-type expression is proved in `inside_eq_xi`; the
+decimal evaluation of `∫_{−1}^{1} e^{−ξ²}/√π` requires numerical bounds that are not formalised. -/
+def outsideProb_numeric_statement : Prop :=
+  ∀ ħ m ω : ℝ, 0 < ħ → 0 < m → 0 < ω → 0.1565 < outsideProb ħ m ω ∧ outsideProb ħ m ω < 0.1575
+
+end Griffiths.Ch2.Problem2_14
+
+/-! ## Griffiths Eq. (2.86): normalised stationary states -/
+
+namespace Griffiths.Ch2
+
+open MeasureTheory
+
+/-- The normalised harmonic-oscillator stationary state of Griffiths Eq. (2.86):
+`ψₙ(x) = (mω/πħ)^{1/4} (2ⁿ n!)^{−1/2} H_n(ξ) e^{−ξ²/2}`, `ξ = √(mω/ħ) x`. -/
+def psiHO (ħ m ω : ℝ) (n : ℕ) (x : ℝ) : ℂ :=
+  ((((m * ω / (Real.pi * ħ)) ^ ((1 : ℝ) / 4)) / Real.sqrt (2 ^ n * (n.factorial : ℝ)) : ℝ) : ℂ)
+    * (hermiteRod n (xiOf ħ m ω x) * gaussE (xiOf ħ m ω x))
+
+/-- Griffiths Eq. (2.86) with Eq. (2.84): `ψₙ` solves the time-independent Schrödinger equation
+with energy `Eₙ = (n + ½)ħω`. -/
+theorem psiHO_TISE (ħ m ω : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    Quantum.TISE ħ m (hoPot m ω) (psiHO ħ m ω n) (((n : ℝ) + 1 / 2) * ħ * ω) := by
+  intro x
+  have h := hermite_TISE ħ m ω hħ hm hω n x
+  unfold Quantum.hamiltonian at h ⊢
+  unfold psiHO
+  simp only [deriv_const_mul_field']
+  linear_combination
+    ((((m * ω / (Real.pi * ħ)) ^ ((1 : ℝ) / 4)) / Real.sqrt (2 ^ n * (n.factorial : ℝ)) : ℝ) : ℂ) * h
+
+/-- Griffiths Eq. (2.86) (statement only): for every `n`, `ψₙ` is normalised,
+`∫ |ψₙ(x)|² dx = 1`. The case `n = 0` is proved in `Problem2_14.rho0_normalized`. -/
+def psiHO_normalized_statement : Prop :=
+  ∀ ħ m ω : ℝ, 0 < ħ → 0 < m → 0 < ω → ∀ n : ℕ, ∫ x : ℝ, ‖psiHO ħ m ω n x‖ ^ 2 = 1
+
+end Griffiths.Ch2
