@@ -214,6 +214,28 @@ theorem parity_of_nondegenerate {ħ m E : ℝ} {V₁ : ℝ → ℝ} (hV : ∀ x,
   · have := congrFun hc x
     exact this
 
+/-- Griffiths §6.6 (text, p. 253): with a non-degenerate spectrum, a single symmetry operator
+`Q̂` commuting with `Ĥ` maps each eigenstate `ψ` of `Ĥ` into itself, `Q̂ψ = qψ`. -/
+theorem nondeg_eigvec_of_commutes {H Q : V →ₗ[ℂ] V} (hnd : NonDegenerate H) (hQ : Commutes H Q)
+    {E : ℂ} {ψ : V} (hψ : H ψ = E • ψ) (hψ0 : ψ ≠ 0) : ∃ q : ℂ, Q ψ = q • ψ := by
+  obtain ⟨c, hc⟩ := hnd E (Q ψ) ψ (ham_eigen_of_commutes hQ hψ) hψ hψ0
+  exact ⟨c, hc⟩
+
+/-- Griffiths §6.6 (text, p. 254): for hydrogen, neglecting spin, the degeneracy is
+`n² = Σ_{ℓ=0}^{n−1}(2ℓ+1)` (Eq. 4.85: each `ℓ` contributes its `2ℓ+1` values of `m`). -/
+theorem hydrogen_degeneracy (n : ℕ) : ∑ l ∈ Finset.range n, (2 * l + 1) = n ^ 2 := by
+  induction n with
+  | zero => simp
+  | succ k ih =>
+    rw [Finset.sum_range_succ, ih]
+    ring
+
+/-- Griffiths §6.6 (text, p. 254): "since there are `2ℓ + 1` different values of `m`" —
+the integers `m ∈ {−ℓ, …, ℓ}` number `2ℓ + 1`. -/
+theorem normal_degeneracy (l : ℕ) : (Finset.Icc (-(l : ℤ)) (l : ℤ)).card = 2 * l + 1 := by
+  rw [Int.card_Icc]
+  omega
+
 /-! ## Problem 6.18: the free particle in one dimension -/
 
 namespace Problem6_18
