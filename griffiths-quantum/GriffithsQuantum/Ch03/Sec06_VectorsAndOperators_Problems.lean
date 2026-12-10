@@ -283,6 +283,113 @@ theorem commutator_exp_smul (A B : 𝔸) (lam : ℂ) (hAC : Commute A (A * B - B
   rw [Summable.tsum_const_smul, hexp, hsum.tsum_mul_right C]
   exact hsum.mul_right C
 
+set_option maxHeartbeats 1000000 in
+/-- Griffiths Problem 3.29(c), the Baker–Campbell–Hausdorff formula: if `Ĉ = [Â, B̂]` commutes with
+both `Â` and `B̂`, then `e^{Â+B̂} = e^Â e^B̂ e^{−Ĉ/2}`. Proof (as in the hint): the functions
+`G(λ) = e^{λÂ} e^{λB̂} e^{−λ²Ĉ/2}` and `H(λ) = e^{−λ(Â+B̂)} G(λ)` satisfy `G′ = (Â+B̂) G`
+(using Problem 3.29(b) and `[B̂, Ĉ] = 0`), so `H′ = 0`, `H ≡ H(0) = 1`, and `G(1) = e^{Â+B̂}`. -/
+theorem bch_central (A B : 𝔸) (hAC : Commute A (A * B - B * A))
+    (hBC : Commute B (A * B - B * A)) :
+    NormedSpace.exp (A + B) =
+      NormedSpace.exp A * NormedSpace.exp B * NormedSpace.exp (-(1 / 2 : ℂ) • (A * B - B * A)) := by
+  set C : 𝔸 := A * B - B * A with hC
+  set X : 𝔸 := A + B with hX
+  set G : ℂ → 𝔸 := fun l => NormedSpace.exp (l • A) * NormedSpace.exp (l • B) *
+    NormedSpace.exp ((-(l ^ 2) / 2) • C) with hG
+  set H : ℂ → 𝔸 := fun l => NormedSpace.exp ((-l) • X) * G l with hH
+  -- commutation facts
+  have K1 : ∀ l : ℂ, NormedSpace.exp (l • A) * B =
+      B * NormedSpace.exp (l • A) + l • (NormedSpace.exp (l • A) * C) := by
+    intro l
+    have h := Problem3_29.commutator_exp_smul A B l hAC
+    rw [sub_eq_iff_eq_add] at h
+    rw [h, add_comm]
+  have K2 : ∀ l : ℂ, C * NormedSpace.exp (l • B) = NormedSpace.exp (l • B) * C := by
+    intro l
+    exact ((hBC.smul_left l).exp_left).eq.symm
+  have K3 : ∀ l : ℂ, X * NormedSpace.exp ((-l) • X) = NormedSpace.exp ((-l) • X) * X := by
+    intro l
+    have hc : Commute X ((-l) • X) := (Commute.refl X).smul_right (-l)
+    exact (hc.exp_right).eq
+  -- derivatives
+  have hEA : ∀ l : ℂ, HasDerivAt (fun u : ℂ => NormedSpace.exp (u • A))
+      (A * NormedSpace.exp (l • A)) l := fun l => hasDerivAt_exp_smul_const' A l
+  have hEB : ∀ l : ℂ, HasDerivAt (fun u : ℂ => NormedSpace.exp (u • B))
+      (B * NormedSpace.exp (l • B)) l := fun l => hasDerivAt_exp_smul_const' B l
+  -- chain rule for `u ↦ exp(μ(u) • D)`
+  have hEgen : ∀ (D : 𝔸) (μ : ℂ → ℂ) (μ' l : ℂ), HasDerivAt μ μ' l →
+      HasDerivAt (fun u => NormedSpace.exp (μ u • D)) (μ' • (D * NormedSpace.exp (μ l • D))) l :=
+    fun D μ μ' l h => (hasDerivAt_exp_smul_const' D (μ l)).scomp l h
+  have hEC : ∀ l : ℂ, HasDerivAt (fun u : ℂ => NormedSpace.exp ((-(u ^ 2) / 2) • C))
+      ((-l) • (C * NormedSpace.exp ((-(l ^ 2) / 2) • C))) l := by
+    intro l
+    have hμ : HasDerivAt (fun u : ℂ => -(u ^ 2) / 2) (-l) l := by
+      have := ((hasDerivAt_pow 2 l).neg).div_const 2
+      convert this using 1
+      ring
+    exact hEgen C (fun u => -(u ^ 2) / 2) (-l) l hμ
+  have hEX : ∀ l : ℂ, HasDerivAt (fun u : ℂ => NormedSpace.exp ((-u) • X))
+      ((-1 : ℂ) • (X * NormedSpace.exp ((-l) • X))) l := by
+    intro l
+    have hν : HasDerivAt (fun u : ℂ => -u) (-1) l := (hasDerivAt_id l).neg
+    exact hEgen X (fun u => -u) (-1) l hν
+  have hG' : ∀ l : ℂ, HasDerivAt G
+      (((A * NormedSpace.exp (l • A)) * NormedSpace.exp (l • B) +
+          NormedSpace.exp (l • A) * (B * NormedSpace.exp (l • B))) *
+            NormedSpace.exp ((-(l ^ 2) / 2) • C) +
+        (NormedSpace.exp (l • A) * NormedSpace.exp (l • B)) *
+          ((-l) • (C * NormedSpace.exp ((-(l ^ 2) / 2) • C)))) l := by
+    intro l
+    exact ((hEA l).mul (hEB l)).mul (hEC l)
+  -- G′ = (A + B) G
+  have hGeq : ∀ l : ℂ,
+      ((A * NormedSpace.exp (l • A)) * NormedSpace.exp (l • B) +
+          NormedSpace.exp (l • A) * (B * NormedSpace.exp (l • B))) *
+            NormedSpace.exp ((-(l ^ 2) / 2) • C) +
+        (NormedSpace.exp (l • A) * NormedSpace.exp (l • B)) *
+          ((-l) • (C * NormedSpace.exp ((-(l ^ 2) / 2) • C))) =
+      X * G l := by
+    intro l
+    have h1 : NormedSpace.exp (l • A) * B =
+        B * NormedSpace.exp (l • A) + l • (NormedSpace.exp (l • A) * C) := K1 l
+    have h2 : C * NormedSpace.exp (l • B) = NormedSpace.exp (l • B) * C := K2 l
+    have e1 : NormedSpace.exp (l • A) * B * NormedSpace.exp (l • B) =
+        B * (NormedSpace.exp (l • A) * NormedSpace.exp (l • B)) +
+          l • (NormedSpace.exp (l • A) * NormedSpace.exp (l • B) * C) := by
+      rw [h1, add_mul, smul_mul_assoc, mul_assoc (NormedSpace.exp (l • A)) C, h2,
+        ← mul_assoc (NormedSpace.exp (l • A)) (NormedSpace.exp (l • B)) C, mul_assoc B]
+    simp only [hG, hX]
+    rw [← mul_assoc (NormedSpace.exp (l • A)) B (NormedSpace.exp (l • B)), e1]
+    simp only [add_mul, mul_add, smul_mul_assoc, mul_smul_comm, mul_assoc, neg_smul,
+      neg_one_smul, mul_neg, neg_mul]
+    abel
+  have hH' : ∀ l : ℂ, HasDerivAt H 0 l := by
+    intro l
+    have := (hEX l).mul (hG' l)
+    convert this using 1
+    rw [hGeq l]
+    simp only [neg_one_smul, K3 l, neg_mul, mul_assoc, neg_add_cancel]
+  have hconst : ∀ l : ℂ, H l = H 0 := fun l =>
+    is_const_of_deriv_eq_zero (fun u => (hH' u).differentiableAt) (fun u => (hH' u).deriv) l 0
+  have hH0 : H 0 = 1 := by
+    simp [H, G, NormedSpace.exp_zero]
+  have hcomm : Commute X ((-1 : ℂ) • X) := (Commute.refl X).smul_right (-1)
+  have hprod : NormedSpace.exp X * NormedSpace.exp ((-1 : ℂ) • X) = 1 := by
+    rw [← NormedSpace.exp_add_of_commute_of_mem_ball (𝕂 := ℂ) hcomm
+      ((NormedSpace.expSeries_radius_eq_top ℂ 𝔸).symm ▸ edist_lt_top _ _)
+      ((NormedSpace.expSeries_radius_eq_top ℂ 𝔸).symm ▸ edist_lt_top _ _)]
+    simp
+  have hG1 : G 1 = NormedSpace.exp X := by
+    have h1 : H 1 = 1 := by rw [hconst 1, hH0]
+    calc G 1 = (NormedSpace.exp X * NormedSpace.exp ((-1 : ℂ) • X)) * G 1 := by rw [hprod, one_mul]
+      _ = NormedSpace.exp X * (NormedSpace.exp ((-1 : ℂ) • X) * G 1) := by rw [mul_assoc]
+      _ = NormedSpace.exp X := by rw [show NormedSpace.exp ((-1 : ℂ) • X) * G 1 = H 1 from rfl, h1,
+          mul_one]
+  have hfin : G 1 = NormedSpace.exp A * NormedSpace.exp B * NormedSpace.exp (-(1 / 2 : ℂ) • C) := by
+    simp only [hG, one_smul]
+    norm_num
+  rw [← hG1, hfin]
+
 end Exp
 
 end Problem3_29
