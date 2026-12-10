@@ -633,4 +633,82 @@ theorem ode_residual_plane_wave (β ε l : ℝ) (φ : ℝ) :
   simp only
   linear_combination (exp (I * (l : ℂ) * (φ : ℂ)) * ((l : ℂ) ^ 2 - 2 * (β : ℂ) * l)) * I_sq
 
+/-! ## Three-dimensional statements (Eqs. 4.188, 4.189, 4.192, 4.193, 4.196, 4.199, 4.211)
+
+The three-dimensional vector-calculus identities below are recorded as propositions
+(`_statement`); they type-check the book's claims over `ℝ³` with Lebesgue measure,
+but their proofs (integration by parts in `ℝ³`, symmetry of mixed partials, the
+divergence and curl identities) are not formalised here. -/
+
+/-- Griffiths Eq. (4.188): the classical Hamiltonian `H(r,p) = (p − qA)²/2m + qϕ`. -/
+def classicalH (q m : ℝ) (A : (Fin 3 → ℝ) → ℝ → Fin 3 → ℝ) (ϕ : (Fin 3 → ℝ) → ℝ → ℝ)
+    (r p : Fin 3 → ℝ) (t : ℝ) : ℝ :=
+  (1 / (2 * m)) * ∑ i : Fin 3, (p i - q * A r t i) ^ 2 + q * ϕ r t
+
+/-- Momentum-type operator `p_j = −iħ ∂_j` on a complex function `F(r,t)`. -/
+def pOpFn (ħ : ℝ) (F : (Fin 3 → ℝ) → ℝ → ℂ) (j : Fin 3) (r : Fin 3 → ℝ) (t : ℝ) : ℂ :=
+  -I * ħ * partialC F j r t
+
+/-- The cross-product operator `(p × B − B × p)ᵢ` acting on `Ψ` (the operator of
+Eq. 4.193, component `i`, with cyclic indices). -/
+def pCrossBminusBCrossP (ħ q : ℝ) (A : (Fin 3 → ℝ) → ℝ → Fin 3 → ℝ) (Ψ : (Fin 3 → ℝ) → ℝ → ℂ)
+    (i : Fin 3) (r : Fin 3 → ℝ) (t : ℝ) : ℂ :=
+  (pOpFn ħ (fun r' s => (magField A r' s (i + 2) : ℂ) * Ψ r' s) (i + 1) r t
+      - pOpFn ħ (fun r' s => (magField A r' s (i + 1) : ℂ) * Ψ r' s) (i + 2) r t)
+    - ((magField A r t (i + 1) : ℂ) * pOpFn ħ Ψ (i + 2) r t
+      - (magField A r t (i + 2) : ℂ) * pOpFn ħ Ψ (i + 1) r t)
+
+/-- Griffiths Eq. (4.193) (Problem 4.42(b)), in component form, as a statement: for
+every solution `Ψ` of the three-dimensional minimal-coupling equation (Eq. 4.191), the
+expectation value of `Πᵢ = pᵢ − qAᵢ` obeys
+`m d⟨vᵢ⟩/dt = q⟨Eᵢ⟩ + (q/2m)⟨(p×B − B×p)ᵢ⟩ − (q²/m)⟨(A×B)ᵢ⟩`
+(with `⟨F⟩ = ∫ Ψ* F Ψ d³r` and `m⟨vᵢ⟩ = ⟨Πᵢ⟩`). -/
+def eq_4_193_statement (ħ m q : ℝ) (A : (Fin 3 → ℝ) → ℝ → Fin 3 → ℝ)
+    (ϕ : (Fin 3 → ℝ) → ℝ → ℝ) : Prop :=
+  ∀ (Ψ : (Fin 3 → ℝ) → ℝ → ℂ), MinCoupling3D ħ m q A ϕ Ψ → ∀ (i : Fin 3) (t : ℝ),
+    deriv (fun s => ∫ r : Fin 3 → ℝ, conj (Ψ r s) * piOp ħ q A Ψ i r s) t
+      = ∫ r : Fin 3 → ℝ, conj (Ψ r t) * ((q * elecField ϕ A r t i : ℝ) : ℂ) * Ψ r t
+        + (q / (2 * m) : ℝ) * ∫ r : Fin 3 → ℝ, conj (Ψ r t) * pCrossBminusBCrossP ħ q A Ψ i r t
+        - (q ^ 2 / m : ℝ) * ∫ r : Fin 3 → ℝ, conj (Ψ r t)
+            * (((A r t (i + 1) * magField A r t (i + 2) - A r t (i + 2) * magField A r t (i + 1) : ℝ)
+              : ℂ) * Ψ r t)
+
+/-- Griffiths Eq. (4.192) (Problem 4.42(a)), three-dimensional form: for solutions of
+Eq. (4.191) with `Ĥ` as in Eq. (4.190), `d⟨r⟩/dt = ⟨p − qA⟩/m` (component-wise). -/
+def eq_4_192_statement (ħ m q : ℝ) (A : (Fin 3 → ℝ) → ℝ → Fin 3 → ℝ)
+    (ϕ : (Fin 3 → ℝ) → ℝ → ℝ) : Prop :=
+  ∀ (Ψ : (Fin 3 → ℝ) → ℝ → ℂ), MinCoupling3D ħ m q A ϕ Ψ → ∀ (i : Fin 3) (t : ℝ),
+    deriv (fun s => ∫ r : Fin 3 → ℝ, (r i : ℂ) * (conj (Ψ r s) * Ψ r s)) t
+      = (1 / m : ℝ) * ∫ r : Fin 3 → ℝ, conj (Ψ r t) * piOp ħ q A Ψ i r t
+
+/-- Griffiths Eq. (4.196): gauge invariance of the fields, `E` and `B` are unchanged
+under `ϕ ↦ ϕ − ∂_tΛ`, `A ↦ A + ∇Λ` for `C²` gauge functions `Λ` (statement only; the
+mixed-partial symmetry needed for `∇ × ∇Λ = 0` and `∂_t∇Λ = ∇∂_tΛ` is not
+formalised here). -/
+def gauge_invariance_EB_statement (ϕ : (Fin 3 → ℝ) → ℝ → ℝ) (A : (Fin 3 → ℝ) → ℝ → Fin 3 → ℝ)
+    (Λ : (Fin 3 → ℝ) → ℝ → ℝ) : Prop :=
+  ContDiff ℝ 2 (fun p : (Fin 3 → ℝ) × ℝ => Λ p.1 p.2) →
+    ∀ (r : Fin 3 → ℝ) (t : ℝ),
+      elecField (gaugeϕ ϕ Λ) (gaugeA A Λ) r t = elecField ϕ A r t
+        ∧ magField (gaugeA A Λ) r t = magField A r t
+
+/-- Griffiths Eq. (4.199) (Problem 4.45(a)), three-dimensional form (statement only):
+when `∇ · A = 0`, `(−iħ∇ − qA)² Ψ = −ħ²∇²Ψ + 2iħq A·∇Ψ + q²A²Ψ`. -/
+def eq_4_199_statement (ħ q : ℝ) (A : (Fin 3 → ℝ) → ℝ → Fin 3 → ℝ) : Prop :=
+  ∀ (Ψ : (Fin 3 → ℝ) → ℝ → ℂ), (∀ r t, ∑ i : Fin 3, partialR (fun r' s => A r' s i) i r t = 0) →
+    ∀ (r : Fin 3 → ℝ) (t : ℝ),
+      ∑ i : Fin 3, piOp ħ q A (fun r' t' => piOp ħ q A Ψ i r' t') i r t
+        = -((ħ : ℂ) ^ 2) * ∑ i : Fin 3, partialC (fun r' s => partialC Ψ i r' s) i r t
+          + 2 * I * ħ * q * ∑ i : Fin 3, (A r t i : ℂ) * partialC Ψ i r t
+          + (q : ℂ) ^ 2 * ((∑ i : Fin 3, A r t i ^ 2 : ℝ) : ℂ) * Ψ r t
+
+/-- Griffiths Eq. (4.211) (Problem 4.45(b)), three-dimensional form (statement only):
+if `∇g = (q/ħ)A` then `(−iħ∇ − qA)²(e^{ig}ψ) = −ħ² e^{ig} ∇²ψ`. -/
+def eq_4_211_statement (ħ q : ℝ) (A : (Fin 3 → ℝ) → ℝ → Fin 3 → ℝ)
+    (g : (Fin 3 → ℝ) → ℝ) : Prop :=
+  (∀ r i, HasDerivAt (fun s => g (Function.update r i s)) (q / ħ * A r 0 i) (r i)) →
+    ∀ (ψ : (Fin 3 → ℝ) → ℂ) (r : Fin 3 → ℝ),
+      ∑ i : Fin 3, piOp ħ q A (fun r' _ => piOp ħ q A (fun r'' _ => exp (I * (g r'' : ℂ)) * ψ r'') i r' 0) i r 0
+        = -((ħ : ℂ) ^ 2) * exp (I * (g r : ℂ)) * ∑ i : Fin 3, partialC (fun r' _ => partialC (fun r'' _ => ψ r'') i r' 0) i r 0
+
 end Griffiths.Ch4
