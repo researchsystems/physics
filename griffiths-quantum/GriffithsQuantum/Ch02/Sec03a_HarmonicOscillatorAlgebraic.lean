@@ -1108,4 +1108,119 @@ theorem stdState_aMinus {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < �
   rw [hc]
   linear_combination (psiN ħ m ω n x) * k2c
 
+/-! ## Eigen-equation and the operator identities (Eqs. 2.62, 2.66, 2.70) -/
+
+theorem stdState_contDiff (ħ m ω : ℝ) (n : ℕ) : ContDiff ℝ ∞ (stdState ħ m ω n) := by
+  unfold stdState
+  exact contDiff_const.mul (psiN_contDiff ħ m ω n)
+
+/-- Griffiths Eq. (2.66) for the normalised states: `â₊â₋ ψₙ = n ψₙ`. -/
+theorem stdState_aPlus_aMinus {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    aPlus ħ m ω (aMinus ħ m ω (stdState ħ m ω n)) = fun x => (n : ℂ) * stdState ħ m ω n x := by
+  unfold stdState
+  rw [aMinus_const_mul, aPlus_const_mul, aPlus_aMinus_psiN hħ hm hω n]
+  funext x
+  ring
+
+/-- Griffiths Eq. (2.66) for the normalised states: `â₋â₊ ψₙ = (n+1) ψₙ`. -/
+theorem stdState_aMinus_aPlus {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    aMinus ħ m ω (aPlus ħ m ω (stdState ħ m ω n)) = fun x => ((n : ℂ) + 1) * stdState ħ m ω n x := by
+  unfold stdState
+  rw [aPlus_const_mul, aMinus_const_mul, aMinus_aPlus_psiN hħ hm hω n]
+  funext x
+  ring
+
+/-- Griffiths Eq. (2.62) for the normalised states: `ψₙ` solves the Schrödinger equation
+with `Eₙ = (n + ½) ħω`. -/
+theorem stdState_eigen {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    Quantum.TISE ħ m (harmV m ω) (stdState ħ m ω n) (((n : ℝ) + 1 / 2) * ħ * ω) := by
+  rw [eq_58_upper hħ hm hω (stdState_contDiff ħ m ω n)]
+  intro x
+  rw [stdState_aPlus_aMinus hħ hm hω n]
+  simp only
+  push_cast
+  ring
+
+/-- Griffiths Eq. (2.64), in the explicit form: `â₊ψₙ` is proportional to `ψₙ₊₁`
+(with the coefficient `√(n+1)` of Eq. 2.67). -/
+theorem stdState_aPlus_proportional {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω)
+    (n : ℕ) : ∃ c : ℂ, aPlus ħ m ω (stdState ħ m ω n) = fun x => c * stdState ħ m ω (n + 1) x :=
+  ⟨((Real.sqrt ((n : ℝ) + 1) : ℝ) : ℂ), stdState_aPlus hħ hm hω n⟩
+
+/-- Griffiths Eq. (2.64), lowering case: `â₋ψₙ₊₁` is proportional to `ψₙ`. -/
+theorem stdState_aMinus_proportional {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω)
+    (n : ℕ) : ∃ d : ℂ, aMinus ħ m ω (stdState ħ m ω (n + 1)) = fun x => d * stdState ħ m ω n x :=
+  ⟨((Real.sqrt ((n : ℝ) + 1) : ℝ) : ℂ), stdState_aMinus hħ hm hω n⟩
+
+/-- Linearity of the raising operator on sums of smooth functions. -/
+theorem aPlus_add {ħ m ω : ℝ} {f g : ℝ → ℂ} (hf : ContDiff ℝ ∞ f) (hg : ContDiff ℝ ∞ g) :
+    aPlus ħ m ω (fun x => f x + g x) = fun x => aPlus ħ m ω f x + aPlus ħ m ω g x := by
+  funext x
+  have hfd : Differentiable ℝ f := hf.differentiable (by simp)
+  have hgd : Differentiable ℝ g := hg.differentiable (by simp)
+  rw [aPlus_eq, aPlus_eq, aPlus_eq]
+  have hd : deriv (fun y => f y + g y) x = deriv f x + deriv g x :=
+    deriv_add (hfd x) (hgd x)
+  rw [hd]
+  ring
+
+/-- Linearity of the lowering operator on sums of smooth functions. -/
+theorem aMinus_add {ħ m ω : ℝ} {f g : ℝ → ℂ} (hf : ContDiff ℝ ∞ f) (hg : ContDiff ℝ ∞ g) :
+    aMinus ħ m ω (fun x => f x + g x) = fun x => aMinus ħ m ω f x + aMinus ħ m ω g x := by
+  funext x
+  have hfd : Differentiable ℝ f := hf.differentiable (by simp)
+  have hgd : Differentiable ℝ g := hg.differentiable (by simp)
+  rw [aMinus_eq, aMinus_eq, aMinus_eq]
+  have hd : deriv (fun y => f y + g y) x = deriv f x + deriv g x :=
+    deriv_add (hfd x) (hgd x)
+  rw [hd]
+  ring
+
+/-- Griffiths Eq. (2.70), position: `x = √(ħ/2mω) (â₊ + â₋)`, pointwise on smooth `ψ`. -/
+theorem position_ladder {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω)
+    {ψ : ℝ → ℂ} (x : ℝ) :
+    ((x : ℝ) : ℂ) * ψ x
+      = ((Real.sqrt (ħ / (2 * m * ω)) : ℝ) : ℂ) * (aPlus ħ m ω ψ x + aMinus ħ m ω ψ x) := by
+  have hpos : 0 < 2 * ħ * m * ω := by positivity
+  have hS : Real.sqrt (ħ / (2 * m * ω)) * Real.sqrt (2 * ħ * m * ω) = ħ := by
+    rw [← Real.sqrt_mul (by positivity)]
+    rw [show ħ / (2 * m * ω) * (2 * ħ * m * ω) = ħ ^ 2 by field_simp]
+    exact Real.sqrt_sq hħ.le
+  have hTT : Real.sqrt (2 * ħ * m * ω) * Real.sqrt (2 * ħ * m * ω) = 2 * ħ * m * ω :=
+    Real.mul_self_sqrt hpos.le
+  have hT : Real.sqrt (2 * ħ * m * ω) * (Real.sqrt (2 * ħ * m * ω))⁻¹ = 1 :=
+    mul_inv_cancel₀ (Real.sqrt_pos.2 hpos).ne'
+  have hr : Real.sqrt (ħ / (2 * m * ω)) * (Real.sqrt (2 * ħ * m * ω))⁻¹ * (2 * m * ω) = 1 := by
+    linear_combination (-(2 * m * ω) * (Real.sqrt (2 * ħ * m * ω))⁻¹
+        * Real.sqrt (ħ / (2 * m * ω)) + (Real.sqrt (2 * ħ * m * ω) * (Real.sqrt (2 * ħ * m * ω))⁻¹ + 1))
+      * hT + (2 * m * ω * (Real.sqrt (2 * ħ * m * ω))⁻¹ * (Real.sqrt (2 * ħ * m * ω))⁻¹) * hS
+      + (-((Real.sqrt (2 * ħ * m * ω))⁻¹ * (Real.sqrt (2 * ħ * m * ω))⁻¹)) * hTT
+  have hk : (Real.sqrt (ħ / (2 * m * ω)) : ℂ) * ((Real.sqrt (2 * ħ * m * ω))⁻¹ : ℝ)
+      * (2 * (m : ℂ) * ω) = 1 := by
+    exact_mod_cast hr
+  rw [aPlus_eq, aMinus_eq]
+  unfold ladderC
+  push_cast at hk ⊢
+  linear_combination (-((x : ℂ) * ψ x)) * hk
+
+/-- Griffiths Eq. (2.70), momentum: `p̂ = i √(ħmω/2) (â₊ − â₋)`, pointwise on smooth `ψ`. -/
+theorem momentum_ladder {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω)
+    (ψ : ℝ → ℂ) (x : ℝ) :
+    Quantum.pOp ħ ψ x
+      = I * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ) * (aPlus ħ m ω ψ x - aMinus ħ m ω ψ x) := by
+  have hpos : 0 < 2 * ħ * m * ω := by positivity
+  have h2 : Real.sqrt (2 * ħ * m * ω) = 2 * Real.sqrt (ħ * m * ω / 2) := by
+    rw [show 2 * ħ * m * ω = 2 ^ 2 * (ħ * m * ω / 2) by ring,
+      Real.sqrt_mul (by norm_num), Real.sqrt_sq (by norm_num)]
+  have hT : Real.sqrt (2 * ħ * m * ω) * (Real.sqrt (2 * ħ * m * ω))⁻¹ = 1 :=
+    mul_inv_cancel₀ (Real.sqrt_pos.2 hpos).ne'
+  have hr : Real.sqrt (ħ * m * ω / 2) * (Real.sqrt (2 * ħ * m * ω))⁻¹ * 2 = 1 := by
+    linear_combination (-(Real.sqrt (2 * ħ * m * ω))⁻¹) * h2 + hT
+  have hk : (Real.sqrt (ħ * m * ω / 2) : ℂ) * ((Real.sqrt (2 * ħ * m * ω))⁻¹ : ℝ) * 2 = 1 := by
+    exact_mod_cast hr
+  rw [aPlus_eq, aMinus_eq]
+  unfold ladderC Quantum.pOp
+  push_cast at hk ⊢
+  linear_combination (I * (ħ : ℂ) * deriv ψ x) * hk
+
 end Griffiths.Ch2
