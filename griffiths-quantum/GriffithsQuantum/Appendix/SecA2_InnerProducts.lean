@@ -147,4 +147,107 @@ theorem schwarz_inequality (α β : V) :
     push_cast
     ring
 
+/-- Griffiths Eq. (A.27), the product form used in (A.28): `⟨α|β⟩⟨β|α⟩ = |⟨α|β⟩|²`, a real
+number. -/
+theorem innerProd_mul_swap_eq (α β : V) :
+    inner ℂ α β * inner ℂ β α = ((‖inner ℂ α β‖ ^ 2 : ℝ) : ℂ) := by
+  rw [innerProd_conj_symm α β, Complex.mul_conj, Complex.normSq_eq_norm_sq]
+
+/-- Problem A.5 (Schwarz inequality, Eq. (A.27)), proved along the book's hint: for `|α⟩ ≠ |0⟩`
+put `|γ⟩ = |β⟩ − (⟨α|β⟩/⟨α|α⟩)|α⟩`; then `⟨γ|γ⟩ ≥ 0` gives `|⟨α|β⟩|² ≤ ⟨α|α⟩⟨β|β⟩`. -/
+theorem schwarz_of_hint (α β : V) (hα : α ≠ 0) :
+    ‖inner ℂ α β‖ ^ 2 ≤ (inner ℂ α α).re * (inner ℂ β β).re := by
+  set z := inner ℂ α β with hz
+  set a : ℝ := ‖α‖ ^ 2 with ha_def
+  have ha_pos : 0 < a := by
+    have : 0 < ‖α‖ := norm_pos_iff.2 hα
+    positivity
+  have haa : inner ℂ α α = (a : ℂ) := innerProd_self_eq_norm_sq α
+  have hre : (inner ℂ α α).re = a := by rw [haa]; simp
+  set γ : V := β - (z / (a : ℂ)) • α with hγ
+  have hmul : z * starRingEnd ℂ z = ((‖z‖ ^ 2 : ℝ) : ℂ) := by
+    have h := innerProd_mul_swap_eq α β
+    rw [innerProd_conj_symm α β] at h
+    exact h
+  have hexp : inner ℂ γ γ = inner ℂ β β - ((‖z‖ ^ 2 : ℝ) : ℂ) * ((a : ℂ))⁻¹ := by
+    have hconj : starRingEnd ℂ ((a : ℂ))⁻¹ = ((a : ℂ))⁻¹ := by
+      rw [map_inv₀, Complex.conj_ofReal]
+    have hinv : (a : ℂ) * ((a : ℂ))⁻¹ = 1 := by
+      have : (a : ℂ) ≠ 0 := by exact_mod_cast ha_pos.ne'
+      exact mul_inv_cancel₀ this
+    have hβα : inner ℂ β α = starRingEnd ℂ z := innerProd_conj_symm α β
+    simp only [hγ, inner_sub_left, inner_sub_right, inner_smul_left, inner_smul_right,
+      map_mul, hconj, haa, hβα, div_eq_mul_inv]
+    linear_combination (starRingEnd ℂ z * 0 + z * starRingEnd ℂ z * 0 + ((a : ℂ))⁻¹ * (((a : ℂ))⁻¹ * (a : ℂ) - 2)) * hmul
+      + ((‖z‖ ^ 2 : ℝ) * ((a : ℂ))⁻¹ : ℂ) * hinv
+  have hnonneg : 0 ≤ (inner ℂ γ γ).re := innerProd_self_nonneg γ
+  rw [hexp] at hnonneg
+  have hre2 : (inner ℂ β β - ((‖z‖ ^ 2 : ℝ) : ℂ) * ((a : ℂ))⁻¹).re
+      = (inner ℂ β β).re - ‖z‖ ^ 2 / a := by
+    rw [Complex.sub_re, ← div_eq_mul_inv, Complex.div_ofReal_re, Complex.ofReal_re]
+  rw [hre2] at hnonneg
+  rw [hre]
+  have h1 : ‖z‖ ^ 2 / a ≤ (inner ℂ β β).re := by linarith
+  rw [div_le_iff₀ ha_pos] at h1
+  linarith
+
+/-- Griffiths Eq. (A.28): the "angle" between `|α⟩` and `|β⟩`,
+`cos θ = √(⟨α|β⟩⟨β|α⟩ / (⟨α|α⟩⟨β|β⟩))`. -/
+def cosTheta (α β : V) : ℝ :=
+  √((inner ℂ α β * inner ℂ β α).re / (inner ℂ α α * inner ℂ β β).re)
+
+/-- Griffiths Eq. (A.28) with the angle defined as `θ = arccos (cos θ)`. -/
+def angleBetween (α β : V) : ℝ := Real.arccos (cosTheta α β)
+
+/-- Griffiths (text after A.28): for nonzero vectors, the quantity under the square root in
+(A.28) lies in `[0, 1]` (by the Schwarz inequality), so `0 ≤ cos θ ≤ 1` and the angle is well
+defined. -/
+theorem cosTheta_mem_unit_interval (α β : V) (hα : α ≠ 0) (hβ : β ≠ 0) :
+    0 ≤ cosTheta α β ∧ cosTheta α β ≤ 1 := by
+  have hA : (inner ℂ α α).re = ‖α‖ ^ 2 := by rw [innerProd_self_eq_norm_sq, Complex.ofReal_re]
+  have hB : (inner ℂ β β).re = ‖β‖ ^ 2 := by rw [innerProd_self_eq_norm_sq, Complex.ofReal_re]
+  have hnum : (inner ℂ α β * inner ℂ β α).re = ‖inner ℂ α β‖ ^ 2 := by
+    rw [innerProd_mul_swap_eq, Complex.ofReal_re]
+  have hden : (inner ℂ α α * inner ℂ β β).re = ‖α‖ ^ 2 * ‖β‖ ^ 2 := by
+    rw [innerProd_self_eq_norm_sq, innerProd_self_eq_norm_sq, ← Complex.ofReal_mul,
+      Complex.ofReal_re]
+  have hpos : 0 < ‖α‖ ^ 2 * ‖β‖ ^ 2 := by
+    have h1 : 0 < ‖α‖ := norm_pos_iff.2 hα
+    have h2 : 0 < ‖β‖ := norm_pos_iff.2 hβ
+    positivity
+  have hle : ‖inner ℂ α β‖ ^ 2 ≤ ‖α‖ ^ 2 * ‖β‖ ^ 2 := by
+    have h := schwarz_of_hint α β hα
+    rw [hA, hB] at h
+    exact h
+  unfold cosTheta
+  rw [hnum, hden]
+  have hratio : 0 ≤ ‖inner ℂ α β‖ ^ 2 / (‖α‖ ^ 2 * ‖β‖ ^ 2) := by positivity
+  have hratio1 : ‖inner ℂ α β‖ ^ 2 / (‖α‖ ^ 2 * ‖β‖ ^ 2) ≤ 1 := by
+    rw [div_le_one hpos]
+    exact hle
+  refine ⟨Real.sqrt_nonneg _, ?_⟩
+  calc √(‖inner ℂ α β‖ ^ 2 / (‖α‖ ^ 2 * ‖β‖ ^ 2)) ≤ √1 := Real.sqrt_le_sqrt hratio1
+    _ = 1 := Real.sqrt_one
+
+/-- Griffiths Eq. (A.28), squared form: `cos² θ = |⟨α|β⟩|² / (‖α‖² ‖β‖²)`. -/
+theorem cosTheta_sq (α β : V) (hα : α ≠ 0) (hβ : β ≠ 0) :
+    cosTheta α β ^ 2 = ‖inner ℂ α β‖ ^ 2 / (‖α‖ ^ 2 * ‖β‖ ^ 2) := by
+  have hA : (inner ℂ α α).re = ‖α‖ ^ 2 := by rw [innerProd_self_eq_norm_sq, Complex.ofReal_re]
+  have hB : (inner ℂ β β).re = ‖β‖ ^ 2 := by rw [innerProd_self_eq_norm_sq, Complex.ofReal_re]
+  have hnum : (inner ℂ α β * inner ℂ β α).re = ‖inner ℂ α β‖ ^ 2 := by
+    rw [innerProd_mul_swap_eq, Complex.ofReal_re]
+  have hden : (inner ℂ α α * inner ℂ β β).re = ‖α‖ ^ 2 * ‖β‖ ^ 2 := by
+    rw [innerProd_self_eq_norm_sq, innerProd_self_eq_norm_sq, ← Complex.ofReal_mul,
+      Complex.ofReal_re]
+  unfold cosTheta
+  rw [hnum, hden, Real.sq_sqrt]
+  have h1 : 0 < ‖α‖ := norm_pos_iff.2 hα
+  have h2 : 0 < ‖β‖ := norm_pos_iff.2 hβ
+  positivity
+
+/-- Griffiths, text after (A.28): the triangle inequality `‖|α⟩ + |β⟩‖ ≤ ‖α‖ + ‖β‖`.
+(Problem A.7.) -/
+theorem triangle_inequality (α β : V) : ‖α + β‖ ≤ ‖α‖ + ‖β‖ :=
+  norm_add_le α β
+
 end Griffiths.ChA
