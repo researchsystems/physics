@@ -165,4 +165,67 @@ theorem ring_plane_wave {ħ m q b Φ : ℝ} (hħ : ħ ≠ 0) (hb : b ≠ 0) (hm 
   rw [I_sq]
   ring
 
+
+/-! ## One-dimensional gauge covariance of the kinetic operator
+
+Griffiths Eqs. (4.208)–(4.211) and Problem 4.45(b). The operator
+`D = −iħ∂ₓ − qA` acts on `e^{ig}f` as `e^{ig}(−iħ∂ₓ f)` whenever `ħ g' = qA`. -/
+
+/-- The operator `D = −iħ∂ₓ − qA` on a time-independent wave function `ψ(x)`
+(the x-component of `p − qA`, Griffiths Eq. 4.190 in one dimension). -/
+def Dop (ħ q : ℝ) (A : ℝ → ℝ) (ψ : ℝ → ℂ) : ℝ → ℂ :=
+  fun x => -I * ħ * deriv ψ x - (q * A x : ℂ) * ψ x
+
+/-- Griffiths Eq. (4.209) in one dimension: the phase `g(x) = (q/ħ) ∫₀ˣ A(s) ds`. -/
+def gaugePhase (ħ q : ℝ) (A : ℝ → ℝ) (x : ℝ) : ℝ :=
+  q / ħ * ∫ s in (0 : ℝ)..x, A s
+
+/-- `g' = (q/ħ) A` for the phase of Eq. (4.209) (the identity `∇g = (q/ħ)A` used
+after Eq. (4.209)), for continuous `A`. -/
+theorem gaugePhase_hasDerivAt {ħ q : ℝ} {A : ℝ → ℝ} (hA : Continuous A) (x : ℝ) :
+    HasDerivAt (gaugePhase ħ q A) (q / ħ * A x) x := by
+  unfold gaugePhase
+  exact ((hA.integral_hasStrictDerivAt 0 x).hasDerivAt).const_mul (q / ħ)
+
+/-- Griffiths Eq. (4.210), one-dimensional form (Problem 4.45(b)): if `ħ g' = qA`
+then `D (e^{ig} f) = e^{ig} (−iħ f')`. -/
+theorem Dop_gauge_phase {ħ q : ℝ} (hħ : ħ ≠ 0) (A g : ℝ → ℝ)
+    (hg : ∀ x, HasDerivAt g (q / ħ * A x) x) (f : ℝ → ℂ) (hf : Differentiable ℝ f)
+    (x : ℝ) :
+    Dop ħ q A (fun y => exp (I * (g y : ℂ)) * f y) x
+      = exp (I * (g x : ℂ)) * (-I * ħ * deriv f x) := by
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  have hgc : HasDerivAt (fun y => (g y : ℂ)) ((q / ħ * A x : ℝ) : ℂ) x :=
+    (hg x).ofReal_comp
+  have hexp : HasDerivAt (fun y => exp (I * (g y : ℂ)))
+      (exp (I * (g x : ℂ)) * (I * ((q / ħ * A x : ℝ) : ℂ))) x :=
+    (hgc.const_mul I).cexp
+  have hprod := hexp.mul (hf x).hasDerivAt
+  have hd : deriv (fun y => exp (I * (g y : ℂ)) * f y) x
+      = exp (I * (g x : ℂ)) * (I * ((q / ħ * A x : ℝ) : ℂ)) * f x
+        + exp (I * (g x : ℂ)) * deriv f x := hprod.deriv
+  unfold Dop
+  rw [hd]
+  push_cast
+  field_simp
+  ring_nf
+  rw [I_sq]
+  ring
+
+/-- Griffiths Eq. (4.211), one-dimensional form (Problem 4.45(b)):
+`D² (e^{ig} f) = −ħ² e^{ig} f''`. -/
+theorem Dop_sq_gauge_phase {ħ q : ℝ} (hħ : ħ ≠ 0) (A g : ℝ → ℝ)
+    (hg : ∀ x, HasDerivAt g (q / ħ * A x) x) (f : ℝ → ℂ)
+    (hf : Differentiable ℝ f) (hf' : Differentiable ℝ (deriv f)) (x : ℝ) :
+    Dop ħ q A (Dop ħ q A (fun y => exp (I * (g y : ℂ)) * f y)) x
+      = -((ħ : ℂ) ^ 2) * exp (I * (g x : ℂ)) * deriv (deriv f) x := by
+  have h1 : Dop ħ q A (fun y => exp (I * (g y : ℂ)) * f y)
+      = fun y => exp (I * (g y : ℂ)) * (-I * ħ * deriv f y) :=
+    funext fun y => Dop_gauge_phase hħ A g hg f hf y
+  have hf2 : Differentiable ℝ (fun y => -I * ħ * deriv f y) :=
+    fun y => ((hf' y).const_mul _)
+  have h2 := Dop_gauge_phase hħ A g hg (fun y => -I * ħ * deriv f y) hf2 x
+  rw [h1, h2, ((hf' x).hasDerivAt.const_mul (-I * (ħ : ℂ))).deriv]
+  linear_combination (exp (I * (g x : ℂ)) * (ħ : ℂ) ^ 2 * deriv (deriv f) x) * I_sq
+
 end Griffiths.Ch4
