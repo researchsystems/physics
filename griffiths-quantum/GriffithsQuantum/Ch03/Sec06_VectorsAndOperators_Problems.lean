@@ -241,4 +241,207 @@ theorem commutator_pow_succ {R : Type*} [Ring R] (A B : R)
 
 end Problem3_29
 
+/-! ### Problem 3.25 — a two-level Hamiltonian -/
+
+namespace Problem3_25
+
+/-- The matrix of `Ĥ = ε(|1⟩⟨1| − |2⟩⟨2| + |1⟩⟨2| + |2⟩⟨1|)` in the orthonormal basis `|1⟩, |2⟩`. -/
+def Hmat (ε : ℝ) : Matrix (Fin 2) (Fin 2) ℝ := !![ε, ε; ε, -ε]
+
+/-- The outer product `|u⟩⟨v|` of real column vectors, as a matrix. -/
+def outer (u v : Fin 2 → ℝ) : Matrix (Fin 2) (Fin 2) ℝ := Matrix.vecMulVec u v
+
+/-- Griffiths Problem 3.25: the operator `ε(|1⟩⟨1| − |2⟩⟨2| + |1⟩⟨2| + |2⟩⟨1|)` has the matrix
+`H = [[ε, ε], [ε, −ε]]`. -/
+theorem hamiltonian_matrix (ε : ℝ) :
+    ε • (outer ![1, 0] ![1, 0] - outer ![0, 1] ![0, 1] + outer ![1, 0] ![0, 1]
+      + outer ![0, 1] ![1, 0]) = Hmat ε := by
+  ext i j
+  fin_cases i <;> fin_cases j <;> simp [outer, Hmat, Matrix.vecMulVec, Matrix.vecHead, Matrix.vecTail]
+
+/-- `√2`, with `√2² = 2`. -/
+theorem sqrt_two_sq : Real.sqrt 2 ^ 2 = 2 := Real.sq_sqrt (by norm_num)
+
+/-- The normalised eigenvector `(1, √2 − 1)ᵀ/√(4 − 2√2)` (Griffiths Problem 3.25). -/
+def vPlus : Fin 2 → ℝ :=
+  ![1 / Real.sqrt (4 - 2 * Real.sqrt 2), (Real.sqrt 2 - 1) / Real.sqrt (4 - 2 * Real.sqrt 2)]
+
+/-- The normalised eigenvector `(1, −(√2 + 1))ᵀ/√(4 + 2√2)` (Griffiths Problem 3.25). -/
+def vMinus : Fin 2 → ℝ :=
+  ![1 / Real.sqrt (4 + 2 * Real.sqrt 2), -(Real.sqrt 2 + 1) / Real.sqrt (4 + 2 * Real.sqrt 2)]
+
+/-- `H v₊ = √2 ε v₊`: the eigenvalue of `vPlus` is `+√2 ε`. -/
+theorem eigen_plus (ε : ℝ) : (Hmat ε).mulVec vPlus = (Real.sqrt 2 * ε) • vPlus := by
+  have hs2 := sqrt_two_sq
+  ext i
+  fin_cases i
+  · simp [Hmat, vPlus, Matrix.mulVec, dotProduct, Fin.sum_univ_two, Matrix.vecHead, Matrix.vecTail]
+    ring
+  · simp [Hmat, vPlus, Matrix.mulVec, dotProduct, Fin.sum_univ_two, Matrix.vecHead, Matrix.vecTail]
+    linear_combination (-(ε / Real.sqrt (4 - 2 * Real.sqrt 2))) * hs2
+
+/-- `H v₋ = −√2 ε v₋`: the eigenvalue of `vMinus` is `−√2 ε`. -/
+theorem eigen_minus (ε : ℝ) : (Hmat ε).mulVec vMinus = (-(Real.sqrt 2 * ε)) • vMinus := by
+  have hs2 := sqrt_two_sq
+  ext i
+  fin_cases i
+  · simp [Hmat, vMinus, Matrix.mulVec, dotProduct, Fin.sum_univ_two, Matrix.vecHead, Matrix.vecTail]
+    ring
+  · simp [Hmat, vMinus, Matrix.mulVec, dotProduct, Fin.sum_univ_two, Matrix.vecHead, Matrix.vecTail]
+    linear_combination (-(ε / Real.sqrt (4 + 2 * Real.sqrt 2))) * hs2
+
+/-- The two eigenvectors are normalised and orthogonal (Griffiths Problem 3.25). -/
+theorem orthonormal_eigenvectors :
+    (∑ i, vPlus i * vPlus i = 1) ∧ (∑ i, vMinus i * vMinus i = 1) ∧
+      (∑ i, vPlus i * vMinus i = 0) := by
+  have hs2 := sqrt_two_sq
+  have hs : Real.sqrt 2 < 2 := by nlinarith [Real.sqrt_nonneg 2]
+  have hp : 0 < 4 - 2 * Real.sqrt 2 := by linarith
+  have hm : 0 < 4 + 2 * Real.sqrt 2 := by nlinarith [Real.sqrt_nonneg 2]
+  have hNp : Real.sqrt (4 - 2 * Real.sqrt 2) ^ 2 = 4 - 2 * Real.sqrt 2 := Real.sq_sqrt hp.le
+  have hNm : Real.sqrt (4 + 2 * Real.sqrt 2) ^ 2 = 4 + 2 * Real.sqrt 2 := Real.sq_sqrt hm.le
+  have hNp0 : Real.sqrt (4 - 2 * Real.sqrt 2) ≠ 0 := (Real.sqrt_pos.mpr hp).ne'
+  have hNm0 : Real.sqrt (4 + 2 * Real.sqrt 2) ≠ 0 := (Real.sqrt_pos.mpr hm).ne'
+  refine ⟨?_, ?_, ?_⟩
+  · rw [Fin.sum_univ_two]
+    show (1 / Real.sqrt (4 - 2 * Real.sqrt 2)) * (1 / Real.sqrt (4 - 2 * Real.sqrt 2)) +
+        ((Real.sqrt 2 - 1) / Real.sqrt (4 - 2 * Real.sqrt 2)) *
+          ((Real.sqrt 2 - 1) / Real.sqrt (4 - 2 * Real.sqrt 2)) = 1
+    rw [show (1 / Real.sqrt (4 - 2 * Real.sqrt 2)) * (1 / Real.sqrt (4 - 2 * Real.sqrt 2)) +
+        ((Real.sqrt 2 - 1) / Real.sqrt (4 - 2 * Real.sqrt 2)) *
+          ((Real.sqrt 2 - 1) / Real.sqrt (4 - 2 * Real.sqrt 2)) =
+        (1 + (Real.sqrt 2 - 1) ^ 2) / Real.sqrt (4 - 2 * Real.sqrt 2) ^ 2 by ring, hNp,
+        div_eq_one_iff_eq hp.ne']
+    linear_combination hs2
+  · rw [Fin.sum_univ_two]
+    show (1 / Real.sqrt (4 + 2 * Real.sqrt 2)) * (1 / Real.sqrt (4 + 2 * Real.sqrt 2)) +
+        (-(Real.sqrt 2 + 1) / Real.sqrt (4 + 2 * Real.sqrt 2)) *
+          (-(Real.sqrt 2 + 1) / Real.sqrt (4 + 2 * Real.sqrt 2)) = 1
+    rw [show (1 / Real.sqrt (4 + 2 * Real.sqrt 2)) * (1 / Real.sqrt (4 + 2 * Real.sqrt 2)) +
+        (-(Real.sqrt 2 + 1) / Real.sqrt (4 + 2 * Real.sqrt 2)) *
+          (-(Real.sqrt 2 + 1) / Real.sqrt (4 + 2 * Real.sqrt 2)) =
+        (1 + (Real.sqrt 2 + 1) ^ 2) / Real.sqrt (4 + 2 * Real.sqrt 2) ^ 2 by ring, hNm,
+        div_eq_one_iff_eq hm.ne']
+    linear_combination hs2
+  · rw [Fin.sum_univ_two]
+    show (1 / Real.sqrt (4 - 2 * Real.sqrt 2)) * (1 / Real.sqrt (4 + 2 * Real.sqrt 2)) +
+        ((Real.sqrt 2 - 1) / Real.sqrt (4 - 2 * Real.sqrt 2)) *
+          (-(Real.sqrt 2 + 1) / Real.sqrt (4 + 2 * Real.sqrt 2)) = 0
+    rw [show (1 / Real.sqrt (4 - 2 * Real.sqrt 2)) * (1 / Real.sqrt (4 + 2 * Real.sqrt 2)) +
+        ((Real.sqrt 2 - 1) / Real.sqrt (4 - 2 * Real.sqrt 2)) *
+          (-(Real.sqrt 2 + 1) / Real.sqrt (4 + 2 * Real.sqrt 2)) =
+        (2 - Real.sqrt 2 ^ 2) / (Real.sqrt (4 - 2 * Real.sqrt 2) * Real.sqrt (4 + 2 * Real.sqrt 2))
+        by field_simp; ring, hs2]
+    norm_num
+
+/-- Griffiths Problem 3.25: the only eigenvalues of `H` are `±√2 ε`. -/
+theorem eigenvalues_of_H (ε E : ℝ) (v : Fin 2 → ℝ) (hv : v ≠ 0)
+    (h : (Hmat ε).mulVec v = E • v) : E = Real.sqrt 2 * ε ∨ E = -(Real.sqrt 2 * ε) := by
+  have hs2 := sqrt_two_sq
+  have e0 := congrFun h 0
+  have e1 := congrFun h 1
+  simp [Hmat, Matrix.mulVec, dotProduct, Fin.sum_univ_two] at e0 e1
+  have hA : (E ^ 2 - 2 * ε ^ 2) * v 0 = 0 := by
+    linear_combination (-ε - E) * e0 - ε * e1
+  have hB : (E ^ 2 - 2 * ε ^ 2) * v 1 = 0 := by
+    linear_combination (-ε) * e0 + (ε - E) * e1
+  have hsq : E ^ 2 = (Real.sqrt 2 * ε) ^ 2 := by
+    have hv' : v 0 ≠ 0 ∨ v 1 ≠ 0 := by
+      by_contra hc
+      push_neg at hc
+      apply hv
+      ext i
+      fin_cases i <;> simp [hc.1, hc.2]
+    rcases hv' with h0 | h1
+    · have := (mul_eq_zero.mp hA).resolve_right h0
+      linear_combination this - ε ^ 2 * hs2
+    · have := (mul_eq_zero.mp hB).resolve_right h1
+      linear_combination this - ε ^ 2 * hs2
+  exact sq_eq_sq_iff_eq_or_eq_neg.mp hsq
+
+end Problem3_25
+
+/-! ### Problem 3.28(b) — the operator `(1 − D̂/2)⁻¹` acting on `cos x` -/
+
+namespace Problem3_28b
+
+/-- Griffiths Problem 3.28(b): with `D̂ = d/dx`, `(1/(1 − D̂/2)) cos x = ∑ₙ (D̂/2)ⁿ cos x`
+equals `(4/5) cos x − (2/5) sin x`. The series converges absolutely, since
+`(1/2)ⁿ |cos⁽ⁿ⁾ x| ≤ (1/2)ⁿ`. -/
+theorem inv_one_sub_halfD_cos (x : ℝ) :
+    HasSum (fun n : ℕ => (1 / 2 : ℝ) ^ n * iteratedDeriv n Real.cos x)
+      (4 / 5 * Real.cos x - 2 / 5 * Real.sin x) := by
+  set f : ℕ → ℝ := fun n => (1 / 2 : ℝ) ^ n * iteratedDeriv n Real.cos x with hf
+  have hr : |(-1 / 4 : ℝ)| < 1 := by norm_num [abs_of_neg]
+  have hev : ∀ k : ℕ, (1 / 2 : ℝ) ^ (2 * k) * ((-1 : ℝ) ^ k * Real.cos x) =
+      (-1 / 4 : ℝ) ^ k * Real.cos x := by
+    intro k
+    rw [show (-1 / 4 : ℝ) = (1 / 2) ^ 2 * (-1) by norm_num, mul_pow, pow_mul]
+    ring
+  have hod : ∀ k : ℕ, (1 / 2 : ℝ) ^ (2 * k + 1) * ((-1 : ℝ) ^ (k + 1) * Real.sin x) =
+      -(1 / 2) * ((-1 / 4 : ℝ) ^ k * Real.sin x) := by
+    intro k
+    rw [show (-1 / 4 : ℝ) = (1 / 2) ^ 2 * (-1) by norm_num, mul_pow, pow_succ, pow_mul]
+    ring
+  have he : HasSum (fun k => f (2 * k)) (4 / 5 * Real.cos x) := by
+    have := (hasSum_geometric_of_abs_lt_one hr).mul_right (Real.cos x)
+    convert this using 1
+    · funext k
+      show (1 / 2 : ℝ) ^ (2 * k) * iteratedDeriv (2 * k) Real.cos x = _
+      rw [Real.iteratedDeriv_even_cos]
+      simp only [Pi.mul_apply, Pi.pow_apply, Pi.neg_apply, Pi.one_apply]
+      exact hev k
+    · norm_num
+  have ho : HasSum (fun k => f (2 * k + 1)) (-(2 / 5) * Real.sin x) := by
+    have := (((hasSum_geometric_of_abs_lt_one hr).mul_right (Real.sin x)).mul_left (-(1 / 2 : ℝ)))
+    convert this using 1
+    · funext k
+      show (1 / 2 : ℝ) ^ (2 * k + 1) * iteratedDeriv (2 * k + 1) Real.cos x = _
+      rw [Real.iteratedDeriv_odd_cos]
+      simp only [Pi.mul_apply, Pi.pow_apply, Pi.neg_apply, Pi.one_apply]
+      exact hod k
+    · norm_num <;> ring
+  have := he.even_add_odd ho
+  convert this using 1
+  ring
+
+end Problem3_28b
+
+/-! ### Problem 3.30 — the transformation to energy space -/
+
+namespace Problem3_30
+
+/-- Griffiths Problem 3.30 (finite-expansion form, derived as in Example 3.9): if
+`ψ₁,…,ψ_N` are orthonormal on `[a, b]` and `Ψ(x) = ∑ₙ cₙ ψₙ(x)`, then the energy-space
+coefficients are `cₙ = ∫ ψₙ* Ψ dx`. The infinite expansion `∑ₙ` converges in `L²` and is not
+formalised; the finite expansion carries the same computation. -/
+theorem energy_coefficient_eq_integral {N : ℕ} (a b : ℝ) (ψ : Fin N → ℝ → ℂ) (c : Fin N → ℂ)
+    (Ψ : ℝ → ℂ)
+    (hint : ∀ m n, IntervalIntegrable (fun x => (starRingEnd ℂ) (ψ m x) * ψ n x) MeasureTheory.volume a b)
+    (horth : ∀ m n, ∫ x in a..b, (starRingEnd ℂ) (ψ m x) * ψ n x = if m = n then 1 else 0)
+    (hΨ : ∀ x, Ψ x = ∑ m, c m * ψ m x) (n : Fin N) :
+    ∫ x in a..b, (starRingEnd ℂ) (ψ n x) * Ψ x = c n := by
+  have hfun : (fun x => (starRingEnd ℂ) (ψ n x) * Ψ x) =
+      fun x => ∑ m, c m * ((starRingEnd ℂ) (ψ n x) * ψ m x) := by
+    funext x
+    rw [hΨ x, Finset.mul_sum]
+    congr 1
+    funext m
+    ring
+  rw [hfun, intervalIntegral.integral_finsetSum (fun m _ => (hint n m).const_mul (c m))]
+  simp only [intervalIntegral.integral_const_mul, horth]
+  simp
+
+/-- Griffiths Problem 3.30 at each time: if `Ψ(x,t) = ∑ₙ cₙ(t) ψₙ(x)` for every `t`, then
+`cₙ(t) = ∫ ψₙ* Ψ(x,t) dx` for every `t` (finite expansion, as above). -/
+theorem energy_coefficient_time {N : ℕ} (a b : ℝ) (ψ : Fin N → ℝ → ℂ) (c : ℝ → Fin N → ℂ)
+    (Ψ : ℝ → ℝ → ℂ)
+    (hint : ∀ m n, IntervalIntegrable (fun x => (starRingEnd ℂ) (ψ m x) * ψ n x) MeasureTheory.volume a b)
+    (horth : ∀ m n, ∫ x in a..b, (starRingEnd ℂ) (ψ m x) * ψ n x = if m = n then 1 else 0)
+    (hΨ : ∀ x t, Ψ x t = ∑ m, c t m * ψ m x) (t : ℝ) (n : Fin N) :
+    ∫ x in a..b, (starRingEnd ℂ) (ψ n x) * Ψ x t = c t n :=
+  energy_coefficient_eq_integral a b ψ (c t) (fun x => Ψ x t) hint horth (fun x => hΨ x t) n
+
+end Problem3_30
+
 end Griffiths.Ch3
