@@ -307,4 +307,98 @@ theorem problem3_17 {ħ : ℝ} (hħ : ħ ≠ 0) (a xbar pbar : ℝ) {φ : ℝ �
   simp only [wavePacket]
   ring
 
+/-! ## §3.5.3 Operator algebra for the harmonic oscillator (Problem 3.14(d), Eq. 3.67)
+
+The operators are taken as endomorphisms `x̂, p̂ : Module.End ℂ H` satisfying the
+canonical commutator `[x̂, p̂] = iħ`; the identities below are then pure algebra. -/
+
+section OperatorAlgebra
+
+variable {x p : Module.End ℂ H}
+
+/-- `[p̂, x̂] = −iħ` from the canonical commutator `[x̂, p̂] = iħ` (Eq. 2.52 / 3.66). -/
+theorem lie_p_x_of_canonical {ħ : ℝ}
+    (hcomm : ⁅x, p⁆ = ((I * ħ : ℂ)) • (1 : Module.End ℂ H)) :
+    ⁅p, x⁆ = (-(I * ħ : ℂ)) • (1 : Module.End ℂ H) := by
+  have h := hcomm
+  rw [Ring.lie_def] at h ⊢
+  rw [show p * x - x * p = -(x * p - p * x) by abel, h, neg_smul]
+
+/-- Bilinearity helper: `[A + B, C] = [A, C] + [B, C]` on `Module.End`. -/
+theorem br_add_left' (A B C : Module.End ℂ H) : ⁅A + B, C⁆ = ⁅A, C⁆ + ⁅B, C⁆ :=
+  commutator_add_left A B C
+
+/-- Bilinearity helper: `[A, B + C] = [A, B] + [A, C]`. -/
+theorem br_add_right' (A B C : Module.End ℂ H) : ⁅A, B + C⁆ = ⁅A, B⁆ + ⁅A, C⁆ := by
+  simp only [Ring.lie_def]
+  noncomm_ring
+
+/-- Scalar helper: `[c • A, B] = c • [A, B]`. -/
+theorem br_smul_left' (c : ℂ) (A B : Module.End ℂ H) : ⁅c • A, B⁆ = c • ⁅A, B⁆ := by
+  simp only [Ring.lie_def, smul_mul_assoc, mul_smul_comm, smul_sub]
+
+/-- Scalar helper: `[A, c • B] = c • [A, B]`. -/
+theorem br_smul_right' (c : ℂ) (A B : Module.End ℂ H) : ⁅A, c • B⁆ = c • ⁅A, B⁆ := by
+  simp only [Ring.lie_def, smul_mul_assoc, mul_smul_comm, smul_sub]
+
+/-- `[p̂², x̂] = −2iħ p̂` (used in Problem 3.14(d) and Problem 3.18(c)). -/
+theorem lie_pp_x {ħ : ℝ} (hcomm : ⁅x, p⁆ = ((I * ħ : ℂ)) • (1 : Module.End ℂ H)) :
+    ⁅p * p, x⁆ = (-(2 * (I * ħ : ℂ))) • p := by
+  rw [commutator_mul_left, lie_p_x_of_canonical hcomm]
+  simp only [mul_neg, neg_mul, mul_smul_comm, smul_mul_assoc, mul_one, one_mul]
+  module
+
+/-- `[x̂², p̂] = 2iħ x̂` (from the canonical commutator). -/
+theorem lie_xx_p {ħ : ℝ} (hcomm : ⁅x, p⁆ = ((I * ħ : ℂ)) • (1 : Module.End ℂ H)) :
+    ⁅x * x, p⁆ = (2 * (I * ħ : ℂ)) • x := by
+  rw [commutator_mul_left, hcomm]
+  simp only [mul_smul_comm, smul_mul_assoc, mul_one, one_mul]
+  module
+
+/-- `[p̂², p̂] = 0`. -/
+theorem lie_pp_p : ⁅p * p, p⁆ = 0 := by
+  simp only [Ring.lie_def, mul_assoc, sub_self]
+
+/-- `[x̂², x̂] = 0`. -/
+theorem lie_xx_x : ⁅x * x, x⁆ = 0 := by
+  simp only [Ring.lie_def, mul_assoc, sub_self]
+
+/-- Griffiths Eq. (2.46) as an operator: `Ĥ = p̂²/(2m) + ½ m ω² x̂²`. -/
+def hamOp (m ω : ℝ) (x p : Module.End ℂ H) : Module.End ℂ H :=
+  ((1 / (2 * m) : ℝ) : ℂ) • (p * p) + ((m * ω ^ 2 / 2 : ℝ) : ℂ) • (x * x)
+
+/-- Griffiths Eq. (2.54) as operators: `â₊ = c (−i p̂ + m ω x̂)` and
+`â₋ = c (i p̂ + m ω x̂)`, with the normalisation `c = 1/√(2ħmω)` kept as a real parameter. -/
+def ladderPlusOp (c m ω : ℝ) (x p : Module.End ℂ H) : Module.End ℂ H :=
+  (c : ℂ) • ((-I) • p + ((m * ω : ℝ) : ℂ) • x)
+
+/-- See `ladderPlusOp`: `â₋ = c (i p̂ + m ω x̂)`. -/
+def ladderMinusOp (c m ω : ℝ) (x p : Module.End ℂ H) : Module.End ℂ H :=
+  (c : ℂ) • (I • p + ((m * ω : ℝ) : ℂ) • x)
+
+/-- Griffiths Problem 3.14(d) / Eq. (3.67), `+` case: `[Ĥ, â₊] = ħω â₊` for the
+simple harmonic oscillator, where `[x̂, p̂] = iħ`, `m ≠ 0`. -/
+theorem problem3_14_d_plus {ħ : ℝ} (c m ω : ℝ) (hm : m ≠ 0)
+    (hcomm : ⁅x, p⁆ = ((I * ħ : ℂ)) • (1 : Module.End ℂ H)) :
+    ⁅hamOp m ω x p, ladderPlusOp c m ω x p⁆ = ((ħ * ω : ℝ) : ℂ) • ladderPlusOp c m ω x p := by
+  unfold hamOp ladderPlusOp
+  simp only [br_add_left', br_add_right', br_smul_left', br_smul_right', lie_pp_p,
+    lie_pp_x hcomm, lie_xx_p hcomm, smul_add, smul_smul, smul_zero, zero_add, add_zero, smul_neg]
+  push_cast
+  have hmc : (m : ℂ) ≠ 0 := by exact_mod_cast hm
+  match_scalars <;> field_simp <;> simp only [Complex.I_sq] <;> ring
+
+/-- Griffiths Problem 3.14(d) / Eq. (3.67), `−` case: `[Ĥ, â₋] = −ħω â₋`. -/
+theorem problem3_14_d_minus {ħ : ℝ} (c m ω : ℝ) (hm : m ≠ 0)
+    (hcomm : ⁅x, p⁆ = ((I * ħ : ℂ)) • (1 : Module.End ℂ H)) :
+    ⁅hamOp m ω x p, ladderMinusOp c m ω x p⁆ = ((-(ħ * ω) : ℝ) : ℂ) • ladderMinusOp c m ω x p := by
+  unfold hamOp ladderMinusOp
+  simp only [br_add_left', br_add_right', br_smul_left', br_smul_right', lie_pp_p,
+    lie_pp_x hcomm, lie_xx_p hcomm, smul_add, smul_smul, smul_zero, zero_add, add_zero, smul_neg]
+  push_cast
+  have hmc : (m : ℂ) ≠ 0 := by exact_mod_cast hm
+  match_scalars <;> field_simp <;> simp only [Complex.I_sq] <;> ring
+
+end OperatorAlgebra
+
 end Griffiths.Ch3
