@@ -953,3 +953,174 @@ theorem mean_x_phase_pi {ħ m a : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (ha : 0 <
 
 end Griffiths.Ch2.Problem2_6
 
+
+/-! ## Problem 2.7 -/
+
+namespace Griffiths.Ch2.Problem2_7
+
+open Griffiths.Ch2.Aux22
+open Griffiths.Ch2.Problem2_5 (omega)
+
+/-- The triangular initial profile of Problem 2.7: `tri a x = x` for `x ≤ a/2`, `a − x` otherwise. -/
+def tri (a x : ℝ) : ℝ := if x ≤ a / 2 then x else a - x
+
+/-- Griffiths Problem 2.7: the initial wave function `Ψ(x,0) = A·tri(x)` with `A = √(12/a³)`
+(the normalization found in Problem 2.7(a)). -/
+def psi27_0 (a x : ℝ) : ℂ := ((Real.sqrt (12 / a ^ 3) : ℝ) : ℂ) * ((tri a x : ℝ) : ℂ)
+
+/-- The triangular profile is `min x (a − x)`, hence continuous. -/
+theorem tri_eq_min (a : ℝ) : tri a = fun x => min x (a - x) := by
+  funext x
+  unfold tri
+  split_ifs with h
+  · exact (min_eq_left (by linarith)).symm
+  · exact (min_eq_right (by linarith)).symm
+
+theorem continuous_tri (a : ℝ) : Continuous (tri a) := by
+  rw [tri_eq_min a]
+  fun_prop
+
+theorem tri_left {a x : ℝ} (hx : x ≤ a / 2) : tri a x = x := by
+  unfold tri
+  exact if_pos hx
+
+theorem tri_right {a x : ℝ} (hx : a / 2 ≤ x) : tri a x = a - x := by
+  unfold tri
+  split_ifs with h
+  · have : x = a / 2 := le_antisymm h hx
+    linarith
+  · rfl
+
+/-- `∫₀ᵃ tri(x)² dx = a³/12` (used for the normalization in Problem 2.7(a)). -/
+theorem integral_tri_sq {a : ℝ} (ha : 0 < a) :
+    ∫ x in (0 : ℝ)..a, tri a x ^ 2 = a ^ 3 / 12 := by
+  have ct : Continuous fun x => tri a x ^ 2 := (continuous_tri a).pow 2
+  rw [← intervalIntegral.integral_add_adjacent_intervals (b := a / 2)
+    (ct.intervalIntegrable _ _) (ct.intervalIntegrable _ _)]
+  have h1 : ∫ x in (0 : ℝ)..a / 2, tri a x ^ 2 = ∫ x in (0 : ℝ)..a / 2, x ^ 2 := by
+    apply intervalIntegral.integral_congr
+    intro x hx
+    rw [Set.uIcc_of_le (by linarith)] at hx
+    show tri a x ^ 2 = x ^ 2
+    rw [tri_left hx.2]
+  have h2 : ∫ x in a / 2..a, tri a x ^ 2 = ∫ x in a / 2..a, (a - x) ^ 2 := by
+    apply intervalIntegral.integral_congr
+    intro x hx
+    rw [Set.uIcc_of_le (by linarith)] at hx
+    show tri a x ^ 2 = (a - x) ^ 2
+    rw [tri_right hx.1]
+  have h3 : ∫ x in a / 2..a, (a - x) ^ 2 = ∫ x in (0 : ℝ)..a / 2, x ^ 2 := by
+    have h := intervalIntegral.integral_comp_sub_left (fun y : ℝ => y ^ 2) a
+      (a := a / 2) (b := a)
+    rw [show a - a = 0 by ring, show a - a / 2 = a / 2 by ring] at h
+    exact h
+  rw [h1, h2, h3, integral_pow]
+  ring
+
+/-- Griffiths Problem 2.7(a): the normalization `∫₀ᵃ |Ψ(x,0)|² dx = 1` for `A = √(12/a³)`. -/
+theorem problem2_7a {a : ℝ} (ha : 0 < a) :
+    ∫ x in (0 : ℝ)..a, Complex.normSq (psi27_0 a x) = 1 := by
+  have hf : ∀ x : ℝ, Complex.normSq (psi27_0 a x) = (12 / a ^ 3) * tri a x ^ 2 := by
+    intro x
+    unfold psi27_0
+    rw [Complex.normSq_mul, Complex.normSq_ofReal, Complex.normSq_ofReal,
+      Real.mul_self_sqrt (by positivity)]
+    ring
+  rw [intervalIntegral.integral_congr (fun x _ => hf x), intervalIntegral.integral_const_mul,
+    integral_tri_sq ha]
+  field_simp
+
+/-- `√(12/a³) √(2/a) = 2√6/a²`. -/
+theorem sqrt_prod {a : ℝ} (ha : 0 < a) :
+    Real.sqrt (12 / a ^ 3) * Real.sqrt (2 / a) = 2 * Real.sqrt 6 / a ^ 2 := by
+  rw [← Real.sqrt_mul (by positivity)]
+  have h6 : Real.sqrt 6 ^ 2 = 6 := Real.sq_sqrt (by norm_num)
+  rw [show 12 / a ^ 3 * (2 / a) = (2 * Real.sqrt 6 / a ^ 2) ^ 2 by
+    rw [div_pow, mul_pow, h6]
+    field_simp
+    ring]
+  exact Real.sqrt_sq (by positivity)
+
+/-- `∫₀ᵃ tri(x) g(x) dx` split at the midpoint, for the sine integrals. -/
+theorem integral_tri_mul_sin {a : ℝ} (ha : 0 < a) {n : ℕ} (hn : 0 < n) :
+    ∫ x in (0 : ℝ)..a, tri a x * Real.sin (n * π * x / a)
+      = 2 * a ^ 2 * Real.sin (n * π / 2) / (n ^ 2 * π ^ 2) := by
+  have hn0 : (n : ℝ) ≠ 0 := by exact_mod_cast hn.ne'
+  set k : ℝ := (n : ℝ) * π / a with hkdef
+  have hk : k ≠ 0 := div_ne_zero (mul_ne_zero hn0 Real.pi_ne_zero) ha.ne'
+  have hka : k * a = n * π := by rw [hkdef]; field_simp
+  have hkh : k * (a / 2) = n * π / 2 := by
+    rw [show k * (a / 2) = (k * a) / 2 by ring, hka]
+  have hsin : ∀ x : ℝ, Real.sin (n * π * x / a) = Real.sin (k * x) := by
+    intro x
+    rw [hkdef]
+    congr 1
+    ring
+  simp only [hsin]
+  have hcont : Continuous fun x => Real.sin (k * x) := by fun_prop
+  have ct : Continuous fun x => tri a x * Real.sin (k * x) := (continuous_tri a).mul hcont
+  rw [← intervalIntegral.integral_add_adjacent_intervals (b := a / 2)
+    (ct.intervalIntegrable _ _) (ct.intervalIntegrable _ _)]
+  -- left half: tri = x
+  have hL : ∫ x in (0 : ℝ)..a / 2, tri a x * Real.sin (k * x)
+      = ∫ x in (0 : ℝ)..a / 2, x * Real.sin (k * x) := by
+    apply intervalIntegral.integral_congr
+    intro x hx
+    rw [Set.uIcc_of_le (by linarith)] at hx
+    show tri a x * Real.sin (k * x) = x * Real.sin (k * x)
+    rw [tri_left hx.2]
+  -- right half: tri = a - x
+  have hR : ∫ x in a / 2..a, tri a x * Real.sin (k * x)
+      = ∫ x in a / 2..a, (a - x) * Real.sin (k * x) := by
+    apply intervalIntegral.integral_congr
+    intro x hx
+    rw [Set.uIcc_of_le (by linarith)] at hx
+    show tri a x * Real.sin (k * x) = (a - x) * Real.sin (k * x)
+    rw [tri_right hx.1]
+  rw [hL, hR]
+  -- antiderivative of x sin(kx)
+  have hF : ∀ x ∈ uIcc (0 : ℝ) (a / 2),
+      HasDerivAt (fun y : ℝ => Real.sin (k * y) / k ^ 2 - y * Real.cos (k * y) / k)
+        (x * Real.sin (k * x)) x := by
+    intro x _
+    have hS : HasDerivAt (fun y : ℝ => Real.sin (k * y)) (Real.cos (k * x) * k) x :=
+      (((hasDerivAt_id' x).const_mul k).sin).congr_deriv (by ring)
+    have hC : HasDerivAt (fun y : ℝ => Real.cos (k * y)) (-Real.sin (k * x) * k) x :=
+      (((hasDerivAt_id' x).const_mul k).cos).congr_deriv (by ring)
+    have T := (hS.div_const (k ^ 2)).sub (((hasDerivAt_id' x).mul hC).div_const k)
+    refine T.congr_deriv ?_
+    field_simp
+    ring
+  have hFint : IntervalIntegrable (fun x : ℝ => x * Real.sin (k * x)) volume 0 (a / 2) :=
+    ((continuous_id.mul hcont)).intervalIntegrable _ _
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hF hFint]
+  -- antiderivative of (a − x) sin(kx)
+  have hG : ∀ x ∈ uIcc (a / 2) a,
+      HasDerivAt (fun y : ℝ => -((a - y) * Real.cos (k * y)) / k - Real.sin (k * y) / k ^ 2)
+        ((a - x) * Real.sin (k * x)) x := by
+    intro x _
+    have hS : HasDerivAt (fun y : ℝ => Real.sin (k * y)) (Real.cos (k * x) * k) x :=
+      (((hasDerivAt_id' x).const_mul k).sin).congr_deriv (by ring)
+    have hC : HasDerivAt (fun y : ℝ => Real.cos (k * y)) (-Real.sin (k * x) * k) x :=
+      (((hasDerivAt_id' x).const_mul k).cos).congr_deriv (by ring)
+    have hA : HasDerivAt (fun y : ℝ => a - y) (-1) x :=
+      ((hasDerivAt_id' x).const_sub a).congr_deriv (by ring)
+    have T := (((hA.mul hC).neg).div_const k).sub (hS.div_const (k ^ 2))
+    refine T.congr_deriv ?_
+    field_simp
+    ring
+  have hGint : IntervalIntegrable (fun x : ℝ => (a - x) * Real.sin (k * x)) volume (a / 2) a :=
+    (((continuous_const.sub continuous_id)).mul hcont).intervalIntegrable _ _
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hG hGint]
+  have hsa : Real.sin (k * a) = 0 := by
+    rw [hka, Real.sin_nat_mul_pi]
+  have hsh : Real.sin (k * (a / 2)) = Real.sin (n * π / 2) := by rw [hkh]
+  simp only [mul_zero, zero_mul, Real.sin_zero, zero_div, sub_zero, zero_sub, sub_self,
+    Real.cos_zero, mul_one, Real.cos_zero, hsa, hsh]
+  have hk2 : k ^ 2 = (n : ℝ) ^ 2 * π ^ 2 / a ^ 2 := by rw [hkdef]; field_simp
+  rw [hk2]
+  field_simp
+  ring
+
+end Griffiths.Ch2.Problem2_7
+
