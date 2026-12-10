@@ -272,4 +272,49 @@ theorem problem4_37b_lower (ħ : ℝ) : totAct (smM ħ) singlet = 0 := by
       Fin.sum_univ_two, Pi.smul_apply, Pi.sub_apply] <;> ring_nf <;>
     (try simp only [Complex.I_sq]) <;> ring
 
+/-! ## Abstract algebra of the total angular momentum -/
+
+/-- Griffiths Eqs. (4.173)–(4.174): if `|v⟩` has `S_z⁽¹⁾ v = m₁ħ v` and `S_z⁽²⁾ v = m₂ħ v`, then the
+total `S_z = S_z⁽¹⁾ + S_z⁽²⁾` gives `S_z v = (m₁ + m₂)ħ v`, i.e. `m = m₁ + m₂`. -/
+theorem composite_Sz {V : Type*} [AddCommGroup V] [Module ℂ V] (S1 S2 : V →ₗ[ℂ] V) (ħ m1 m2 : ℂ)
+    (v : V) (h1 : S1 v = (m1 * ħ) • v) (h2 : S2 v = (m2 * ħ) • v) :
+    (S1 + S2) v = ((m1 + m2) * ħ) • v := by
+  rw [LinearMap.add_apply, h1, h2, ← add_smul]
+  ring_nf
+
+/-- Griffiths Eq. (4.171), as a predicate on an abstract two-particle eigenvector: the composite
+ket `v = |s₁ s₂ m₁ m₂⟩` satisfies the four eigenvalue equations `(S⁽¹⁾)² v = s₁(s₁+1)ħ² v`,
+`(S⁽²⁾)² v = s₂(s₂+1)ħ² v`, `S_z⁽¹⁾ v = m₁ħ v`, `S_z⁽²⁾ v = m₂ħ v`. -/
+def CompositeKetEqs {V : Type*} [AddCommGroup V] [Module ℂ V] (ħ s1 s2 m1 m2 : ℝ)
+    (S1sq S2sq S1z S2z : V →ₗ[ℂ] V) (v : V) : Prop :=
+  S1sq v = ((s1 * (s1 + 1) * ħ ^ 2 : ℝ) : ℂ) • v ∧
+  S2sq v = ((s2 * (s2 + 1) * ħ ^ 2 : ℝ) : ℂ) • v ∧
+  S1z v = ((m1 * ħ : ℝ) : ℂ) • v ∧
+  S2z v = ((m2 * ħ : ℝ) : ℂ) • v
+
+/-- Griffiths Eqs. (4.173)–(4.174) from the eigenvalue equations (4.171): the z-component of the
+total spin of `|s₁ s₂ m₁ m₂⟩` is `ħ(m₁ + m₂)`, so `m = m₁ + m₂`. -/
+theorem composite_Sz_of_eq4171 {V : Type*} [AddCommGroup V] [Module ℂ V] (ħ s1 s2 m1 m2 : ℝ)
+    (S1sq S2sq S1z S2z : V →ₗ[ℂ] V) (v : V)
+    (h : CompositeKetEqs ħ s1 s2 m1 m2 S1sq S2sq S1z S2z v) :
+    (S1z + S2z) v = (((m1 + m2 : ℝ) * ħ : ℝ) : ℂ) • v := by
+  obtain ⟨-, -, h1, h2⟩ := h
+  rw [LinearMap.add_apply, h1, h2, ← add_smul]
+  congr 1
+  push_cast
+  ring
+
+/-- Griffiths Eq. (4.177), for an arbitrary ring: if the two particles' operators commute
+(`S⁽¹⁾` and `S⁽²⁾` act on different particles), then
+`(S⁽¹⁾ + S⁽²⁾)·(S⁽¹⁾ + S⁽²⁾) = S⁽¹⁾·S⁽¹⁾ + S⁽²⁾·S⁽²⁾ + 2 S⁽¹⁾·S⁽²⁾`. -/
+theorem sq_sum_expand {R : Type*} [Ring R] (a b : Fin 3 → R) (hab : ∀ i j, Commute (a i) (b j)) :
+    (∑ i, (a i + b i) * (a i + b i)) =
+      (∑ i, a i * a i) + (∑ i, b i * b i) + (2 : R) * ∑ i, a i * b i := by
+  have key : ∀ i, (a i + b i) * (a i + b i) = a i * a i + b i * b i + (a i * b i + a i * b i) := by
+    intro i
+    have h := (hab i i).eq
+    calc (a i + b i) * (a i + b i) = a i * a i + a i * b i + b i * a i + b i * b i := by noncomm_ring
+      _ = _ := by rw [← h]; abel
+  simp only [key, Finset.sum_add_distrib, Finset.mul_sum, two_mul]
+
 end Griffiths.Ch4.AddAM
