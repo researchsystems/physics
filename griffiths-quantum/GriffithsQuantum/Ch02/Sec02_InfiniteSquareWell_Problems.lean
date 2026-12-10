@@ -497,6 +497,20 @@ theorem integral_conj_pOp_twoState {ħ a : ℝ} (ha : 0 < a) (α β : ℂ) :
   push_cast
   ring
 
+/-- `e^{iθ} = cos θ + i sin θ` for real `θ`. -/
+theorem exp_mul_I_real (θ : ℝ) :
+    Complex.exp ((θ : ℂ) * I) = ((Real.cos θ : ℝ) : ℂ) + ((Real.sin θ : ℝ) : ℂ) * I := by
+  rw [Complex.exp_mul_I, ← Complex.ofReal_cos, ← Complex.ofReal_sin]
+
+/-- Complex conjugate of a phase: `conj(e^{iu}) = e^{−iu}` for real `u`. -/
+theorem conj_exp_mul_I_real (u : ℝ) :
+    conj (Complex.exp ((u : ℂ) * I)) = Complex.exp (((-u : ℝ) : ℂ) * I) := by
+  rw [← Complex.exp_conj]
+  congr 1
+  rw [map_mul, Complex.conj_ofReal, Complex.conj_I]
+  push_cast
+  ring
+
 end Griffiths.Ch2.Aux22
 
 /-! ## Problem 2.5 -/
@@ -636,5 +650,106 @@ theorem integral_normSq_psi25 {ħ m a : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (ha
     integral_sn_mul_sn ha one_pos one_pos, integral_sn_mul_sn ha two_pos two_pos,
     integral_sn_mul_sn ha one_pos two_pos]
   norm_num
+
+/-- Problem 2.5(c): `⟨x⟩ = a/2 − (16a/(9π²)) cos(3ωt)`. -/
+theorem mean_x {ħ m a : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (ha : 0 < a) (t : ℝ) :
+    ∫ x in (0 : ℝ)..a, x * Complex.normSq (psi25 ħ m a x t)
+      = a / 2 - (16 * a / (9 * π ^ 2)) * Real.cos (3 * omega ħ m a * t) := by
+  have hf : ∀ x : ℝ, x * Complex.normSq (psi25 ħ m a x t)
+      = (1 / a) * (x * Real.sin (π * x / a) ^ 2) + (1 / a) * (x * Real.sin (2 * (π * x / a)) ^ 2)
+        + ((2 / a) * Real.cos (3 * omega ħ m a * t))
+          * (x * (Real.sin (π * x / a) * Real.sin (2 * (π * x / a)))) := by
+    intro x
+    rw [normSq_psi25 hħ hm ha]
+    ring
+  rw [intervalIntegral.integral_congr (fun x _ => hf x)]
+  have k1 : Continuous fun x : ℝ => (1 / a) * (x * Real.sin (π * x / a) ^ 2) := by fun_prop
+  have k2 : Continuous fun x : ℝ => (1 / a) * (x * Real.sin (2 * (π * x / a)) ^ 2) := by fun_prop
+  have k3 : Continuous fun x : ℝ => ((2 / a) * Real.cos (3 * omega ħ m a * t))
+      * (x * (Real.sin (π * x / a) * Real.sin (2 * (π * x / a)))) := by fun_prop
+  rw [intervalIntegral.integral_add ((k1.intervalIntegrable 0 a).add (k2.intervalIntegrable 0 a))
+      (k3.intervalIntegrable 0 a),
+    intervalIntegral.integral_add (k1.intervalIntegrable 0 a) (k2.intervalIntegrable 0 a)]
+  simp only [intervalIntegral.integral_const_mul]
+  rw [int_x_sin_sq_one ha, int_x_sin_sq_two ha, int_x_sin_sin ha]
+  field_simp
+  ring
+
+/-- Problem 2.5(c): the amplitude `16a/(9π²)` of the oscillation is less than `a/2`. -/
+theorem amplitude_lt_half {a : ℝ} (ha : 0 < a) : 16 * a / (9 * π ^ 2) < a / 2 := by
+  have hπ2 : 9 < π ^ 2 := by nlinarith [Real.pi_gt_three]
+  rw [div_lt_iff₀ (by positivity)]
+  nlinarith [mul_pos ha (sub_pos.mpr hπ2)]
+
+/-- The phase factor `c = (√2)⁻¹`: `c·c = 1/2` as complex numbers. -/
+theorem sqrt_two_inv_mul_self :
+    (((Real.sqrt 2)⁻¹ : ℝ) : ℂ) * (((Real.sqrt 2)⁻¹ : ℝ) : ℂ) = 1 / 2 := by
+  have h2 : (Real.sqrt 2)⁻¹ * (Real.sqrt 2)⁻¹ = 1 / 2 := by
+    rw [← mul_inv, Real.mul_self_sqrt (by norm_num)]
+    norm_num
+  rw [← Complex.ofReal_mul, h2]
+  push_cast
+  ring
+
+/-- `conj(α) β = (1/2) e^{−3iωt}` for the coefficients of `Ψ(x,t)` (Problem 2.5(d) input). -/
+theorem conj_alpha_mul_beta {ħ m a : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (ha : 0 < a) (t : ℝ) :
+    conj (alphaCoef ħ m a t) * betaCoef ħ m a t
+      = (1 / 2 : ℂ) * Complex.exp (((-(3 * omega ħ m a * t)) : ℝ) * I) := by
+  have harg : ((-(-(energyLevel ħ m a 1 * t / ħ)) : ℝ) : ℂ) * I
+      + ((-(energyLevel ħ m a 2 * t / ħ) : ℝ) : ℂ) * I
+      = ((-(3 * omega ħ m a * t) : ℝ) : ℂ) * I := by
+    rw [← add_mul, ← Complex.ofReal_add]
+    congr 2
+    have := phase_diff hħ hm ha t
+    linarith
+  unfold alphaCoef betaCoef
+  rw [map_mul, Complex.conj_ofReal, conj_exp_mul_I_real]
+  calc (((Real.sqrt 2)⁻¹ : ℝ) : ℂ) * Complex.exp (((-(-(energyLevel ħ m a 1 * t / ħ))) : ℝ) * I)
+        * ((((Real.sqrt 2)⁻¹ : ℝ) : ℂ) * Complex.exp (((-(energyLevel ħ m a 2 * t / ħ)) : ℝ) * I))
+      = (((Real.sqrt 2)⁻¹ : ℝ) : ℂ) * (((Real.sqrt 2)⁻¹ : ℝ) : ℂ)
+          * Complex.exp (((-(-(energyLevel ħ m a 1 * t / ħ)) : ℝ) : ℂ) * I
+            + ((-(energyLevel ħ m a 2 * t / ħ) : ℝ) : ℂ) * I) := by
+        rw [Complex.exp_add]
+        ring
+    _ = (1 / 2 : ℂ) * Complex.exp (((-(3 * omega ħ m a * t)) : ℝ) * I) := by
+        rw [sqrt_two_inv_mul_self, harg]
+
+/-- Problem 2.5(d): `⟨p⟩ = (8ħ/(3a)) sin(3ωt)`. -/
+theorem mean_p {ħ m a : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (ha : 0 < a) (t : ℝ) :
+    ∫ x in (0 : ℝ)..a, conj (psi25 ħ m a x t)
+        * Quantum.pOp ħ (fun y => psi25 ħ m a y t) x
+      = ((8 * ħ / (3 * a) * Real.sin (3 * omega ħ m a * t) : ℝ) : ℂ) := by
+  simp only [psi25_eq_coef]
+  rw [integral_conj_pOp_twoState ha]
+  have key1 : conj (betaCoef ħ m a t) * alphaCoef ħ m a t
+      = (1 / 2 : ℂ) * Complex.exp (((3 * omega ħ m a * t) : ℝ) * I) := by
+    have harg : ((-(-(energyLevel ħ m a 2 * t / ħ)) : ℝ) : ℂ) * I
+        + ((-(energyLevel ħ m a 1 * t / ħ) : ℝ) : ℂ) * I
+        = ((3 * omega ħ m a * t : ℝ) : ℂ) * I := by
+      rw [← add_mul, ← Complex.ofReal_add]
+      congr 2
+      have := phase_diff hħ hm ha t
+      linarith
+    unfold alphaCoef betaCoef
+    rw [map_mul, Complex.conj_ofReal, conj_exp_mul_I_real]
+    calc (((Real.sqrt 2)⁻¹ : ℝ) : ℂ) * Complex.exp (((-(-(energyLevel ħ m a 2 * t / ħ))) : ℝ) * I)
+          * ((((Real.sqrt 2)⁻¹ : ℝ) : ℂ) * Complex.exp (((-(energyLevel ħ m a 1 * t / ħ)) : ℝ) * I))
+        = (((Real.sqrt 2)⁻¹ : ℝ) : ℂ) * (((Real.sqrt 2)⁻¹ : ℝ) : ℂ)
+            * Complex.exp (((-(-(energyLevel ħ m a 2 * t / ħ))) : ℝ) * I
+              + ((-(energyLevel ħ m a 1 * t / ħ) : ℝ) : ℂ) * I) := by
+          rw [Complex.exp_add]
+          ring
+      _ = (1 / 2 : ℂ) * Complex.exp (((3 * omega ħ m a * t) : ℝ) * I) := by
+          rw [sqrt_two_inv_mul_self, harg]
+  rw [key1, conj_alpha_mul_beta hħ hm ha t, exp_mul_I_real, exp_mul_I_real,
+    Real.cos_neg, Real.sin_neg]
+  simp only [Complex.ofReal_neg]
+  rw [show ((8 * ħ / (3 * a) * Real.sin (3 * omega ħ m a * t) : ℝ) : ℂ)
+      = (ħ : ℂ) * ((8 / (3 * a) : ℝ) : ℂ) * ((Real.sin (3 * omega ħ m a * t) : ℝ) : ℂ) by
+        push_cast
+        ring]
+  rw [show ((-8 / (3 * a) : ℝ) : ℂ) = -((8 / (3 * a) : ℝ) : ℂ) by push_cast; ring]
+  linear_combination (-(ħ : ℂ) * ((8 / (3 * a) : ℝ) : ℂ)
+    * ((Real.sin (3 * omega ħ m a * t) : ℝ) : ℂ)) * Complex.I_mul_I
 
 end Griffiths.Ch2.Problem2_5
