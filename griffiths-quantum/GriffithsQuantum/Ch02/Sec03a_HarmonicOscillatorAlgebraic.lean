@@ -1423,4 +1423,119 @@ theorem stdState_expect_p {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 <
     ov_aPlus hħ hm hω n, ov_aMinus hħ hm hω n]
   ring
 
+theorem pOp_const_mul (ħ : ℝ) (c : ℂ) (f : ℝ → ℂ) (x : ℝ) :
+    Quantum.pOp ħ (fun y => c * f y) x = c * Quantum.pOp ħ f x := by
+  have h := congrFun (deriv_const_mul_field' (u := c) (v := f)) x
+  simp only [Quantum.pOp]
+  rw [h]
+  ring
+
+/-- Pointwise `p̂²ψ = −(ħmω/2)(â₊² − â₊â₋ − â₋â₊ + â₋²)ψ` (from Eq. 2.70 applied twice). -/
+theorem p_sq_ladder {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω)
+    {ψ : ℝ → ℂ} (hψ : ContDiff ℝ ∞ ψ) (x : ℝ) :
+    Quantum.pOp ħ (Quantum.pOp ħ ψ) x
+      = -((ħ * m * ω / 2 : ℝ) : ℂ) * (aPlus ħ m ω (aPlus ħ m ω ψ) x
+          + ((-1 : ℝ) : ℂ) * aPlus ħ m ω (aMinus ħ m ω ψ) x
+          + ((-1 : ℝ) : ℂ) * aMinus ħ m ω (aPlus ħ m ω ψ) x
+          + aMinus ħ m ω (aMinus ħ m ω ψ) x) := by
+  have hA := aPlus_contDiff ħ m ω hψ
+  have hB := aMinus_contDiff ħ m ω hψ
+  have hC : ContDiff ℝ ∞ (fun y => ((-1 : ℝ) : ℂ) * aMinus ħ m ω ψ y) :=
+    contDiff_const.mul hB
+  have hφ : ContDiff ℝ ∞ (fun y => aPlus ħ m ω ψ y + ((-1 : ℝ) : ℂ) * aMinus ħ m ω ψ y) :=
+    hA.add hC
+  have e1 : aPlus ħ m ω (fun y => aPlus ħ m ω ψ y + ((-1 : ℝ) : ℂ) * aMinus ħ m ω ψ y)
+      = fun x => aPlus ħ m ω (aPlus ħ m ω ψ) x + ((-1 : ℝ) : ℂ) * aPlus ħ m ω (aMinus ħ m ω ψ) x := by
+    rw [aPlus_add hA hC, aPlus_const_mul]
+  have e2 : aMinus ħ m ω (fun y => aPlus ħ m ω ψ y + ((-1 : ℝ) : ℂ) * aMinus ħ m ω ψ y)
+      = fun x => aMinus ħ m ω (aPlus ħ m ω ψ) x + ((-1 : ℝ) : ℂ) * aMinus ħ m ω (aMinus ħ m ω ψ) x := by
+    rw [aMinus_add hA hC, aMinus_const_mul]
+  have hpsi : Quantum.pOp ħ ψ = fun y => (I * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ))
+      * (aPlus ħ m ω ψ y + ((-1 : ℝ) : ℂ) * aMinus ħ m ω ψ y) := by
+    funext y
+    rw [momentum_ladder hħ hm hω]
+    push_cast
+    ring
+  have hpp : Quantum.pOp ħ (Quantum.pOp ħ ψ) x
+      = (I * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ)) * Quantum.pOp ħ
+          (fun y => aPlus ħ m ω ψ y + ((-1 : ℝ) : ℂ) * aMinus ħ m ω ψ y) x := by
+    rw [hpsi, pOp_const_mul]
+  rw [hpp, momentum_ladder hħ hm hω, e1, e2]
+  have hR2 : ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ) * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ)
+      = ((ħ * m * ω / 2 : ℝ) : ℂ) := by
+    rw [← Complex.ofReal_mul, Real.mul_self_sqrt (by positivity)]
+  push_cast at hR2 ⊢
+  linear_combination ((Real.sqrt (ħ * m * ω / 2) : ℂ) ^ 2 * (aPlus ħ m ω (aPlus ħ m ω ψ) x
+      - aPlus ħ m ω (aMinus ħ m ω ψ) x - aMinus ħ m ω (aPlus ħ m ω ψ) x
+      + aMinus ħ m ω (aMinus ħ m ω ψ) x)) * Complex.I_sq
+    - (aPlus ħ m ω (aPlus ħ m ω ψ) x - aPlus ħ m ω (aMinus ħ m ω ψ) x
+      - aMinus ħ m ω (aPlus ħ m ω ψ) x + aMinus ħ m ω (aMinus ħ m ω ψ) x) * hR2
+
+/-- `⟨ψₙ| â₊â₋ ψₙ⟩ = n`. -/
+theorem ov_aPlus_aMinus {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    Quantum.l2inner (stdState ħ m ω n) (aPlus ħ m ω (aMinus ħ m ω (stdState ħ m ω n)))
+      = (n : ℂ) := by
+  rw [stdState_aPlus_aMinus hħ hm hω n, l2inner_const_mul_right, l2inner_stdState_self hħ hm hω n,
+    mul_one]
+
+/-- `⟨ψₙ| â₋â₊ ψₙ⟩ = n + 1`. -/
+theorem ov_aMinus_aPlus {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    Quantum.l2inner (stdState ħ m ω n) (aMinus ħ m ω (aPlus ħ m ω (stdState ħ m ω n)))
+      = (n : ℂ) + 1 := by
+  rw [stdState_aMinus_aPlus hħ hm hω n, l2inner_const_mul_right, l2inner_stdState_self hħ hm hω n,
+    mul_one]
+
+/-- Griffiths Problem 2.12 (`⟨p²⟩`) and Example 2.5 ingredient: `⟨p²⟩ = (ħmω/2)(2n+1)`. -/
+theorem stdState_expect_p2 {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    Quantum.l2inner (stdState ħ m ω n)
+      (fun x => Quantum.pOp ħ (Quantum.pOp ħ (stdState ħ m ω n)) x)
+      = ((ħ * m * ω / 2 : ℝ) : ℂ) * (2 * (n : ℂ) + 1) := by
+  have hc : 0 < m * ω / (2 * ħ) := by positivity
+  have hg := stdState_gauss hħ hm hω n
+  have hpt : (fun x => Quantum.pOp ħ (Quantum.pOp ħ (stdState ħ m ω n)) x)
+      = fun x => (-((ħ * m * ω / 2 : ℝ) : ℂ)) * (aPlus ħ m ω (aPlus ħ m ω (stdState ħ m ω n)) x
+          + ((-1 : ℝ) : ℂ) * aPlus ħ m ω (aMinus ħ m ω (stdState ħ m ω n)) x
+          + ((-1 : ℝ) : ℂ) * aMinus ħ m ω (aPlus ħ m ω (stdState ħ m ω n)) x
+          + aMinus ħ m ω (aMinus ħ m ω (stdState ħ m ω n)) x) := by
+    funext x
+    exact p_sq_ladder hħ hm hω (stdState_contDiff ħ m ω n) x
+  have g1 := gaussPoly_aPlus hħ hm hω (gaussPoly_aPlus hħ hm hω hg)
+  have g2 := gaussPoly_const_mul (gaussPoly_aPlus hħ hm hω (gaussPoly_aMinus hħ hm hω hg)) (-1)
+  have g3 := gaussPoly_const_mul (gaussPoly_aMinus hħ hm hω (gaussPoly_aPlus hħ hm hω hg)) (-1)
+  have g4 := gaussPoly_aMinus hħ hm hω (gaussPoly_aMinus hħ hm hω hg)
+  rw [hpt, l2inner_const_mul_right, l2inner_sum4 (by positivity) hg g1 g2 g3 g4,
+    ov_aPlus_aPlus hħ hm hω n, l2inner_const_mul_right, l2inner_const_mul_right,
+    ov_aPlus_aMinus hħ hm hω n, ov_aMinus_aPlus hħ hm hω n, ov_aMinus_aMinus hħ hm hω n]
+  push_cast
+  ring
+
+/-- Griffiths Example 2.5: `⟨V⟩ = (ħω/4)(2n+1) = ½ħω(n + ½)` in the `n`-th stationary state,
+with `V = ½mω²x²`. -/
+theorem example_2_5 {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    Quantum.l2inner (stdState ħ m ω n) (fun x => ((harmV m ω x : ℝ) : ℂ) * stdState ħ m ω n x)
+      = ((ħ * ω / 4 : ℝ) : ℂ) * (2 * (n : ℂ) + 1) := by
+  have hpt : (fun x => ((harmV m ω x : ℝ) : ℂ) * stdState ħ m ω n x)
+      = fun x => ((1 / 2 * m * ω ^ 2 : ℝ) : ℂ) * (((x : ℝ) : ℂ) ^ 2 * stdState ħ m ω n x) := by
+    funext x
+    unfold harmV
+    push_cast
+    ring
+  have hk : (1 / 2 * m * ω ^ 2) * (ħ / (2 * m * ω)) = ħ * ω / 4 := by
+    field_simp
+    ring
+  rw [hpt, l2inner_const_mul_right, stdState_expect_x2 hħ hm hω n, ← mul_assoc,
+    ← Complex.ofReal_mul, hk]
+
+/-- Griffiths Problem 2.11(c): the kinetic energy `⟨T⟩ = ⟨p²⟩/2m = (ħω/4)(2n+1)`. -/
+theorem stdState_expect_T {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    Quantum.l2inner (stdState ħ m ω n)
+      (fun x => ((1 / (2 * m) : ℝ) : ℂ) * Quantum.pOp ħ (Quantum.pOp ħ (stdState ħ m ω n)) x)
+      = ((ħ * ω / 4 : ℝ) : ℂ) * (2 * (n : ℂ) + 1) := by
+  rw [l2inner_const_mul_right, stdState_expect_p2 hħ hm hω n, ← mul_assoc,
+    ← Complex.ofReal_mul]
+  have hk : (1 / (2 * m)) * (ħ * m * ω / 2) = ħ * ω / 4 := by
+    field_simp
+    ring
+  rw [hk]
+
 end Griffiths.Ch2
