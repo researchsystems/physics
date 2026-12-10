@@ -1013,6 +1013,30 @@ theorem b_probability_alt {h : ℝ} (hh : 0 < h) :
   field_simp
   ring
 
+/-- Griffiths Problem 1.2(b), numerical value: the probability of `|x − ⟨x⟩| > σ` lies in
+`(0.392, 0.394)` (the book's value is `≈ 0.393`), obtained from the closed form
+`b_probability_alt` by bounding the square roots. -/
+theorem b_probability_numeric :
+    (0.392 : ℝ) < 1 + Real.sqrt ((5 - 2 * Real.sqrt 5) / 15) - Real.sqrt ((5 + 2 * Real.sqrt 5) / 15) ∧
+    1 + Real.sqrt ((5 - 2 * Real.sqrt 5) / 15) - Real.sqrt ((5 + 2 * Real.sqrt 5) / 15) < (0.394 : ℝ) := by
+  have h5 : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
+  have hs0 : 0 ≤ Real.sqrt 5 := Real.sqrt_nonneg 5
+  have hs1 : (2.236 : ℝ) < Real.sqrt 5 := by nlinarith
+  have hs2 : Real.sqrt 5 < (2.237 : ℝ) := by nlinarith
+  have hA : 0 ≤ (5 - 2 * Real.sqrt 5) / 15 := by apply div_nonneg <;> linarith
+  have hB : 0 ≤ (5 + 2 * Real.sqrt 5) / 15 := by apply div_nonneg <;> linarith
+  have hu2 := Real.sq_sqrt hA
+  have hv2 := Real.sq_sqrt hB
+  have hu0 := Real.sqrt_nonneg ((5 - 2 * Real.sqrt 5) / 15)
+  have hv0 := Real.sqrt_nonneg ((5 + 2 * Real.sqrt 5) / 15)
+  set u := Real.sqrt ((5 - 2 * Real.sqrt 5) / 15)
+  set v := Real.sqrt ((5 + 2 * Real.sqrt 5) / 15)
+  have hu_lo : (0.1872 : ℝ) < u := by nlinarith
+  have hu_hi : u < (0.1877 : ℝ) := by nlinarith
+  have hv_lo : (0.7946 : ℝ) < v := by nlinarith
+  have hv_hi : v < (0.7948 : ℝ) := by nlinarith
+  constructor <;> linarith
+
 end Griffiths.Ch1.Problem1_2
 
 namespace Griffiths.Ch1.Problem1_3
