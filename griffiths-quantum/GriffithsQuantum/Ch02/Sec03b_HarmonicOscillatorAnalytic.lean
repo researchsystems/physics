@@ -1030,4 +1030,67 @@ theorem psiHO_TISE (ħ m ω : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n
 def psiHO_normalized_statement : Prop :=
   ∀ ħ m ω : ℝ, 0 < ħ → 0 < m → 0 < ω → ∀ n : ℕ, ∫ x : ℝ, ‖psiHO ħ m ω n x‖ ^ 2 = 1
 
+/-- `|e^{−ξ²/2}|` is `e^{−ξ²/2}` (the modulus of the Gaussian `gaussE`). -/
+theorem norm_gaussE (ξ : ℝ) : ‖gaussE ξ‖ = Real.exp (-(ξ ^ 2) / 2) := by
+  unfold gaussE
+  rw [Complex.norm_exp]
+  congr 1
+  simp [Complex.mul_re, pow_two] <;> ring
+
+namespace Problem2_14
+
+open MeasureTheory
+
+/-- Griffiths Eq. (2.86) for `n = 0`: `|ψ₀(x)|² = √(mω/πħ) e^{−mωx²/ħ}`, the density used in
+Problem 2.14. -/
+theorem psiHO_zero_norm_sq (ħ m ω : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (x : ℝ) :
+    ‖psiHO ħ m ω 0 x‖ ^ 2 = rho0 ħ m ω x := by
+  have hy : 0 ≤ m * ω / (Real.pi * ħ) := by positivity
+  have hξ : xiOf ħ m ω x ^ 2 = m * ω / ħ * x ^ 2 := by
+    unfold xiOf
+    rw [mul_pow, Real.sq_sqrt (by positivity)]
+  have hc0 : Real.sqrt (2 ^ 0 * ((Nat.factorial 0 : ℕ) : ℝ)) = 1 := by norm_num
+  have hq : ((m * ω / (Real.pi * ħ)) ^ ((1 : ℝ) / 4)) ^ 2 = Real.sqrt (m * ω / (Real.pi * ħ)) := by
+    rw [← Real.rpow_natCast, ← Real.rpow_mul hy, Real.sqrt_eq_rpow]
+    norm_num
+  unfold psiHO rho0
+  rw [hermiteRod_zero, one_mul, hc0, div_one, norm_mul, Complex.norm_real, Real.norm_eq_abs,
+    mul_pow, sq_abs, norm_gaussE, hq, ← Real.exp_nat_mul, hξ]
+  congr 2
+  push_cast
+  ring
+
+end Problem2_14
+
+/-! ## Statement-only records (claims not formalised as proofs) -/
+
+/-- Griffiths Eq. (2.76)–(2.77) (statement only): the `B e^{+ξ²/2}` branch of the asymptotic
+solution is not normalisable, `∫ e^{ξ²} dξ = ∞`, so only the `e^{−ξ²/2}` branch survives. -/
+def asymptotic_B_not_normalisable_statement : Prop :=
+  ¬ MeasureTheory.Integrable (fun ξ : ℝ => Real.exp (ξ ^ 2))
+
+/-- Griffiths Eqs. (2.84)–(2.85) (statement only, necessity direction): let `h(ξ) = ∑ aⱼ ξʲ`
+with coefficients obeying the recursion (2.82) for some `K`, converging for every real `ξ`. If
+`ψ = h e^{−ξ²/2}` is normalisable and `h ≠ 0` (some free constant nonzero), then `K = 2n+1` for
+some `n ∈ ℕ`. The sufficiency direction (`K = 2n+1` gives a terminating series) is proved in
+`recSeq_terminates`. -/
+def normalisable_forces_quantized_statement : Prop :=
+  ∀ (K : ℂ) (a : ℕ → ℂ), (∀ j : ℕ, a (j + 2) = recCoef K j * a j) →
+    (∀ ξ : ℝ, Summable (fun j : ℕ => ‖a j * (ξ : ℂ) ^ j‖)) →
+    MeasureTheory.Integrable
+      (fun ξ : ℝ => ‖(∑' j : ℕ, a j * (ξ : ℂ) ^ j) * gaussE ξ‖ ^ 2) →
+    (a 0 ≠ 0 ∨ a 1 ≠ 0) → ∃ n : ℕ, K = 2 * (n : ℂ) + 1
+
+/-- Griffiths Eq. (2.80)–(2.82) analytic content (statement only): for a coefficient sequence with
+infinite radius of convergence, the function `h(ξ) = ∑ aⱼ ξʲ` satisfies
+`h'' − 2ξh' + (K−1)h = 0` on `ℝ` iff the coefficients obey the recursion (2.82). The formal
+(coefficientwise) version is proved in `series_ode_iff_recursion`. -/
+def analytic_series_statement : Prop :=
+  ∀ (K : ℂ) (a : ℕ → ℂ), (∀ ξ : ℝ, Summable (fun j : ℕ => ‖a j * (ξ : ℂ) ^ j‖)) →
+    ((∀ ξ : ℝ,
+        deriv (deriv (fun y : ℝ => ∑' j : ℕ, a j * (y : ℂ) ^ j)) ξ
+          - 2 * (ξ : ℂ) * deriv (fun y : ℝ => ∑' j : ℕ, a j * (y : ℂ) ^ j) ξ
+          + (K - 1) * (∑' j : ℕ, a j * (ξ : ℂ) ^ j) = 0)
+      ↔ (∀ j : ℕ, a (j + 2) = recCoef K j * a j))
+
 end Griffiths.Ch2
