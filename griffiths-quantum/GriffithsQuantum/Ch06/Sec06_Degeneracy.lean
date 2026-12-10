@@ -214,4 +214,94 @@ theorem parity_of_nondegenerate {ħ m E : ℝ} {V₁ : ℝ → ℝ} (hV : ∀ x,
   · have := congrFun hc x
     exact this
 
+/-! ## Problem 6.18: the free particle in one dimension -/
+
+namespace Problem6_18
+
+/-- Translation operator (Griffiths §6.2): `(T̂(a)ψ)(x) = ψ(x − a)`. -/
+def translate (a : ℝ) (f : ℝ → ℂ) : ℝ → ℂ := fun x => f (x - a)
+
+/-- Inversion (parity) operator: `(P̂ψ)(x) = ψ(−x)`. -/
+def invert (f : ℝ → ℂ) : ℝ → ℂ := fun x => f (-x)
+
+/-- Griffiths Eq. (3.32): `f_p(x) = A e^{ipx/ħ}`. -/
+def fp (ħ p : ℝ) (A : ℂ) : ℝ → ℂ := fun x => A * cexp (I * (p : ℂ) * (x : ℂ) / (ħ : ℂ))
+
+/-- Problem 6.18(a): translations and inversion do not commute (for `a ≠ 0`). Witness:
+`f(x) = x`; `P̂T̂(a)f` and `T̂(a)P̂f` differ at `x = 0` (they give `−a` and `a`). -/
+theorem translation_parity_noncommute {a : ℝ} (ha : a ≠ 0) :
+    ∃ f : ℝ → ℂ, invert (translate a f) ≠ translate a (invert f) := by
+  refine ⟨fun x => (x : ℂ), fun h => ha ?_⟩
+  have h0 := congrFun h 0
+  simp only [invert, translate] at h0
+  have h1 : (2 : ℂ) * (a : ℂ) = 0 := by
+    push_cast at h0
+    linear_combination -h0
+  have h2 : (a : ℂ) = 0 := by
+    rcases mul_eq_zero.mp h1 with h | h
+    · norm_num at h
+    · exact h
+  exact_mod_cast h2
+
+/-- Problem 6.18(b): parity maps `f_p` to `f_{−p}`. -/
+theorem parity_fp (ħ p : ℝ) (A : ℂ) : invert (fp ħ p A) = fp ħ (-p) A := by
+  funext x
+  simp only [invert, fp]
+  congr 2
+  push_cast
+  ring
+
+/-- Auxiliary: derivative of `y ↦ A e^{c y}` for complex `c`. -/
+theorem hasDerivAt_expo (c A : ℂ) (x : ℝ) :
+    HasDerivAt (fun y : ℝ => A * cexp (c * (y : ℂ))) (A * (c * cexp (c * (x : ℂ)))) x := by
+  have h1 : HasDerivAt (fun y : ℝ => c * (y : ℂ)) c x := by
+    have := ((hasDerivAt_id' x).ofReal_comp).const_mul c
+    simpa using this
+  convert (h1.cexp).const_mul A using 1
+  ring
+
+/-- Auxiliary: second derivative of `y ↦ A e^{c y}` is `c² A e^{c x}`. -/
+theorem deriv_deriv_expo (c A : ℂ) (x : ℝ) :
+    deriv (deriv (fun y : ℝ => A * cexp (c * (y : ℂ)))) x = c * c * (A * cexp (c * (x : ℂ))) := by
+  have h1 : deriv (fun y : ℝ => A * cexp (c * (y : ℂ))) = fun y : ℝ => (A * c) * cexp (c * (y : ℂ)) := by
+    funext y
+    rw [(hasDerivAt_expo c A y).deriv]
+    ring
+  rw [h1, (hasDerivAt_expo c (A * c) x).deriv]
+  ring
+
+/-- Griffiths Eq. (3.32) rewritten: `f_p(x) = A e^{(ip/ħ)x}`. -/
+theorem fp_eq_expo (ħ p : ℝ) (A : ℂ) :
+    fp ħ p A = fun y : ℝ => A * cexp ((I * ((p : ℂ) / (ħ : ℂ))) * (y : ℂ)) := by
+  funext y
+  simp only [fp]
+  congr 2
+  ring
+
+/-- Griffiths Eq. (3.32) with `E = p²/2m`: `f_p` solves the free-particle TISE (`ħ, m ≠ 0`). -/
+theorem fp_TISE {ħ m : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (p : ℝ) (A : ℂ) :
+    Quantum.TISE ħ m (fun _ => 0) (fp ħ p A) (p ^ 2 / (2 * m)) := by
+  intro x
+  unfold Quantum.hamiltonian
+  rw [fp_eq_expo, deriv_deriv_expo]
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  have hmc : (m : ℂ) ≠ 0 := by exact_mod_cast hm
+  simp only [Complex.ofReal_zero, zero_mul, add_zero]
+  push_cast
+  field_simp
+  have hII := Complex.I_mul_I
+  linear_combination (-(p : ℂ) ^ 2 * A) * hII
+
+/-- Problem 6.18(b): `P̂ f_p = f_{−p}` is again a stationary state with the same energy
+`E = p²/2m = (−p)²/2m` (parity does not change the energy). -/
+theorem parity_partner_TISE {ħ m : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (p : ℝ) (A : ℂ) :
+    invert (fp ħ p A) = fp ħ (-p) A ∧
+      Quantum.TISE ħ m (fun _ => 0) (invert (fp ħ p A)) (p ^ 2 / (2 * m)) := by
+  refine ⟨parity_fp ħ p A, ?_⟩
+  rw [parity_fp]
+  have := fp_TISE hħ hm (-p) A
+  rwa [neg_sq] at this
+
+end Problem6_18
+
 end Griffiths.Ch6
