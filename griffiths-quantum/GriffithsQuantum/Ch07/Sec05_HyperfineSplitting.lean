@@ -179,4 +179,250 @@ theorem hf_angular_bracket_integral_zero (a b : Fin 3 → ℝ) :
   simp only [Fin.sum_univ_three]
   ring
 
+/-! ## 2. Magnetic moments and the hyperfine Hamiltonian (Eqs. 7.89–7.91) -/
+
+section Spin
+
+variable {A : Type*} [Ring A] [Algebra ℝ A]
+
+/-- Griffiths Eqs. (7.89), (7.62): proton magnetic moment `μ_p = (g_p e / 2m_p) S_p`. -/
+def hfProtonMoment (gp e mp : ℝ) (Sp : A) : A := (gp * e / (2 * mp)) • Sp
+
+/-- Griffiths Eq. (7.89): electron magnetic moment `μ_e = −(e/m_e) S_e`. -/
+def hfElectronMoment (e me : ℝ) (Se : A) : A := (-(e / me)) • Se
+
+/-- Griffiths Eq. (7.89) with the electron g-factor `g_e = 2` (Eq. 7.62):
+`μ_e = (g_e (−e) / 2m_e) S_e`. -/
+theorem hf_electronMoment_eq_gyro (e me : ℝ) (Se : A) :
+    hfElectronMoment e me Se = ((2 * (-e)) / (2 * me)) • Se := by
+  unfold hfElectronMoment
+  congr 1
+  ring
+
+/-- Cartesian dot product `u·v = Σ_i u_i v_i` of two vector operators. -/
+def hfDot (u v : Fin 3 → A) : A := ∑ i, u i * v i
+
+/-- `u · n̂ = Σ_i n_i u_i` for a real unit vector `n̂`. -/
+def hfDotN (n : Fin 3 → ℝ) (u : Fin 3 → A) : A := ∑ i, n i • u i
+
+/-- Griffiths Eq. (7.90), non-contact part: component `i` of the dipole field
+`B = (μ0/4πr³)[3(μ·r̂)r̂ − μ]` at distance `r > 0` in the direction of the real unit
+vector `n̂`. The contact term `(2μ0/3) μ δ³(r)` of (7.90) is `hf_contact_field`. -/
+def hfDipoleFieldNC (μ0 r : ℝ) (n : Fin 3 → ℝ) (μ : Fin 3 → A) (i : Fin 3) : A :=
+  (μ0 / (4 * π * r ^ 3)) • ((3:ℝ) • (n i • hfDotN n μ) - μ i)
+
+/-- Griffiths Eq. (7.90), contact part `(2μ0/3) μ δ³(r)`. The δ-function is a distribution and
+is not formalised; this definition records only its coefficient `2μ0/3`
+(statement only). -/
+def hf_contact_field (μ0 : ℝ) (μ : A) : A := (2 * μ0 / 3) • μ
+
+/-- Griffiths Eq. (7.91), non-contact part of `H'_hf = −μ_e·B` (Eq. 7.59), with `μ_p` from (7.89):
+`H'_nc = μ0 g_p e²/(8π m_p m_e r³) · [3(S_p·r̂)(S_e·r̂) − S_p·S_e]`.
+The spin operators of the two particles commute (`hcomm`), as they act on different
+factors of the Hilbert space. The δ-term of (7.91) is `hf_contact_field`-type and is not
+re-derived here. -/
+theorem hf_hamiltonian_nc_eq (μ0 gp e mp me r : ℝ) (n : Fin 3 → ℝ) (Sp Se : Fin 3 → A)
+    (hcomm : ∀ i j, Sp i * Se j = Se j * Sp i) :
+    -(∑ i, hfElectronMoment e me (Se i)
+        * hfDipoleFieldNC μ0 r n (fun j => hfProtonMoment gp e mp (Sp j)) i)
+      = (μ0 * gp * e ^ 2 / (8 * π * mp * me * r ^ 3))
+          • ((3:ℝ) • (hfDotN n Sp * hfDotN n Se) - hfDot Sp Se) := by
+  simp only [Fin.sum_univ_three, hfElectronMoment, hfProtonMoment, hfDipoleFieldNC, hfDotN,
+    hfDot, smul_sub, smul_add, mul_sub, mul_add, add_mul, smul_mul_assoc,
+    mul_smul_comm, smul_smul, smul_neg, neg_mul, neg_smul]
+  simp only [← hcomm]
+  module
+
+/-! ## 3. First-order energy and spin-spin coupling (Eqs. 7.92–7.98) -/
+
+/-- Griffiths Eq. (7.92): the first-order hyperfine energy
+`E¹_hf = (μ0 g_p e²/8π m_p m_e) ⟨(3(S_p·r̂)(S_e·r̂) − S_p·S_e)/r³⟩
+ + (μ0 g_p e²/3 m_p m_e) ⟨S_p·S_e⟩ |ψ(0)|²`, with the expectation values passed in as real
+numbers `angular`, `spin`, `psi0sq`. (Definition; the expectation values are parameters.) -/
+def hfFirstOrder (μ0 gp e mp me angular spin psi0sq : ℝ) : ℝ :=
+  μ0 * gp * e ^ 2 / (8 * π * mp * me) * angular
+    + μ0 * gp * e ^ 2 / (3 * mp * me) * spin * psi0sq
+
+/-- The ground-state wave function `ψ₁₀₀(r) = (πa³)^{−1/2} e^{−r/a}` (Griffiths Eq. 4.80),
+restated here so that this section does not import Chapter 4. -/
+def hfPsi100 (a r : ℝ) : ℝ := (Real.sqrt (π * a ^ 3))⁻¹ * exp (-r / a)
+
+/-- Griffiths Eq. (4.80) at the origin, as used after (7.92): `|ψ₁₀₀(0)|² = 1/(πa³)`. -/
+theorem hf_psi100_sq_zero {a : ℝ} (ha : 0 < a) : hfPsi100 a 0 ^ 2 = 1 / (π * a ^ 3) := by
+  have hpos : 0 < π * a ^ 3 := by positivity
+  have h1 : Real.sqrt (π * a ^ 3) ^ 2 = π * a ^ 3 := Real.sq_sqrt hpos.le
+  simp only [hfPsi100, neg_zero, zero_div, Real.exp_zero, mul_one, inv_pow, h1, one_div]
+
+/-- Griffiths Eq. (7.93): in the ground state the angular term vanishes (Problem 7.31; the
+hypothesis `h_ang : angular = 0` is that result) and `|ψ(0)|² = 1/(πa³)`, so
+`E¹_hf = μ0 g_p e²/(3π m_p m_e a³) ⟨S_p·S_e⟩`. -/
+theorem hf_eq_7_93 (μ0 gp e mp me a angular spin : ℝ) (ha : 0 < a) (h_ang : angular = 0) :
+    hfFirstOrder μ0 gp e mp me angular spin (hfPsi100 a 0 ^ 2)
+      = μ0 * gp * e ^ 2 / (3 * π * mp * me * a ^ 3) * spin := by
+  unfold hfFirstOrder
+  rw [h_ang, hf_psi100_sq_zero ha]
+  ring
+
+/-- Griffiths Eq. (7.94): the total spin `S ≡ S_e + S_p`. -/
+def hfTotalSpin (Sp Se : A) : A := Se + Sp
+
+/-- Griffiths Eq. (7.95), operator form: for spin operators that commute,
+`S_p·S_e = ½(S² − S_e² − S_p²)` with `S = S_e + S_p` (`S² = S·S`). -/
+theorem hf_spin_dot_eq (Sp Se : A) (hc : Sp * Se = Se * Sp) :
+    Sp * Se = (1 / 2 : ℝ) • (hfTotalSpin Sp Se * hfTotalSpin Sp Se - Se * Se - Sp * Sp) := by
+  unfold hfTotalSpin
+  have h : (Se + Sp) * (Se + Sp) = Se * Se + Se * Sp + Sp * Se + Sp * Sp := by noncomm_ring
+  rw [h, hc]
+  module
+
+/-- Griffiths Eq. (7.95) for definite total spin: with `S² = S2` and `S_e² = S_p² = (3/4)ħ²`
+(spin ½), `⟨S_p·S_e⟩ = ½(S2 − (3/2)ħ²)`. -/
+def hfSpinDot (ħ S2 : ℝ) : ℝ := (1 / 2) * (S2 - 3 / 4 * ħ ^ 2 - 3 / 4 * ħ ^ 2)
+
+/-- Griffiths Eq. (7.96), triplet (`S = 1`, `S² = 2ħ²`): `S_p·S_e = +ħ²/4`. -/
+theorem hf_spinDot_triplet (ħ : ℝ) : hfSpinDot ħ (2 * ħ ^ 2) = 1 / 4 * ħ ^ 2 := by
+  unfold hfSpinDot
+  ring
+
+/-- Griffiths Eq. (7.96), singlet (`S = 0`, `S² = 0`): `S_p·S_e = −3ħ²/4`. -/
+theorem hf_spinDot_singlet (ħ : ℝ) : hfSpinDot ħ 0 = -3 / 4 * ħ ^ 2 := by
+  unfold hfSpinDot
+  ring
+
+/-- The constant `4 g_p ħ⁴/(3 m_p m_e² c² a⁴)` of Griffiths Eqs. (7.96)–(7.97). -/
+def hfConst (gp ħ mp me c a : ℝ) : ℝ := 4 * gp * ħ ^ 4 / (3 * mp * me ^ 2 * c ^ 2 * a ^ 4)
+
+/-- The unit identity behind (7.96): with `a = 4πε0ħ²/(m_e e²)` and `c²μ0ε0 = 1`,
+`μ0 e² ħ²/(πa³) = 4ħ⁴/(c² m_e a⁴)`. -/
+theorem hf_mu0_e_sq {μ0 ε0 c ħ e me a : ℝ} (hc : c ^ 2 * (μ0 * ε0) = 1)
+    (ha : a = 4 * π * ε0 * ħ ^ 2 / (me * e ^ 2))
+    (hπ : π ≠ 0) (ha0 : a ≠ 0) (hc0 : c ≠ 0) (hme : me ≠ 0) (he : e ≠ 0) :
+    μ0 * e ^ 2 * ħ ^ 2 / (π * a ^ 3) = 4 * ħ ^ 4 / (c ^ 2 * me * a ^ 4) := by
+  have he2 : e ^ 2 * me * a = 4 * π * ε0 * ħ ^ 2 := by
+    rw [ha]
+    field_simp
+  have hb : π * a ^ 3 ≠ 0 := mul_ne_zero hπ (pow_ne_zero 3 ha0)
+  have hd : c ^ 2 * me * a ^ 4 ≠ 0 :=
+    mul_ne_zero (mul_ne_zero (pow_ne_zero 2 hc0) hme) (pow_ne_zero 4 ha0)
+  rw [div_eq_div_iff hb hd]
+  linear_combination (μ0 * ħ ^ 2 * c ^ 2 * a ^ 3) * he2 + (4 * π * ħ ^ 4 * a ^ 3) * hc
+
+/-- Griffiths Eqs. (7.93), (7.96): for a state with `⟨S_p·S_e⟩ = X ħ²`, the first-order
+energy `μ0 g_p e²/(3π m_p m_e a³) · X ħ²` equals `hfConst · X`. -/
+theorem hf_energy_eq_const {μ0 ε0 c ħ e me mp gp a X : ℝ} (hc : c ^ 2 * (μ0 * ε0) = 1)
+    (ha : a = 4 * π * ε0 * ħ ^ 2 / (me * e ^ 2))
+    (hπ : π ≠ 0) (ha0 : a ≠ 0) (hc0 : c ≠ 0) (hme : me ≠ 0) (he : e ≠ 0) :
+    μ0 * gp * e ^ 2 / (3 * π * mp * me * a ^ 3) * (X * ħ ^ 2) = hfConst gp ħ mp me c a * X := by
+  have key := hf_mu0_e_sq hc ha hπ ha0 hc0 hme he
+  unfold hfConst
+  calc μ0 * gp * e ^ 2 / (3 * π * mp * me * a ^ 3) * (X * ħ ^ 2)
+      = gp / (3 * mp * me) * (μ0 * e ^ 2 * ħ ^ 2 / (π * a ^ 3)) * X := by ring
+    _ = gp / (3 * mp * me) * (4 * ħ ^ 4 / (c ^ 2 * me * a ^ 4)) * X := by rw [key]
+    _ = 4 * gp * ħ ^ 4 / (3 * mp * me ^ 2 * c ^ 2 * a ^ 4) * X := by ring
+
+/-- Griffiths Eq. (7.96), triplet: `E¹_hf = 4g_pħ⁴/(3m_pm_e²c²a⁴) · (+1/4)`. -/
+theorem hf_energy_triplet {μ0 ε0 c ħ e me mp gp a : ℝ} (hc : c ^ 2 * (μ0 * ε0) = 1)
+    (ha : a = 4 * π * ε0 * ħ ^ 2 / (me * e ^ 2))
+    (hπ : π ≠ 0) (ha0 : a ≠ 0) (hc0 : c ≠ 0) (hme : me ≠ 0) (he : e ≠ 0) :
+    μ0 * gp * e ^ 2 / (3 * π * mp * me * a ^ 3) * hfSpinDot ħ (2 * ħ ^ 2)
+      = hfConst gp ħ mp me c a * (1 / 4) := by
+  rw [hf_spinDot_triplet]
+  exact hf_energy_eq_const hc ha hπ ha0 hc0 hme he
+
+/-- Griffiths Eq. (7.96), singlet: `E¹_hf = 4g_pħ⁴/(3m_pm_e²c²a⁴) · (−3/4)`. -/
+theorem hf_energy_singlet {μ0 ε0 c ħ e me mp gp a : ℝ} (hc : c ^ 2 * (μ0 * ε0) = 1)
+    (ha : a = 4 * π * ε0 * ħ ^ 2 / (me * e ^ 2))
+    (hπ : π ≠ 0) (ha0 : a ≠ 0) (hc0 : c ≠ 0) (hme : me ≠ 0) (he : e ≠ 0) :
+    μ0 * gp * e ^ 2 / (3 * π * mp * me * a ^ 3) * hfSpinDot ħ 0
+      = hfConst gp ħ mp me c a * (-3 / 4) := by
+  rw [hf_spinDot_singlet]
+  exact hf_energy_eq_const hc ha hπ ha0 hc0 hme he
+
+/-- Griffiths Eq. (7.97): the hyperfine splitting of the ground state,
+`ΔE = E_triplet − E_singlet = 4g_pħ⁴/(3m_pm_e²c²a⁴)`. -/
+theorem hf_splitting_eq {μ0 ε0 c ħ e me mp gp a : ℝ} (hc : c ^ 2 * (μ0 * ε0) = 1)
+    (ha : a = 4 * π * ε0 * ħ ^ 2 / (me * e ^ 2))
+    (hπ : π ≠ 0) (ha0 : a ≠ 0) (hc0 : c ≠ 0) (hme : me ≠ 0) (he : e ≠ 0) :
+    μ0 * gp * e ^ 2 / (3 * π * mp * me * a ^ 3) * hfSpinDot ħ (2 * ħ ^ 2)
+      - μ0 * gp * e ^ 2 / (3 * π * mp * me * a ^ 3) * hfSpinDot ħ 0
+      = hfConst gp ħ mp me c a := by
+  rw [hf_energy_triplet hc ha hπ ha0 hc0 hme he, hf_energy_singlet hc ha hπ ha0 hc0 hme he]
+  ring
+
+/-- Griffiths Eq. (7.98): the photon frequency `ν = ΔE/h` of the triplet → singlet transition. -/
+def hfFrequency (ΔE h : ℝ) : ℝ := ΔE / h
+
+end Spin
+
+/-! ## 4. Hyperfine splitting of exotic hydrogen-like atoms (Problem 7.32) -/
+
+/-- Reduced-mass Bohr radius `a = 4πε0ħ²/(μ e²)` (Problem 7.32 hint: use the reduced mass). -/
+def hfRedBohr (ε0 ħ μ e : ℝ) : ℝ := 4 * π * ε0 * ħ ^ 2 / (μ * e ^ 2)
+
+/-- The hyperfine energy of the ground state of two spin-½ particles with gyromagnetic factors
+`g₁, g₂`, masses `m₁, m₂` and Bohr radius `a`, from the contact term of (7.90)–(7.91):
+`ΔE = (2μ0/3)(g₁e/2m₁)(g₂e/2m₂) ħ²/(πa³) = μ0 g₁ g₂ e² ħ²/(6π m₁ m₂ a³)`.
+(Hydrogen: `g₁ = g_p`, `g₂ = 2`, `m₁ = m_p`, `m₂ = m_e` gives Eq. 7.97.) -/
+def hfsGeneral (μ0 ħ e g1 g2 m1 m2 a : ℝ) : ℝ :=
+  μ0 * g1 * g2 * e ^ 2 * ħ ^ 2 / (6 * π * m1 * m2 * a ^ 3)
+
+/-- The two forms of `hfsGeneral` agree. -/
+theorem hfsGeneral_contact_form (μ0 ħ e g1 g2 m1 m2 a : ℝ) :
+    hfsGeneral μ0 ħ e g1 g2 m1 m2 a
+      = (2 * μ0 / 3) * (g1 * e / (2 * m1)) * (g2 * e / (2 * m2)) * ħ ^ 2
+          * (1 / (π * a ^ 3)) := by
+  unfold hfsGeneral
+  ring
+
+/-- Hydrogen check: `hfsGeneral` with `g₁ = g_p`, `g₂ = 2`, `m₁ = m_p`, `m₂ = m_e` and
+`a = a_H` equals the closed form `hfConst` of Eq. (7.97). -/
+theorem hfsGeneral_hydrogen {μ0 ε0 c ħ e me mp gp a : ℝ} (hc : c ^ 2 * (μ0 * ε0) = 1)
+    (ha : a = 4 * π * ε0 * ħ ^ 2 / (me * e ^ 2))
+    (hπ : π ≠ 0) (ha0 : a ≠ 0) (hc0 : c ≠ 0) (hme : me ≠ 0) (he : e ≠ 0) :
+    hfsGeneral μ0 ħ e gp 2 mp me a = hfConst gp ħ mp me c a := by
+  have key := hf_mu0_e_sq hc ha hπ ha0 hc0 hme he
+  unfold hfsGeneral hfConst
+  calc μ0 * gp * 2 * e ^ 2 * ħ ^ 2 / (6 * π * mp * me * a ^ 3)
+      = gp / (3 * mp * me) * (μ0 * e ^ 2 * ħ ^ 2 / (π * a ^ 3)) := by ring
+    _ = gp / (3 * mp * me) * (4 * ħ ^ 4 / (c ^ 2 * me * a ^ 4)) := by rw [key]
+    _ = 4 * gp * ħ ^ 4 / (3 * mp * me ^ 2 * c ^ 2 * a ^ 4) := by ring
+
+/-- Griffiths Problem 7.32(a), muonic hydrogen: `m_μ = 207 m_e`, `g = 2`, reduced mass
+`μ = m_p m_μ/(m_p + m_μ)`. Closed form `ΔE_μH = ΔE_H · (μ/m_e)³ / 207`, where
+`ΔE_H = hfsGeneral μ0 ħ e g_p 2 m_p m_e a_H`. (Numerically ≈ 0.18 eV; the numerical value
+is not formalised.) -/
+theorem muonic_hfs_closed_form (μ0 ε0 ħ e gp me mp : ℝ) (hme : me ≠ 0) (hmp : mp ≠ 0)
+    (hs : mp + 207 * me ≠ 0) (he : e ≠ 0) (hπ : π ≠ 0) :
+    hfsGeneral μ0 ħ e gp 2 mp (207 * me)
+        (hfRedBohr ε0 ħ (mp * (207 * me) / (mp + 207 * me)) e)
+      = hfsGeneral μ0 ħ e gp 2 mp me (hfRedBohr ε0 ħ me e)
+          * (((mp * (207 * me) / (mp + 207 * me)) / me) ^ 3 / 207) := by
+  unfold hfsGeneral hfRedBohr
+  field_simp
+
+/-- Griffiths Problem 7.32(b), positronium: `m₁ = m₂ = m_e`, `g₁ = g₂ = 2`, reduced mass `m_e/2`,
+so `a_Ps = 2a_H`. Closed form `ΔE_Ps = (m_p/(4 g_p m_e)) ΔE_H`. (The book's numerical value
+4.82 × 10⁻⁴ eV is this closed form evaluated with `ΔE_H ≈ 5.88 × 10⁻⁶ eV`; the exact constants
+give 4.83 × 10⁻⁴ eV, so the difference is rounding. Not formalised.) -/
+theorem positronium_hfs_closed_form (μ0 ε0 ħ e gp me mp : ℝ) (hme : me ≠ 0) (hmp : mp ≠ 0)
+    (hgp : gp ≠ 0) (he : e ≠ 0) (hπ : π ≠ 0) :
+    hfsGeneral μ0 ħ e 2 2 me me (hfRedBohr ε0 ħ (me * me / (me + me)) e)
+      = mp / (4 * gp * me) * hfsGeneral μ0 ħ e gp 2 mp me (hfRedBohr ε0 ħ me e) := by
+  unfold hfsGeneral hfRedBohr
+  field_simp
+  ring
+
+/-- Griffiths Problem 7.32(c), muonium: the anti-muon (`m = 207 m_e`, `g = 2`) replaces the proton,
+and the other particle is the electron; reduced mass `207 m_e²/(208 m_e)`. Closed form
+`ΔE_Mu = ΔE_H · (2 m_p/m_e)/(207 g_p) · (207/208)³` (numerically ≈ 1.84 × 10⁻⁵ eV, i.e. about
+4.46 GHz; not formalised). -/
+theorem muonium_hfs_closed_form (μ0 ε0 ħ e gp me mp : ℝ) (hme : me ≠ 0) (hmp : mp ≠ 0)
+    (hgp : gp ≠ 0) (he : e ≠ 0) (hπ : π ≠ 0) :
+    hfsGeneral μ0 ħ e 2 2 (207 * me) me (hfRedBohr ε0 ħ (207 * me * me / (207 * me + me)) e)
+      = hfsGeneral μ0 ħ e gp 2 mp me (hfRedBohr ε0 ħ me e)
+          * (2 * (mp / me) / (207 * gp)) * (207 / 208) ^ 3 := by
+  unfold hfsGeneral hfRedBohr
+  field_simp
+  ring
+
 end Griffiths.Ch7
