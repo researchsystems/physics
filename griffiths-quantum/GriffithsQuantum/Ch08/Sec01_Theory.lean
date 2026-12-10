@@ -1393,4 +1393,230 @@ theorem problem83_min (ħ m α : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hα : 0 < α)
     field_simp
     ring
 
+/-! ### Problem 8.5: a trial function of our own devising for the bouncing ball -/
+
+/-- Half-line moments: `∫_{(0,∞)} xⁿ e^{-cx} dx = n!/c^{n+1}` (a Gamma-function integral). -/
+theorem halfline_moment (n : ℕ) {c : ℝ} (hc : 0 < c) :
+    ∫ x in Set.Ioi (0:ℝ), x ^ n * Real.exp (-c * x) = (n.factorial : ℝ) / c ^ (n + 1) := by
+  have h := integral_rpow_mul_exp_neg_mul_rpow (p := 1) (q := (n:ℝ)) (b := c) one_pos
+    (by have : (0:ℝ) ≤ n := Nat.cast_nonneg n; linarith) hc
+  simp only [Real.rpow_one, Real.rpow_natCast, div_one, one_div_one, one_mul, mul_one] at h
+  rw [Real.Gamma_nat_eq_factorial, show -((n:ℝ) + 1) = -((n + 1 : ℕ) : ℝ) by push_cast; ring,
+    Real.rpow_neg hc.le, Real.rpow_natCast] at h
+  rw [h]
+  ring
+
+/-- Integrability of `xⁿ e^{-cx}` on `(0, ∞)`. -/
+theorem halfline_integrable (n : ℕ) {c : ℝ} (hc : 0 < c) :
+    IntegrableOn (fun x : ℝ => x ^ n * Real.exp (-c * x)) (Set.Ioi 0) := by
+  have h := integrableOn_rpow_mul_exp_neg_mul_rpow (p := 1) (s := (n:ℝ)) (b := c)
+    (by have : (0:ℝ) ≤ n := Nat.cast_nonneg n; linarith) one_pos hc
+  simpa only [Real.rpow_one, Real.rpow_natCast] using h
+
+/-- An integral over `ℝ` of a function vanishing on `(−∞, 0]` is the integral over `(0, ∞)`. -/
+theorem integral_eq_Ioi_of_nonpos (f : ℝ → ℝ) (hf : ∀ x, x ≤ 0 → f x = 0) :
+    ∫ x, f x = ∫ x in Set.Ioi (0:ℝ), f x := by
+  symm
+  apply setIntegral_eq_integral_of_forall_compl_eq_zero
+  intro x hx
+  have h : ¬ (0:ℝ) < x := hx
+  exact hf x (not_lt.1 h)
+
+/-- The bouncing-ball trial function `ψ(x) = A x e^{-bx}` for `x > 0`, `0` otherwise
+(the wall at `x = 0` forces `ψ = 0` there). -/
+def wedgeTrial (A b x : ℝ) : ℝ := if 0 < x then A * x * Real.exp (-b * x) else 0
+
+theorem wedgeTrial_of_nonpos {A b x : ℝ} (hx : x ≤ 0) : wedgeTrial A b x = 0 := by
+  unfold wedgeTrial
+  rw [if_neg (not_lt.2 hx)]
+
+theorem wedgeTrial_of_pos {A b x : ℝ} (hx : 0 < x) :
+    wedgeTrial A b x = A * x * Real.exp (-b * x) := by
+  unfold wedgeTrial
+  rw [if_pos hx]
+
+/-- Derivative of the wedge trial function on `x > 0`: `ψ' = A(1 − bx) e^{-bx}`. -/
+theorem wedgeTrial_hasDerivAt_pos (A b : ℝ) {x : ℝ} (hx : 0 < x) :
+    HasDerivAt (wedgeTrial A b) (A * (1 - b * x) * Real.exp (-b * x)) x := by
+  have hev : wedgeTrial A b =ᶠ[nhds x] fun y => A * y * Real.exp (-b * y) := by
+    filter_upwards [Ioi_mem_nhds hx] with y hy
+    exact wedgeTrial_of_pos (show (0:ℝ) < y from hy)
+  have h1 : HasDerivAt (fun y : ℝ => A * y) A x := by
+    simpa using (hasDerivAt_id x).const_mul A
+  have h2 : HasDerivAt (fun y : ℝ => Real.exp (-b * y)) (Real.exp (-b * x) * (-b)) x := by
+    simpa using ((hasDerivAt_id x).const_mul (-b)).exp
+  have h3 := h1.mul h2
+  have h4 : HasDerivAt (fun y : ℝ => A * y * Real.exp (-b * y))
+      (A * (1 - b * x) * Real.exp (-b * x)) x := by
+    convert h3 using 1
+    ring
+  exact h4.congr_of_eventuallyEq hev
+
+/-- The wedge trial function is locally zero on `x < 0`. -/
+theorem wedgeTrial_hasDerivAt_neg (A b : ℝ) {x : ℝ} (hx : x < 0) :
+    HasDerivAt (wedgeTrial A b) 0 x := by
+  have hev : wedgeTrial A b =ᶠ[nhds x] fun _ => 0 := by
+    filter_upwards [Iio_mem_nhds hx] with y hy
+    exact wedgeTrial_of_nonpos (le_of_lt hy)
+  exact (hasDerivAt_const x (0:ℝ)).congr_of_eventuallyEq hev
+
+/-- Almost everywhere `(ψ')² = A²(1 − bx)² e^{-2bx}` on `(0, ∞)`, and `0` on `(−∞, 0)`. -/
+theorem wedgeTrial_deriv_sq_ae (A b : ℝ) :
+    ∀ᵐ x ∂volume, deriv (wedgeTrial A b) x ^ 2
+      = Set.indicator (Set.Ioi 0) (fun x => A ^ 2 * ((1 - b * x) ^ 2 * Real.exp (-(2 * b) * x))) x := by
+  have hS : volume ({0} : Set ℝ) = 0 := measure_singleton 0
+  filter_upwards [measure_eq_zero_iff_ae_notMem.1 hS] with x hx
+  simp only [Set.mem_singleton_iff] at hx
+  rcases lt_or_gt_of_ne hx with hn | hp
+  · rw [(wedgeTrial_hasDerivAt_neg A b hn).deriv,
+      Set.indicator_of_notMem (show x ∉ Set.Ioi (0:ℝ) from fun (h : 0 < x) => by linarith)]
+    all_goals ring
+  · rw [(wedgeTrial_hasDerivAt_pos A b hp).deriv,
+      Set.indicator_of_mem (show x ∈ Set.Ioi (0:ℝ) from hp)]
+    rw [show -(2 * b) * x = -b * x + -b * x by ring, Real.exp_add]
+    ring
+
+/-- Griffiths Eq. (8.14)-type kinetic integral for the wedge trial function:
+`∫ |ψ'|² dx = A²/(4b)`. -/
+theorem wedge_kinetic_integral (A b : ℝ) (hb : 0 < b) :
+    ∫ x, deriv (wedgeTrial A b) x ^ 2 = A ^ 2 / (4 * b) := by
+  rw [integral_congr_ae (wedgeTrial_deriv_sq_ae A b), integral_indicator measurableSet_Ioi,
+    integral_const_mul]
+  have h2b : (0:ℝ) < 2 * b := by positivity
+  have hdec : ∀ x : ℝ, (1 - b * x) ^ 2 * Real.exp (-(2 * b) * x)
+      = x ^ 0 * Real.exp (-(2 * b) * x) - (2 * b) * (x ^ 1 * Real.exp (-(2 * b) * x))
+        + b ^ 2 * (x ^ 2 * Real.exp (-(2 * b) * x)) := fun x => by ring
+  have I0 : IntegrableOn (fun x : ℝ => x ^ 0 * Real.exp (-(2 * b) * x)) (Set.Ioi 0) :=
+    halfline_integrable 0 h2b
+  have I1 : IntegrableOn (fun x : ℝ => x ^ 1 * Real.exp (-(2 * b) * x)) (Set.Ioi 0) :=
+    halfline_integrable 1 h2b
+  have I2 : IntegrableOn (fun x : ℝ => x ^ 2 * Real.exp (-(2 * b) * x)) (Set.Ioi 0) :=
+    halfline_integrable 2 h2b
+  have hA : IntegrableOn (fun x : ℝ => x ^ 0 * Real.exp (-(2 * b) * x)
+      - (2 * b) * (x ^ 1 * Real.exp (-(2 * b) * x))) (Set.Ioi 0) :=
+    I0.sub (I1.const_mul (2 * b))
+  have hB : IntegrableOn (fun x : ℝ => b ^ 2 * (x ^ 2 * Real.exp (-(2 * b) * x))) (Set.Ioi 0) :=
+    I2.const_mul (b ^ 2)
+  rw [setIntegral_congr_fun measurableSet_Ioi (fun x _ => hdec x),
+    integral_add hA hB, integral_sub I0 (I1.const_mul (2 * b)), integral_const_mul,
+    integral_const_mul, halfline_moment 0 h2b, halfline_moment 1 h2b, halfline_moment 2 h2b]
+  simp only [Nat.factorial, pow_zero, pow_one, Nat.cast_one, Nat.cast_ofNat]
+  have hb0 : b ≠ 0 := hb.ne'
+  field_simp
+  ring
+
+/-- Norm of the wedge trial function: `∫ ψ² dx = A²/(4b³)`. -/
+theorem wedge_norm (A b : ℝ) (hb : 0 < b) :
+    ∫ x, wedgeTrial A b x * wedgeTrial A b x = A ^ 2 / (4 * b ^ 3) := by
+  rw [integral_eq_Ioi_of_nonpos _ (fun x hx => by simp [wedgeTrial_of_nonpos hx])]
+  have hpt : ∀ x ∈ Set.Ioi (0:ℝ),
+      wedgeTrial A b x * wedgeTrial A b x = A ^ 2 * (x ^ 2 * Real.exp (-(2 * b) * x)) := by
+    intro x hx
+    rw [wedgeTrial_of_pos (show (0:ℝ) < x from hx)]
+    rw [show -(2 * b) * x = -b * x + -b * x by ring, Real.exp_add]
+    ring
+  rw [setIntegral_congr_fun measurableSet_Ioi hpt, integral_const_mul,
+    halfline_moment 2 (by positivity : (0:ℝ) < 2 * b)]
+  simp only [Nat.factorial, Nat.cast_ofNat]
+  ring
+
+/-- Potential energy `⟨V⟩ = 3mgA²/(8b⁴)` of the wedge trial function for `V = mgx`. -/
+theorem wedge_potential (m g A b : ℝ) (hb : 0 < b) :
+    potentialExp (fun x => m * g * x) (wedgeTrial A b) = 3 * m * g * A ^ 2 / (8 * b ^ 4) := by
+  unfold potentialExp
+  rw [integral_eq_Ioi_of_nonpos _ (fun x hx => by simp [wedgeTrial_of_nonpos hx])]
+  have hE : Real.exp (-b * 0) * Real.exp (-b * 0) = 1 := by simp
+  have hpt : ∀ x ∈ Set.Ioi (0:ℝ),
+      wedgeTrial A b x * ((fun x : ℝ => m * g * x) x * wedgeTrial A b x)
+        = (m * g * A ^ 2) * (x ^ 3 * Real.exp (-(2 * b) * x)) := by
+    intro x hx
+    have hx0 : (0:ℝ) < x := hx
+    rw [wedgeTrial_of_pos hx0]
+    beta_reduce
+    rw [show -(2 * b) * x = -b * x + -b * x by ring, Real.exp_add]
+    ring
+  rw [setIntegral_congr_fun measurableSet_Ioi hpt, integral_const_mul,
+    halfline_moment 3 (by positivity : (0:ℝ) < 2 * b)]
+  simp only [Nat.factorial, Nat.cast_ofNat]
+  ring
+
+/-- Griffiths Problem 8.5 energy functional for the wedge trial function: with the
+normalization `A² = 4b³` (from `A²/(4b³) = 1`), `⟨H⟩ = ħ²b²/(2m) + 3mg/(2b)`. -/
+theorem problem85_energy (ħ m g A b : ℝ) (hm : 0 < m) (hb : 0 < b)
+    (hN : ∫ x, wedgeTrial A b x * wedgeTrial A b x = 1) :
+    kineticFirst ħ m (wedgeTrial A b) + potentialExp (fun x => m * g * x) (wedgeTrial A b)
+      = ħ ^ 2 / (2 * m) * b ^ 2 + 3 * m * g / (2 * b) := by
+  rw [wedge_norm A b hb] at hN
+  have hb0 : b ≠ 0 := hb.ne'
+  have hA2 : A ^ 2 = 4 * b ^ 3 := by
+    field_simp at hN
+    linarith
+  unfold kineticFirst
+  rw [wedge_kinetic_integral A b hb, wedge_potential m g A b hb, hA2]
+  have hm0 : m ≠ 0 := hm.ne'
+  field_simp
+  ring
+
+/-- Existence of a positive normalized wedge trial function of width `b`. -/
+theorem exists_normalized_wedge (b : ℝ) (hb : 0 < b) :
+    ∃ A : ℝ, 0 < A ∧ ∫ x, wedgeTrial A b x * wedgeTrial A b x = 1 := by
+  refine ⟨Real.sqrt (4 * b ^ 3), Real.sqrt_pos.2 (by positivity), ?_⟩
+  rw [wedge_norm _ b hb, Real.sq_sqrt (by positivity)]
+  have hb0 : b ≠ 0 := hb.ne'
+  field_simp
+
+/-- Griffiths Problem 8.5 (bouncing ball `V = mgx` for `x > 0`, own trial function
+`ψ = A x e^{-bx}`): the best upper bound from this family is `E* > 0` with
+`E*³ = 243ħ²mg²/32`, i.e. `E* = (3/2)^{5/3}(ħ²mg²)^{1/3} ≈ 1.9655 (ħ²mg²)^{1/3}`. Comparing
+with the exact answer `E_gs = 2.33811 (mg²ħ²/2)^{1/3}` (Problem 2.59), i.e.
+`E_gs³ = 2.33811³ ħ²mg²/2`, the bound is above the exact value, `E_gs ≤ E*`. -/
+theorem problem85_bouncing (ħ m g : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hg : 0 < g) :
+    ∃ Emin : ℝ, 0 < Emin ∧ Emin ^ 3 = 243 * ħ ^ 2 * m * g ^ 2 / 32 ∧
+      (∀ b A : ℝ, 0 < b → ∫ x, wedgeTrial A b x * wedgeTrial A b x = 1 →
+          Emin ≤ kineticFirst ħ m (wedgeTrial A b)
+            + potentialExp (fun x => m * g * x) (wedgeTrial A b)) ∧
+      (∃ b A : ℝ, 0 < b ∧ ∫ x, wedgeTrial A b x * wedgeTrial A b x = 1 ∧
+          kineticFirst ħ m (wedgeTrial A b)
+            + potentialExp (fun x => m * g * x) (wedgeTrial A b) = Emin) ∧
+      (∀ Eex : ℝ, 0 < Eex → Eex ^ 3 = (2.33811:ℝ) ^ 3 * (ħ ^ 2 * m * g ^ 2 / 2) →
+          Eex ≤ Emin) := by
+  obtain ⟨c, hc_def⟩ : ∃ c : ℝ, c = ħ ^ 2 / (2 * m) := ⟨_, rfl⟩
+  obtain ⟨d, hd_def⟩ : ∃ d : ℝ, d = 3 * m * g / 2 := ⟨_, rfl⟩
+  have hc : 0 < c := by rw [hc_def]; positivity
+  have hd : 0 < d := by rw [hd_def]; positivity
+  obtain ⟨s, hs, hs3⟩ := exists_cube_root_pos (d / (2 * c)) (by positivity)
+  have hds : d = 2 * c * s ^ 3 := by
+    rw [hs3]
+    field_simp
+  have hE : ∀ b A : ℝ, 0 < b → ∫ x, wedgeTrial A b x * wedgeTrial A b x = 1 →
+      kineticFirst ħ m (wedgeTrial A b) + potentialExp (fun x => m * g * x) (wedgeTrial A b)
+        = c * b ^ 2 + d / b := by
+    intro b A hb hN
+    rw [problem85_energy ħ m g A b hm hb hN, hc_def, hd_def]
+    have hb0 : b ≠ 0 := hb.ne'
+    field_simp
+  have hcube : (3 * c * s ^ 2) ^ 3 = 243 * ħ ^ 2 * m * g ^ 2 / 32 := by
+    have h1 : (3 * c * s ^ 2) ^ 3 = 27 * c ^ 3 * (s ^ 3) ^ 2 := by ring
+    rw [h1, hs3, hc_def, hd_def]
+    have hm0 : m ≠ 0 := hm.ne'
+    field_simp
+    ring
+  refine ⟨3 * c * s ^ 2, by positivity, hcube, ?_, ?_, ?_⟩
+  · intro b A hb hN
+    rw [hE b A hb hN]
+    exact cube_min c d s b hc hs hb hds
+  · obtain ⟨A, _, hN⟩ := exists_normalized_wedge s hs
+    refine ⟨s, A, hs, hN, ?_⟩
+    rw [hE s A hs hN, hds]
+    have hs0 : s ≠ 0 := hs.ne'
+    field_simp
+    ring
+  · intro Eex hEex hex
+    have hX : 0 ≤ ħ ^ 2 * m * g ^ 2 := by positivity
+    have hnum : (2.33811:ℝ) ^ 3 / 2 ≤ 243 / 32 := by norm_num
+    have hle : Eex ^ 3 ≤ (3 * c * s ^ 2) ^ 3 := by
+      rw [hex, hcube]
+      nlinarith [mul_le_mul_of_nonneg_right hnum hX]
+    exact le_of_pow_le_pow_left₀ (by norm_num) (by positivity) hle
+
 end Griffiths.Ch8
