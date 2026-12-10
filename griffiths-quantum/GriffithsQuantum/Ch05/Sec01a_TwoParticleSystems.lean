@@ -291,6 +291,25 @@ theorem pauli_exclusion (A : ℂ) (ψa : ℝ → ℂ) (x₁ x₂ : ℝ) :
   unfold psiMinus
   ring
 
+/-- Griffiths Eq. (5.17) with a sign `σ`: `ψ_σ = A[ψa(x₁)ψb(x₂) + σ ψb(x₁)ψa(x₂)]`;
+`σ = 1` gives bosons (`ψ₊`, Eq. 5.17 upper sign) and `σ = −1` fermions (`ψ₋`, lower sign).
+Used with `σ` real so that the exchange-force results of §8 treat both cases at once. -/
+def psiSign (σ : ℝ) (A : ℂ) (ψa ψb : ℝ → ℂ) (x₁ x₂ : ℝ) : ℂ :=
+  A * (ψa x₁ * ψb x₂ + (σ : ℂ) * (ψb x₁ * ψa x₂))
+
+/-- `psiSign 1` is the boson state `psiPlus` of Eq. (5.17). -/
+lemma psiSign_one (A : ℂ) (ψa ψb : ℝ → ℂ) : psiSign 1 A ψa ψb = psiPlus A ψa ψb := by
+  funext x₁ x₂
+  unfold psiSign psiPlus
+  simp
+
+/-- `psiSign (-1)` is the fermion state `psiMinus` of Eq. (5.17). -/
+lemma psiSign_neg_one (A : ℂ) (ψa ψb : ℝ → ℂ) : psiSign (-1) A ψa ψb = psiMinus A ψa ψb := by
+  funext x₁ x₂
+  unfold psiSign psiMinus
+  push_cast
+  ring
+
 end Griffiths.Ch5
 
 namespace Griffiths.Ch5
@@ -351,23 +370,34 @@ lemma deriv2_wellPsi (a : ℝ) (n : ℕ) (x : ℝ) :
   push_cast
   ring
 
+/-- The infinite-well wave function vanishes at the left wall `x = 0`. -/
+lemma wellPsi_zero (a : ℝ) (n : ℕ) : wellPsi a n 0 = 0 := by
+  unfold wellPsi
+  simp
+
+/-- The infinite-well wave function vanishes at the right wall `x = a` (`sin(nπ) = 0`). -/
+lemma wellPsi_at_wall (a : ℝ) (ha : a ≠ 0) (n : ℕ) : wellPsi a n a = 0 := by
+  unfold wellPsi
+  rw [show (n : ℝ) * π * a / a = (n : ℝ) * π by field_simp]
+  simp [Real.sin_nat_mul_pi]
+
 /-- Griffiths Example 5.1 (one-particle energies): `ψₙ` solves the one-particle TISE
 with `V = 0` and energy `Eₙ = n²K` (Eq. 2.28, `K = π²ħ²/2ma²`), at every point of `ℝ`. -/
-theorem wellPsi_TISE {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) (n : ℕ) :
+theorem wellPsi_TISE {ħ m a : ℝ} (hm : 0 < m) (ha : 0 < a) (n : ℕ) :
     Quantum.TISE ħ m (fun _ => 0) (wellPsi a n) ((n : ℝ) ^ 2 * wellK ħ m a) := by
   intro x
   unfold Quantum.hamiltonian
   rw [deriv2_wellPsi]
   unfold wellK
   simp only [Complex.ofReal_zero, zero_mul, add_zero]
-  have hm' : (m : ℂ) ≠ 0 := by exact_mod_cast hm
-  have ha' : (a : ℂ) ≠ 0 := by exact_mod_cast ha
+  have hm' : (m : ℂ) ≠ 0 := by exact_mod_cast hm.ne'
+  have ha' : (a : ℂ) ≠ 0 := by exact_mod_cast ha.ne'
   push_cast
   field_simp
 
 /-- Griffiths Example 5.1 (two distinguishable particles): the product `ψ_{n₁}(x₁) ψ_{n₂}(x₂)`
 solves the two-particle equation (5.7) with `E = E_{n₁n₂} = (n₁² + n₂²)K`. -/
-theorem example51_product_TISE2 {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) (n₁ n₂ : ℕ) :
+theorem example51_product_TISE2 {ħ m a : ℝ} (hm : 0 < m) (ha : 0 < a) (n₁ n₂ : ℕ) :
     TISE2 ħ m m (fun _ _ => 0) (fun x₁ x₂ => wellPsi a n₁ x₁ * wellPsi a n₂ x₂)
       (((n₁ : ℝ) ^ 2 + (n₂ : ℝ) ^ 2) * wellK ħ m a) := by
   have h := product_TISE2 (ħ := ħ) (m₁ := m) (m₂ := m) (Ea := (n₁ : ℝ) ^ 2 * wellK ħ m a)
@@ -377,6 +407,75 @@ theorem example51_product_TISE2 {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) (n�
       = (n₁ : ℝ) ^ 2 * wellK ħ m a + (n₂ : ℝ) ^ 2 * wellK ħ m a := by ring
   rw [hE]
   simpa using h
+
+/-- Griffiths Example 5.1 (ground state, distinguishable): `ψ₁₁ = ψ₁(x₁)ψ₁(x₂) = (2/a) sin(πx₁/a) sin(πx₂/a)`. -/
+theorem psi11_explicit {a : ℝ} (ha : 0 < a) (x₁ x₂ : ℝ) :
+    wellPsi a 1 x₁ * wellPsi a 1 x₂
+      = ((2 / a * (Real.sin (π * x₁ / a) * Real.sin (π * x₂ / a)) : ℝ) : ℂ) := by
+  have hs : Real.sqrt (2 / a) * Real.sqrt (2 / a) = 2 / a := Real.mul_self_sqrt (by positivity)
+  have R : Real.sqrt (2 / a) * Real.sin (((1 : ℕ) : ℝ) * π * x₁ / a)
+      * (Real.sqrt (2 / a) * Real.sin (((1 : ℕ) : ℝ) * π * x₂ / a))
+      = 2 / a * (Real.sin (π * x₁ / a) * Real.sin (π * x₂ / a)) := by
+    simp only [Nat.cast_one, one_mul]
+    linear_combination (Real.sin (π * x₁ / a) * Real.sin (π * x₂ / a)) * hs
+  unfold wellPsi
+  rw [← Complex.ofReal_mul, R]
+
+/-- The identity `(1/√2)(2/a) = √2/a` used to normalize the two-particle well states. -/
+lemma inv_sqrt_two_mul_two_div (a : ℝ) (ha : 0 < a) : (1 / Real.sqrt 2) * (2 / a) = Real.sqrt 2 / a := by
+  have h22 : Real.sqrt 2 * Real.sqrt 2 = 2 := Real.mul_self_sqrt (by norm_num)
+  rw [div_mul_div_comm, one_mul, div_eq_div_iff (mul_pos (Real.sqrt_pos.mpr (by norm_num)) ha).ne' ha.ne']
+  linear_combination (-a) * h22
+
+/-- Griffiths Example 5.1 (fermion ground state, Eq. 5.21 with `ψa = ψ₁, ψb = ψ₂`):
+`ψ₋ = (√2/a)[sin(πx₁/a) sin(2πx₂/a) − sin(2πx₁/a) sin(πx₂/a)]`. -/
+theorem fermion_ground_explicit {a : ℝ} (ha : 0 < a) (x₁ x₂ : ℝ) :
+    psiSign (-1) ((1 / Real.sqrt 2 : ℝ) : ℂ) (wellPsi a 1) (wellPsi a 2) x₁ x₂
+      = ((Real.sqrt 2 / a * (Real.sin (π * x₁ / a) * Real.sin (2 * π * x₂ / a)
+          - Real.sin (2 * π * x₁ / a) * Real.sin (π * x₂ / a)) : ℝ) : ℂ) := by
+  have hs : Real.sqrt (2 / a) * Real.sqrt (2 / a) = 2 / a := Real.mul_self_sqrt (by positivity)
+  have h2 := inv_sqrt_two_mul_two_div a ha
+  have R : (1 / Real.sqrt 2) * (Real.sqrt (2 / a) * Real.sin (((1 : ℕ) : ℝ) * π * x₁ / a)
+        * (Real.sqrt (2 / a) * Real.sin (((2 : ℕ) : ℝ) * π * x₂ / a))
+      + (-1) * (Real.sqrt (2 / a) * Real.sin (((2 : ℕ) : ℝ) * π * x₁ / a)
+        * (Real.sqrt (2 / a) * Real.sin (((1 : ℕ) : ℝ) * π * x₂ / a)))) =
+      Real.sqrt 2 / a * (Real.sin (π * x₁ / a) * Real.sin (2 * π * x₂ / a)
+          - Real.sin (2 * π * x₁ / a) * Real.sin (π * x₂ / a)) := by
+    simp only [Nat.cast_one, Nat.cast_ofNat, one_mul]
+    linear_combination ((Real.sin (π * x₁ / a) * Real.sin (2 * π * x₂ / a)
+          - Real.sin (2 * π * x₁ / a) * Real.sin (π * x₂ / a)) / Real.sqrt 2) * hs
+      + (Real.sin (π * x₁ / a) * Real.sin (2 * π * x₂ / a)
+          - Real.sin (2 * π * x₁ / a) * Real.sin (π * x₂ / a)) * h2
+  rw [psiSign_neg_one]
+  unfold psiMinus wellPsi
+  have Rc := congrArg (fun r : ℝ => (r : ℂ)) R
+  push_cast at Rc ⊢
+  linear_combination Rc
+
+/-- Griffiths Example 5.1 (symmetric first excited state, Eq. 5.20 with `ψa = ψ₁, ψb = ψ₂`):
+`ψ₊ = (√2/a)[sin(πx₁/a) sin(2πx₂/a) + sin(2πx₁/a) sin(πx₂/a)]`. -/
+theorem boson_first_excited_explicit {a : ℝ} (ha : 0 < a) (x₁ x₂ : ℝ) :
+    psiSign 1 ((1 / Real.sqrt 2 : ℝ) : ℂ) (wellPsi a 1) (wellPsi a 2) x₁ x₂
+      = ((Real.sqrt 2 / a * (Real.sin (π * x₁ / a) * Real.sin (2 * π * x₂ / a)
+          + Real.sin (2 * π * x₁ / a) * Real.sin (π * x₂ / a)) : ℝ) : ℂ) := by
+  have hs : Real.sqrt (2 / a) * Real.sqrt (2 / a) = 2 / a := Real.mul_self_sqrt (by positivity)
+  have h2 := inv_sqrt_two_mul_two_div a ha
+  have R : (1 / Real.sqrt 2) * (Real.sqrt (2 / a) * Real.sin (((1 : ℕ) : ℝ) * π * x₁ / a)
+        * (Real.sqrt (2 / a) * Real.sin (((2 : ℕ) : ℝ) * π * x₂ / a))
+      + (1 : ℝ) * (Real.sqrt (2 / a) * Real.sin (((2 : ℕ) : ℝ) * π * x₁ / a)
+        * (Real.sqrt (2 / a) * Real.sin (((1 : ℕ) : ℝ) * π * x₂ / a)))) =
+      Real.sqrt 2 / a * (Real.sin (π * x₁ / a) * Real.sin (2 * π * x₂ / a)
+          + Real.sin (2 * π * x₁ / a) * Real.sin (π * x₂ / a)) := by
+    simp only [Nat.cast_one, Nat.cast_ofNat, one_mul]
+    linear_combination ((Real.sin (π * x₁ / a) * Real.sin (2 * π * x₂ / a)
+          + Real.sin (2 * π * x₁ / a) * Real.sin (π * x₂ / a)) / Real.sqrt 2) * hs
+      + (Real.sin (π * x₁ / a) * Real.sin (2 * π * x₂ / a)
+          + Real.sin (2 * π * x₁ / a) * Real.sin (π * x₂ / a)) * h2
+  rw [psiSign_one]
+  unfold psiPlus wellPsi
+  have Rc := congrArg (fun r : ℝ => (r : ℂ)) R
+  push_cast at Rc ⊢
+  linear_combination Rc
 
 end Griffiths.Ch5
 
@@ -726,11 +825,6 @@ theorem normalization_same_state (A : ℂ) (ψa : ℝ → ℂ)
 
 /-! ## 8. Exchange forces (Griffiths Eqs. 5.22–5.26) -/
 
-/-- Griffiths Eq. (5.17) with a sign `σ`: `ψ_σ = A[ψa(x₁)ψb(x₂) + σ ψb(x₁)ψa(x₂)]`;
-`σ = 1` gives bosons (Eq. 5.20 up to normalization) and `σ = −1` fermions (Eq. 5.21). -/
-def psiSign (σ : ℝ) (A : ℂ) (ψa ψb : ℝ → ℂ) (x₁ x₂ : ℝ) : ℂ :=
-  A * (ψa x₁ * ψb x₂ + (σ : ℂ) * (ψb x₁ * ψa x₂))
-
 /-- Integrability transfers along pointwise equality of functions. -/
 lemma integrable_congr_fun {f g : ℝ → ℂ} (hf : Integrable f) (h : ∀ x, f x = g x) :
     Integrable g := by
@@ -1027,6 +1121,32 @@ theorem eq5_26_ordering (A : ℂ) (ψa ψb : ℝ → ℂ)
   rw [ep, em, ed]
   constructor <;> linarith
 
+/-- Griffiths Eq. (5.26), as an identity: the boson and fermion values of `⟨(x₁−x₂)²⟩` differ
+from the distinguishable value by `∓ 2|⟨x⟩_ab|²`, where `⟨x⟩_ab = ∫ x ψa* ψb dx` (Eq. 5.24). -/
+theorem eq5_26_identity (A : ℂ) (ψa ψb : ℝ → ℂ)
+    (hA : normSq A = 1 / 2)
+    (hna : ∫ x, normSq (ψa x) = 1) (hnb : ∫ x, normSq (ψb x) = 1)
+    (hab : ∫ x, conj (ψa x) * ψb x = 0) (hI : Integrable (fun x => conj (ψa x) * ψb x))
+    (hX2a : Integrable (fun x : ℝ => x ^ 2 * normSq (ψa x)))
+    (hX1a : Integrable (fun x : ℝ => x * normSq (ψa x)))
+    (hX2b : Integrable (fun x : ℝ => x ^ 2 * normSq (ψb x)))
+    (hX1b : Integrable (fun x : ℝ => x * normSq (ψb x)))
+    (hX2T : Integrable (fun x : ℝ => (x : ℂ) ^ 2 * (conj (ψa x) * ψb x)))
+    (hX1T : Integrable (fun x : ℝ => (x : ℂ) * (conj (ψa x) * ψb x))) :
+    (∫ z : ℝ × ℝ, (z.1 - z.2) ^ 2 * normSq (psiSign 1 A ψa ψb z.1 z.2))
+        = (∫ z : ℝ × ℝ, (z.1 - z.2) ^ 2 * (normSq (ψa z.1) * normSq (ψb z.2)))
+          - 2 * normSq (∫ x : ℝ, (x : ℂ) * (conj (ψa x) * ψb x))
+    ∧ (∫ z : ℝ × ℝ, (z.1 - z.2) ^ 2 * normSq (psiSign (-1) A ψa ψb z.1 z.2))
+        = (∫ z : ℝ × ℝ, (z.1 - z.2) ^ 2 * (normSq (ψa z.1) * normSq (ψb z.2)))
+          + 2 * normSq (∫ x : ℝ, (x : ℂ) * (conj (ψa x) * ψb x)) := by
+  have ep := exchange_expectation 1 (Or.inl rfl) A ψa ψb hA hna hnb hab hI hX2a hX1a hX2b hX1b
+    hX2T hX1T
+  have em := exchange_expectation (-1) (Or.inr rfl) A ψa ψb hA hna hnb hab hI hX2a hX1a hX2b hX1b
+    hX2T hX1T
+  have ed := eq5_23_distinguishable ψa ψb hna hnb hX2a hX1a hX2b hX1b
+  rw [ep, em, ed]
+  constructor <;> ring
+
 /-- Griffiths Problem 5.6 (closed form, moment level). For two particles in the infinite well
 with `ψn` and `ψl` (`n ≠ l`), the one-particle moments are `⟨x⟩ = a/2`,
 `⟨x²⟩_n = a²(1/3 − 1/(2n²π²))` and the overlap `|⟨x⟩_nl|²` is
@@ -1106,7 +1226,6 @@ finite sums of products; the lemmas below compute `∂²/∂x₁²` and `∂²/�
 (the factors are smooth, so the derivatives of sums split). -/
 
 open Griffiths.Ch5
-open Griffiths.Ch5.Problem5_4 (psiSign)
 
 lemma differentiable_wellPsi (a : ℝ) (n : ℕ) : Differentiable ℝ (wellPsi a n) :=
   fun x => (hasDerivAt_wellPsi a n x).differentiableAt
@@ -1162,7 +1281,7 @@ lemma pd22_lin (f g h k : ℝ → ℂ) (c₁ c₂ : ℂ) (hg : Differentiable �
 `σ = −1` fermions) of two particles of mass `m` in the infinite well is an eigenfunction of
 the two-particle Hamiltonian `Ĥ = −(ħ²/2m)(∂₁² + ∂₂²)` with eigenvalue `(n₁² + n₂²)K`,
 `K = π²ħ²/(2ma²)`. -/
-theorem psiSign_TISE2 {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) (σ : ℝ) (A : ℂ) (n₁ n₂ : ℕ) :
+theorem psiSign_TISE2 {ħ m a : ℝ} (hm : 0 < m) (ha : 0 < a) (σ : ℝ) (A : ℂ) (n₁ n₂ : ℕ) :
     TISE2 ħ m m (fun _ _ => 0) (psiSign σ A (wellPsi a n₁) (wellPsi a n₂))
       (((n₁ : ℝ) ^ 2 + (n₂ : ℝ) ^ 2) * wellK ħ m a) := by
   intro x y
@@ -1183,8 +1302,8 @@ theorem psiSign_TISE2 {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) (σ : ℝ) (A
     deriv2_wellPsi, deriv2_wellPsi, deriv2_wellPsi, deriv2_wellPsi]
   unfold wellK
   simp only [Complex.ofReal_zero, zero_mul, add_zero]
-  have hm' : (m : ℂ) ≠ 0 := by exact_mod_cast hm
-  have ha' : (a : ℂ) ≠ 0 := by exact_mod_cast ha
+  have hm' : (m : ℂ) ≠ 0 := by exact_mod_cast hm.ne'
+  have ha' : (a : ℂ) ≠ 0 := by exact_mod_cast ha.ne'
   push_cast
   field_simp
   ring
@@ -1192,7 +1311,7 @@ theorem psiSign_TISE2 {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) (σ : ℝ) (A
 /-- Griffiths Problem 5.5(a): the fermion ground state of Example 5.1,
 `(√2/a)[sin(πx₁/a) sin(2πx₂/a) − sin(2πx₁/a) sin(πx₂/a)]`, equals
 `ψ₋` with `A = 1/√2` and is an eigenfunction with energy `5K`. -/
-theorem fermion_ground_TISE2 {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) :
+theorem fermion_ground_TISE2 {ħ m a : ℝ} (hm : 0 < m) (ha : 0 < a) :
     TISE2 ħ m m (fun _ _ => 0)
       (psiSign (-1) ((1 / Real.sqrt 2 : ℝ) : ℂ) (wellPsi a 1) (wellPsi a 2))
       (5 * wellK ħ m a) := by
@@ -1202,7 +1321,7 @@ theorem fermion_ground_TISE2 {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) :
   exact h
 
 /-- Griffiths Example 5.1 (bosons): the symmetric first excited state, eigenvalue `5K`. -/
-theorem boson_first_excited_TISE2 {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) :
+theorem boson_first_excited_TISE2 {ħ m a : ℝ} (hm : 0 < m) (ha : 0 < a) :
     TISE2 ħ m m (fun _ _ => 0)
       (psiSign 1 ((1 / Real.sqrt 2 : ℝ) : ℂ) (wellPsi a 1) (wellPsi a 2)) (5 * wellK ħ m a) := by
   have h := psiSign_TISE2 (ħ := ħ) hm ha 1 ((1 / Real.sqrt 2 : ℝ) : ℂ) 1 2
