@@ -500,6 +500,11 @@ def distinguishable (f : Fin 3 → X → ℂ) (x : Fin 3 → X) : ℂ :=
 def prodTerm (f : Fin 3 → X → ℂ) (σ : Equiv.Perm (Fin 3)) (x : Fin 3 → X) : ℂ :=
   ∏ i, f (σ i) (x i)
 
+/-- Problem 5.8(a) is the identity-labelled product term: `distinguishable f = prodTerm f 1`. -/
+theorem distinguishable_eq_prodTerm (f : Fin 3 → X → ℂ) (x : Fin 3 → X) :
+    distinguishable f x = prodTerm f 1 x := by
+  simp [distinguishable, prodTerm, Fin.prod_univ_three]
+
 /-- Problem 5.8(b): three identical bosons in three distinct orthonormal states, the
 completely symmetric combination `(1/√6) Σ_σ ∏ᵢ f_{σ(i)}(xᵢ)` (analogue of Eq. 5.20). -/
 def bosonState (f : Fin 3 → X → ℂ) (x : Fin 3 → X) : ℂ :=
