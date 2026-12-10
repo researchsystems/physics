@@ -188,16 +188,12 @@ theorem eig_orth_core {Waa Wab Wba Wbb : ℂ} (hWaa : conj Waa = Waa) (hWbb : co
   · exact absurd (sub_eq_zero.mp (by exact_mod_cast h)) hne
   · exact h
 
-/-- Griffiths Problem 7.8 (with the explicit `E±` of Eq. (7.33)): for the good states
-`ψ± = α± ψₐ⁰ + β± ψ_b⁰`, normalized and solving the first-order equations (7.27),
-(7.29) with `E = E±`, and assuming `E₊ ≠ E₋` (distinct first-order energies):
+/-- Griffiths Problem 7.8: for two good states `ψ± = α± ψₐ⁰ + β± ψ_b⁰`, normalized and solving
+the first-order equations (7.27), (7.29) with energies `E₊ ≠ E₋` (the roots of Eq. (7.33) are
+not needed: any pair of distinct first-order energies works):
 (a) `⟨ψ₊|ψ₋⟩ = 0`; (b) `⟨ψ₊|H'|ψ₋⟩ = 0`; (c) `⟨ψ±|H'|ψ±⟩ = E±`. -/
 theorem problem7_8 {H0 H' : H →ₗ[ℂ] H} (hH' : Quantum.IsHermitian H') {E0 : ℝ} {ψa ψb : H}
     (h : TwoFoldDegenerate H0 E0 ψa ψb) (Ep Em : ℝ)
-    (hEp : Ep = ((⟪ψa, H' ψa⟫_ℂ).re + (⟪ψb, H' ψb⟫_ℂ).re +
-      Real.sqrt (((⟪ψa, H' ψa⟫_ℂ).re - (⟪ψb, H' ψb⟫_ℂ).re) ^ 2 + 4 * ‖⟪ψa, H' ψb⟫_ℂ‖ ^ 2)) / 2)
-    (hEm : Em = ((⟪ψa, H' ψa⟫_ℂ).re + (⟪ψb, H' ψb⟫_ℂ).re -
-      Real.sqrt (((⟪ψa, H' ψa⟫_ℂ).re - (⟪ψb, H' ψb⟫_ℂ).re) ^ 2 + 4 * ‖⟪ψa, H' ψb⟫_ℂ‖ ^ 2)) / 2)
     (hne : Ep ≠ Em) (α₁ β₁ α₂ β₂ : ℂ)
     (hn1 : conj α₁ * α₁ + conj β₁ * β₁ = 1) (hn2 : conj α₂ * α₂ + conj β₂ * β₂ = 1)
     (e1 : α₁ * ⟪ψa, H' ψa⟫_ℂ + β₁ * ⟪ψa, H' ψb⟫_ℂ = α₁ * Ep)
@@ -366,6 +362,17 @@ theorem eq7_22_psi10 (κ x y : ℝ) :
   linear_combination (((κ / Real.pi) ^ ((1 : ℝ) / 4)) ^ 2 * Real.sqrt κ * Real.sqrt 2 * (x + y)) * hE
     + (((κ / Real.pi) ^ ((1 : ℝ) / 4)) ^ 2 * Real.sqrt κ * Real.sqrt 2 *
         Real.exp (-(κ * ((x + y) / Real.sqrt 2) ^ 2 / 2)) * Real.exp (-(κ * ((x - y) / Real.sqrt 2) ^ 2 / 2))) * hx'
+
+/-- Griffiths Example 7.2, rotated coordinates: with `x′ = (x+y)/√2`, `y′ = (x−y)/√2`,
+`½mω²(x²+y²) + εmω²xy = ½mω²(1+ε)x′² + ½mω²(1−ε)y′²`, so `H⁰+H'` separates into
+oscillators of frequencies `√(1±ε) ω` (Eq. 7.21). -/
+theorem example7_2_potential_rotated (m ω ε x y : ℝ) :
+    (1 / 2) * m * ω ^ 2 * (x ^ 2 + y ^ 2) + ε * m * ω ^ 2 * x * y =
+      (1 / 2) * m * ω ^ 2 * (1 + ε) * ((x + y) / Real.sqrt 2) ^ 2 +
+        (1 / 2) * m * ω ^ 2 * (1 - ε) * ((x - y) / Real.sqrt 2) ^ 2 := by
+  have h2 : Real.sqrt 2 ^ 2 = 2 := Real.sq_sqrt (by norm_num)
+  rw [div_pow, div_pow, h2]
+  ring
 
 /-- Griffiths Eq. (7.22), first line, as a limit: the oscillator frequencies of Example 7.2
 are `ω± = √(1±ε) ω`, so `κ± = mω±/ħ = κ √(1±ε)`; the state `ψ₀⁺(x′)ψ₁⁻(y′)` tends to
