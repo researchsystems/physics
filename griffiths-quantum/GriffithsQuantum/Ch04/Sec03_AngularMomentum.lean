@@ -1450,6 +1450,63 @@ theorem problem_4_26_raise (ħ θ φ : ℝ) (hs : Real.sin θ ≠ 0) :
     + ((ħ : ℂ) * Complex.exp (I * (φ : ℂ)) * Complex.exp (I * (((1 : ℝ) * φ : ℝ) : ℂ))
       * (Real.sin θ : ℂ) ^ 2) * hab_c
 
+/-- Griffiths Eq. (4.133) (top rung): the spherical functions `Y^ℓ_ℓ = N sin^ℓθ e^{iℓφ}`
+(ℓ = k+1 ≥ 1) satisfy `L² Y = ħ² ℓ(ℓ+1) Y`, as required for simultaneous eigenfunctions
+of `L²` and `L_z`; the `L_z` eigenvalue `ħℓ` is `tLz_testF`. Proved from Eq. (4.132) for
+the test family. -/
+theorem top_rung_L2 (ħ N : ℝ) (k : ℕ) (θ φ : ℝ) (hs : Real.sin θ ≠ 0) :
+    tL2 ħ (testF (fun u => (N : ℂ) * (Real.sin u : ℂ) ^ (k + 1)) ((k : ℝ) + 1)) θ φ
+      = (ħ : ℂ) ^ 2 * (((k : ℂ) + 1) * ((k : ℂ) + 2))
+        * testF (fun u => (N : ℂ) * (Real.sin u : ℂ) ^ (k + 1)) ((k : ℝ) + 1) θ φ := by
+  have hsC : (Real.sin θ : ℂ) ≠ 0 := by exact_mod_cast hs
+  have hs1 : ∀ u : ℝ, HasDerivAt (fun x : ℝ => (Real.sin x : ℂ)) (Real.cos u : ℂ) u :=
+    fun u => (Real.hasDerivAt_sin u).ofReal_comp
+  have hc1 : ∀ u : ℝ, HasDerivAt (fun x : ℝ => (Real.cos x : ℂ)) (-(Real.sin u : ℂ)) u :=
+    fun u => by simpa using (Real.hasDerivAt_cos u).ofReal_comp
+  have hdk : ∀ u : ℝ, HasDerivAt (fun x : ℝ => (N : ℂ) * (Real.sin x : ℂ) ^ (k + 1))
+      ((N : ℂ) * (((k + 1 : ℕ) : ℂ) * (Real.sin u : ℂ) ^ k * (Real.cos u : ℂ))) u :=
+    fun u => (((hs1 u).pow (k + 1)).const_mul (N : ℂ)).congr_deriv
+      (by rw [Nat.add_sub_cancel])
+  have hdD : deriv (fun x : ℝ => (N : ℂ) * (Real.sin x : ℂ) ^ (k + 1))
+      = fun u => (N : ℂ) * (((k + 1 : ℕ) : ℂ) * (Real.sin u : ℂ) ^ k * (Real.cos u : ℂ)) :=
+    funext fun u => (hdk u).deriv
+  have hfun2 : (fun u : ℝ => (Real.sin u : ℂ)
+        * deriv (fun x : ℝ => (N : ℂ) * (Real.sin x : ℂ) ^ (k + 1)) u)
+      = fun u => ((N : ℂ) * ((k + 1 : ℕ) : ℂ)) * ((Real.sin u : ℂ) ^ (k + 1) * (Real.cos u : ℂ)) := by
+    funext u
+    rw [(hdk u).deriv]
+    ring
+  have hD0 : HasDerivAt (fun u : ℝ => ((N : ℂ) * ((k + 1 : ℕ) : ℂ))
+        * ((Real.sin u : ℂ) ^ (k + 1) * (Real.cos u : ℂ)))
+      (((N : ℂ) * ((k + 1 : ℕ) : ℂ)) * (((k + 1 : ℕ) : ℂ) * (Real.sin θ : ℂ) ^ k
+        * (Real.cos θ : ℂ) * (Real.cos θ : ℂ) + (Real.sin θ : ℂ) ^ (k + 1) * (-(Real.sin θ : ℂ)))) θ :=
+    ((((hs1 θ).pow (k + 1)).mul (hc1 θ)).const_mul ((N : ℂ) * ((k + 1 : ℕ) : ℂ))).congr_deriv
+      (by rw [Nat.add_sub_cancel]; exact rfl)
+  have hgdiff : Differentiable ℝ (fun x : ℝ => (N : ℂ) * (Real.sin x : ℂ) ^ (k + 1)) :=
+    fun x => (hdk x).differentiableAt
+  have hg2diff : Differentiable ℝ (deriv (fun x : ℝ => (N : ℂ) * (Real.sin x : ℂ) ^ (k + 1))) := by
+    rw [hdD]
+    fun_prop
+  rw [tL2_testF ħ ((k : ℝ) + 1) _ hgdiff hg2diff θ φ hs, hfun2, hD0.deriv]
+  have hA : ((1 / Real.sin θ : ℝ) : ℂ) * (Real.sin θ : ℂ) = 1 := by
+    rw [← Complex.ofReal_mul, show (1 / Real.sin θ) * Real.sin θ = 1 by field_simp,
+      Complex.ofReal_one]
+  have hC : ((1 / Real.sin θ ^ 2 : ℝ) : ℂ) = ((1 / Real.sin θ : ℝ) : ℂ) ^ 2 := by
+    rw [show (1 / Real.sin θ ^ 2 : ℝ) = (1 / Real.sin θ) ^ 2 by ring, Complex.ofReal_pow]
+  have hc : (Real.cos θ : ℂ) ^ 2 + (Real.sin θ : ℂ) ^ 2 = 1 := by
+    have h := Real.sin_sq_add_cos_sq θ
+    exact_mod_cast (by linarith : Real.cos θ ^ 2 + Real.sin θ ^ 2 = 1)
+  unfold testF
+  simp only [Nat.cast_add, Nat.cast_one, Complex.ofReal_add, Complex.ofReal_natCast,
+    Complex.ofReal_one]
+  rw [hC]
+  linear_combination ((ħ : ℂ) ^ 2 * Complex.exp (I * ((((k : ℝ) + 1) * φ : ℝ) : ℂ))
+      * ((N : ℂ) * ((k : ℂ) + 1) ^ 2 * (Real.sin θ : ℂ) ^ k * (Real.sin θ : ℂ)
+        + (N : ℂ) * ((k : ℂ) + 1) * (Real.sin θ : ℂ) ^ k * (Real.sin θ : ℂ)
+        + ((k : ℂ) + 1) ^ 2 * (N : ℂ) * (Real.sin θ : ℂ) ^ k * ((1 / Real.sin θ : ℝ) : ℂ))) * hA
+    + (-((ħ : ℂ) ^ 2) * Complex.exp (I * ((((k : ℝ) + 1) * φ : ℝ) : ℂ))
+      * ((1 / Real.sin θ : ℝ) : ℂ) * (N : ℂ) * ((k : ℂ) + 1) ^ 2 * (Real.sin θ : ℂ) ^ k) * hc
+
 end Problems26_27
 
 end Griffiths.Ch4
