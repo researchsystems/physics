@@ -539,6 +539,50 @@ theorem separation_51c {ħ M μ E_R E_r : ℝ} (V : ℝ → ℝ) (ψR ψr : ℝ 
   have h := Griffiths.Ch5.product_TISE2 (fun _ => 0) V ψR ψr hR hr
   simpa using h
 
+/-- Griffiths Problem 5.1(a) (one-dimensional coordinates), proved. For `G(R,r)` with `G` jointly
+differentiable, `F(x₁,x₂) = G((m₁x₁+m₂x₂)/M, x₁−x₂)`, `M = m₁+m₂`, satisfies
+`∂F/∂x₁ = (m₁/M) ∂G/∂R + ∂G/∂r`, the one-dimensional form of `∇₁ = (μ/m₂)∇_R + ∇_r`
+(since `μ/m₂ = m₁/M`). Proved via the chain rule for the curve `y ↦ (R(y), r(y))`
+and linearity of `fderiv`. -/
+theorem chainRule1D (m₁ m₂ : ℝ) (G : ℝ → ℝ → ℂ)
+    (hG : Differentiable ℝ (fun p : ℝ × ℝ => G p.1 p.2)) (x₁ x₂ : ℝ) :
+    deriv (fun y => G ((m₁ * y + m₂ * x₂) / (m₁ + m₂)) (y - x₂)) x₁
+      = (m₁ / (m₁ + m₂)) * deriv (fun R => G R (x₁ - x₂)) ((m₁ * x₁ + m₂ * x₂) / (m₁ + m₂))
+        + deriv (fun r => G ((m₁ * x₁ + m₂ * x₂) / (m₁ + m₂)) r) (x₁ - x₂) := by
+  set F : ℝ × ℝ → ℂ := fun p => G p.1 p.2 with hFdef
+  set p : ℝ × ℝ := ((m₁ * x₁ + m₂ * x₂) / (m₁ + m₂), x₁ - x₂) with hp
+  have hF : HasFDerivAt F (fderiv ℝ F p) p := (hG p).hasFDerivAt
+  have hR : HasDerivAt (fun y : ℝ => (m₁ * y + m₂ * x₂) / (m₁ + m₂))
+      (m₁ / (m₁ + m₂)) x₁ := by
+    have h := (((hasDerivAt_id' x₁).const_mul m₁).add_const (m₂ * x₂)).div_const (m₁ + m₂)
+    convert h using 1
+    ring
+  have hr : HasDerivAt (fun y : ℝ => y - x₂) 1 x₁ := (hasDerivAt_id' x₁).sub_const x₂
+  have hc : HasDerivAt (fun y : ℝ => (((m₁ * y + m₂ * x₂) / (m₁ + m₂)), y - x₂))
+      ((m₁ / (m₁ + m₂)), (1 : ℝ)) x₁ := hR.prodMk hr
+  have hcomp := hF.comp_hasDerivAt x₁ (by simpa [hp] using hc)
+  have hpR : HasDerivAt (fun R : ℝ => (R, x₁ - x₂)) ((1 : ℝ), (0 : ℝ))
+      ((m₁ * x₁ + m₂ * x₂) / (m₁ + m₂)) :=
+    (hasDerivAt_id' _).prodMk (hasDerivAt_const _ _)
+  have hpr : HasDerivAt (fun r : ℝ => ((m₁ * x₁ + m₂ * x₂) / (m₁ + m₂), r))
+      ((0 : ℝ), (1 : ℝ)) (x₁ - x₂) :=
+    (hasDerivAt_const _ _).prodMk (hasDerivAt_id' _)
+  have hGR := hF.comp_hasDerivAt ((m₁ * x₁ + m₂ * x₂) / (m₁ + m₂)) hpR
+  have hGr := hF.comp_hasDerivAt (x₁ - x₂) hpr
+  have hlin : ((m₁ / (m₁ + m₂)), (1 : ℝ))
+      = (m₁ / (m₁ + m₂)) • ((1 : ℝ), (0 : ℝ)) + (1 : ℝ) • ((0 : ℝ), (1 : ℝ)) := by
+    ext <;> simp
+  have hd1 : deriv (fun y => G ((m₁ * y + m₂ * x₂) / (m₁ + m₂)) (y - x₂)) x₁
+      = fderiv ℝ F p ((m₁ / (m₁ + m₂)), (1 : ℝ)) := hcomp.deriv
+  have hd2 : deriv (fun R => G R (x₁ - x₂)) ((m₁ * x₁ + m₂ * x₂) / (m₁ + m₂))
+      = fderiv ℝ F p ((1 : ℝ), (0 : ℝ)) := hGR.deriv
+  have hd3 : deriv (fun r => G ((m₁ * x₁ + m₂ * x₂) / (m₁ + m₂)) r) (x₁ - x₂)
+      = fderiv ℝ F p ((0 : ℝ), (1 : ℝ)) := hGr.deriv
+  rw [hd1, hd2, hd3, hlin]
+  simp only [map_add, map_smul, Complex.real_smul, one_smul]
+  push_cast
+  ring
+
 end Griffiths.Ch5.Problem5_1
 
 namespace Griffiths.Ch5.Problem5_2
@@ -586,6 +630,39 @@ theorem positronium_reduced_mass (m : ℝ) (hm : m ≠ 0) :
     linarith
   field_simp
   ring
+
+/-- Binding energy (in eV) of a hydrogen-like system with reduced mass `μ` (in units of
+the electron mass `m`), `E = 13.6 eV · μ/m` (Griffiths Eq. 4.77 scaling). -/
+def bindingEnergy (μ m : ℝ) : ℝ := 13.6 * μ / m
+
+/-- Griffiths Problem 5.2(c) numerical value: positronium (`μ = m/2`) has binding energy
+`6.8 eV` (exactly, in this model). -/
+theorem positronium_binding_energy (m : ℝ) (hm : m ≠ 0) :
+    bindingEnergy (m / 2) m = 6.8 := by
+  unfold bindingEnergy
+  field_simp
+  norm_num
+
+/-- Griffiths Problem 5.2(d) numerical check: muonic hydrogen Lyman-α wavelength, with the
+muon-to-electron mass ratio `206.77`, proton-to-electron ratio `1836.15` and
+`R = 1.097×10⁷ m⁻¹`. The reduced mass is `μ = m_μ m_p/(m_μ+m_p)` in units of `m_e`.
+Result: `λ ≈ 0.654 nm`, bounded here by `0.653 nm < λ < 0.655 nm`. -/
+theorem muonic_lyman_alpha_bounds :
+    (6.53e-10 : ℝ) < rydWavelength 1.097e7 (Griffiths.Ch5.reducedMass 206.77 1836.15) 1 2 1
+    ∧ rydWavelength 1.097e7 (Griffiths.Ch5.reducedMass 206.77 1836.15) 1 2 1 < (6.55e-10 : ℝ) := by
+  unfold rydWavelength Griffiths.Ch5.reducedMass
+  constructor <;> norm_num
+
+/-- Griffiths Problem 5.2(b) numerical check: hydrogen vs. deuterium Balmer-α (`n = 3 → 2`)
+wavelength separation. With `m_p/m_e = 1836.15`, `m_d/m_e = 3670.48`, `R = 1.097×10⁷ m⁻¹`,
+`λ_H − λ_D` lies between `1.78 × 10⁻¹⁰` and `1.80 × 10⁻¹⁰` m (about 0.18 nm). -/
+theorem balmer_alpha_HD_bounds :
+    (1.78e-10 : ℝ) < rydWavelength 1.097e7 (Griffiths.Ch5.reducedMass 1 1836.15) 1 3 2
+        - rydWavelength 1.097e7 (Griffiths.Ch5.reducedMass 1 3670.48) 1 3 2
+    ∧ rydWavelength 1.097e7 (Griffiths.Ch5.reducedMass 1 1836.15) 1 3 2
+        - rydWavelength 1.097e7 (Griffiths.Ch5.reducedMass 1 3670.48) 1 3 2 < (1.80e-10 : ℝ) := by
+  unfold rydWavelength Griffiths.Ch5.reducedMass
+  constructor <;> norm_num
 
 end Griffiths.Ch5.Problem5_2
 
@@ -1200,19 +1277,6 @@ theorem problem57_HO (ħ m ω : ℝ) (_hħ : 0 < ħ) (_hm : 0 < m) (_hω : 0 < �
     ∧ (X2₀ + X2₁ - 2 * X1₀ * X1₁ + 2 * N = 3 * ħ / (m * ω)) := by
   subst h1₀ h1₁ h2₀ h2₁ hN
   refine ⟨?_, ?_, ?_⟩ <;> field_simp <;> ring
-
-/-! ## Problem 5.1: chain-rule statement (statement only) -/
-
-/-- Griffiths Problem 5.1(a) (one-dimensional coordinates), statement only. For `G(R,r)`
-differentiable jointly, `F(x₁,x₂) = G((m₁x₁+m₂x₂)/M, x₁−x₂)` satisfies
-`∂F/∂x₁ = (m₁/M) ∂G/∂R + ∂G/∂r`, with `M = m₁+m₂` (the one-dimensional form of
-`∇₁ = (μ/m₂)∇_R + ∇_r`, since `μ/m₂ = m₁/M`). The chain rule is not proved here. -/
-def chainRule1D_statement : Prop :=
-  ∀ (m₁ m₂ : ℝ) (G : ℝ → ℝ → ℂ), Differentiable ℝ (fun p : ℝ × ℝ => G p.1 p.2) →
-    ∀ x₁ x₂ : ℝ,
-      deriv (fun y => G ((m₁ * y + m₂ * x₂) / (m₁ + m₂)) (y - x₂)) x₁
-        = (m₁ / (m₁ + m₂)) * deriv (fun R => G R (x₁ - x₂)) ((m₁ * x₁ + m₂ * x₂) / (m₁ + m₂))
-          + deriv (fun r => G ((m₁ * x₁ + m₂ * x₂) / (m₁ + m₂)) r) (x₁ - x₂)
 
 end Griffiths.Ch5.Problem5_4
 
