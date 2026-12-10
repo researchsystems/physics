@@ -57,12 +57,14 @@ def pDD : PairVec := pairProd downKet downKet
 /-- The number `1/√2`, as a complex number. -/
 def invSqrtTwo : ℂ := ((Real.sqrt 2)⁻¹ : ℝ)
 
+/-- `(1/√2)² = 1/2`, used for the normalisation of the triplet and singlet (Griffiths Eqs. (4.175)–(4.176)). -/
 lemma invSqrtTwo_sq : invSqrtTwo ^ 2 = 1 / 2 := by
   have h : ((Real.sqrt 2)⁻¹ : ℝ) ^ 2 = 1 / 2 := by
     rw [inv_pow, Real.sq_sqrt (by norm_num)]; norm_num
   unfold invSqrtTwo
   rw [← Complex.ofReal_pow, h]; norm_num
 
+/-- `2/√2 = √2`, which fixes the coefficient in `S₋|1 0⟩ = √2 ħ |1 −1⟩` (Griffiths Problem 4.37(a)). -/
 lemma invSqrtTwo_mul_two : invSqrtTwo * 2 = ((Real.sqrt 2 : ℝ) : ℂ) := by
   have h2 : Real.sqrt 2 * Real.sqrt 2 = 2 := Real.mul_self_sqrt (by norm_num)
   have hpos : Real.sqrt 2 ≠ 0 := by positivity
@@ -325,6 +327,7 @@ def levi : Fin 3 → Fin 3 → Fin 3 → ℂ :=
     ![![0, 0, -1], ![0, 0, 0], ![1, 0, 0]],
     ![![0, 1, 0], ![-1, 0, 0], ![0, 0, 0]]]
 
+/-- Cyclic symmetry `ε_{mkl} = ε_{klm}` of the Levi-Civita symbol (Griffiths Eq. (4.185), Problem 4.41). -/
 lemma levi_cyc (m k l : Fin 3) : levi m k l = levi k l m := by
   fin_cases m <;> fin_cases k <;> fin_cases l <;> simp [levi]
 
@@ -574,6 +577,7 @@ theorem chi_zero (γ B0 ω : ℝ) : chi γ B0 ω 0 = xUp := by
   funext k
   fin_cases k <;> simp [chi, xUp, alpha]
 
+/-- Derivative of the phase `α(t) = γB₀ sin(ωt)/(2ω)` of Griffiths Problem 4.36(b). -/
 lemma alpha_hasDerivAt (γ B0 ω : ℝ) (hω : ω ≠ 0) (t : ℝ) :
     HasDerivAt (fun τ => alpha γ B0 ω τ) (γ * B0 * Real.cos (ω * t) / 2) t := by
   have h1 : HasDerivAt (fun τ => Real.sin (ω * τ)) (Real.cos (ω * t) * ω) t := by
@@ -615,6 +619,7 @@ theorem chi_solves_tdse (γ B0 ω ħ t : ℝ) (hω : ω ≠ 0) (k : Fin 2) :
 /-- The overlap `⟨x|χ⟩ = Σᵢ x̄ᵢ χᵢ` of two single-particle spin states. -/
 def pInner (x χ : SpinHalfVec) : ℂ := ∑ i, conj (x i) * χ i
 
+/-- `e^{iy} − e^{−iy} = 2i sin y`, used in the spin-flip probability of Griffiths Problem 4.36(c). -/
 lemma exp_pm_I_mul (y : ℝ) :
     Complex.exp (I * (y : ℂ)) - Complex.exp (-I * (y : ℂ)) = 2 * I * (Real.sin y : ℂ) := by
   have e1 : Complex.exp (I * (y : ℂ)) = Complex.cos y + Complex.sin y * I := by
