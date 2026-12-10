@@ -14,17 +14,25 @@ Conventions.
 * Rotations about `z` act on wave functions by `ψ'(φ) = ψ(φ − φ₀)` (Eq. 6.28); the
   azimuthal dependence is the only one that matters, so such wave functions are `ℝ → ℂ`.
   `L̂_z = −iħ ∂/∂φ` (Griffiths Eq. 4.129 in this variable).
-* Operator identities (Eqs. 6.29, 6.30, 6.32, 6.35–6.38, Problems 6.14–6.17) are stated in
-  two ways: for finite-dimensional matrices (`Matrix (Fin n) (Fin n) ℂ`, where the exponential
-  `exp(−iφ L̂/ħ)` is `NormedSpace.exp`), or for an abstract associative `ℂ`-algebra when only
-  commutator algebra is needed.
+* Operator identities are stated either for finite-dimensional matrices (`Matrix ι ι ℂ`, where
+  `exp(−iφ L̂/ħ)` is `NormedSpace.exp`), or for an abstract associative `ℂ`-algebra `A` when only
+  commutator algebra is needed. The canonical operators `r̂`, `p̂`, `L̂ = r̂ × p̂` live in such an
+  algebra with `[r̂_i, p̂_j] = iħ δ_ij` (`Lop`, `lop_comm_r`, `lop_comm_p`, `lop_comm_LL`).
 
 Contents (book equation numbers in the docstrings):
-* Eq. (6.28)–(6.29): `rotZFn`, composition law, eigenfunction form of
-  `R̂_z(φ) = exp(−iφL̂_z/ħ)` (`rotZFn_eigen`), infinitesimal form (`rotZFn_hasDerivAt_zero`).
-* Problem 6.14: the 2×2 diagonalisation, the limit `(1 − iφ/N ...)^N`, and the limit
-  `lim M^N = rotation matrix` (`problem6_14a`, `problem6_14b`, `problem6_14c`).
-* Problem 6.15: `R̂† f̂ R̂ = f̂` for a scalar operator (`problem6_15`).
+* Eqs. (6.28)–(6.29): `rotZFn`, composition law, eigenfunction form of `R̂_z(φ) = exp(−iφL̂_z/ħ)`
+  (`rotZFn_eigen`), infinitesimal form (`rotZFn_hasDerivAt_zero`).
+* Eqs. (6.30)–(6.31): infinitesimal transformation of `x̂, ŷ, ẑ` (`eq630_infinitesimal`, matrix
+  `rotZMat`), finite rotation matrix and its first-order content (`eq631_first_order`).
+* Eq. (6.32): `rotN`, `rotN_z`, `rotN_unitary`.
+* Eq. (6.33) and Table 6.1 rotation rows: `IsVectorOp`, `vectorOp_r`, `vectorOp_p`, `vectorOp_L`,
+  the commutators `[L̂_i, r̂_j]`, `[L̂_i, p̂_j]`, `[L̂_i, L̂_j]`; scalars `IsScalarOp` (Eq. 6.34)
+  for `r̂·r̂`, `p̂·p̂`, `L̂·L̂`.
+* Eqs. (6.35)–(6.38): `eq635_rotN`, `eq636_of_infinitesimal`, `central_poly_comm_L`,
+  `eq638_H_L2`, `eq638_Lz_L2`, Ehrenfest conservation `eq637_conserved`.
+* Problem 6.14: the 2×2 diagonalisation and the limit `lim M^N` (`problem6_14a`, `problem6_14b`,
+  `problem6_14c`). Problem 6.15: `problem6_15`. Problem 6.16: `problem6_16`, `rotYMat`.
+  Problem 6.17: `rotD`, `problem6_17`.
 -/
 
 noncomputable section
@@ -742,6 +750,14 @@ theorem eq636_of_infinitesimal {A : Type*} [Ring A] [Algebra ℂ A] (ħ : ℝ) (
     simpa using this
   have h3 := h2.smul_right I⁻¹
   rwa [inv_smul_smul₀ Complex.I_ne_zero] at h3
+
+/-- The labelling of Griffiths Eq. (6.38) (display after it): `ψ` is a simultaneous eigenstate of
+`Ĥ` (energy `E`), `L̂_z` (eigenvalue `mħ`) and `L̂²` (eigenvalue `ℓ(ℓ+1)ħ²`), written `ψ_{nℓm}`.
+Statement only: the completeness of `(n, ℓ, m)` for bound states (footnote 19) is not formalised. -/
+def IsNLMEigenstate {V : Type*} [AddCommGroup V] [Module ℂ V] (ħ E : ℝ) (ℓ m : ℕ)
+    (H Lz L2 : V →ₗ[ℂ] V) (ψ : V) : Prop :=
+  H ψ = (E : ℂ) • ψ ∧ Lz ψ = ((m : ℂ) * (ħ : ℂ)) • ψ ∧
+    L2 ψ = ((ℓ : ℂ) * ((ℓ : ℂ) + 1) * (ħ : ℂ) ^ 2) • ψ
 
 /-- Griffiths Eq. (6.36): `[H, L̂·L̂] = 0` and `[H, L̂_k] = 0` imply the first relation of
 Eq. (6.38), `[H, L̂²] = 0`, where `L̂² = ∑_k L̂_k L̂_k`. -/
