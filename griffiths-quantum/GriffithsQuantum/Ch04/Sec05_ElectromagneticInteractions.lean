@@ -711,4 +711,74 @@ def eq_4_211_statement (ħ q : ℝ) (A : (Fin 3 → ℝ) → ℝ → Fin 3 → �
       ∑ i : Fin 3, piOp ħ q A (fun r' _ => piOp ħ q A (fun r'' _ => exp (I * (g r'' : ℂ)) * ψ r'') i r' 0) i r 0
         = -((ħ : ℂ) ^ 2) * exp (I * (g r : ℂ)) * ∑ i : Fin 3, partialC (fun r' _ => partialC (fun r'' _ => ψ r'') i r' 0) i r 0
 
+/-! ## The solenoid vector potential is divergence-free and curl-free (Example 4.6)
+
+For `r > a` the vector potential `A = Φ/(2πr) φ̂` of Eq. (4.198) satisfies `∇·A = 0`
+(the gauge used in Example 4.6) and `(∇×A)_z = 0` (so `B = 0` outside the solenoid).
+We check the two components of the planar problem directly. -/
+
+/-- The radial factor `Φ/(2π(s² + y²))` of `solenoidA` as a function of `x = s`. -/
+theorem hasDerivAt_solenoid_x (Φ x y : ℝ) (h : x ^ 2 + y ^ 2 ≠ 0) :
+    HasDerivAt (fun s : ℝ => Φ / (2 * π * (s ^ 2 + y ^ 2)))
+      (-(Φ * (2 * π * (2 * x))) / (2 * π * (x ^ 2 + y ^ 2)) ^ 2) x := by
+  have hden : (2 * π * (x ^ 2 + y ^ 2)) ≠ 0 :=
+    mul_ne_zero (mul_ne_zero two_ne_zero Real.pi_ne_zero) h
+  have h1 : HasDerivAt (fun s : ℝ => 2 * π * (s ^ 2 + y ^ 2)) (2 * π * (2 * x)) x := by
+    have := (((hasDerivAt_pow 2 x).add_const (y ^ 2)).const_mul (2 * π))
+    convert this using 1
+    simp
+  have h2 := (hasDerivAt_const x Φ).div h1 hden
+  exact h2.congr_deriv (by ring)
+
+/-- The radial factor `Φ/(2π(x² + s²))` of `solenoidA` as a function of `y = s`. -/
+theorem hasDerivAt_solenoid_y (Φ x y : ℝ) (h : x ^ 2 + y ^ 2 ≠ 0) :
+    HasDerivAt (fun s : ℝ => Φ / (2 * π * (x ^ 2 + s ^ 2)))
+      (-(Φ * (2 * π * (2 * y))) / (2 * π * (x ^ 2 + y ^ 2)) ^ 2) y := by
+  have hden : (2 * π * (x ^ 2 + y ^ 2)) ≠ 0 :=
+    mul_ne_zero (mul_ne_zero two_ne_zero Real.pi_ne_zero) h
+  have h1 : HasDerivAt (fun s : ℝ => 2 * π * (x ^ 2 + s ^ 2)) (2 * π * (2 * y)) y := by
+    have := (((hasDerivAt_pow 2 y).const_add (x ^ 2)).const_mul (2 * π))
+    convert this using 1
+    simp
+  have h2 := (hasDerivAt_const y Φ).div h1 hden
+  exact h2.congr_deriv (by ring)
+
+/-- Example 4.6: `∇·A = 0` for the solenoid potential `A = Φ/(2πr) φ̂` (planar part,
+`∂ₓA_x + ∂_yA_y = 0`), for `r ≠ 0`. -/
+theorem solenoid_div_free (Φ x y : ℝ) (h : x ^ 2 + y ^ 2 ≠ 0) :
+    deriv (fun s => solenoidA Φ s y 0) x + deriv (fun s => solenoidA Φ x s 1) y = 0 := by
+  have h1 : (fun s => solenoidA Φ s y 0) = fun s => -(Φ / (2 * π * (s ^ 2 + y ^ 2))) * y := by
+    funext s; simp [solenoidA]
+  have h2 : (fun s => solenoidA Φ x s 1) = fun s => (Φ / (2 * π * (x ^ 2 + s ^ 2))) * x := by
+    funext s; simp [solenoidA]
+  have d1 : HasDerivAt (fun s : ℝ => -(Φ / (2 * π * (s ^ 2 + y ^ 2))) * y)
+      (-(-(Φ * (2 * π * (2 * x))) / (2 * π * (x ^ 2 + y ^ 2)) ^ 2) * y) x :=
+    (hasDerivAt_solenoid_x Φ x y h).neg.mul_const y
+  have d2 : HasDerivAt (fun s : ℝ => Φ / (2 * π * (x ^ 2 + s ^ 2)) * x)
+      (-(Φ * (2 * π * (2 * y))) / (2 * π * (x ^ 2 + y ^ 2)) ^ 2 * x) y :=
+    (hasDerivAt_solenoid_y Φ x y h).mul_const x
+  rw [h1, h2, d1.deriv, d2.deriv]
+  ring
+
+/-- Example 4.6: `(∇×A)_z = ∂ₓA_y − ∂_yA_x = 0` for `r ≠ 0`, i.e. `B = 0` outside the
+solenoid. -/
+theorem solenoid_curl_free (Φ x y : ℝ) (h : x ^ 2 + y ^ 2 ≠ 0) :
+    deriv (fun s => solenoidA Φ s y 1) x - deriv (fun s => solenoidA Φ x s 0) y = 0 := by
+  have hpi : (π : ℝ) ≠ 0 := Real.pi_ne_zero
+  have h1 : (fun s => solenoidA Φ s y 1) = fun s => (Φ / (2 * π * (s ^ 2 + y ^ 2))) * s := by
+    funext s; simp [solenoidA]
+  have h2 : (fun s => solenoidA Φ x s 0) = fun s => -(Φ / (2 * π * (x ^ 2 + s ^ 2))) * s := by
+    funext s; simp [solenoidA]
+  have d1 : HasDerivAt (fun s : ℝ => Φ / (2 * π * (s ^ 2 + y ^ 2)) * s)
+      (-(Φ * (2 * π * (2 * x))) / (2 * π * (x ^ 2 + y ^ 2)) ^ 2 * x
+        + Φ / (2 * π * (x ^ 2 + y ^ 2)) * 1) x :=
+    ((hasDerivAt_solenoid_x Φ x y h).mul (hasDerivAt_id' x)).congr_deriv rfl
+  have d2 : HasDerivAt (fun s : ℝ => -(Φ / (2 * π * (x ^ 2 + s ^ 2))) * s)
+      (-(-(Φ * (2 * π * (2 * y))) / (2 * π * (x ^ 2 + y ^ 2)) ^ 2) * y
+        + -(Φ / (2 * π * (x ^ 2 + y ^ 2))) * 1) y :=
+    ((hasDerivAt_solenoid_y Φ x y h).neg.mul (hasDerivAt_id' y)).congr_deriv rfl
+  rw [h1, h2, d1.deriv, d2.deriv]
+  field_simp
+  ring
+
 end Griffiths.Ch4
