@@ -740,3 +740,165 @@ theorem deriv_H5_H6 (ξ : ℝ) :
   ⟨hermite_five_deriv ξ, hermite_six_deriv ξ⟩
 
 end Griffiths.Ch2.Problem2_16
+
+/-! ## Asymptotic ratio of the recursion (Eq. 2.82 at large j, Eq. 2.85) -/
+
+namespace Griffiths.Ch2
+
+/-- Griffiths Eqs. (2.82)/(2.85) at large `j`: the recursion ratio `a_{j+2}/a_j ≈ 2/j` is made
+exact as `j · (2j+1−K)/((j+1)(j+2)) → 2` as `j → ∞` (for every real `K`). -/
+theorem recCoef_ratio_tendsto (K : ℝ) :
+    Filter.Tendsto (fun j : ℕ => (j : ℝ) * ((2 * (j : ℝ) + 1 - K) / (((j : ℝ) + 1) * ((j : ℝ) + 2))))
+      Filter.atTop (nhds 2) := by
+  have h1 : Filter.Tendsto (fun j : ℕ => 1 / (j : ℝ)) Filter.atTop (nhds 0) :=
+    tendsto_one_div_atTop_nhds_zero_nat
+  have h2 : Filter.Tendsto
+      (fun j : ℕ => (2 + (1 - K) * (1 / (j : ℝ))) / ((1 + 1 / (j : ℝ)) * (1 + 2 * (1 / (j : ℝ)))))
+      Filter.atTop (nhds ((2 + (1 - K) * 0) / ((1 + 0) * (1 + 2 * 0)))) := by
+    refine Filter.Tendsto.div ?_ ?_ ?_
+    · exact tendsto_const_nhds.add (tendsto_const_nhds.mul h1)
+    · exact (tendsto_const_nhds.add h1).mul (tendsto_const_nhds.add (tendsto_const_nhds.mul h1))
+    · norm_num
+  have h3 : (2 + (1 - K) * 0) / ((1 + 0) * (1 + 2 * 0)) = (2 : ℝ) := by norm_num
+  rw [h3] at h2
+  apply h2.congr'
+  filter_upwards [Filter.eventually_ge_atTop 1] with j hj
+  have hj0 : (j : ℝ) ≠ 0 := by exact_mod_cast (show j ≠ 0 by omega)
+  have hj1 : (j : ℝ) + 1 ≠ 0 := by positivity
+  have hj2 : (j : ℝ) + 2 ≠ 0 := by positivity
+  field_simp
+  ring
+
+end Griffiths.Ch2
+
+/-! ## Problem 2.16(d): the generating function (Eq. 2.90) -/
+
+namespace Griffiths.Ch2.Problem2_16d
+
+open Griffiths.Ch2
+open scoped ContDiff
+
+/-- The generating-function kernel `e^{−z² + 2zξ}` (Griffiths Eq. 2.90), `z ∈ ℂ`, `ξ ∈ ℝ`. -/
+def genF (ξ : ℝ) (z : ℂ) : ℂ := Complex.exp (-z ^ 2 + 2 * z * (ξ : ℂ))
+
+theorem genF_hasDerivAt (ξ : ℝ) (z : ℂ) :
+    HasDerivAt (genF ξ) ((2 * (ξ : ℂ) - 2 * z) * genF ξ z) z := by
+  have h1 : HasDerivAt (fun w : ℂ => w ^ 2) (2 * z) z := by
+    simpa using hasDerivAt_pow 2 z
+  have h2 : HasDerivAt (fun w : ℂ => 2 * w * (ξ : ℂ)) (2 * (ξ : ℂ)) z := by
+    simpa using ((hasDerivAt_id z).const_mul (2 : ℂ)).mul_const (ξ : ℂ)
+  have hp : HasDerivAt (fun w : ℂ => -w ^ 2 + 2 * w * (ξ : ℂ)) (-(2 * z) + 2 * (ξ : ℂ)) z :=
+    h1.neg.add h2
+  have hc := hp.cexp
+  unfold genF
+  convert hc using 1
+  ring
+
+theorem genF_differentiable (ξ : ℝ) : Differentiable ℂ (genF ξ) :=
+  fun z => (genF_hasDerivAt ξ z).differentiableAt
+
+theorem iter_diff (ξ : ℝ) (m : ℕ) : Differentiable ℂ (iteratedDeriv m (genF ξ)) := by
+  have hc : ContDiff ℂ ∞ (genF ξ) := by
+    unfold genF
+    fun_prop
+  rw [iteratedDeriv_eq_iterate]
+  exact (hc.iterate_deriv m).differentiable (by simp)
+
+theorem iter1_eq (ξ : ℝ) :
+    iteratedDeriv 1 (genF ξ) = fun z : ℂ => (2 * (ξ : ℂ) - 2 * z) * genF ξ z := by
+  rw [iteratedDeriv_one]
+  funext z
+  exact (genF_hasDerivAt ξ z).deriv
+
+theorem hasDerivAt_iter (ξ : ℝ) (m : ℕ) (z : ℂ) :
+    HasDerivAt (iteratedDeriv m (genF ξ)) (iteratedDeriv (m + 1) (genF ξ) z) z := by
+  rw [iteratedDeriv_succ]
+  exact ((iter_diff ξ m) z).hasDerivAt
+
+/-- Recursion of the `z`-derivatives of the kernel: `F^{(n+2)} = (2ξ−2z)F^{(n+1)} − 2(n+1)F^{(n)}`.
+(Leibniz rule applied to `F' = (2ξ−2z)F`.) -/
+theorem gen_rec (ξ : ℝ) (n : ℕ) (z : ℂ) :
+    iteratedDeriv (n + 2) (genF ξ) z
+      = (2 * (ξ : ℂ) - 2 * z) * iteratedDeriv (n + 1) (genF ξ) z
+        - 2 * ((n : ℂ) + 1) * iteratedDeriv n (genF ξ) z := by
+  induction n generalizing z with
+  | zero =>
+    have hl : HasDerivAt (fun w : ℂ => 2 * (ξ : ℂ) - 2 * w) (-2) z := by
+      simpa using ((hasDerivAt_id z).const_mul (2 : ℂ)).const_sub (2 * (ξ : ℂ))
+    have hA : HasDerivAt (fun w : ℂ => (2 * (ξ : ℂ) - 2 * w) * genF ξ w)
+        (-2 * genF ξ z + (2 * (ξ : ℂ) - 2 * z) * ((2 * (ξ : ℂ) - 2 * z) * genF ξ z)) z :=
+      hl.mul (genF_hasDerivAt ξ z)
+    show iteratedDeriv 2 (genF ξ) z
+      = (2 * (ξ : ℂ) - 2 * z) * iteratedDeriv 1 (genF ξ) z
+        - 2 * (((0 : ℕ) : ℂ) + 1) * iteratedDeriv 0 (genF ξ) z
+    rw [iteratedDeriv_succ, iter1_eq, hA.deriv]
+    simp only [iteratedDeriv_zero, Nat.cast_zero, zero_add]
+    ring
+  | succ n ih =>
+    have hfun : iteratedDeriv (n + 2) (genF ξ)
+        = fun w : ℂ => (2 * (ξ : ℂ) - 2 * w) * iteratedDeriv (n + 1) (genF ξ) w
+          - 2 * ((n : ℂ) + 1) * iteratedDeriv n (genF ξ) w :=
+      funext ih
+    have hl : HasDerivAt (fun w : ℂ => 2 * (ξ : ℂ) - 2 * w) (-2) z := by
+      simpa using ((hasDerivAt_id z).const_mul (2 : ℂ)).const_sub (2 * (ξ : ℂ))
+    have hA : HasDerivAt
+        (fun w : ℂ => (2 * (ξ : ℂ) - 2 * w) * iteratedDeriv (n + 1) (genF ξ) w
+          - 2 * ((n : ℂ) + 1) * iteratedDeriv n (genF ξ) w)
+        ((-2) * iteratedDeriv (n + 1) (genF ξ) z
+          + (2 * (ξ : ℂ) - 2 * z) * iteratedDeriv (n + 2) (genF ξ) z
+          - 2 * ((n : ℂ) + 1) * iteratedDeriv (n + 1) (genF ξ) z) z :=
+      (hl.mul (hasDerivAt_iter ξ (n + 1) z)).sub ((hasDerivAt_iter ξ n z).const_mul (2 * ((n : ℂ) + 1)))
+    have e : iteratedDeriv (n + 1 + 2) (genF ξ) = deriv (iteratedDeriv (n + 2) (genF ξ)) :=
+      iteratedDeriv_succ
+    rw [e]
+    conv_lhs => rw [hfun]
+    rw [hA.deriv]
+    push_cast
+    ring
+
+/-- The `z`-Taylor coefficients of the kernel at `z = 0` are the Hermite polynomials:
+`(dⁿ/dzⁿ) e^{−z²+2zξ}|_{z=0} = H_n(ξ)` (Griffiths Eq. 2.90 and Problem 2.16(d)). -/
+theorem gen_at_zero_eq (ξ : ℝ) (n : ℕ) :
+    iteratedDeriv n (genF ξ) 0 = hermiteRod n ξ := by
+  have key : ∀ n : ℕ, iteratedDeriv n (genF ξ) 0 = hermiteRod n ξ
+      ∧ iteratedDeriv (n + 1) (genF ξ) 0 = hermiteRod (n + 1) ξ := by
+    intro n
+    induction n with
+    | zero =>
+      constructor
+      · rw [iteratedDeriv_zero, hermiteRod_zero]
+        unfold genF
+        simp
+      · rw [iteratedDeriv_one, hermiteRod_one, (genF_hasDerivAt ξ 0).deriv]
+        unfold genF
+        simp
+    | succ n ih =>
+      refine ⟨ih.2, ?_⟩
+      rw [show n + 1 + 1 = n + 2 from rfl, gen_rec ξ n 0, ih.2, ih.1, hermiteRod_rec n ξ]
+      push_cast
+      ring
+  exact (key n).1
+
+/-- Griffiths Eq. (2.90): `e^{−z²+2zξ} = ∑ₙ (zⁿ/n!) Hₙ(ξ)` for complex `z`, real `ξ`
+(a convergent Taylor series of an entire function). -/
+theorem generating_function (ξ : ℝ) (z : ℂ) :
+    HasSum (fun n : ℕ => ((Nat.factorial n : ℂ))⁻¹ * z ^ n * hermiteRod n ξ)
+      (Complex.exp (-z ^ 2 + 2 * z * (ξ : ℂ))) := by
+  have h := Complex.hasSum_taylorSeries_of_entire (genF_differentiable ξ) 0 z
+  have hfun : (fun n : ℕ => ((Nat.factorial n : ℂ))⁻¹ * z ^ n * hermiteRod n ξ)
+      = (fun n : ℕ => ((Nat.factorial n : ℂ))⁻¹ • (z - 0) ^ n • iteratedDeriv n (genF ξ) 0) := by
+    funext n
+    rw [gen_at_zero_eq, sub_zero, smul_eq_mul, smul_eq_mul]
+    ring
+  rw [hfun]
+  exact h
+
+/-- Problem 2.16(d): the coefficients `H₁, H₂, H₃` read off from the generating function. -/
+theorem H1_H2_H3_from_generating (ξ : ℝ) :
+    iteratedDeriv 1 (genF ξ) 0 = 2 * (ξ : ℂ)
+      ∧ iteratedDeriv 2 (genF ξ) 0 = 4 * (ξ : ℂ) ^ 2 - 2
+      ∧ iteratedDeriv 3 (genF ξ) 0 = 8 * (ξ : ℂ) ^ 3 - 12 * (ξ : ℂ) :=
+  ⟨by rw [gen_at_zero_eq, hermiteRod_one], by rw [gen_at_zero_eq, hermite_two],
+    by rw [gen_at_zero_eq, hermite_three]⟩
+
+end Griffiths.Ch2.Problem2_16d
