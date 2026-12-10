@@ -412,6 +412,8 @@ theorem pressure_closed (ħ m ρ : ℝ) (hm : 0 < m) (hρ : 0 ≤ ρ) :
 
 /-! ## Problem 5.20 -/
 
+namespace Problem5_20
+
 /-- Griffiths Problem 5.20: the average energy per free electron is `E_tot/(N d) = (3/5) E_F`.
 (The displayed answer in the book.) -/
 theorem problem5_20_average_energy {ħ m N d V : ℝ} (hm : 0 < m) (hV : 0 < V) (hNd : 0 < N * d) :
@@ -436,7 +438,11 @@ theorem problem5_20_average_energy {ħ m N d V : ℝ} (hm : 0 < m) (hV : 0 < V) 
   field_simp
   ring
 
+end Problem5_20
+
 /-! ## Problem 5.21: copper (closed forms) -/
+
+namespace Problem5_21
 
 /-- Numerical constants used for the copper estimates of Problem 5.21, copied from
 `GriffithsQuantum.Core.Constants` (SI units): `ħ`, `m_e`, `e` (in J per eV), `k_B`, `c`. -/
@@ -624,6 +630,8 @@ theorem copper_cold_value : copper_cold_statement := by
     unfold eVSI boltzmannSI; norm_num
   linarith
 
+end Problem5_21
+
 /-- Griffiths Eq. (5.52), counting form inverted: if the octant counting holds with
 `k_F ≥ 0`, then `k_F = (3ρπ²)^{1/3}` with `ρ = N d / V`. -/
 theorem fermiWaveVector_of_counting {N d V kF : ℝ} (hNd : 0 ≤ N * d) (hV : 0 < V) (hkF : 0 ≤ kF)
@@ -659,6 +667,8 @@ theorem ground_state_minimal {ħ m lx ly lz : ℝ} (hm : 0 < m) (nx ny nz : ℕ)
   have a3 : ((1 : ℕ) : ℝ) ^ 2 ≤ (nz : ℝ) ^ 2 := by
     simp only [Nat.cast_one]; nlinarith
   gcongr
+
+namespace Problem5_21
 
 /-- Griffiths Problem 5.21(d), closed form: the degeneracy pressure of copper,
 `P = (2/3) ħ² k_F⁵ / (10π²m)` (Eq. 5.57 with `ρ = copperDensity`). -/
@@ -732,3 +742,5 @@ theorem copper_pressure_value : copper_pressure_statement := by
   have hu2 : c0 * qhi / π ^ 2 ≤ c0 * qhi / (3.14 : ℝ) ^ 2 := by
     gcongr
   exact ⟨lt_of_lt_of_le hlowN (le_trans hl1 hl2), lt_of_le_of_lt (le_trans hu1 hu2) hupN⟩
+
+end Problem5_21
