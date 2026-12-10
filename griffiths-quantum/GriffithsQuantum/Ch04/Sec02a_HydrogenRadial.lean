@@ -723,4 +723,232 @@ theorem problem414_c (ρ : ℝ) : hydV 5 2 ρ = (21 - 14 * ρ + 2 * ρ ^ 2) / 21
   norm_num [hydV, hydCoeff, Finset.sum_range_succ]
   ring
 
+
+/-! ## Problems 4.12–4.18 (Section 4.2.1 problems) -/
+
+/-- Griffiths Problem 4.12: `R₃₀` from the recursion (4.76) (not normalised):
+`R₃₀ = (c₀/3a)(1 − 2ρ + (2/3)ρ²) e^{−ρ}` with `ρ = r/3a`. -/
+lemma hydR_3_0_eq (a c0 r : ℝ) (ha : a ≠ 0) (hr : r ≠ 0) :
+    hydR 3 0 a c0 r
+      = c0 / (3 * a) * (1 - 2 * (r / (3 * a)) + 2 / 3 * (r / (3 * a)) ^ 2)
+          * Real.exp (-(r / (3 * a))) := by
+  unfold hydR hydV
+  norm_num [hydCoeff, Finset.sum_range_succ]
+  field_simp
+  ring
+
+/-- Griffiths Problem 4.12: `R₃₁ = c₀ r/(9a²) (1 − r/6a) e^{−r/3a}`. -/
+lemma hydR_3_1_eq (a c0 r : ℝ) (ha : a ≠ 0) (hr : r ≠ 0) :
+    hydR 3 1 a c0 r = c0 * r / (9 * a ^ 2) * (1 - r / (6 * a)) * Real.exp (-(r / (3 * a))) := by
+  unfold hydR hydV
+  norm_num [hydCoeff, Finset.sum_range_succ]
+  field_simp
+  ring
+
+/-- Griffiths Problem 4.12: `R₃₂ = c₀ r²/(27a³) e^{−r/3a}`. -/
+lemma hydR_3_2_eq (a c0 r : ℝ) (ha : a ≠ 0) (hr : r ≠ 0) :
+    hydR 3 2 a c0 r = c0 * r ^ 2 / (27 * a ^ 3) * Real.exp (-(r / (3 * a))) := by
+  unfold hydR hydV
+  norm_num [hydCoeff, Finset.sum_range_succ]
+  field_simp
+  ring
+
+/-- Griffiths Eq. (4.80) (angular factor): the spherical harmonic `Y₀₀ = 1/√(4π) = 1/(2√π)`. -/
+def Y00 : ℝ := 1 / (2 * Real.sqrt π)
+
+/-- Griffiths Table 4.2 (angular part): `Y₁⁰(θ) = √(3/4π) cos θ`. -/
+def Y10 (θ : ℝ) : ℝ := Real.sqrt (3 / (4 * π)) * Real.cos θ
+
+/-- Griffiths Table 4.2 (angular part): `Y₁¹(θ,φ) = −√(3/8π) sin θ e^{iφ}`. -/
+def Y11 (θ φ : ℝ) : ℂ :=
+  -((Real.sqrt (3 / (8 * π)) * Real.sin θ : ℝ) : ℂ) * Complex.exp (φ * Complex.I)
+
+/-- Griffiths Table 4.2 (angular part): `Y₁⁻¹(θ,φ) = √(3/8π) sin θ e^{−iφ}`. -/
+def Y1m1 (θ φ : ℝ) : ℂ :=
+  ((Real.sqrt (3 / (8 * π)) * Real.sin θ : ℝ) : ℂ) * Complex.exp (-(φ * Complex.I))
+
+/-- Griffiths Problem 4.13(a): `ψ₂₀₀ = R₂₀ Y₀₀` (normalised). -/
+def psi200 (a r : ℝ) : ℝ := R20 a r * Y00
+
+/-- Griffiths Problem 4.13(b): `ψ₂₁₀ = R₂₁ Y₁⁰`. -/
+def psi210 (a r θ : ℝ) : ℝ := R21 a r * Y10 θ
+
+/-- Griffiths Problem 4.13(b): `ψ₂₁₁ = R₂₁ Y₁¹`. -/
+def psi211 (a r θ φ : ℝ) : ℂ := (R21 a r : ℂ) * Y11 θ φ
+
+/-- Griffiths Problem 4.13(b): `ψ₂₁₋₁ = R₂₁ Y₁⁻¹`. -/
+def psi21m1 (a r θ φ : ℝ) : ℂ := (R21 a r : ℂ) * Y1m1 θ φ
+
+/-- Griffiths Problem 4.15(a) (ingredient): `∫₀^∞ r · |R₁₀|² r² dr = 3a/2`. -/
+theorem integral_r_ground_state (a : ℝ) (ha : 0 < a) :
+    ∫ r in Ioi (0 : ℝ), r * (R10 a r ^ 2 * r ^ 2) = 3 * a / 2 := by
+  have hfun : (fun r : ℝ => r * (R10 a r ^ 2 * r ^ 2))
+      = fun r => (0 + 0 * r + 0 * r ^ 2 + (2 / Real.sqrt a / a) ^ 2 * r ^ 3 + 0 * r ^ 4)
+          * Real.exp (-((2 / a) * r)) := by
+    funext r
+    have h : Real.exp (-(r / a)) ^ 2 = Real.exp (-((2 / a) * r)) := by
+      rw [← Real.exp_nat_mul]
+      congr 1
+      push_cast
+      ring
+    unfold R10
+    rw [mul_pow, h]
+    ring
+  rw [hfun, integral_poly_mul_exp (by positivity)]
+  have h2 : Real.sqrt a ^ 2 = a := Real.sq_sqrt ha.le
+  have hs : Real.sqrt a ≠ 0 := (Real.sqrt_pos.mpr ha).ne'
+  field_simp
+  rw [h2]
+  ring
+
+/-- Griffiths Problem 4.15(a) (ingredient): `∫₀^∞ r² · |R₁₀|² r² dr = 3a²`. -/
+theorem integral_r2_ground_state (a : ℝ) (ha : 0 < a) :
+    ∫ r in Ioi (0 : ℝ), r ^ 2 * (R10 a r ^ 2 * r ^ 2) = 3 * a ^ 2 := by
+  have hfun : (fun r : ℝ => r ^ 2 * (R10 a r ^ 2 * r ^ 2))
+      = fun r => (0 + 0 * r + 0 * r ^ 2 + 0 * r ^ 3 + (2 / Real.sqrt a / a) ^ 2 * r ^ 4)
+          * Real.exp (-((2 / a) * r)) := by
+    funext r
+    have h : Real.exp (-(r / a)) ^ 2 = Real.exp (-((2 / a) * r)) := by
+      rw [← Real.exp_nat_mul]
+      congr 1
+      push_cast
+      ring
+    unfold R10
+    rw [mul_pow, h]
+    ring
+  rw [hfun, integral_poly_mul_exp (by positivity)]
+  have h2 : Real.sqrt a ^ 2 = a := Real.sq_sqrt ha.le
+  have hs : Real.sqrt a ≠ 0 := (Real.sqrt_pos.mpr ha).ne'
+  field_simp
+  rw [h2]
+  ring
+
+/-- Griffiths Problem 4.15(a): in the ground state, `⟨r⟩ = 3a/2` and `⟨r²⟩ = 3a²`. -/
+theorem problem415a (a : ℝ) (ha : 0 < a) :
+    (∫ r in Ioi (0 : ℝ), r * (R10 a r ^ 2 * r ^ 2) = 3 * a / 2)
+      ∧ (∫ r in Ioi (0 : ℝ), r ^ 2 * (R10 a r ^ 2 * r ^ 2) = 3 * a ^ 2) :=
+  ⟨integral_r_ground_state a ha, integral_r2_ground_state a ha⟩
+
+/-- Griffiths Problem 4.15(b),(c) (statement only): the expectation value of a function
+`g(r,θ,φ)` in a state with `|ψ|² = P(r)·|Y(θ,φ)|²`, written as the iterated integral
+`∫₀^∞ ∫₀^π ∫₀^{2π} g |ψ|² r² sin θ dφ dθ dr` (the angular measure is `sin θ dθ dφ`).
+The values of `⟨x⟩`, `⟨x²⟩` (ground state, and `n=2, ℓ=1, m=1`) are the outputs of this
+integral; the book gives no closed form, so only the defining integral is recorded. -/
+def expect3_radial_angular (P : ℝ → ℝ) (Yabs2 : ℝ → ℝ → ℝ)
+    (g : ℝ → ℝ → ℝ → ℝ) : ℝ :=
+  ∫ r in Ioi (0 : ℝ), ∫ θ in (0 : ℝ)..π, ∫ φ in (0 : ℝ)..(2 * π),
+    g r θ φ * (P r * Yabs2 θ φ) * r ^ 2 * Real.sin θ
+
+/-- Griffiths Problem 4.16: the most probable radius in the ground state. The radial probability
+density is `P(r) ∝ r² e^{−2r/a}`; it is maximal exactly at `r = a` (for `r > 0`). -/
+theorem problem416_most_probable (a : ℝ) (ha : 0 < a) :
+    (∀ r : ℝ, 0 < r → r ^ 2 * Real.exp (-(2 * (r / a))) ≤ a ^ 2 * Real.exp (-2))
+      ∧ a ^ 2 * Real.exp (-(2 * (a / a))) = a ^ 2 * Real.exp (-2) := by
+  refine ⟨fun r hr => ?_, by rw [div_self ha.ne']; ring_nf⟩
+  have ht : 0 < r / a := div_pos hr ha
+  have hlog : Real.log (r / a) ≤ r / a - 1 := Real.log_le_sub_one_of_pos ht
+  have hsq : (r / a) ^ 2 ≤ Real.exp (2 * (r / a) - 2) := by
+    calc (r / a) ^ 2 = Real.exp (2 * Real.log (r / a)) := by
+          rw [show 2 * Real.log (r / a) = Real.log ((r / a) ^ 2) by
+            rw [Real.log_pow]; norm_num]
+          rw [Real.exp_log (by positivity)]
+      _ ≤ Real.exp (2 * (r / a) - 2) := Real.exp_le_exp.mpr (by linarith)
+  have key : (r / a) ^ 2 * Real.exp (-(2 * (r / a))) ≤ Real.exp (-2) := by
+    have h1 := mul_le_mul_of_nonneg_right hsq (Real.exp_pos (-(2 * (r / a))) ).le
+    have h2 : Real.exp (2 * (r / a) - 2) * Real.exp (-(2 * (r / a))) = Real.exp (-2) := by
+      rw [← Real.exp_add]
+      ring_nf
+    linarith
+  have e1 : r ^ 2 * Real.exp (-(2 * (r / a))) = a ^ 2 * ((r / a) ^ 2 * Real.exp (-(2 * (r / a)))) := by
+    field_simp
+  rw [e1]
+  exact mul_le_mul_of_nonneg_left key (sq_nonneg a)
+
+/-- Griffiths Problem 4.18(a): the time-evolved state `Ψ(r,θ,φ,t)` for the initial state
+`Ψ(r,0) = (1/√2)(ψ₂₁₁ + ψ₂₁₋₁)`; both components have energy `E₂`, so each acquires the same
+phase `e^{−iE₂t/ħ}`. -/
+def psi418 (ħ E a : ℝ) (r θ φ t : ℝ) : ℂ :=
+  ((1 / Real.sqrt 2 : ℝ) : ℂ) *
+    (psi211 a r θ φ * Complex.exp (-(Complex.I * ((E * t / ħ : ℝ) : ℂ)))
+      + psi21m1 a r θ φ * Complex.exp (-(Complex.I * ((E * t / ħ : ℝ) : ℂ))))
+
+/-- Griffiths Problem 4.18(a): `Ψ(r,t) = e^{−iE₂t/ħ} Ψ(r,0)`, with `Ψ(r,0) = (ψ₂₁₁ + ψ₂₁₋₁)/√2`. -/
+theorem problem418a_factor (ħ E a r θ φ t : ℝ) :
+    psi418 ħ E a r θ φ t
+      = Complex.exp (-(Complex.I * ((E * t / ħ : ℝ) : ℂ)))
+        * (((1 / Real.sqrt 2 : ℝ) : ℂ) * (psi211 a r θ φ + psi21m1 a r θ φ)) := by
+  unfold psi418
+  ring
+
+/-- Griffiths Problem 4.18(a) (time independence of the density): `|Ψ(r,t)|² = |Ψ(r,0)|²`. -/
+theorem problem418a_density (ħ E a r θ φ t : ℝ) :
+    ‖psi418 ħ E a r θ φ t‖ = ‖psi418 ħ E a r θ φ 0‖ := by
+  rw [problem418a_factor, problem418a_factor, norm_mul, norm_mul]
+  congr 1
+  simp [Complex.norm_exp]
+
+/-- Griffiths Problem 4.18(b) (radial part): the Coulomb term `V = −(e²/4πε₀)(1/r)` averaged
+over the radial density of `R₂₁`: `∫₀^∞ V R₂₁² r² dr = −(e²/4πε₀)/(4a)`. -/
+theorem integral_coulomb_R21 (e ε0 a : ℝ) (ha : 0 < a) :
+    ∫ r in Ioi (0 : ℝ), coulombV e ε0 r * R21 a r ^ 2 * r ^ 2
+      = -(coulombK e ε0) * (1 / (4 * a)) := by
+  have hfun : ∀ r ∈ Ioi (0 : ℝ), coulombV e ε0 r * R21 a r ^ 2 * r ^ 2
+      = -(coulombK e ε0) * ((1 / (2 * Real.sqrt 6 * (a * Real.sqrt a))) ^ 2 / a ^ 2
+          * (r ^ 3 * Real.exp (-((1 / a) * r)))) := by
+    intro r hr
+    have hr0 : r ≠ 0 := (show (0 : ℝ) < r from hr).ne'
+    have h : Real.exp (-(r / (2 * a))) ^ 2 = Real.exp (-((1 / a) * r)) := by
+      rw [← Real.exp_nat_mul]
+      congr 1
+      push_cast
+      ring
+    unfold coulombV R21
+    rw [mul_pow, mul_pow, h]
+    field_simp
+  rw [setIntegral_congr_fun measurableSet_Ioi (fun r hr => hfun r hr)]
+  simp only [MeasureTheory.integral_const_mul]
+  rw [integral_pow_mul_exp_neg_mul_Ioi 3 (by positivity)]
+  have h6 : Real.sqrt 6 ^ 2 = 6 := Real.sq_sqrt (by norm_num)
+  have h2a : Real.sqrt a ^ 2 = a := Real.sq_sqrt ha.le
+  have hC : (1 / (2 * Real.sqrt 6 * (a * Real.sqrt a))) ^ 2 = 1 / (24 * a ^ 3) := by
+    rw [div_pow, one_pow]
+    simp only [mul_pow, h6, h2a]
+    ring
+  congr 1
+  rw [hC]
+  norm_num [Nat.factorial]
+  field_simp
+  ring
+
+/-- Griffiths Problem 4.18(b): the Coulomb relation `e²/(4πε₀) = ħ²/(m_e a)` for the Bohr radius
+`a = 4πε₀ħ²/(m_e e²)` (Eq. 4.72). -/
+lemma coulombK_eq_bohr (me e ε0 ħ : ℝ) (hme : me ≠ 0) (he : e ≠ 0) (hε : ε0 ≠ 0) (hħ : ħ ≠ 0) :
+    coulombK e ε0 = ħ ^ 2 / (me * bohrRadius me e ε0 ħ) := by
+  unfold coulombK bohrRadius
+  have hπ : π ≠ 0 := Real.pi_ne_zero
+  field_simp
+
+/-- Griffiths Problem 4.18(b) (formula): the expectation value of the potential energy in the
+state `Ψ(r,0)` (radial part; the angular cross term vanishes, since `∫ e^{−2iφ} dφ = 0`) is
+`⟨V⟩ = 2 E₂ = −ħ²/(4 m_e a²)`, independent of `t`. -/
+theorem problem418b_expectV (me e ε0 ħ : ℝ) (hme : 0 < me) (he : e ≠ 0) (hε : 0 < ε0)
+    (hħ : 0 < ħ) :
+    ∫ r in Ioi (0 : ℝ), coulombV e ε0 r * R21 (bohrRadius me e ε0 ħ) r ^ 2 * r ^ 2
+      = 2 * bohrEnergy me e ε0 ħ 2 := by
+  have ha : 0 < bohrRadius me e ε0 ħ := by
+    unfold bohrRadius
+    have : 0 < e ^ 2 := by positivity
+    positivity
+  rw [integral_coulomb_R21 e ε0 _ ha]
+  rw [coulombK_eq_bohr me e ε0 ħ hme.ne' he hε.ne' hħ.ne']
+  unfold bohrEnergy
+  unfold bohrRadius
+  have hπ : π ≠ 0 := Real.pi_ne_zero
+  have h0 : ħ ≠ 0 := hħ.ne'
+  have h1 : me ≠ 0 := hme.ne'
+  have h2 : ε0 ≠ 0 := hε.ne'
+  have h3 : e ≠ 0 := he
+  field_simp
+  ring
+
 end Griffiths.Ch4
