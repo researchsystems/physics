@@ -330,4 +330,192 @@ theorem sphereDensity_normalised :
   rw [intervalIntegral.integral_div, integral_sin, Real.cos_zero, Real.cos_pi]
   norm_num
 
+
+/-! ### Problem 12.3(b): the uniform average -/
+
+/-- The product `sign(cos φ)·sign(cos(φ−η))`, which is `−A(a,λ)B(b,λ)` by part (a). -/
+def sgnCos (η φ : ℝ) : ℝ := Real.sign (Real.cos φ) * Real.sign (Real.cos (φ - η))
+
+/-- `G(η) = ∫₀^{2π} sign(cos φ) sign(cos(φ−η)) dφ`. -/
+def Gint (η : ℝ) : ℝ := ∫ φ in (0:ℝ)..2 * π, sgnCos η φ
+
+/-- The integrand `sgnCos η` is bounded and measurable, hence interval integrable. -/
+lemma sgnCos_intervalIntegrable (η a b : ℝ) :
+    IntervalIntegrable (sgnCos η) volume a b := by
+  unfold sgnCos
+  refine IntervalIntegrable.mono_fun' (g := fun _ => (1:ℝ)) intervalIntegrable_const ?_ ?_
+  · exact ((measurable_rsign.comp Real.continuous_cos.measurable).mul
+      (measurable_rsign.comp
+        ((Real.continuous_cos.comp (continuous_id.sub continuous_const)).measurable))).aestronglyMeasurable
+  · refine Filter.Eventually.of_forall (fun φ => ?_)
+    have h1 : |Real.sign (Real.cos φ)| ≤ 1 := by
+      rcases Real.sign_apply_eq (Real.cos φ) with h | h | h <;> simp [h]
+    have h2 : |Real.sign (Real.cos (φ - η))| ≤ 1 := by
+      rcases Real.sign_apply_eq (Real.cos (φ - η)) with h | h | h <;> simp [h]
+    simp only [Real.norm_eq_abs, abs_mul]
+    nlinarith [abs_nonneg (Real.sign (Real.cos φ)), abs_nonneg (Real.sign (Real.cos (φ - η)))]
+
+/-- An integral of a function that is constant `c` on the open interval `(a,b)` (for
+`a ≤ b`): the endpoints are a null set and do not matter. -/
+lemma integral_piece {f : ℝ → ℝ} {a b c : ℝ} (hab : a ≤ b) (hc : ∀ x ∈ Set.Ioo a b, f x = c) :
+    ∫ x in a..b, f x = c * (b - a) := by
+  rcases eq_or_lt_of_le hab with h | h
+  · subst h; simp
+  · rw [intervalIntegral.integral_congr_ae (g := fun _ => c)]
+    · simp only [intervalIntegral.integral_const, smul_eq_mul]
+      ring
+    · rw [MeasureTheory.ae_iff]
+      refine measure_mono_null ?_ (measure_singleton b)
+      intro x hx
+      simp only [Set.mem_setOf_eq, not_imp] at hx
+      obtain ⟨hxI, hfx⟩ := hx
+      rw [Set.uIoc_of_le h.le] at hxI
+      rw [Set.mem_singleton_iff]
+      by_contra hxb
+      exact hfx (hc x ⟨hxI.1, lt_of_le_of_ne hxI.2 hxb⟩)
+
+/-- Piecewise evaluation of `G(η)` for `0 ≤ η ≤ π/2`: the integrand is `+1, −1, +1, −1, +1`
+on the five arcs `(0,π/2)`, `(π/2,η+π/2)`, `(η+π/2,3π/2)`, `(3π/2,η+3π/2)`, `(η+3π/2,2π)`. -/
+lemma Gint_small (η : ℝ) (h0 : 0 ≤ η) (h1 : η ≤ π / 2) : Gint η = 2 * π - 4 * η := by
+  have hπ := Real.pi_pos
+  have hI := sgnCos_intervalIntegrable η
+  have P1 : ∀ x ∈ Set.Ioo (0:ℝ) (π / 2), sgnCos η x = 1 := by
+    intro x hx
+    obtain ⟨hx1, hx2⟩ := hx
+    unfold sgnCos
+    have c1 : 0 < Real.cos x := Real.cos_pos_of_mem_Ioo ⟨by linarith, hx2⟩
+    have c2 : 0 < Real.cos (x - η) := Real.cos_pos_of_mem_Ioo ⟨by linarith, by linarith⟩
+    rw [Real.sign_of_pos c1, Real.sign_of_pos c2]; norm_num
+  have P2 : ∀ x ∈ Set.Ioo (π / 2) (η + π / 2), sgnCos η x = -1 := by
+    intro x hx
+    obtain ⟨hx1, hx2⟩ := hx
+    unfold sgnCos
+    have c1 : Real.cos x < 0 := Real.cos_neg_of_pi_div_two_lt_of_lt hx1 (by linarith)
+    have c2 : 0 < Real.cos (x - η) := Real.cos_pos_of_mem_Ioo ⟨by linarith, by linarith⟩
+    rw [Real.sign_of_neg c1, Real.sign_of_pos c2]; norm_num
+  have P3 : ∀ x ∈ Set.Ioo (η + π / 2) (3 * π / 2), sgnCos η x = 1 := by
+    intro x hx
+    obtain ⟨hx1, hx2⟩ := hx
+    unfold sgnCos
+    have c1 : Real.cos x < 0 := Real.cos_neg_of_pi_div_two_lt_of_lt (by linarith) (by linarith)
+    have c2 : Real.cos (x - η) < 0 :=
+      Real.cos_neg_of_pi_div_two_lt_of_lt (by linarith) (by linarith)
+    rw [Real.sign_of_neg c1, Real.sign_of_neg c2]; norm_num
+  have P4 : ∀ x ∈ Set.Ioo (3 * π / 2) (η + 3 * π / 2), sgnCos η x = -1 := by
+    intro x hx
+    obtain ⟨hx1, hx2⟩ := hx
+    unfold sgnCos
+    have e1 : Real.cos x = Real.cos (x - 2 * π) := (Real.cos_sub_two_pi x).symm
+    have c1 : 0 < Real.cos x := by
+      rw [e1]; exact Real.cos_pos_of_mem_Ioo ⟨by linarith, by linarith⟩
+    have c2 : Real.cos (x - η) < 0 :=
+      Real.cos_neg_of_pi_div_two_lt_of_lt (by linarith) (by linarith)
+    rw [Real.sign_of_pos c1, Real.sign_of_neg c2]; norm_num
+  have P5 : ∀ x ∈ Set.Ioo (η + 3 * π / 2) (2 * π), sgnCos η x = 1 := by
+    intro x hx
+    obtain ⟨hx1, hx2⟩ := hx
+    unfold sgnCos
+    have e1 : Real.cos x = Real.cos (x - 2 * π) := (Real.cos_sub_two_pi x).symm
+    have e2 : Real.cos (x - η) = Real.cos (x - η - 2 * π) := (Real.cos_sub_two_pi (x - η)).symm
+    have c1 : 0 < Real.cos x := by
+      rw [e1]; exact Real.cos_pos_of_mem_Ioo ⟨by linarith, by linarith⟩
+    have c2 : 0 < Real.cos (x - η) := by
+      rw [e2]; exact Real.cos_pos_of_mem_Ioo ⟨by linarith, by linarith⟩
+    rw [Real.sign_of_pos c1, Real.sign_of_pos c2]; norm_num
+  have e4 := intervalIntegral.integral_add_adjacent_intervals
+    (hI 0 (η + 3 * π / 2)) (hI (η + 3 * π / 2) (2 * π))
+  have e3 := intervalIntegral.integral_add_adjacent_intervals
+    (hI 0 (3 * π / 2)) (hI (3 * π / 2) (η + 3 * π / 2))
+  have e2 := intervalIntegral.integral_add_adjacent_intervals
+    (hI 0 (η + π / 2)) (hI (η + π / 2) (3 * π / 2))
+  have e1 := intervalIntegral.integral_add_adjacent_intervals
+    (hI 0 (π / 2)) (hI (π / 2) (η + π / 2))
+  unfold Gint
+  rw [← e4, ← e3, ← e2, ← e1]
+  rw [integral_piece (by linarith) P1, integral_piece (by linarith) P2,
+    integral_piece (by linarith) P3, integral_piece (by linarith) P4,
+    integral_piece (by linarith) P5]
+  ring
+
+/-- Periodicity and the reflection `η ↦ −η`: `G(−η) = G(η)`. -/
+lemma Gint_neg (η : ℝ) : Gint (-η) = Gint η := by
+  have hper : Function.Periodic (sgnCos (-η)) (2 * π) := by
+    intro x
+    unfold sgnCos
+    rw [show x + 2 * π - -η = (x - -η) + 2 * π by ring, Real.cos_add_two_pi, Real.cos_add_two_pi]
+  have e1 : ∫ φ in (0:ℝ)..2 * π, sgnCos η φ = ∫ φ in (0:ℝ)..2 * π, sgnCos (-η) (-φ) := by
+    apply intervalIntegral.integral_congr
+    intro φ _
+    show sgnCos η φ = sgnCos (-η) (-φ)
+    unfold sgnCos
+    rw [show -φ - -η = -(φ - η) by ring, Real.cos_neg, Real.cos_neg]
+  have e2 : ∫ φ in (0:ℝ)..2 * π, sgnCos (-η) (-φ)
+      = ∫ φ in (-(2 * π))..(-0), sgnCos (-η) φ :=
+    intervalIntegral.integral_comp_neg (sgnCos (-η))
+  have h := hper.intervalIntegral_add_eq (-(2 * π)) 0
+  have h' : ∫ x in (-(2 * π))..(-0), sgnCos (-η) x = ∫ x in (0:ℝ)..2 * π, sgnCos (-η) x := by
+    simpa using h
+  unfold Gint
+  rw [e1, e2, h']
+
+/-- Reflection `η ↦ π − η`: `G(π−η) = −G(η)`. -/
+lemma Gint_pi_sub (η : ℝ) : Gint (π - η) = -Gint η := by
+  have e : ∀ φ, sgnCos (π - η) φ = -(sgnCos (-η) φ) := by
+    intro φ
+    unfold sgnCos
+    rw [show φ - (π - η) = (φ - -η) - π by ring, Real.cos_sub_pi, Real.sign_neg]
+    ring
+  have h : Gint (π - η) = -Gint (-η) := by
+    unfold Gint
+    simp only [e, intervalIntegral.integral_neg]
+  rw [h, Gint_neg]
+
+/-- `G(η) = 2π − 4η` for `0 ≤ η ≤ π`. -/
+lemma Gint_formula_of_le (η : ℝ) (h0 : 0 ≤ η) (h1 : η ≤ π) : Gint η = 2 * π - 4 * η := by
+  rcases le_total η (π / 2) with h | h
+  · exact Gint_small η h0 h
+  · have h2 := Gint_pi_sub (π - η)
+    rw [show π - (π - η) = η by ring, Gint_small (π - η) (by linarith) (by linarith)] at h2
+    linarith
+
+/-- `G(η) = 2π − 4|η|` for `|η| ≤ π`. -/
+lemma Gint_eq_of_abs_le (η : ℝ) (h : |η| ≤ π) : Gint η = 2 * π - 4 * |η| := by
+  rcases le_total 0 η with h0 | h0
+  · rw [abs_of_nonneg h0]
+    exact Gint_formula_of_le η h0 (abs_le.mp h).2
+  · have hb := abs_le.mp h
+    have h2 := Gint_formula_of_le (-η) (by linarith) (by linarith)
+    rw [Gint_neg] at h2
+    rw [abs_of_nonpos h0]
+    linarith
+
+/-- Griffiths Problem 12.3(b): with the baseballs launched uniformly over all directions,
+the average of the product of outcomes is `P(a,b) = 2|η|/π − 1` for `|η| ≤ π`. -/
+theorem part_b (η : ℝ) (hη : |η| ≤ π) :
+    sphereAvg (fun θ φ => bbA θ φ * bbB η θ φ) = 2 * |η| / π - 1 := by
+  have hpi := Real.pi_pos
+  have hinner : ∀ θ, ∫ φ in (0:ℝ)..2 * π, sphereDensity θ * (bbA θ φ * bbB η θ φ)
+      = sphereDensity θ * (-Gint η) := by
+    intro θ
+    by_cases hs : Real.sin θ = 0
+    · simp [sphereDensity, hs]
+    · have hpt : ∀ φ, bbA θ φ * bbB η θ φ = -sgnCos η φ := by
+        intro φ
+        rw [part_a η θ φ hs, sgnCos, rsign_mul]
+      simp only [hpt, intervalIntegral.integral_const_mul, intervalIntegral.integral_neg, Gint]
+  have hsum : sphereAvg (fun θ φ => bbA θ φ * bbB η θ φ)
+      = ∫ θ in (0:ℝ)..π, sphereDensity θ * (-Gint η) := by
+    unfold sphereAvg
+    simp only [hinner]
+  rw [hsum]
+  have hrw : ∀ θ, sphereDensity θ * (-Gint η) = (-Gint η / (4 * π)) * Real.sin θ := by
+    intro θ
+    unfold sphereDensity
+    ring
+  simp only [hrw]
+  rw [intervalIntegral.integral_const_mul, integral_sin, Real.cos_zero, Real.cos_pi,
+    Gint_eq_of_abs_le η hη]
+  field_simp
+  ring
+
 end Griffiths.Ch12.Problem12_3
