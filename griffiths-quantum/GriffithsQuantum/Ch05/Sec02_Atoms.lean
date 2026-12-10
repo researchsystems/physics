@@ -20,13 +20,15 @@ nucleus sits at the origin. Physical constants are real parameters: `Z` (nuclear
 `k = e²/(4πε₀)`, `a` (Bohr radius). Energies are in electron volts.
 
 Permutations act on wave functions by relabelling the electrons, `(ψ ∘ σ)(r₁,…,r_N) =
-ψ(r_{σ(1)},…,r_{σ(N)})`. The kinetic operator `T̂ = −(ħ²/2m)∑ⱼ∇ⱼ²` enters only through an
-abstract linear map `T` (its explicit form in Cartesian coordinates is not needed here).
+ψ(r_{σ(1)},…,r_{σ(N)})`. The kinetic operator `T̂ = −(ħ²/2m)∑ⱼ∇ⱼ²` enters the atomic equation only through an
+abstract linear map `T`, which is assumed to commute with relabelling of the electrons
+(`PermCommutes T`) when permutation symmetry is used. Its explicit Laplacian form is not
+constructed. The radial hydrogenic equation is verified for an explicit `s`-state.
 
 Not formalised (recorded in the coverage report): Figure 5.1 (experimental level diagram),
-discursive questions (Problems 5.14, 5.17(a), 5.18(a),(b),(d) in its discursive parts, the
-"suggest a configuration" part of 5.19), and the six-dimensional integral of Problem 5.15(a),
-which is stated but not evaluated.
+discursive questions (Problems 5.14, 5.18(a)), the Table 5.1 configurations (Problem 5.17(a)),
+the "suggest a configuration" part of 5.19, and the six-dimensional integral of Problem 5.15(a),
+which is stated (with `0 < a`) but not evaluated.
 -/
 
 noncomputable section
@@ -181,7 +183,9 @@ def atomPotential {N : ℕ} (Z k : ℝ) (r : Fin N → E3) : ℝ :=
     (1 / 2) * ∑ j, ∑ l, (if j = l then (0 : ℝ) else k / ‖r j - r l‖)
 
 /-- Griffiths Eq. (5.37): `Ĥψ = Eψ` for the atomic Hamiltonian `Ĥ = T̂ + V̂` (Eq. 5.36), with
-`T̂` the kinetic operator given as a linear map and `V̂` multiplication by `atomPotential`. -/
+`T̂` the kinetic operator given as an abstract linear map `T` (to be `−(ħ²/2m)∑ⱼ∇ⱼ²`; see
+`PermCommutes` for the property of `T` used in Problem 5.12(a)) and `V̂` multiplication by
+`atomPotential`. -/
 def SolvesAtomSE {N : ℕ} (T : ((Fin N → E3) → ℂ) →ₗ[ℂ] ((Fin N → E3) → ℂ)) (Z k : ℝ)
     (E : ℂ) (ψ : (Fin N → E3) → ℂ) : Prop :=
   ∀ r, T ψ r + (atomPotential Z k r : ℂ) * ψ r = E * ψ r
@@ -230,10 +234,10 @@ theorem atomPotential_two (k : ℝ) (r : Fin 2 → E3) :
 def hydroGround (Z a r : ℝ) : ℝ :=
   Real.sqrt ((Z / a) ^ 3 / π) * Real.exp (-(Z * r) / a)
 
-/-- Griffiths Eq. (5.39): if `f` is an eigenfunction of an operator `A` acting on the first
-variable and `g` an eigenfunction of `B` acting on the second, then `ψ(r₁,r₂) = f(r₁) g(r₂)`
-satisfies `(A₁ + B₂) ψ = (E₁ + E₂) ψ` pointwise. (The separated Hamiltonian of Eq. 5.38
-without the repulsion term.) -/
+/-- Griffiths Eq. (5.39), abstract form: if `f` is an eigenfunction of an operator `A` acting on
+the first variable and `g` of `B` acting on the second, then `ψ(r₁,r₂) = f(r₁) g(r₂)` satisfies
+`(A₁ + B₂) ψ = (E₁ + E₂) ψ` pointwise. This is the bookkeeping of the separation; the concrete
+hydrogenic operator and its eigenvalue are in `hydrogen_ground_radial` and `helium_level_energy`. -/
 theorem separable_eigen {X Y : Type*} (A : (X → ℂ) → (X → ℂ)) (B : (Y → ℂ) → (Y → ℂ))
     (f : X → ℂ) (g : Y → ℂ) (E₁ E₂ : ℂ)
     (hf : ∀ x, A f x = E₁ * f x) (hg : ∀ y, B g y = E₂ * g y) (x : X) (y : Y) :
