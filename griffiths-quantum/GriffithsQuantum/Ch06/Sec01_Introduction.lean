@@ -1,4 +1,5 @@
 import Mathlib
+import GriffithsQuantum.Core.Basic
 
 /-!
 # Griffiths & Schroeter §6.1: Symmetries — introduction and transformations in space
@@ -306,6 +307,70 @@ theorem rotPlane_pi (z : ℂ) : rotPlane π z = -z := by
   unfold rotPlane
   rw [Complex.exp_pi_mul_I]  -- ↑π * I form
   ring
+
+/-! ## Symmetries of the Hamiltonian (§6.1 introduction) -/
+
+/-- Griffiths §6.1 (introduction): a transformation `T` of wave functions is a symmetry of the
+Hamiltonian `H` when `H` is unchanged by it, `H (T ψ) = T (H ψ)` for every wave function `ψ`. -/
+def IsSymmetryOf (H T : (ℝ → ℂ) → (ℝ → ℂ)) : Prop := ∀ ψ, H (T ψ) = T (H ψ)
+
+/-- The derivative commutes with translation: `(d/dx)[ψ(x − a)] = ψ'(x − a)`. -/
+theorem deriv_transl (a : ℝ) (ψ : ℝ → ℂ) : deriv (transl a ψ) = transl a (deriv ψ) := by
+  funext x
+  show deriv (fun y => ψ (y - a)) x = deriv ψ (x - a)
+  exact deriv_comp_sub_const (𝕜 := ℝ) (F := ℂ) (f := ψ) (a := a) (x := x)
+
+/-- Griffiths §6.1 (introduction): the Hamiltonian with a constant potential `V₀` (a free
+particle, shifted by `V₀`) is unchanged by every translation `T̂(a)`, so translation is a
+symmetry of it. -/
+theorem hamiltonian_const_isSymmetry_transl (ħ m V₀ : ℝ) (a : ℝ) :
+    IsSymmetryOf (Quantum.hamiltonian ħ m (fun _ => V₀)) (transl a) := by
+  intro ψ
+  funext x
+  have hdd : deriv (deriv (transl a ψ)) = transl a (deriv (deriv ψ)) := by
+    rw [deriv_transl, deriv_transl]
+  simp only [Quantum.hamiltonian]
+  rw [hdd]
+  rfl
+
+/-- Griffiths §6.1 (introduction): a Hamiltonian with an even potential, `V(−x) = V(x)`, is
+unchanged by the parity operator, so parity is a symmetry of it. -/
+theorem hamiltonian_even_isSymmetry_parity (ħ m : ℝ) (V : ℝ → ℝ) (hV : ∀ x, V (-x) = V x) :
+    IsSymmetryOf (Quantum.hamiltonian ħ m V) parity1 := by
+  intro ψ
+  funext x
+  have h1 : deriv (parity1 ψ) = fun x => -(deriv ψ (-x)) :=
+    funext fun x => deriv_comp_neg ψ x
+  have hdd : deriv (deriv (parity1 ψ)) x = deriv (deriv ψ) (-x) := by
+    rw [h1]
+    show deriv (-(fun y => deriv ψ (-y))) x = deriv (deriv ψ) (-x)
+    rw [deriv.neg, deriv_comp_neg (deriv ψ) x, neg_neg]
+  simp only [Quantum.hamiltonian, parity1] at hdd ⊢
+  rw [hdd, hV]
+
+/-- Griffiths §6.1 (introduction): the square of Figure 6.1 is unchanged by a rotation through
+`nπ/2`, so the potential of a two-dimensional square well (the indicator function of the square)
+has the same rotational symmetry. -/
+theorem square_well_rot_invariant (n : ℤ) (z : ℂ) :
+    square.indicator (fun _ => (1 : ℝ)) (rotPlane ((n : ℝ) * π / 2) z)
+      = square.indicator (fun _ => (1 : ℝ)) z := by
+  have hinv : rotPlane (((-n : ℤ) : ℝ) * π / 2) (rotPlane ((n : ℝ) * π / 2) z) = z := by
+    unfold rotPlane
+    rw [← mul_assoc, ← Complex.exp_add]
+    have h0 : ((((-n : ℤ) : ℝ) * π / 2 : ℝ) : ℂ) * Complex.I + (((n : ℝ) * π / 2 : ℝ) : ℂ) * Complex.I
+        = 0 := by
+      push_cast
+      ring
+    rw [h0, Complex.exp_zero, one_mul]
+  have hiff : rotPlane ((n : ℝ) * π / 2) z ∈ square ↔ z ∈ square := by
+    constructor
+    · intro h
+      have h2 := square_rot_quarter (-n) _ h
+      rwa [hinv] at h2
+    · exact square_rot_quarter n z
+  by_cases hz : z ∈ square
+  · rw [Set.indicator_of_mem (hiff.mpr hz), Set.indicator_of_mem hz]
+  · rw [Set.indicator_of_notMem (fun h => hz (hiff.mp h)), Set.indicator_of_notMem hz]
 
 /-! ## Problem 6.1 -/
 
