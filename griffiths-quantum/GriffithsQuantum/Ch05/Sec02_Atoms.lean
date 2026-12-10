@@ -414,4 +414,195 @@ third rule gives `J = L + S = 8`, consistent with the listed term. -/
 theorem dysprosium_term : (2 * 2 + 1 = 5) ∧ hund3TwiceJ 12 4 10 14 = 2 * 8 ∧ 8 = 6 + 2 := by
   refine ⟨by norm_num, by decide, by norm_num⟩
 
+/-! ### Complete (anti)symmetry of the constructed functions (Problem 5.12(a)) -/
+
+lemma permArg_comp {X : Type*} {N : ℕ} (σ τ : Equiv.Perm (Fin N)) (r : Fin N → X) :
+    permArg σ (permArg τ r) = permArg (τ * σ) r := by
+  funext i
+  rfl
+
+lemma sgnC_sq {N : ℕ} (τ : Equiv.Perm (Fin N)) : sgnC τ * sgnC τ = 1 := by
+  unfold sgnC
+  rcases Int.units_eq_one_or (Equiv.Perm.sign τ) with h | h <;> simp [h]
+
+/-- Problem 5.12(a): the antisymmetrization is completely antisymmetric,
+`(Aψ)(r_{τ(1)},…,r_{τ(N)}) = sgn(τ) (Aψ)(r₁,…,r_N)`. -/
+theorem antisymmetrize_perm {X : Type*} {N : ℕ} (ψ : (Fin N → X) → ℂ) (τ : Equiv.Perm (Fin N))
+    (r : Fin N → X) :
+    antisymmetrize ψ (permArg τ r) = sgnC τ * antisymmetrize ψ r := by
+  unfold antisymmetrize
+  simp only [permArg_comp]
+  have key : ∀ σ : Equiv.Perm (Fin N),
+      sgnC σ * ψ (permArg (τ * σ) r)
+        = sgnC τ * (sgnC (τ * σ) * ψ (permArg (τ * σ) r)) := by
+    intro σ
+    rw [sgnC_mul]
+    linear_combination (-(sgnC σ * ψ (permArg (τ * σ) r))) * sgnC_sq τ
+  rw [Finset.sum_congr rfl (fun σ _ => key σ), ← Finset.mul_sum]
+  congr 1
+  exact Equiv.sum_comp (Equiv.mulLeft τ) (fun ρ => sgnC ρ * ψ (permArg ρ r))
+
+/-- Problem 5.12(a): the symmetrization is completely symmetric. -/
+theorem symmetrize_perm {X : Type*} {N : ℕ} (ψ : (Fin N → X) → ℂ) (τ : Equiv.Perm (Fin N))
+    (r : Fin N → X) :
+    symmetrize ψ (permArg τ r) = symmetrize ψ r := by
+  unfold symmetrize
+  simp only [permArg_comp]
+  exact Equiv.sum_comp (Equiv.mulLeft τ) (fun ρ => ψ (permArg ρ r))
+
+/-- Two electrons: the permutation group of `Fin 2` is `{1, swap 0 1}`. -/
+lemma perm_fin_two_univ :
+    (Finset.univ : Finset (Equiv.Perm (Fin 2))) = {1, Equiv.swap 0 1} := by
+  decide
+
+/-- For two electrons the antisymmetrizer is `ψ(r₁,r₂) − ψ(r₂,r₁)`. -/
+theorem antisymmetrize_two {X : Type*} (ψ : (Fin 2 → X) → ℂ) (r : Fin 2 → X) :
+    antisymmetrize ψ r = ψ r - ψ (permArg (Equiv.swap 0 1) r) := by
+  unfold antisymmetrize
+  rw [perm_fin_two_univ, Finset.sum_insert (by decide), Finset.sum_singleton]
+  have h1 : permArg (1 : Equiv.Perm (Fin 2)) r = r := by
+    funext i
+    rfl
+  rw [h1, sgnC_swap (by decide : (0 : Fin 2) ≠ 1)]
+  simp [sgnC]
+  ring
+
+/-- Eq. (5.43) symmetrization for a product state: the antisymmetric (singlet-type, `-`) and
+symmetric (triplet-type, `+`) combinations of `f(r₁) g(r₂)` are `f(r₁)g(r₂) ∓ f(r₂)g(r₁)`. -/
+theorem antisymmetrize_product_two (f g : E3 → ℂ) (r : Fin 2 → E3) :
+    antisymmetrize (fun s => f (s 0) * g (s 1)) r = f (r 0) * g (r 1) - f (r 1) * g (r 0) := by
+  rw [antisymmetrize_two]
+  simp [permArg]
+
+/-! ### Kinetic term: permutation covariance and Problem 5.12(a) for Eq. (5.37) -/
+
+/-- A kinetic operator `T` on functions of `N` electron positions commutes with relabelling of
+the electrons. This holds for the true kinetic operator `−(ħ²/2m)∑ⱼ∇ⱼ²` (the Laplacian sum is
+symmetric in the electrons); it is recorded as a hypothesis because `T` is kept abstract here. -/
+def PermCommutes {N : ℕ} (T : ((Fin N → E3) → ℂ) →ₗ[ℂ] ((Fin N → E3) → ℂ)) : Prop :=
+  ∀ (σ : Equiv.Perm (Fin N)) (f : (Fin N → E3) → ℂ),
+    T (fun r => f (permArg σ r)) = fun r => T f (permArg σ r)
+
+/-- Problem 5.12(a) for the full atomic equation (Eq. 5.37): if `ψ` solves `Ĥψ = Eψ` and `T`
+commutes with relabelling (`PermCommutes T`), then the antisymmetrized function also solves it
+with the same energy `E` (or vanishes). -/
+theorem solvesAtomSE_antisymmetrize {N : ℕ} (T : ((Fin N → E3) → ℂ) →ₗ[ℂ] ((Fin N → E3) → ℂ))
+    (hT : PermCommutes T) (Z k : ℝ) (E : ℂ) (ψ : (Fin N → E3) → ℂ)
+    (h : SolvesAtomSE T Z k E ψ) :
+    SolvesAtomSE T Z k E (antisymmetrize ψ) := by
+  intro r
+  have hA : antisymmetrize ψ = ∑ σ : Equiv.Perm (Fin N), sgnC σ • (fun r => ψ (permArg σ r)) := by
+    funext r
+    simp [antisymmetrize, Finset.sum_apply]
+  have hT' : ∀ (σ : Equiv.Perm (Fin N)) (f : (Fin N → E3) → ℂ),
+      T (fun r => f (permArg σ r)) = fun r => T f (permArg σ r) := hT
+  have hTA : T (antisymmetrize ψ) = fun r => ∑ σ : Equiv.Perm (Fin N), sgnC σ * T ψ (permArg σ r) := by
+    rw [hA, map_sum]
+    funext r'
+    simp [map_smul, hT', Finset.sum_apply]
+  have hpt : ∀ σ : Equiv.Perm (Fin N),
+      T ψ (permArg σ r) = (E - (atomPotential Z k (permArg σ r) : ℂ)) * ψ (permArg σ r) := by
+    intro σ
+    have := h (permArg σ r)
+    linear_combination this
+  show T (antisymmetrize ψ) r + (atomPotential Z k r : ℂ) * antisymmetrize ψ r
+      = E * antisymmetrize ψ r
+  rw [hTA]
+  simp only [hpt, atomPotential_perm]
+  unfold antisymmetrize
+  simp only [Finset.mul_sum]
+  rw [← Finset.sum_add_distrib]
+  exact Finset.sum_congr rfl fun σ _ => by ring
+
+/-! ### Hydrogenic radial equation and the Z = 2 energy (Eqs. 5.39, 5.40) -/
+
+/-- The radial part `f'' + (2/r) f'` of the Laplacian acting on an `s`-state `f(r)`. -/
+def radialLap (f : ℝ → ℝ) (r : ℝ) : ℝ := deriv (deriv f) r + 2 * deriv f r / r
+
+/-- Hydrogenic ground state, radial part (Eq. 4.80 without normalization). With the Bohr radius
+`a = ħ²/(mk)` (`k = e²/(4πε₀)`), `f(r) = e^{−Z r/a}` satisfies
+`−(ħ²/2m)∇²f − (Zk/r) f = −(Z²k/(2a)) f`. Hence `Z²k/(2a)` is the magnitude of the level. -/
+theorem hydrogen_ground_radial (ħ m k Z a : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hk : 0 < k)
+    (ha : a = ħ ^ 2 / (m * k)) (r : ℝ) (hr : r ≠ 0) :
+    -(ħ ^ 2 / (2 * m)) * radialLap (fun s => Real.exp (-(Z * s) / a)) r
+        - (Z * k / r) * Real.exp (-(Z * r) / a)
+      = -(Z ^ 2 * (k / (2 * a))) * Real.exp (-(Z * r) / a) := by
+  have ha0 : a ≠ 0 := by
+    rw [ha]
+    positivity
+  have hd1 : deriv (fun s => Real.exp (-(Z * s) / a))
+      = fun s => (-(Z / a)) * Real.exp (-(Z * s) / a) := by
+    funext s
+    have hl : HasDerivAt (fun s : ℝ => -(Z * s) / a) (-(Z / a)) s := by
+      have h0 : HasDerivAt (fun s : ℝ => Z * s) Z s := by
+        simpa using (hasDerivAt_id s).const_mul Z
+      have h1 := (h0.neg).div_const a
+      convert h1 using 1
+      ring
+    exact (hl.exp).deriv.trans (by ring_nf)
+  have hd2 : deriv (deriv (fun s => Real.exp (-(Z * s) / a)))
+      = fun s => (Z / a) ^ 2 * Real.exp (-(Z * s) / a) := by
+    rw [hd1]
+    funext s
+    have hl : HasDerivAt (fun s : ℝ => -(Z * s) / a) (-(Z / a)) s := by
+      have h0 : HasDerivAt (fun s : ℝ => Z * s) Z s := by
+        simpa using (hasDerivAt_id s).const_mul Z
+      have h1 := (h0.neg).div_const a
+      convert h1 using 1
+      ring
+    have := ((hl.exp).const_mul (-(Z / a))).deriv
+    rw [this]
+    ring
+  unfold radialLap
+  rw [hd2, hd1]
+  subst ha
+  field_simp
+  ring
+
+/-- Eq. (5.40) for `Z = 2`: if the Bohr-type constant `k/(2a)` equals `13.6 eV`, the hydrogenic
+level of nuclear charge `Z = 2` has energy `−Z²(k/2a) = 4 E₁`, the value used in Eq. (5.40). -/
+theorem helium_level_energy (k a : ℝ) (hka : k / (2 * a) = 13.6) :
+    -((2 : ℝ) ^ 2 * (k / (2 * a))) = 4 * hydrogenEnergy 1 := by
+  rw [hka]
+  unfold hydrogenEnergy
+  norm_num
+
+/-! ### Electron-configuration counting (Problems 5.17(b), 5.18(b)) -/
+
+/-- Orbital magnetic quantum number `m ∈ {−1, 0, 1}` of the six `2p` spin-orbitals `i ∈ Fin 6`
+(`i = 2(m+1) + s`, with spin index `s`). -/
+def pOrb (i : Fin 6) : ℤ := ((i.val / 2 : ℕ) : ℤ) - 1
+
+/-- Twice the spin projection of a `2p` spin-orbital: `+1` (spin up) or `−1` (spin down). -/
+def pSpin2 (i : Fin 6) : ℤ := if i.val % 2 = 0 then 1 else -1
+
+/-- Number of Pauli-allowed `n`-electron microstates in the `2p` subshell (sets of `n` distinct
+spin-orbitals) with total `M_L = ml` and total `2M_S = ms2`. -/
+def pMicro (n : ℕ) (ml ms2 : ℤ) : ℕ :=
+  (((Finset.univ : Finset (Fin 6)).powersetCard n).filter fun S =>
+    ∑ i ∈ S, pOrb i = ml ∧ ∑ i ∈ S, pSpin2 i = ms2).card
+
+/-- Problem 5.17(b), carbon (`2p²`): the microstate counts are consistent with the terms
+`¹S`, `¹D`, `³P` (Table 5.1). The term `¹D` contributes one state at `(M_L, 2M_S) = (2, 0)`,
+and `³P` contributes one state at `(1, 2)`, one at `(0, 0)`. -/
+theorem carbon_microstates_1D : pMicro 2 2 0 = 1 := by decide
+
+theorem carbon_microstates_3P : pMicro 2 1 2 = 1 := by decide
+
+theorem carbon_microstates_0 : pMicro 2 0 0 = 3 := by decide
+
+/-- Problem 5.18(b): carbon has no `L = 2, S = 1` term. The only Pauli-allowed microstate with
+`M_L = 2` has both electrons in `m = 1`, which forces opposite spins, so `M_S = 0`; no state has
+`M_L = 2` with `M_S = 1`. -/
+theorem carbon_no_triplet_D : pMicro 2 2 2 = 0 := by decide
+
+/-- Problem 5.17(b), nitrogen (`2p³`): the quartet `⁴S` (`M_L = 0`, `2M_S = 3`) contributes one
+state, the doublet `²D` contributes one state at `(M_L, 2M_S) = (2, 1)`, and there is no
+`⁴D` (no state at `(2, 3)`), so the only quartet is `⁴S`. -/
+theorem nitrogen_microstates_4S : pMicro 3 0 3 = 1 := by decide
+
+theorem nitrogen_microstates_2D : pMicro 3 2 1 = 1 := by decide
+
+theorem nitrogen_no_quartet_D : pMicro 3 2 3 = 0 := by decide
+
 end Griffiths.Ch5
