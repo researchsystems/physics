@@ -4,25 +4,33 @@ import GriffithsQuantum.Core.Hilbert
 import GriffithsQuantum.Core.Postulates
 
 /-!
-# Griffiths §3.5: The Uncertainty Principle (Griffiths & Schroeter, 3rd ed., pp. 105–113)
+# Griffiths §3.5: The Uncertainty Principle (Griffiths & Schroeter, 3rd ed., pp. 105–121)
 
 Formalised items (book equation / example / problem numbers as printed):
 
-* §3.5.1 Proof of the generalized uncertainty principle: Eqs. (3.59)–(3.62), the
-  complex-number inequality (3.60), the position–momentum case (3.63), the commutator
-  identities (3.64), (3.65) (Problem 3.14(a)), the canonical commutator
-  `[f(x̂), p̂] = iħ df/dx` (Eq. 3.66, Problem 3.14(b),(c)), the ladder-operator
-  identity (Problem 3.14(d)), the statement of Problem 3.15 and the incompatibility
-  result of Problem 3.16.
-* §3.5.2 Minimum-uncertainty wave packet: the equality criterion (3.68), the
-  differential equation (3.69), its general solution (3.70) and Problem 3.17.
-* §3.5.3 Energy–time uncertainty: Eqs. (3.71)–(3.76), the generalized Ehrenfest
-  theorem (3.73) for time-independent observables, Examples 3.5–3.7 and
-  Problems 3.18–3.22.
+* §3.5.1 Generalized uncertainty principle: Eqs. (3.59)–(3.62) (the Core theorem
+  `Quantum.uncertainty_principle`, with the complex inequality (3.60) as
+  `normSq_ge_im_sq`), the position–momentum case (3.63), the commutator identities
+  (3.64), (3.65) (Problem 3.14(a)), the canonical commutator and `[f(x̂), p̂] = iħ f'`
+  (Eq. 3.66, Problem 3.14(b),(c)), the ladder-operator commutators `[Ĥ, â±] = ±ħω â±`
+  (Eq. 3.67, Problem 3.14(d)), Problem 3.15 ("your name" uncertainty principle), Problem
+  3.16 (noncommuting operators have no common eigenbasis; algebraic-span version).
+* §3.5.2 Minimum-uncertainty packet: the equality criterion (3.68, sufficiency part only),
+  the differential equation (3.69) for the packet (3.70), and Problem 3.17.
+* §3.5.3 Energy–time uncertainty: Eq. (3.71) (cross-reference to `heisenberg_from_commutator`),
+  Eq. (3.72) (`energyTime_statement`), the generalized Ehrenfest theorem (3.73), the
+  energy–time bounds (3.74) and (3.76) with the definitions (3.75) (`timeSpread`), Examples
+  3.5, 3.6, 3.7, Problems 3.18(a)–(d), 3.19(a)–(b) (ODE consequences), 3.22.
+* Not formalised: Problems 3.20 and 3.21 (exact energy–time test for the wave functions of
+  Problems 2.5 and 2.42; these need explicit infinite-well and Gaussian integrals and the
+  abstract operator framework here does not model `L²(ℝ)`).
 
-Conventions: operators act on `H` (abstract Hilbert space, from `Quantum.*`) or on
-wave functions `ℝ → ℂ` (time-independent) as in `GriffithsQuantum.Core.Basic`.
-Physical constants are real with the positivity hypotheses stated explicitly.
+Conventions: operators act on an abstract Hilbert space `H` (`Quantum.*`), or on
+wave functions `ℝ → ℂ` (time-independent) as in `GriffithsQuantum.Core.Basic`. Physical
+constants are real with the positivity hypotheses stated explicitly. Time evolution is
+encoded by a curve `ψ : ℝ → H` with `ψ'(t) = −(i/ħ) Ĥ ψ(t)`; differentiability of `Q̂ψ(s)`
+is a stated regularity hypothesis. Operator algebra uses `Ring.lie_def` (the Lie-algebra
+lemmas for `Module.End` are not used because of instance mismatches).
 -/
 
 noncomputable section
