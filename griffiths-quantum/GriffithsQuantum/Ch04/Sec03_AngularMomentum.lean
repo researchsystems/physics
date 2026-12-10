@@ -1157,6 +1157,65 @@ theorem tLp_tLm_testF (ħ m : ℝ) (g : ℝ → ℂ) (hg : Differentiable ℝ g)
       * Complex.exp (I * (((m - 1) * φ : ℝ) : ℂ)) * ((m : ℂ) - 1)
       * ((Real.cos θ / Real.sin θ : ℝ) : ℂ) * (deriv g θ + (m : ℂ) * ((Real.cos θ / Real.sin θ : ℝ) : ℂ) * g θ)) * Complex.I_sq
 
+/-- `L_z` acting on the test family: `L_z (g e^{imφ}) = ħ m (g e^{imφ})` (Eq. 4.129). -/
+theorem tLz_testF (ħ m : ℝ) (g : ℝ → ℂ) (θ φ : ℝ) :
+    tLz ħ (testF g m) θ φ = ((ħ : ℂ) * (m : ℂ)) * testF g m θ φ := by
+  have hv : deriv (fun v => testF g m θ v) φ = g θ * (Complex.exp (I * ((m * φ : ℝ) : ℂ)) * (I * (m : ℂ))) :=
+    ((hasDerivAt_expIm m φ).const_mul (g θ)).deriv
+  unfold tLz
+  rw [hv]
+  unfold testF
+  linear_combination (-(ħ : ℂ) * (m : ℂ) * g θ * Complex.exp (I * ((m * φ : ℝ) : ℂ))) * Complex.I_sq
+
+/-- `L_z² (g e^{imφ}) = (ħm)² (g e^{imφ})`. -/
+theorem tLz_tLz_testF (ħ m : ℝ) (g : ℝ → ℂ) (θ φ : ℝ) :
+    tLz ħ (tLz ħ (testF g m)) θ φ = ((ħ : ℂ) * (m : ℂ)) ^ 2 * testF g m θ φ := by
+  have hG : tLz ħ (testF g m) = fun a b => ((ħ : ℂ) * (m : ℂ)) * testF g m a b :=
+    funext fun a => funext fun b => tLz_testF ħ m g a b
+  have hv : deriv (fun v => ((ħ : ℂ) * (m : ℂ)) * testF g m θ v) φ
+      = ((ħ : ℂ) * (m : ℂ)) * (g θ * (Complex.exp (I * ((m * φ : ℝ) : ℂ)) * (I * (m : ℂ)))) :=
+    (((hasDerivAt_expIm m φ).const_mul (g θ)).const_mul ((ħ : ℂ) * (m : ℂ))).deriv
+  show (-(I * (ħ : ℂ))) * deriv (fun v => tLz ħ (testF g m) θ v) φ = _
+  simp only [hG]
+  rw [hv]
+  unfold testF
+  linear_combination (-((ħ : ℂ) * (m : ℂ)) ^ 2 * g θ * Complex.exp (I * ((m * φ : ℝ) : ℂ))) * Complex.I_sq
+
+/-- The spherical-coordinate form of `L² = L_+ L_− + L_z² − ħ L_z` (Eq. 4.112, upper sign). -/
+def tL2 (ħ : ℝ) (F : ℝ → ℝ → ℂ) (θ φ : ℝ) : ℂ :=
+  tLp ħ (tLm ħ F) θ φ + tLz ħ (tLz ħ F) θ φ - (ħ : ℂ) * tLz ħ F θ φ
+
+/-- Griffiths Eq. (4.132) (Problem 4.24(b)), for the test family `g(θ) e^{imφ}`: the total
+angular momentum squared, built from Eqs. (4.129), (4.131) and (4.112), equals
+`L² = −ħ² [ (1/sinθ) ∂_θ(sinθ ∂_θ) + (1/sin²θ) ∂_φ² ]` on this family. -/
+theorem tL2_testF (ħ m : ℝ) (g : ℝ → ℂ) (hg : Differentiable ℝ g)
+    (hg2 : Differentiable ℝ (deriv g)) (θ φ : ℝ) (hs : Real.sin θ ≠ 0) :
+    tL2 ħ (testF g m) θ φ = -((ħ : ℂ) ^ 2) * Complex.exp (I * ((m * φ : ℝ) : ℂ)) *
+      (((1 / Real.sin θ : ℝ) : ℂ) * deriv (fun u => (Real.sin u : ℂ) * deriv g u) θ
+        - ((1 / Real.sin θ ^ 2 : ℝ) : ℂ) * (m : ℂ) ^ 2 * g θ) := by
+  unfold tL2
+  rw [tLp_tLm_testF ħ m g hg hg2 θ φ hs, tLz_tLz_testF, tLz_testF]
+  have hd : deriv (fun u => (Real.sin u : ℂ) * deriv g u) θ
+      = (Real.cos θ : ℂ) * deriv g θ + (Real.sin θ : ℂ) * deriv (deriv g) θ := by
+    have h1 : HasDerivAt (fun u : ℝ => (Real.sin u : ℂ)) (Real.cos θ : ℂ) θ :=
+      (Real.hasDerivAt_sin θ).ofReal_comp
+    exact (h1.mul (hg2 θ).hasDerivAt).deriv
+  rw [hd]
+  have hsC : (Real.sin θ : ℂ) ≠ 0 := by exact_mod_cast hs
+  have hA : ((1 / Real.sin θ : ℝ) : ℂ) * (Real.sin θ : ℂ) = 1 := by
+    rw [← Complex.ofReal_mul, show (1 / Real.sin θ) * Real.sin θ = 1 by field_simp, Complex.ofReal_one]
+  have hB : ((1 / Real.sin θ : ℝ) : ℂ) * (Real.cos θ : ℂ) = ((Real.cos θ / Real.sin θ : ℝ) : ℂ) := by
+    rw [← Complex.ofReal_mul]; congr 1; ring
+  have hC : ((1 / Real.sin θ ^ 2 : ℝ) : ℂ) = ((Real.cos θ / Real.sin θ : ℝ) : ℂ) ^ 2 + 1 := by
+    have hr : (1 / Real.sin θ ^ 2 : ℝ) = (Real.cos θ / Real.sin θ) ^ 2 + 1 := by
+      field_simp
+      linarith [Real.sin_sq_add_cos_sq θ]
+    rw [hr]; push_cast; ring
+  unfold testF
+  linear_combination ((ħ : ℂ) ^ 2 * Complex.exp (I * ((m * φ : ℝ) : ℂ)) * deriv (deriv g) θ) * hA
+    + ((ħ : ℂ) ^ 2 * Complex.exp (I * ((m * φ : ℝ) : ℂ)) * deriv g θ) * hB
+    + (-(ħ : ℂ) ^ 2 * Complex.exp (I * ((m * φ : ℝ) : ℂ)) * (m : ℂ) ^ 2 * g θ) * hC
+
 end TestFunctions
 
 end Griffiths.Ch4
