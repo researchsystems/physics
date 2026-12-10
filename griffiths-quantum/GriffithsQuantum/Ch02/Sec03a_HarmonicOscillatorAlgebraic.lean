@@ -1223,4 +1223,129 @@ theorem momentum_ladder {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < �
   push_cast at hk ⊢
   linear_combination (I * (ħ : ℂ) * deriv ψ x) * hk
 
+/-! ## Expectation values in the stationary states (Example 2.5, Problems 2.11–2.12) -/
+
+theorem gaussPoly_add {c : ℝ} {f g : ℝ → ℂ} (hf : GaussPoly c f) (hg : GaussPoly c g) :
+    GaussPoly c (fun x => f x + g x) := by
+  obtain ⟨P, hP⟩ := hf
+  obtain ⟨Q, hQ⟩ := hg
+  refine ⟨P + Q, fun x => ?_⟩
+  show f x + g x = _
+  rw [hP x, hQ x]
+  simp only [Polynomial.eval_add, add_mul, Complex.ofReal_add]
+
+theorem gaussPoly_const_mul {c : ℝ} {f : ℝ → ℂ} (hf : GaussPoly c f) (a : ℝ) :
+    GaussPoly c (fun x => ((a : ℝ) : ℂ) * f x) := by
+  obtain ⟨P, hP⟩ := hf
+  refine ⟨Polynomial.C a * P, fun x => ?_⟩
+  show ((a : ℝ) : ℂ) * f x = _
+  rw [hP x]
+  simp only [Polynomial.eval_mul, Polynomial.eval_C, Complex.ofReal_mul]
+  ring
+
+/-- Additivity of the inner product in the second slot for Gaussian-polynomial states. -/
+theorem l2inner_add_right' {c : ℝ} (hc : 0 < c) {f g h : ℝ → ℂ} (hf : GaussPoly c f)
+    (hg : GaussPoly c g) (hh : GaussPoly c h) :
+    Quantum.l2inner f (fun x => g x + h x) = Quantum.l2inner f g + Quantum.l2inner f h := by
+  unfold Quantum.l2inner
+  have i1 := integrable_gauss_pair hc hf hg (1 : Polynomial ℝ)
+  have i2 := integrable_gauss_pair hc hf hh (1 : Polynomial ℝ)
+  simp only [Polynomial.eval_one, Complex.ofReal_one, one_mul] at i1 i2
+  rw [← integral_add i1 i2]
+  congr 1
+  funext x
+  ring
+
+/-- Pointwise identity `x² ψ = (ħ/2mω)(â₊² + â₊â₋ + â₋â₊ + â₋²) ψ` (Example 2.5, from Eq. 2.70). -/
+theorem x_sq_ladder {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω)
+    {ψ : ℝ → ℂ} (hψ : ContDiff ℝ ∞ ψ) (x : ℝ) :
+    ((x : ℝ) : ℂ) ^ 2 * ψ x
+      = ((ħ / (2 * m * ω) : ℝ) : ℂ) * (aPlus ħ m ω (aPlus ħ m ω ψ) x
+          + aPlus ħ m ω (aMinus ħ m ω ψ) x + aMinus ħ m ω (aPlus ħ m ω ψ) x
+          + aMinus ħ m ω (aMinus ħ m ω ψ) x) := by
+  have hA := aPlus_contDiff ħ m ω hψ
+  have hB := aMinus_contDiff ħ m ω hψ
+  have e1 : ∀ y, aPlus ħ m ω (fun z => aPlus ħ m ω ψ z + aMinus ħ m ω ψ z) y
+      = aPlus ħ m ω (aPlus ħ m ω ψ) y + aPlus ħ m ω (aMinus ħ m ω ψ) y := fun y => by
+    rw [aPlus_add hA hB]
+  have e2 : ∀ y, aMinus ħ m ω (fun z => aPlus ħ m ω ψ z + aMinus ħ m ω ψ z) y
+      = aMinus ħ m ω (aPlus ħ m ω ψ) y + aMinus ħ m ω (aMinus ħ m ω ψ) y := fun y => by
+    rw [aMinus_add hA hB]
+  have h1 := position_ladder hħ hm hω (ψ := ψ) x
+  have h2 := position_ladder hħ hm hω (ψ := fun z => aPlus ħ m ω ψ z + aMinus ħ m ω ψ z) x
+  rw [e1 x, e2 x] at h2
+  have hSS : ((Real.sqrt (ħ / (2 * m * ω)) : ℝ) : ℂ) * ((Real.sqrt (ħ / (2 * m * ω)) : ℝ) : ℂ)
+      = ((ħ / (2 * m * ω) : ℝ) : ℂ) := by
+    rw [← Complex.ofReal_mul, Real.mul_self_sqrt (by positivity)]
+  linear_combination ((x : ℂ)) * h1 + ((Real.sqrt (ħ / (2 * m * ω)) : ℝ) : ℂ) * h2
+    + (aPlus ħ m ω (aPlus ħ m ω ψ) x + aPlus ħ m ω (aMinus ħ m ω ψ) x
+          + aMinus ħ m ω (aPlus ħ m ω ψ) x + aMinus ħ m ω (aMinus ħ m ω ψ) x) * hSS
+
+theorem stdState_gauss {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    GaussPoly (m * ω / (2 * ħ)) (stdState ħ m ω n) := by
+  unfold stdState
+  exact gaussPoly_const_mul (psiN_gaussPoly hħ hm hω n) _
+
+theorem l2inner_stdState_self {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    Quantum.l2inner (stdState ħ m ω n) (stdState ħ m ω n) = 1 := by
+  rw [stdState_orth hħ hm hω n n, if_pos rfl]
+
+theorem aMinus_zero_fun (ħ m ω : ℝ) : aMinus ħ m ω (fun _ => (0 : ℂ)) = fun _ => 0 := by
+  funext x
+  simp [aMinus, Quantum.pOp]
+
+/-- `⟨ψₙ| â₊ ψₙ⟩ = 0`. -/
+theorem ov_aPlus {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    Quantum.l2inner (stdState ħ m ω n) (aPlus ħ m ω (stdState ħ m ω n)) = 0 := by
+  rw [stdState_aPlus hħ hm hω n, l2inner_const_mul_right, stdState_orth hħ hm hω n (n + 1),
+    if_neg (by omega), mul_zero]
+
+theorem aMinus_stdState_zero {ħ m ω : ℝ} (hħ : 0 < ħ) :
+    aMinus ħ m ω (stdState ħ m ω 0) = fun _ => 0 := by
+  unfold stdState
+  rw [aMinus_const_mul, psiN_zero, aMinus_psi0 hħ]
+  funext x
+  simp
+
+/-- `⟨ψₙ| â₋ ψₙ⟩ = 0`. -/
+theorem ov_aMinus {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    Quantum.l2inner (stdState ħ m ω n) (aMinus ħ m ω (stdState ħ m ω n)) = 0 := by
+  cases n with
+  | zero =>
+    rw [aMinus_stdState_zero hħ]
+    simp [Quantum.l2inner]
+  | succ k =>
+    rw [stdState_aMinus hħ hm hω k, l2inner_const_mul_right, stdState_orth hħ hm hω (k + 1) k,
+      if_neg (by omega), mul_zero]
+
+/-- `⟨ψₙ| â₊â₊ ψₙ⟩ = 0`. -/
+theorem ov_aPlus_aPlus {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    Quantum.l2inner (stdState ħ m ω n) (aPlus ħ m ω (aPlus ħ m ω (stdState ħ m ω n))) = 0 := by
+  have h : aPlus ħ m ω (aPlus ħ m ω (stdState ħ m ω n))
+      = fun x => ((Real.sqrt ((n : ℝ) + 1) : ℝ) : ℂ) * ((Real.sqrt (((n + 1 : ℕ) : ℝ) + 1) : ℝ) : ℂ)
+          * stdState ħ m ω (n + 1 + 1) x := by
+    rw [stdState_aPlus hħ hm hω n, aPlus_const_mul, stdState_aPlus hħ hm hω (n + 1)]
+    funext x
+    dsimp only
+    ring
+  rw [h, l2inner_const_mul_right, stdState_orth hħ hm hω n (n + 1 + 1), if_neg (by omega),
+    mul_zero]
+
+/-- `⟨ψₙ| â₋â₋ ψₙ⟩ = 0`. -/
+theorem ov_aMinus_aMinus {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    Quantum.l2inner (stdState ħ m ω n) (aMinus ħ m ω (aMinus ħ m ω (stdState ħ m ω n))) = 0 := by
+  cases n with
+  | zero =>
+    rw [aMinus_stdState_zero hħ, aMinus_zero_fun]
+    simp [Quantum.l2inner]
+  | succ k =>
+    cases k with
+    | zero =>
+      rw [stdState_aMinus hħ hm hω 0, aMinus_const_mul, aMinus_stdState_zero hħ]
+      simp [Quantum.l2inner]
+    | succ j =>
+      rw [stdState_aMinus hħ hm hω (j + 1), aMinus_const_mul, stdState_aMinus hħ hm hω j,
+        l2inner_const_mul_right, l2inner_const_mul_right, stdState_orth hħ hm hω (j + 1 + 1) j,
+        if_neg (by omega), mul_zero, mul_zero]
+
 end Griffiths.Ch2
