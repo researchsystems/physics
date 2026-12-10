@@ -998,9 +998,11 @@ def noBoundXPy_statement : Prop :=
 
 /-! ### Equation (4.31): factorisation of the normalisation (finite-range form) -/
 
-/-- Griffiths Eq. (4.31) (finite-range version): for `ψ = R(r) Y(θ, φ)` the integral of `|ψ|² r² sin θ`
-factorises into `∫|R|² r² dr` times `∫∫|Y|² sin θ dθ dφ`, which is why `R` and `Y` can be
-normalised separately. The infinite-range case is the same identity with improper limits. -/
+/-- Finite-range Fubini factorisation behind Griffiths Eq. (4.31): for `ψ = R(r) Y(θ, φ)` the
+integral of `|ψ|² r² sin θ` over `r ∈ [a, b]` factorises into `∫ₐᵇ|R|² r² dr` times
+`∫∫|Y|² sin θ dθ dφ`. This is an identity, not a normalisation statement; the normalisation
+consequence is `normalization_product`. The infinite-range version of (4.31) needs improper limits
+and is not formalised. -/
 theorem normalization_factorizes (R : ℝ → ℂ) (Y : ℝ → ℝ → ℂ) (a b : ℝ) :
     ∫ r in a..b, ∫ θ in (0 : ℝ)..Real.pi, ∫ φ in (0 : ℝ)..(2 * Real.pi),
         (starRingEnd ℂ) (R r * Y θ φ) * (R r * Y θ φ) * ((r : ℂ) ^ 2 * (Real.sin θ : ℂ))
@@ -1165,6 +1167,105 @@ theorem problem4_4_orth_00_21 :
     simp only [hfun]
     rw [intervalIntegral.integral_const_mul, integral_exp_I_zero, mul_zero])]
   simp
+
+/-! ### Orthogonality for `m ≠ m'` (Eq. 4.33, `φ`-integral) and separation converse -/
+
+/-- Real amplitude `√((2ℓ+1)/(4π) · (ℓ−m)!/(ℓ+m)!)` of the spherical harmonic (Eq. 4.32). -/
+def sphAmp (ℓ m : ℕ) : ℝ :=
+  Real.sqrt ((2 * (ℓ : ℝ) + 1) / (4 * Real.pi) * ((ℓ - m).factorial : ℝ) / ((ℓ + m).factorial : ℝ))
+
+lemma sphHarm_eq_amp (ℓ m : ℕ) (θ φ : ℝ) :
+    sphHarm ℓ m θ φ = (sphAmp ℓ m : ℂ) * Complex.exp (I * (m : ℂ) * (φ : ℂ))
+      * ((assocLegendre ℓ m (Real.cos θ) : ℝ) : ℂ) := rfl
+
+/-- `∫₀^{2π} e^{ikφ} dφ = 0` for a nonzero integer `k`. -/
+lemma integral_exp_int_mul_zero (k : ℤ) (hk : k ≠ 0) :
+    ∫ φ in (0 : ℝ)..(2 * Real.pi), Complex.exp (I * (k : ℂ) * (φ : ℂ)) = 0 := by
+  have hik : I * (k : ℂ) ≠ 0 := mul_ne_zero I_ne_zero (by exact_mod_cast hk)
+  have hd : ∀ φ : ℝ, HasDerivAt (fun φ : ℝ => Complex.exp (I * (k : ℂ) * (φ : ℂ)) / (I * (k : ℂ)))
+      (Complex.exp (I * (k : ℂ) * (φ : ℂ))) φ := by
+    intro φ
+    have h0 : HasDerivAt (fun s : ℝ => (s : ℂ)) 1 φ := by
+      simpa using (hasDerivAt_id' φ).ofReal_comp
+    have h1 := ((h0.const_mul (I * (k : ℂ))).cexp).div_const (I * (k : ℂ))
+    convert h1 using 1
+    field_simp
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt (fun φ _ => hd φ)
+    (by apply Continuous.intervalIntegrable; fun_prop)]
+  have h2 : Complex.exp (I * (k : ℂ) * ((2 * Real.pi : ℝ) : ℂ)) = 1 := by
+    rw [show I * (k : ℂ) * ((2 * Real.pi : ℝ) : ℂ) = (k : ℂ) * (2 * (Real.pi : ℂ) * I) by
+      push_cast; ring]
+    exact_mod_cast Complex.exp_int_mul_two_pi_mul_I k
+  rw [h2]
+  simp
+
+/-- Griffiths Eq. (4.33), the case `m ≠ m'` (any `ℓ, ℓ'`): the `φ`-integral of
+`[Y_ℓ^m]* Y_ℓ'^{m'}` vanishes, so `∫₀^π∫₀^{2π} [Y_ℓ^m]* Y_ℓ'^{m'} sin θ dφ dθ = 0`. -/
+theorem sphHarm_orthogonal_of_ne (ℓ ℓ' m m' : ℕ) (hmm : m ≠ m') :
+    ∫ θ in (0 : ℝ)..Real.pi, ∫ φ in (0 : ℝ)..(2 * Real.pi),
+      (starRingEnd ℂ) (sphHarm ℓ m θ φ) * sphHarm ℓ' m' θ φ * (Real.sin θ : ℂ) = 0 := by
+  have hne : ((m' : ℤ) - (m : ℤ)) ≠ 0 := by
+    intro h
+    apply hmm
+    omega
+  have hpt : ∀ θ φ : ℝ, (starRingEnd ℂ) (sphHarm ℓ m θ φ) * sphHarm ℓ' m' θ φ * (Real.sin θ : ℂ)
+      = (((sphAmp ℓ m * sphAmp ℓ' m' * assocLegendre ℓ m (Real.cos θ)
+          * assocLegendre ℓ' m' (Real.cos θ) * Real.sin θ : ℝ)) : ℂ)
+        * ((starRingEnd ℂ) (Complex.exp (I * (m : ℂ) * (φ : ℂ)))
+          * Complex.exp (I * (m' : ℂ) * (φ : ℂ))) := by
+    intro θ φ
+    rw [sphHarm_eq_amp, sphHarm_eq_amp]
+    simp only [map_mul, Complex.conj_ofReal]
+    push_cast
+    ring
+  have hexp : ∀ φ : ℝ, (starRingEnd ℂ) (Complex.exp (I * (m : ℂ) * (φ : ℂ)))
+      * Complex.exp (I * (m' : ℂ) * (φ : ℂ))
+      = Complex.exp (I * (((m' : ℤ) - (m : ℤ) : ℤ) : ℂ) * (φ : ℂ)) := by
+    intro φ
+    rw [← Complex.exp_conj, ← Complex.exp_add]
+    congr 1
+    simp only [map_mul, Complex.conj_I, Complex.conj_natCast, Complex.conj_ofReal]
+    push_cast
+    ring
+  have hint : ∀ θ : ℝ, ∫ φ in (0 : ℝ)..(2 * Real.pi),
+      (starRingEnd ℂ) (sphHarm ℓ m θ φ) * sphHarm ℓ' m' θ φ * (Real.sin θ : ℂ) = 0 := by
+    intro θ
+    rw [intervalIntegral.integral_congr (fun φ _ => hpt θ φ)]
+    simp only [hexp]
+    rw [intervalIntegral.integral_const_mul, integral_exp_int_mul_zero _ hne, mul_zero]
+  simp only [hint, intervalIntegral.integral_zero]
+
+/-- Separation converse (Eqs. 4.16–4.17): if a function of `r` equals a function of `(θ, φ)` for
+all arguments, then both are constant, so the separation constant of a product solution is well
+defined. -/
+theorem constant_of_separated {A : ℝ → ℂ} {B : ℝ → ℝ → ℂ}
+    (h : ∀ r θ φ : ℝ, A r = B θ φ) :
+    (∀ r₁ r₂ : ℝ, A r₁ = A r₂) ∧ (∀ θ₁ φ₁ θ₂ φ₂ : ℝ, B θ₁ φ₁ = B θ₂ φ₂) := by
+  constructor
+  · intro r₁ r₂
+    rw [h r₁ 0 0, h r₂ 0 0]
+  · intro θ₁ φ₁ θ₂ φ₂
+    rw [← h 0 θ₁ φ₁, ← h 0 θ₂ φ₂]
+
+/-- Griffiths Eq. (4.30), statement only: the volume element `d³r = r² sin θ dr dθ dφ` in spherical
+coordinates, `∫_{ℝ³} F d³r = ∫₀^∞ ∫₀^π ∫₀^{2π} F(r sin θ cos φ, r sin θ sin φ, r cos θ) r² sin θ`
+for integrable `F`. Proof: change of variables (not in Mathlib in this form). -/
+def volume_eq_4_30_statement : Prop :=
+  ∀ F : ℝ → ℝ → ℝ → ℂ, MeasureTheory.Integrable (fun p : ℝ × ℝ × ℝ => F p.1 p.2.1 p.2.2) →
+    ∫ p : ℝ × ℝ × ℝ, F p.1 p.2.1 p.2.2
+      = ∫ r in Set.Ioi (0 : ℝ), ∫ θ in (0 : ℝ)..Real.pi, ∫ φ in (0 : ℝ)..(2 * Real.pi),
+          F (r * Real.sin θ * Real.cos φ) (r * Real.sin θ * Real.sin φ) (r * Real.cos θ)
+            * ((r : ℂ) ^ 2 * (Real.sin θ : ℂ))
+
+/-- Finite-range normalisation (Eq. 4.31 consequence): if `∫ₐᵇ |R|² r² dr = 1` and
+`∫₀^π∫₀^{2π} |Y|² sin θ dφ dθ = 1`, then the product `ψ = RY` has `∫ₐᵇ∫∫ |ψ|² r² sin θ = 1`. -/
+theorem normalization_product (R : ℝ → ℂ) (Y : ℝ → ℝ → ℂ) (a b : ℝ)
+    (hR : ∫ r in a..b, (starRingEnd ℂ) (R r) * R r * (r : ℂ) ^ 2 = 1)
+    (hY : ∫ θ in (0 : ℝ)..Real.pi, ∫ φ in (0 : ℝ)..(2 * Real.pi),
+        (starRingEnd ℂ) (Y θ φ) * Y θ φ * (Real.sin θ : ℂ) = 1) :
+    ∫ r in a..b, ∫ θ in (0 : ℝ)..Real.pi, ∫ φ in (0 : ℝ)..(2 * Real.pi),
+        (starRingEnd ℂ) (R r * Y θ φ) * (R r * Y θ φ) * ((r : ℂ) ^ 2 * (Real.sin θ : ℂ)) = 1 := by
+  rw [normalization_factorizes, hR, hY, one_mul]
 
 /-! ## 8. Problem 4.2: the cubical infinite well -/
 
