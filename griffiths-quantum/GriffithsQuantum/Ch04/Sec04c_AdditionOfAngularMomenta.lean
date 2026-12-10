@@ -390,4 +390,121 @@ theorem problem4_41_generic {R : Type*} [Ring R] [Algebra ℂ R] (κ : ℂ) (a b
   congr 1
   ring
 
+/-! ## Example 4.5: two spin-½ particles -/
+
+/-- The inner product `⟨ψ|φ⟩ = Σ_{ij} ψ_{ij}* φ_{ij}` on two-particle states. -/
+def pairInner (ψ φ : PairVec) : ℂ := ∑ i, ∑ j, conj (ψ i j) * φ i j
+
+/-- The four product states of Example 4.5, in the order `↑↑, ↑↓, ↓↑, ↓↓`. -/
+def fourStates : Fin 4 → PairVec := ![pUU, pUD, pDU, pDD]
+
+/-- Griffiths Example 4.5: the four product states `|↑↑⟩, |↑↓⟩, |↓↑⟩, |↓↓⟩` form an orthonormal
+basis of the two-particle spin space. -/
+theorem example45_orthonormal (a b : Fin 4) :
+    pairInner (fourStates a) (fourStates b) = if a = b then 1 else 0 := by
+  fin_cases a <;> fin_cases b <;>
+    simp [pairInner, fourStates, pUU, pUD, pDU, pDD, pairProd, upKet, downKet, Fin.sum_univ_two]
+
+/-- Griffiths Example 4.5 / Eqs. (4.173)–(4.174): `S_z|↑↓⟩ = 0` and `S_z|↓↑⟩ = 0` (so `m = 0`
+for both `|1 0⟩` and `|0 0⟩` components). -/
+theorem totSz_triplet0 (ħ : ℝ) : totAct (szM ħ) triplet0 = 0 := by
+  funext i j
+  fin_cases i <;> fin_cases j <;>
+    simp [totAct, act1, act2, szM, triplet0, pUD, pDU, pairProd, upKet, downKet,
+      Fin.sum_univ_two, Pi.smul_apply, Pi.add_apply] <;> ring_nf <;>
+    (try simp only [Complex.I_sq]) <;> ring
+
+/-- Griffiths Eqs. (4.175)–(4.176): `S_z` on the singlet is zero (`m = 0`). -/
+theorem totSz_singlet (ħ : ℝ) : totAct (szM ħ) singlet = 0 := by
+  funext i j
+  fin_cases i <;> fin_cases j <;>
+    simp [totAct, act1, act2, szM, singlet, pUD, pDU, pairProd, upKet, downKet,
+      Fin.sum_univ_two, Pi.smul_apply, Pi.sub_apply] <;> ring_nf <;>
+    (try simp only [Complex.I_sq]) <;> ring
+
+/-! ## Eq. (4.182): allowed total spins -/
+
+/-- The total spins `s` of two angular momenta `s₁, s₂` (with `n₁ = 2s₁`, `n₂ = 2s₂`), recorded as
+the doubled values `2s`: `2s ∈ {n₁+n₂, n₁+n₂−2, …, |n₁−n₂|}` (Griffiths Eq. (4.182)). -/
+def allowedTwiceSpins (n1 n2 : ℕ) : Finset ℕ :=
+  (Finset.range (min n1 n2 + 1)).image (fun k => n1 + n2 - 2 * k)
+
+/-- Membership in the list of Eq. (4.182). -/
+theorem mem_allowedTwiceSpins {n1 n2 N : ℕ} :
+    N ∈ allowedTwiceSpins n1 n2 ↔ ∃ k, k ≤ min n1 n2 ∧ N = n1 + n2 - 2 * k := by
+  simp only [allowedTwiceSpins, Finset.mem_image, Finset.mem_range, Nat.lt_succ_iff]
+  constructor
+  · rintro ⟨k, hk, rfl⟩; exact ⟨k, hk, rfl⟩
+  · rintro ⟨k, hk, rfl⟩; exact ⟨k, hk, rfl⟩
+
+/-- Griffiths Eq. (4.182): the highest total spin is `s₁ + s₂` (`2s = n₁ + n₂`). -/
+theorem eq4182_top (n1 n2 : ℕ) : n1 + n2 ∈ allowedTwiceSpins n1 n2 :=
+  mem_allowedTwiceSpins.mpr ⟨0, by omega, by omega⟩
+
+/-- Griffiths Eq. (4.182): the lowest total spin is `|s₁ − s₂|` (`2s = |n₁ − n₂|`). -/
+theorem eq4182_bottom (n1 n2 : ℕ) : max n1 n2 - min n1 n2 ∈ allowedTwiceSpins n1 n2 :=
+  mem_allowedTwiceSpins.mpr ⟨min n1 n2, le_refl _, by omega⟩
+
+/-- Griffiths Problem 4.38(a): for three spin-½ quarks, `2s ∈ {3, 1}`, i.e. the baryon spins are
+`3/2` and `1/2`. (Two quarks give `2s₁₂ ∈ {2, 0}`; then adding a third spin ½ gives `2s ∈ {3, 1}`
+from `2s₁₂ = 2` and `{1}` from `2s₁₂ = 0`.) -/
+theorem problem4_38a :
+    (allowedTwiceSpins 1 1).biUnion (fun N => allowedTwiceSpins N 1) = {3, 1} := by
+  decide
+
+/-- Griffiths Problem 4.38(b): a quark–antiquark pair (both spin ½, no orbital angular momentum) has
+`2s ∈ {2, 0}`, i.e. meson spins `1` and `0`. -/
+theorem problem4_38b : allowedTwiceSpins 1 1 = {2, 0} := by
+  decide
+
+/-! ## Problem 4.39: Clebsch–Gordan table for two spin-½ particles -/
+
+/-- The Clebsch–Gordan expansion `|s m⟩ = Σ_{m₁+m₂=m} C |m₁ m₂⟩` for two spin-½ particles, from
+Table 4.8 (`1/2 × 1/2`). Index `0 = ↑` (m = +½), `1 = ↓` (m = −½). -/
+def cgVec (S M : ℤ) : PairVec := fun i j =>
+  if S = 1 ∧ M = 1 then (if i = 0 ∧ j = 0 then 1 else 0)
+  else if S = 1 ∧ M = 0 then (if i ≠ j then invSqrtTwo else 0)
+  else if S = 1 ∧ M = -1 then (if i = 1 ∧ j = 1 then 1 else 0)
+  else if S = 0 ∧ M = 0 then
+    (if i = 0 ∧ j = 1 then invSqrtTwo else if i = 1 ∧ j = 0 then -invSqrtTwo else 0)
+  else 0
+
+/-- Griffiths Problem 4.39 (Eq. 4.175, `s = 1, m = 1`): `|1 1⟩ = |↑↑⟩`. -/
+theorem problem4_39_11 : cgVec 1 1 = pUU := by
+  funext i j
+  fin_cases i <;> fin_cases j <;> simp [cgVec, pUU, pairProd, upKet, downKet]
+
+/-- Griffiths Problem 4.39 (Eq. 4.175, `s = 1, m = 0`): `|1 0⟩ = (|↑↓⟩ + |↓↑⟩)/√2`. -/
+theorem problem4_39_10 : cgVec 1 0 = triplet0 := by
+  funext i j
+  fin_cases i <;> fin_cases j <;>
+    simp [cgVec, triplet0, pUD, pDU, pairProd, upKet, downKet, Pi.smul_apply, Pi.add_apply]
+
+/-- Griffiths Problem 4.39 (Eq. 4.175, `s = 1, m = −1`): `|1 −1⟩ = |↓↓⟩`. -/
+theorem problem4_39_1m1 : cgVec 1 (-1) = pDD := by
+  funext i j
+  fin_cases i <;> fin_cases j <;> simp [cgVec, pDD, pairProd, upKet, downKet]
+
+/-- Griffiths Problem 4.39 (Eq. 4.176, `s = 0`): `|0 0⟩ = (|↑↓⟩ − |↓↑⟩)/√2`. -/
+theorem problem4_39_00 : cgVec 0 0 = singlet := by
+  funext i j
+  fin_cases i <;> fin_cases j <;>
+    simp [cgVec, singlet, pUD, pDU, pairProd, upKet, downKet, Pi.smul_apply, Pi.sub_apply]
+
+/-! ## Worked CG examples from the text (normalisation and probabilities) -/
+
+/-- Text, §4.4.3: `|3 0⟩ = (1/√5)|2 1⟩|1 −1⟩ + √(3/5)|2 0⟩|1 0⟩ + (1/√5)|2 −1⟩|1 1⟩`; the squared
+coefficients (the probabilities for `S_z⁽¹⁾ = ħ, 0, −ħ`) sum to one. -/
+theorem cg_example_2x1_normalised :
+    (1 / Real.sqrt 5) ^ 2 + (Real.sqrt (3 / 5)) ^ 2 + (1 / Real.sqrt 5) ^ 2 = (1 : ℝ) := by
+  rw [div_pow, Real.sq_sqrt (by norm_num), Real.sq_sqrt (by norm_num)]
+  norm_num
+
+/-- Text, §4.4.3: the shaded row of the `3/2 × 1` table, `|3/2 1 1/2 0⟩ = √(3/5)|5/2 1/2⟩ +
+√(1/15)|3/2 1/2⟩ − √(1/3)|1/2 1/2⟩`; the probabilities `3/5, 1/15, 1/3` sum to one. -/
+theorem cg_example_32x1_normalised :
+    (Real.sqrt (3 / 5)) ^ 2 + (Real.sqrt (1 / 15)) ^ 2 + (-(Real.sqrt (1 / 3))) ^ 2 = (1 : ℝ) := by
+  rw [neg_sq, Real.sq_sqrt (by norm_num), Real.sq_sqrt (by norm_num), Real.sq_sqrt (by norm_num)]
+  norm_num
+
 end Griffiths.Ch4.AddAM
