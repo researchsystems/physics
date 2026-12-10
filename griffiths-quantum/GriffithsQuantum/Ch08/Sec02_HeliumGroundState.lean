@@ -221,4 +221,164 @@ theorem angular_integral_max (r1 r2 : ℝ) (h1 : 0 < r1) (h2 : 0 < r2) (hne : r1
     field_simp
     ring
 
+
+/-! ### 4. Radial integrals for the electron–electron term (Eqs. 8.23–8.26, 8.32) -/
+
+/-- `tⁿ e^{-βt}` is integrable on `(0,∞)` for `β > 0`. -/
+theorem integrableOn_pow_mul_exp (n : ℕ) {β : ℝ} (hβ : 0 < β) :
+    IntegrableOn (fun t : ℝ => t ^ n * Real.exp (-(β * t))) (Ioi 0) := by
+  have h := integrableOn_rpow_mul_exp_neg_mul_rpow (p := 1) (s := (n:ℝ)) (b := β)
+    (by have := (Nat.cast_nonneg n : (0:ℝ) ≤ n); linarith) one_pos hβ
+  refine h.congr_fun (fun t _ => ?_) measurableSet_Ioi
+  simp [Real.rpow_natCast]
+
+/-- Splitting `(0,∞) = (0,r₁] ∪ (r₁,∞)`. -/
+theorem setIntegral_Ioi_split_gen {g : ℝ → ℝ} {r1 : ℝ} (hr1 : 0 < r1)
+    (h1 : IntegrableOn g (Ioc 0 r1)) (h2 : IntegrableOn g (Ioi r1)) :
+    ∫ t in Ioi (0:ℝ), g t = (∫ t in Ioc (0:ℝ) r1, g t) + ∫ t in Ioi r1, g t := by
+  rw [← setIntegral_union Ioc_disjoint_Ioi_same measurableSet_Ioi h1 h2,
+    Ioc_union_Ioi_eq_Ioi hr1.le]
+
+/-- `∫₀^{r₁} r² e^{-cr} dr = 2/c³ − e^{-cr₁}(r₁²/c + 2r₁/c² + 2/c³)`. -/
+theorem ftc_pow2 (c r1 : ℝ) (hc : 0 < c) (hr1 : 0 < r1) :
+    ∫ r in Ioc (0:ℝ) r1, r ^ 2 * Real.exp (-(c * r))
+      = 2 / c ^ 3 - Real.exp (-(c * r1)) * (r1 ^ 2 / c + 2 * r1 / c ^ 2 + 2 / c ^ 3) := by
+  have hc0 : c ≠ 0 := hc.ne'
+  rw [← intervalIntegral.integral_of_le hr1.le]
+  have hd : ∀ x ∈ uIcc (0:ℝ) r1, HasDerivAt
+      (fun r => -(Real.exp (-(c * r)) * (r * r / c + 2 * r / c ^ 2 + 2 / c ^ 3)))
+      (x ^ 2 * Real.exp (-(c * x))) x := by
+    intro x _
+    have h1 : HasDerivAt (fun r => -(c * r)) (-c) x := by
+      simpa [neg_mul] using (hasDerivAt_id' x).const_mul (-c)
+    have h2 : HasDerivAt (fun r => Real.exp (-(c * r))) (Real.exp (-(c * x)) * (-c)) x :=
+      h1.exp
+    have h3 : HasDerivAt (fun r => r * r / c + 2 * r / c ^ 2 + 2 / c ^ 3)
+        ((1 * x + x * 1) / c + 2 * 1 / c ^ 2) x :=
+      ((((hasDerivAt_id' x).mul (hasDerivAt_id' x)).div_const c).add
+        (((hasDerivAt_id' x).const_mul 2).div_const (c ^ 2))).add_const (2 / c ^ 3)
+    have h4 : HasDerivAt (fun r => -(Real.exp (-(c * r)) * (r * r / c + 2 * r / c ^ 2 + 2 / c ^ 3)))
+        (-(Real.exp (-(c * x)) * (-c) * (x * x / c + 2 * x / c ^ 2 + 2 / c ^ 3)
+          + Real.exp (-(c * x)) * ((1 * x + x * 1) / c + 2 * 1 / c ^ 2))) x :=
+      (h2.mul h3).neg
+    exact h4.congr_deriv (by field_simp; ring)
+  have hint : IntervalIntegrable (fun r : ℝ => r ^ 2 * Real.exp (-(c * r))) volume 0 r1 :=
+    (by fun_prop : Continuous fun r : ℝ => r ^ 2 * Real.exp (-(c * r))).intervalIntegrable _ _
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hd hint]
+  simp <;> ring
+
+/-- `∫₀^{r₁} r e^{-cr} dr = 1/c² − e^{-cr₁}(r₁/c + 1/c²)`. -/
+theorem ftc_pow1 (c r1 : ℝ) (hc : 0 < c) (hr1 : 0 < r1) :
+    ∫ r in Ioc (0:ℝ) r1, r * Real.exp (-(c * r))
+      = 1 / c ^ 2 - Real.exp (-(c * r1)) * (r1 / c + 1 / c ^ 2) := by
+  have hc0 : c ≠ 0 := hc.ne'
+  rw [← intervalIntegral.integral_of_le hr1.le]
+  have hd : ∀ x ∈ uIcc (0:ℝ) r1, HasDerivAt
+      (fun r => -(Real.exp (-(c * r)) * (r / c + 1 / c ^ 2)))
+      (x * Real.exp (-(c * x))) x := by
+    intro x _
+    have h1 : HasDerivAt (fun r => -(c * r)) (-c) x := by
+      simpa [neg_mul] using (hasDerivAt_id' x).const_mul (-c)
+    have h2 : HasDerivAt (fun r => Real.exp (-(c * r))) (Real.exp (-(c * x)) * (-c)) x :=
+      h1.exp
+    have h3 : HasDerivAt (fun r => r / c + 1 / c ^ 2) (1 / c) x :=
+      ((hasDerivAt_id' x).div_const c).add_const (1 / c ^ 2)
+    have h4 : HasDerivAt (fun r => -(Real.exp (-(c * r)) * (r / c + 1 / c ^ 2)))
+        (-(Real.exp (-(c * x)) * (-c) * (x / c + 1 / c ^ 2)
+          + Real.exp (-(c * x)) * (1 / c))) x :=
+      (h2.mul h3).neg
+    exact h4.congr_deriv (by field_simp; ring)
+  have hint : IntervalIntegrable (fun r : ℝ => r * Real.exp (-(c * r))) volume 0 r1 :=
+    (by fun_prop : Continuous fun r : ℝ => r * Real.exp (-(c * r))).intervalIntegrable _ _
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hd hint]
+  simp <;> ring
+
+/-- Tail integral `∫_{r₁}^∞ r e^{-cr} dr = e^{-cr₁}(r₁/c + 1/c²)`. -/
+theorem tail_exp_mul (c r1 : ℝ) (hc : 0 < c) (hr1 : 0 < r1) :
+    ∫ t in Ioi r1, t * Real.exp (-(c * t)) = Real.exp (-(c * r1)) * (r1 / c + 1 / c ^ 2) := by
+  have hf : IntegrableOn (fun t : ℝ => t * Real.exp (-(c * t))) (Ioi 0) := by
+    simpa using integrableOn_pow_mul_exp 1 hc
+  have hsplit := setIntegral_Ioi_split_gen hr1 (hf.mono_set Ioc_subset_Ioi_self)
+    (hf.mono_set (Ioi_subset_Ioi hr1.le))
+  have h0 : ∫ t in Ioi (0:ℝ), t * Real.exp (-(c * t)) = 1 / c ^ 2 := by
+    simpa using integral_pow_mul_exp_Ioi 1 hc
+  have hloc := ftc_pow1 c r1 hc hr1
+  have key : ∫ t in Ioi r1, t * Real.exp (-(c * t))
+      = (∫ t in Ioi (0:ℝ), t * Real.exp (-(c * t)))
+        - ∫ t in Ioc (0:ℝ) r1, t * Real.exp (-(c * t)) := by
+    rw [hsplit]; ring
+  rw [key, h0, hloc]
+  ring
+
+/-- Griffiths Eq. (8.23)–(8.24), reduced to 1D: the `r₂`-integral of the angular kernel,
+`radialAngular c r₁ = ∫₀^∞ r₂² e^{-cr₂} (∫₀^π sinθ dθ/√(r₁²+r₂²−2r₁r₂cosθ)) dr₂`.
+This is the integral that multiplies `2π` in the spherical-coordinate reduction (Eq. 8.23). -/
+def radialAngular (c r1 : ℝ) : ℝ :=
+  ∫ r2 in Ioi (0:ℝ), r2 ^ 2 * Real.exp (-(c * r2)) *
+    ∫ θ in (0:ℝ)..π, Real.sin θ / Real.sqrt (r1 ^ 2 + r2 ^ 2 - 2 * r1 * r2 * Real.cos θ)
+
+/-- Griffiths Eq. (8.25) in closed form: for `r₁ > 0`,
+`radialAngular c r₁ = (4/(c³ r₁)) (1 − (1 + c r₁/2) e^{-c r₁})`.
+With `c = 4/a` this is `2π · radialAngular` = Eq. (8.25) of the book. -/
+theorem radialAngular_closed (c r1 : ℝ) (hc : 0 < c) (hr1 : 0 < r1) :
+    radialAngular c r1 = 4 / (c ^ 3 * r1) * (1 - (1 + c * r1 / 2) * Real.exp (-(c * r1))) := by
+  unfold radialAngular
+  have hae : ∀ᵐ x ∂(volume : Measure ℝ), x ≠ r1 := by
+    rw [ae_iff]; simp
+  have step1 : ∫ r2 in Ioi (0:ℝ), r2 ^ 2 * Real.exp (-(c * r2)) *
+      (∫ θ in (0:ℝ)..π, Real.sin θ / Real.sqrt (r1 ^ 2 + r2 ^ 2 - 2 * r1 * r2 * Real.cos θ))
+      = ∫ r2 in Ioi (0:ℝ), r2 ^ 2 * Real.exp (-(c * r2)) * (2 / max r1 r2) := by
+    apply setIntegral_congr_ae measurableSet_Ioi
+    filter_upwards [hae] with x hx hx0
+    rw [angular_integral_max r1 x hr1 (mem_Ioi.mp hx0) (Ne.symm hx)]
+  rw [step1]
+  have hA : IntegrableOn (fun r2 : ℝ => r2 ^ 2 * Real.exp (-(c * r2)) * (2 / max r1 r2))
+      (Ioc 0 r1) := by
+    refine IntegrableOn.congr_fun
+      (((integrableOn_pow_mul_exp 2 hc).mono_set Ioc_subset_Ioi_self).const_mul (2 / r1))
+      (fun x hx => ?_) measurableSet_Ioc
+    simp only [max_eq_left hx.2]
+    ring
+  have hB0 : IntegrableOn (fun t : ℝ => t * Real.exp (-(c * t))) (Ioi 0) := by
+    simpa using integrableOn_pow_mul_exp 1 hc
+  have hB : IntegrableOn (fun r2 : ℝ => r2 ^ 2 * Real.exp (-(c * r2)) * (2 / max r1 r2))
+      (Ioi r1) := by
+    refine IntegrableOn.congr_fun
+      ((hB0.mono_set (Ioi_subset_Ioi hr1.le)).const_mul 2)
+      (fun x hx => ?_) measurableSet_Ioi
+    have hx' : r1 < x := mem_Ioi.mp hx
+    have hx0 : x ≠ 0 := (show (0:ℝ) < x by linarith).ne'
+    simp only [max_eq_right hx'.le]
+    field_simp
+  have e1 : ∫ r2 in Ioc (0:ℝ) r1, r2 ^ 2 * Real.exp (-(c * r2)) * (2 / max r1 r2)
+      = (2 / r1) * ∫ r2 in Ioc (0:ℝ) r1, r2 ^ 2 * Real.exp (-(c * r2)) := by
+    rw [← integral_const_mul]
+    apply setIntegral_congr_fun measurableSet_Ioc
+    intro x hx
+    simp only [max_eq_left hx.2]
+    ring
+  have e2 : ∫ r2 in Ioi r1, r2 ^ 2 * Real.exp (-(c * r2)) * (2 / max r1 r2)
+      = 2 * ∫ r2 in Ioi r1, r2 * Real.exp (-(c * r2)) := by
+    rw [← integral_const_mul]
+    apply setIntegral_congr_fun measurableSet_Ioi
+    intro x hx
+    have hx' : r1 < x := mem_Ioi.mp hx
+    have hx0 : x ≠ 0 := (show (0:ℝ) < x by linarith).ne'
+    simp only [max_eq_right hx'.le]
+    field_simp
+  rw [setIntegral_Ioi_split_gen hr1 hA hB, e1, e2, ftc_pow2 c r1 hc hr1, tail_exp_mul c r1 hc hr1]
+  field_simp
+  ring
+
+/-- Griffiths Eq. (8.25), with the factor `2π` from the azimuthal integral and `c = 4/a`:
+`2π ∫₀^∞ r₂² e^{-4r₂/a} (∫ sinθ/|r₁−r₂|) dr₂ = (πa³/(8r₁)) (1 − (1 + 2r₁/a) e^{-4r₁/a})`. -/
+theorem eq_8_25 (a r1 : ℝ) (ha : 0 < a) (hr1 : 0 < r1) :
+    2 * π * radialAngular (4 / a) r1
+      = π * a ^ 3 / (8 * r1) * (1 - (1 + 2 * r1 / a) * Real.exp (-(4 * r1 / a))) := by
+  have hc : (0:ℝ) < 4 / a := div_pos (by norm_num) ha
+  rw [radialAngular_closed (4 / a) r1 hc hr1,
+    show -(4 / a * r1) = -(4 * r1 / a) by ring]
+  field_simp
+  ring
+
 end Griffiths.Ch8
