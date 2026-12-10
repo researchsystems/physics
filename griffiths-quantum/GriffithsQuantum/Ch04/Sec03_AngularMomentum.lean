@@ -1507,6 +1507,64 @@ theorem top_rung_L2 (ħ N : ℝ) (k : ℕ) (θ φ : ℝ) (hs : Real.sin θ ≠ 0
     + (-((ħ : ℂ) ^ 2) * Complex.exp (I * ((((k : ℝ) + 1) * φ : ℝ) : ℂ))
       * ((1 / Real.sin θ : ℝ) : ℂ) * (N : ℂ) * ((k : ℂ) + 1) ^ 2 * (Real.sin θ : ℂ) ^ k) * hc
 
+/-- Griffiths Problem 4.27(a): moment of inertia of two point masses `m₁, m₂` joined by a
+massless rod of length `a`, about their centre of mass: `I = m₁r₁² + m₂r₂² = m₁m₂a²/(m₁+m₂)`
+with `r₁ = m₂a/(m₁+m₂)`, `r₂ = m₁a/(m₁+m₂)`. -/
+theorem rotor_moment_of_inertia (m₁ m₂ a : ℝ) (h : m₁ + m₂ ≠ 0) :
+    m₁ * (m₂ * a / (m₁ + m₂)) ^ 2 + m₂ * (m₁ * a / (m₁ + m₂)) ^ 2 = m₁ * m₂ * a ^ 2 / (m₁ + m₂) := by
+  field_simp
+  ring
+
+/-- Griffiths Problem 4.27(a) (hint): the classical rotor energy is `E = L²/(2I)`, i.e.
+`(1/2) I ω² = (Iω)²/(2I)` with `L = Iω`. -/
+theorem rotor_classical_energy (I ω : ℝ) (hI : I ≠ 0) :
+    (1 / 2) * I * ω ^ 2 = (I * ω) ^ 2 / (2 * I) := by
+  field_simp
+
+/-- Griffiths Problem 4.27(a): for the rigid rotor `H = L²/(2I)`, a state with
+`L² f = ħ² n(n+1) f` has energy `E_n = ħ² n(n+1)/(2I)`. (That the allowed `n` are the
+non-negative integers comes from Eq. (4.118)–(4.119) together with single-valuedness of the
+wavefunction, which is not formalised here.) -/
+theorem rotor_energy_eigen {H : Type*} [AddCommGroup H] [Module ℂ H] (Lsq : H →ₗ[ℂ] H)
+    (ħ I : ℝ) (hI : I ≠ 0) (n : ℕ) (f : H)
+    (hf : Lsq f = ((ħ : ℂ) ^ 2 * ((n : ℂ) * ((n : ℂ) + 1))) • f) :
+    ((1 / (2 * (I : ℂ))) • Lsq) f = ((ħ : ℂ) ^ 2 * ((n : ℂ) * ((n : ℂ) + 1)) / (2 * (I : ℂ))) • f := by
+  rw [LinearMap.smul_apply, hf, smul_smul]
+  congr 1
+  ring
+
+/-- Griffiths Problem 4.27(b): the degeneracy of level `n` is `2n + 1`, the number of integers
+`m = −n, …, n` (the `L_z` eigenvalues `ħm` in Eq. 4.119). -/
+theorem rotor_degeneracy (n : ℕ) : (Finset.Icc (-(n : ℤ)) (n : ℤ)).card = 2 * n + 1 := by
+  simp only [Int.card_Icc]
+  omega
+
+/-- Griffiths Problem 4.27(c): with the dipole selection rule `Δℓ = +1` (taken as input), the
+transition `ℓ = n → n + 1` of the rigid rotor has frequency
+`ν = (E_{n+1} − E_n)/(2πħ) = ħ j/(2πI)` with `j = n + 1 = 1, 2, 3, …`. -/
+theorem rotor_line_frequency (ħ I : ℝ) (hħ : ħ ≠ 0) (hI : I ≠ 0) (n : ℕ) :
+    (ħ ^ 2 * (((n + 1 : ℕ) : ℝ) * (((n + 1 : ℕ) : ℝ) + 1)) / (2 * I)
+      - ħ ^ 2 * ((n : ℝ) * ((n : ℝ) + 1)) / (2 * I)) / (2 * Real.pi * ħ)
+      = ħ * (((n + 1 : ℕ) : ℝ)) / (2 * Real.pi * I) := by
+  push_cast
+  field_simp
+  ring
+
+/-- Griffiths Eq. (4.123)–(4.126) (statement only): the gradient in spherical coordinates,
+`v·∇ψ = (v·r̂) ∂_rψ + (v·θ̂)(1/r) ∂_θψ + (v·φ̂)(1/(r sinθ)) ∂_φψ` at `r(sinθ cosφ, …)`.
+Not proved here: it is a cited standard result (Arfken §3.10); the spherical partial
+derivatives of `ψ` are the ones used in Eqs. (4.127)–(4.129). -/
+def gradSph_statement : Prop :=
+  ∀ (ψ : ℝ × ℝ × ℝ → ℂ) (r θ φ : ℝ), 0 < r → Real.sin θ ≠ 0 →
+    DifferentiableAt ℝ ψ (sphPt r θ φ) → ∀ v : ℝ × ℝ × ℝ,
+      fderiv ℝ ψ (sphPt r θ φ) v =
+        ((rHat θ φ).1 * v.1 + (rHat θ φ).2.1 * v.2.1 + (rHat θ φ).2.2 * v.2.2 : ℝ)
+          * deriv (fun s => ψ (sphPt s θ φ)) r
+        + ((thetaHat θ φ).1 * v.1 + (thetaHat θ φ).2.1 * v.2.1 + (thetaHat θ φ).2.2 * v.2.2 : ℝ)
+          * (1 / r) * deriv (fun u => ψ (sphPt r u φ)) θ
+        + ((phiHat φ).1 * v.1 + (phiHat φ).2.1 * v.2.1 + (phiHat φ).2.2 * v.2.2 : ℝ)
+          * (1 / (r * Real.sin θ)) * deriv (fun u => ψ (sphPt r θ u)) φ
+
 end Problems26_27
 
 end Griffiths.Ch4
