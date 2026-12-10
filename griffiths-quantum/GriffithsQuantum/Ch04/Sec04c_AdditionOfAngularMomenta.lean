@@ -672,4 +672,157 @@ theorem problem4_36d (γ B0 ω : ℝ) (hω : 0 < ω) (hB : 0 < B0) :
 
 end Problem4_36
 
+/-! ## Problem 4.40: spin 1 ⊗ spin 2 and spin 1 ⊗ spin ½ (Clebsch–Gordan coefficients by hand)
+
+Two-particle states of a spin-1 particle (index `a : Fin 3`, `m₁ = a − 1`) and a particle of spin
+`n` (index `b : Fin n`) are functions `Fin 3 → Fin n → ℂ`. The ladder matrices are those of
+`ℓ = 1` and of spin 2 (`S₊|m⟩ = ħ√(j(j+1) − m(m+1))|m+1⟩`), written with `x = √2`, `y = √3`
+(so `√6 = x y`). -/
+
+namespace Problem4_40
+
+/-- Spin-1 raising operator `L₊` (index `a`, `m = a − 1`), with `x = √2`. -/
+def Lp (x : ℂ) (ħ : ℝ) : Matrix (Fin 3) (Fin 3) ℂ := !![0, 0, 0; x * ħ, 0, 0; 0, x * ħ, 0]
+
+/-- Spin-1 lowering operator `L₋`. -/
+def Lm (x : ℂ) (ħ : ℝ) : Matrix (Fin 3) (Fin 3) ℂ := !![0, x * ħ, 0; 0, 0, x * ħ; 0, 0, 0]
+
+/-- Spin-1 `L_z = ħ diag(−1, 0, 1)`. -/
+def Lz (ħ : ℝ) : Matrix (Fin 3) (Fin 3) ℂ := Matrix.diagonal fun a => ((a.val : ℂ) - 1) * ħ
+
+/-- Spin-2 raising operator (index `b`, `m = b − 2`), with `x = √2`, `y = √3`. -/
+def Sp5 (x y : ℂ) (ħ : ℝ) : Matrix (Fin 5) (Fin 5) ℂ :=
+  !![0, 0, 0, 0, 0; 2 * ħ, 0, 0, 0, 0; 0, x * y * ħ, 0, 0, 0; 0, 0, x * y * ħ, 0, 0;
+    0, 0, 0, 2 * ħ, 0]
+
+/-- Spin-2 lowering operator. -/
+def Sm5 (x y : ℂ) (ħ : ℝ) : Matrix (Fin 5) (Fin 5) ℂ :=
+  !![0, 2 * ħ, 0, 0, 0; 0, 0, x * y * ħ, 0, 0; 0, 0, 0, x * y * ħ, 0; 0, 0, 0, 0, 2 * ħ;
+    0, 0, 0, 0, 0]
+
+/-- Spin-2 `S_z = ħ diag(−2, …, 2)`. -/
+def Sz5 (ħ : ℝ) : Matrix (Fin 5) (Fin 5) ℂ := Matrix.diagonal fun b => ((b.val : ℂ) - 2) * ħ
+
+/-- `(A ⊗ B) ψ`: `A` acts on the first (spin-1) factor and `B` on the second. -/
+def opLS {n : ℕ} (M : Matrix (Fin 3) (Fin 3) ℂ) (N : Matrix (Fin n) (Fin n) ℂ)
+    (ψ : Fin 3 → Fin n → ℂ) : Fin 3 → Fin n → ℂ :=
+  fun a b => ∑ a', ∑ b', M a a' * N b b' * ψ a' b'
+
+/-- `J_z ψ = (L_z ⊗ 1 + 1 ⊗ S_z) ψ`. -/
+def Jz {n : ℕ} (M : Matrix (Fin 3) (Fin 3) ℂ) (N : Matrix (Fin n) (Fin n) ℂ)
+    (ψ : Fin 3 → Fin n → ℂ) : Fin 3 → Fin n → ℂ :=
+  fun a b => (∑ a', M a a' * ψ a' b) + ∑ b', N b b' * ψ a b'
+
+/-- `J² ψ = (L² + S²) ψ + 2 L·S ψ` with `L·S = L_z S_z + (L₊S₋ + L₋S₊)/2`
+(Griffiths Eqs. (4.177), (4.183)-type total-angular-momentum algebra); `c = L² + S²`. -/
+def J2 {n : ℕ} (c : ℂ) (Lpm Lmm Lzm : Matrix (Fin 3) (Fin 3) ℂ)
+    (Spm Smm Szm : Matrix (Fin n) (Fin n) ℂ) (ψ : Fin 3 → Fin n → ℂ) : Fin 3 → Fin n → ℂ :=
+  fun a b => c * ψ a b + (2 : ℂ) * opLS Lzm Szm ψ a b
+    + (opLS Lpm Smm ψ a b + opLS Lmm Spm ψ a b)
+
+/-- The unnormalised state `w = √2 |−1, 2⟩ + 4 |0, 1⟩ + 2√3 |1, 0⟩` (Problem 4.40(a)). -/
+def wState (x y : ℂ) : Fin 3 → Fin 5 → ℂ :=
+  ![![0, 0, 0, 0, x], ![0, 0, 0, 4, 0], ![0, 0, 2 * y, 0, 0]]
+
+/-- Problem 4.40(a): `J_z w = ħ w` (so `m = 1`). -/
+theorem wState_Jz (x y : ℂ) (hx : x * x = 2) (hy : y * y = 3) (ħ : ℝ) :
+    Jz (Lz ħ) (Sz5 ħ) (wState x y) = (ħ : ℂ) • wState x y := by
+  have hx2 : x ^ 2 = 2 := by rw [sq]; exact hx
+  have hy2 : y ^ 2 = 3 := by rw [sq]; exact hy
+  funext a b
+  fin_cases a <;> fin_cases b <;>
+    simp [Jz, wState, Lz, Sz5, Fin.sum_univ_three, Fin.sum_univ_five, Matrix.diagonal_apply] <;>
+    (try ring_nf) <;> (try simp only [hx2, hy2]) <;> (try ring_nf) <;> (try simp)
+
+/-- Problem 4.40(a): `J² w = 12 ħ² w`, i.e. `w` has total spin `s = 3` (`s(s+1) = 12`). -/
+theorem wState_J2 (x y : ℂ) (hx : x * x = 2) (hy : y * y = 3) (ħ : ℝ) :
+    J2 (8 * (ħ : ℂ) ^ 2) (Lp x ħ) (Lm x ħ) (Lz ħ) (Sp5 x y ħ) (Sm5 x y ħ) (Sz5 ħ) (wState x y)
+      = (12 * (ħ : ℂ) ^ 2) • wState x y := by
+  have hx2 : x ^ 2 = 2 := by rw [sq]; exact hx
+  have hy2 : y ^ 2 = 3 := by rw [sq]; exact hy
+  have hx3 : x ^ 3 = 2 * x := by linear_combination x * hx2
+  have hy3 : y ^ 3 = 3 * y := by linear_combination y * hy2
+  funext a b
+  fin_cases a <;> fin_cases b <;>
+    simp [J2, opLS, Lp, Lm, Lz, Sp5, Sm5, Sz5, wState, Fin.sum_univ_three, Fin.sum_univ_five,
+      Matrix.diagonal_apply] <;>
+    (try ring_nf) <;> (try simp only [hx2, hy2, hx3, hy3]) <;> (try ring_nf)
+
+/-- Problem 4.40(a), probabilities: with `|w⟩` normalised by `‖w‖² = 30`, the probabilities of
+`S_z⁽²⁾ = 2ħ, ħ, 0` (that is `m₂ = 2, 1, 0`) are `1/15, 8/15, 2/5`. -/
+theorem wState_probabilities :
+    Complex.normSq (wState ((Real.sqrt 2 : ℝ) : ℂ) ((Real.sqrt 3 : ℝ) : ℂ) 0 4) / 30 = 1 / 15 ∧
+    Complex.normSq (wState ((Real.sqrt 2 : ℝ) : ℂ) ((Real.sqrt 3 : ℝ) : ℂ) 1 3) / 30 = 8 / 15 ∧
+    Complex.normSq (wState ((Real.sqrt 2 : ℝ) : ℂ) ((Real.sqrt 3 : ℝ) : ℂ) 2 2) / 30 = 2 / 5 := by
+  have h2 : Real.sqrt 2 * Real.sqrt 2 = 2 := Real.mul_self_sqrt (by norm_num)
+  have h3 : Real.sqrt 3 * Real.sqrt 3 = 3 := Real.mul_self_sqrt (by norm_num)
+  refine ⟨?_, ?_, ?_⟩
+  · simp [wState, Complex.normSq_ofReal, h2]
+    norm_num
+  · simp [wState, Complex.normSq_apply]
+    norm_num
+  · simp [wState, Complex.normSq_ofReal]
+    nlinarith [h2, h3]
+
+/-- Spin-1 ⊗ spin-½ state `|u₊⟩ ∝ |−1, ↑⟩ + √2 |0, ↓⟩` (unnormalised; `‖u₊‖² = 3`, the `j = 3/2`,
+`m = −1/2` state of Problem 4.40(b) up to the factor `√3`). -/
+def up40 (x : ℂ) : Fin 3 → Fin 2 → ℂ := ![![1, 0], ![0, x], ![0, 0]]
+
+/-- Spin-1 ⊗ spin-½ state `|u₋⟩ ∝ √2 |−1, ↑⟩ − |0, ↓⟩` (`j = 1/2`, `m = −1/2`). -/
+def um40 (x : ℂ) : Fin 3 → Fin 2 → ℂ := ![![x, 0], ![0, -1], ![0, 0]]
+
+/-- The electron state `|m_ℓ = 0⟩ ⊗ |↓⟩` of Problem 4.40(b) (the `ψ₅₁₀` electron with spin down). -/
+def v40 : Fin 3 → Fin 2 → ℂ := ![![0, 0], ![0, 1], ![0, 0]]
+
+/-- Problem 4.40(b): `J² = L² + S² + 2L·S` with `L² = 2ħ²` and `S² = (3/4)ħ²` for the electron. -/
+def J2e (ħ : ℝ) (x : ℂ) (ψ : Fin 3 → Fin 2 → ℂ) : Fin 3 → Fin 2 → ℂ :=
+  J2 (11 / 4 * (ħ : ℂ) ^ 2) (Lp x ħ) (Lm x ħ) (Lz ħ) (spM ħ) (smM ħ) (szM ħ) ψ
+
+/-- Problem 4.40(b): `|u₊⟩` is an eigenstate of `J²` with eigenvalue `(15/4)ħ²` (`j = 3/2`). -/
+theorem up40_J2 (x : ℂ) (hx : x * x = 2) (ħ : ℝ) :
+    J2e ħ x (up40 x) = (15 / 4 * (ħ : ℂ) ^ 2) • up40 x := by
+  funext a b
+  fin_cases a <;> fin_cases b <;>
+    simp [J2e, J2, opLS, Lp, Lm, Lz, spM, smM, szM, up40, Fin.sum_univ_three, Fin.sum_univ_two,
+      Matrix.diagonal_apply] <;>
+    (try ring_nf) <;> (try simp only [show x ^ 2 = 2 by rw [sq]; exact hx]) <;> (try ring_nf) <;>
+    (try simp)
+
+/-- Problem 4.40(b): `|u₋⟩` is an eigenstate of `J²` with eigenvalue `(3/4)ħ²` (`j = 1/2`). -/
+theorem um40_J2 (x : ℂ) (hx : x * x = 2) (ħ : ℝ) :
+    J2e ħ x (um40 x) = (3 / 4 * (ħ : ℂ) ^ 2) • um40 x := by
+  funext a b
+  fin_cases a <;> fin_cases b <;>
+    simp [J2e, J2, opLS, Lp, Lm, Lz, spM, smM, szM, um40, Fin.sum_univ_three, Fin.sum_univ_two,
+      Matrix.diagonal_apply] <;>
+    (try ring_nf) <;> (try simp only [show x ^ 2 = 2 by rw [sq]; exact hx]) <;> (try ring_nf) <;>
+    (try simp)
+
+/-- The overlap `⟨u|v⟩ = Σ_{a,s} ū_{as} v_{as}` of two spin-1 ⊗ spin-½ states. -/
+def pInner2 (u v : Fin 3 → Fin 2 → ℂ) : ℂ := ∑ a, ∑ s, conj (u a s) * v a s
+
+/-- Problem 4.40(b): the two `m = −1/2` eigenstates `|u₊⟩, |u₋⟩` are orthogonal. -/
+theorem up40_um40_orthogonal (x : ℂ) (hx : x = ((Real.sqrt 2 : ℝ) : ℂ)) :
+    pInner2 (up40 x) (um40 x) = 0 := by
+  subst hx
+  simp [pInner2, up40, um40, Fin.sum_univ_three, Fin.sum_univ_two, Complex.conj_ofReal]
+
+/-- Problem 4.40(b): the overlaps of `v = |0,↓⟩` with the eigenstates give the probabilities
+`|⟨u₊|v⟩|²/‖u₊‖² = 2/3` (for `j = 3/2`) and `|⟨u₋|v⟩|²/‖u₋‖² = 1/3` (for `j = 1/2`). -/
+theorem v40_probabilities :
+    Complex.normSq (pInner2 (up40 ((Real.sqrt 2 : ℝ) : ℂ)) v40) /
+        (pInner2 (up40 ((Real.sqrt 2 : ℝ) : ℂ)) (up40 ((Real.sqrt 2 : ℝ) : ℂ))).re = 2 / 3 ∧
+    Complex.normSq (pInner2 (um40 ((Real.sqrt 2 : ℝ) : ℂ)) v40) /
+        (pInner2 (um40 ((Real.sqrt 2 : ℝ) : ℂ)) (um40 ((Real.sqrt 2 : ℝ) : ℂ))).re = 1 / 3 := by
+  have h2 : Real.sqrt 2 * Real.sqrt 2 = 2 := Real.mul_self_sqrt (by norm_num)
+  refine ⟨?_, ?_⟩
+  · simp [pInner2, up40, v40, Fin.sum_univ_three, Fin.sum_univ_two, Complex.conj_ofReal,
+      Complex.normSq_ofReal]
+    norm_num [h2]
+  · simp [pInner2, um40, v40, Fin.sum_univ_three, Fin.sum_univ_two, Complex.conj_ofReal,
+      Complex.normSq_ofReal]
+    norm_num [h2]
+
+end Problem4_40
+
 end Griffiths.Ch4.AddAM
