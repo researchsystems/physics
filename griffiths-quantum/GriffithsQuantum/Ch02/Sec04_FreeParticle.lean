@@ -353,4 +353,81 @@ theorem probCurrent_freeWave {ħ m : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (k : �
       + (-((ħ : ℂ) * k / m) * (freeWave ħ m k A x t * conj (freeWave ħ m k A x t))) * I_sq
   rw [key, Complex.ofReal_re]
 
+/-! ## Example 2.6: the free particle released from a box -/
+
+/-- The initial wave function of Example 2.6: `Ψ(x,0) = A` for `−a < x < a`, `0` otherwise. -/
+def ex26Psi0 (a : ℝ) (A : ℂ) (x : ℝ) : ℂ := if -a < x ∧ x < a then A else 0
+
+/-- Example 2.6, normalization integral `∫|Ψ(x,0)|² dx = 2a|A|²`. -/
+theorem ex26_norm (a : ℝ) (ha : 0 < a) (A : ℂ) :
+    ∫ x, normSq (ex26Psi0 a A x) = 2 * a * normSq A := by
+  have hfun : (fun x => normSq (ex26Psi0 a A x))
+      = indicator (Ioo (-a) a) (fun _ => normSq A) := by
+    funext x
+    by_cases h : -a < x ∧ x < a <;> simp [ex26Psi0, indicator_apply, h]
+  have hv : volume.real (Ioo (-a) a) = 2 * a := by
+    rw [measureReal_def, Real.volume_Ioo, ENNReal.toReal_ofReal (by linarith)]
+    ring
+  rw [hfun, integral_indicator measurableSet_Ioo, setIntegral_const, hv, smul_eq_mul]
+
+/-- Example 2.6: with `A = 1/√(2a)` the wave function is normalized. -/
+theorem ex26_normalized (a : ℝ) (ha : 0 < a) :
+    ∫ x, normSq (ex26Psi0 a (((1 / √(2 * a) : ℝ)) : ℂ) x) = 1 := by
+  rw [ex26_norm a ha, Complex.normSq_ofReal]
+  have hs : √(2 * a) * √(2 * a) = 2 * a := Real.mul_self_sqrt (by linarith)
+  have hpos : 0 < √(2 * a) := Real.sqrt_pos.mpr (by linarith)
+  field_simp
+  linarith [hs]
+
+/-- Interval form of the Fourier integral (Eq. 2.104) for the box wave function. -/
+theorem ex26_integral_interval (a k : ℝ) (A : ℂ) (ha : 0 < a) :
+    ∫ x, ex26Psi0 a A x * exp (-(I * (k : ℂ)) * (x : ℂ))
+      = ∫ x in (-a)..a, A * exp (-(I * (k : ℂ)) * (x : ℂ)) := by
+  have h1 : (fun x => ex26Psi0 a A x * exp (-(I * (k : ℂ)) * (x : ℂ)))
+      = indicator (Ioo (-a) a) (fun x => A * exp (-(I * (k : ℂ)) * (x : ℂ))) := by
+    funext x
+    by_cases h : -a < x ∧ x < a <;> simp [ex26Psi0, indicator_apply, h]
+  rw [h1, integral_indicator measurableSet_Ioo, intervalIntegral.integral_of_le (by linarith),
+    integral_Ioc_eq_integral_Ioo]
+
+/-- Griffiths Eq. (2.104) applied to the box of Example 2.6:
+`φ(k) = (1/√2π) ∫ Ψ(x,0) e^{−ikx} dx`. -/
+def ex26Phi (a k : ℝ) : ℂ :=
+  ((1 / √(2 * π) : ℝ) : ℂ) * ∫ x, ex26Psi0 a (((1 / √(2 * a) : ℝ)) : ℂ) x
+    * exp (-(I * (k : ℂ)) * (x : ℂ))
+
+/-- Griffiths Example 2.6: `φ(k) = sin(ka)/(k√(πa))` for `k ≠ 0`. -/
+theorem ex26_phi_formula (a k : ℝ) (ha : 0 < a) (hk : k ≠ 0) :
+    ex26Phi a k = ((Real.sin (k * a) / (k * √(π * a)) : ℝ) : ℂ) := by
+  have hkc : (k : ℂ) ≠ 0 := by exact_mod_cast hk
+  have hIk : -(I * (k : ℂ)) ≠ 0 := neg_ne_zero.mpr (mul_ne_zero I_ne_zero hkc)
+  have e1 : exp (-(I * (k : ℂ)) * (a : ℂ)) = Complex.cos ((k : ℂ) * a) - Complex.sin ((k : ℂ) * a) * I := by
+    rw [show -(I * (k : ℂ)) * (a : ℂ) = (-((k : ℂ) * a)) * I by ring, Complex.exp_mul_I,
+      Complex.cos_neg, Complex.sin_neg]
+    ring
+  have e2 : exp (-(I * (k : ℂ)) * ((-a : ℝ) : ℂ)) = Complex.cos ((k : ℂ) * a) + Complex.sin ((k : ℂ) * a) * I := by
+    rw [show -(I * (k : ℂ)) * ((-a : ℝ) : ℂ) = ((k : ℂ) * a) * I by push_cast; ring, Complex.exp_mul_I]
+  have hsq : √(2 * π) * √(2 * a) = 2 * √(π * a) := by
+    rw [← Real.sqrt_mul (by positivity), show 2 * π * (2 * a) = 2 ^ 2 * (π * a) by ring,
+      Real.sqrt_mul (by norm_num), Real.sqrt_sq (by norm_num)]
+  have hpos : 0 < √(π * a) := Real.sqrt_pos.mpr (by positivity)
+  have hR : (1 / √(2 * π)) * (1 / √(2 * a)) * 2 = 1 / √(π * a) := by
+    have h2 : (0:ℝ) < √(2 * π) := Real.sqrt_pos.mpr (by positivity)
+    have h3 : (0:ℝ) < √(2 * a) := Real.sqrt_pos.mpr (by linarith)
+    rw [div_mul_div_comm, one_mul, hsq]
+    field_simp
+  have hRc := congrArg (fun r : ℝ => (r : ℂ)) hR
+  push_cast at hRc
+  unfold ex26Phi
+  rw [ex26_integral_interval a k _ ha, intervalIntegral.integral_const_mul,
+    integral_exp_mul_complex hIk, e1, e2]
+  have hcomp : (Complex.cos ((k : ℂ) * a) - Complex.sin ((k : ℂ) * a) * I
+      - (Complex.cos ((k : ℂ) * a) + Complex.sin ((k : ℂ) * a) * I)) / (-(I * (k : ℂ)))
+      = 2 * Complex.sin ((k : ℂ) * a) / k := by
+    field_simp
+    ring
+  rw [hcomp]
+  push_cast
+  linear_combination (Complex.sin ((k : ℂ) * a) / (k : ℂ)) * hRc
+
 end Griffiths.Ch2
