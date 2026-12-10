@@ -121,4 +121,146 @@ theorem no_universal_cloner (ψ₁ ψ₂ : H)
 
 end NoClone
 
+/-! ### The qubit: a cloner for the spin-up and spin-down basis (Eqs. 12.42–12.43) -/
+
+/-- Griffiths' two-state space `ℂ²` (spin-½ states), with the standard orthonormal basis. -/
+abbrev Qubit : Type := EuclideanSpace ℂ (Fin 2)
+
+/-- Spin up `|↑⟩ = |0⟩`, a state of `ℂ²`. -/
+def ket0 : Qubit := EuclideanSpace.single 0 1
+
+/-- Spin down `|↓⟩ = |1⟩`, a state of `ℂ²`. -/
+def ket1 : Qubit := EuclideanSpace.single 1 1
+
+lemma inner_ket0_ket0 : ⟪ket0, ket0⟫_ℂ = 1 := by simp [ket0]
+lemma inner_ket1_ket1 : ⟪ket1, ket1⟫_ℂ = 1 := by simp [ket1]
+lemma inner_ket0_ket1 : ⟪ket0, ket1⟫_ℂ = 0 := by
+  simp [ket0, ket1, EuclideanSpace.inner_single_right]
+lemma inner_ket1_ket0 : ⟪ket1, ket0⟫_ℂ = 0 := by
+  simp [ket0, ket1, EuclideanSpace.inner_single_right]
+
+/-- The product basis `|i⟩ ⊗ |j⟩` of `ℂ² ⊗ ℂ²`. -/
+def qbasis : Module.Basis (Fin 2 × Fin 2) ℂ (Qubit ⊗[ℂ] Qubit) :=
+  (EuclideanSpace.basisFun (Fin 2) ℂ).toBasis.tensorProduct (EuclideanSpace.basisFun (Fin 2) ℂ).toBasis
+
+/-- A controlled-NOT type device on the product basis: `|i⟩|k⟩ ↦ |i⟩|i ⊕ k⟩`
+(addition in `Fin 2`). It is a linear map on `ℂ² ⊗ ℂ²`, given on the basis. -/
+def cnotCloner : Qubit ⊗[ℂ] Qubit →ₗ[ℂ] Qubit ⊗[ℂ] Qubit :=
+  qbasis.constr ℂ (fun p => qbasis (p.1, p.1 + p.2))
+
+lemma qbasis_apply (i j : Fin 2) : qbasis (i, j) = EuclideanSpace.single i 1 ⊗ₜ[ℂ] EuclideanSpace.single j 1 := by
+  simp [qbasis]
+
+lemma ket0_tmul_ket0 : ket0 ⊗ₜ[ℂ] ket0 = qbasis (0, 0) := by
+  rw [qbasis_apply]; rfl
+
+lemma ket1_tmul_ket0 : ket1 ⊗ₜ[ℂ] ket0 = qbasis (1, 0) := by
+  rw [qbasis_apply]; rfl
+
+lemma ket1_tmul_ket1 : ket1 ⊗ₜ[ℂ] ket1 = qbasis (1, 1) := by
+  rw [qbasis_apply]; rfl
+
+/-- Griffiths Eqs. (12.42)–(12.43) (existence): there is a linear device, with blank sheet
+`X = |↑⟩`, that clones both spin-up and spin-down electrons: `|↑⟩|↑⟩ ↦ |↑⟩|↑⟩` and
+`|↓⟩|↑⟩ ↦ |↓⟩|↓⟩`. The text says "You can make a machine to clone spin-up and spin-down
+electrons"; this is the device. -/
+theorem exists_cloner_basis :
+    ∃ (L : Qubit ⊗[ℂ] Qubit →ₗ[ℂ] Qubit ⊗[ℂ] Qubit) (X : Qubit),
+      ClonesState L X ket0 ∧ ClonesState L X ket1 := by
+  refine ⟨cnotCloner, ket0, ?_, ?_⟩
+  · unfold ClonesState
+    rw [ket0_tmul_ket0, cnotCloner, Module.Basis.constr_basis]
+    rfl
+  · unfold ClonesState
+    rw [ket1_tmul_ket0, cnotCloner, Module.Basis.constr_basis]
+    rw [ket1_tmul_ket1]
+    rfl
+
+/-- The amplitude `1/√2` as a complex number (Griffiths Eqs. (12.46) and the qubit superpositions). -/
+def invSqrtTwo : ℂ := ((Real.sqrt 2)⁻¹ : ℝ)
+
+/-- Griffiths Eq. (12.44) applied to the cloner of `exists_cloner_basis`: it cannot clone the
+superposition `(|↑⟩ + |↓⟩)/√2`, for any device whatsoever that clones `|↑⟩` and `|↓⟩`
+with the same blank sheet. -/
+theorem no_clone_plus_state (L : Qubit ⊗[ℂ] Qubit →ₗ[ℂ] Qubit ⊗[ℂ] Qubit) (X : Qubit)
+    (h₀ : ClonesState L X ket0) (h₁ : ClonesState L X ket1) :
+    ¬ ClonesState L X (invSqrtTwo • ket0 + invSqrtTwo • ket1) := by
+  refine no_clone_superposition ket0 ket1 inner_ket0_ket0 inner_ket1_ket1
+    inner_ket0_ket1 inner_ket1_ket0 L X h₀ h₁ invSqrtTwo invSqrtTwo ?_
+  have hne : invSqrtTwo ≠ 0 := by
+    unfold invSqrtTwo
+    exact_mod_cast (inv_ne_zero (Real.sqrt_ne_zero'.mpr (by norm_num)))
+  exact mul_ne_zero hne hne
+
+/-- Griffiths Section 12.4, footnote 26 and the circular states `|R⟩`, `|L⟩`: a device that
+clones the linearly polarised states `|H⟩ = |↑⟩`, `|V⟩ = |↓⟩` cannot clone the circular
+polarisation state `|R⟩ = (|H⟩ + i|V⟩)/√2` (one of the nontrivial combinations the text mentions).
+The argument only uses `αβ ≠ 0`, so the sign convention for `|L⟩` is irrelevant. -/
+theorem no_clone_circular_example (L : Qubit ⊗[ℂ] Qubit →ₗ[ℂ] Qubit ⊗[ℂ] Qubit) (X : Qubit)
+    (h₀ : ClonesState L X ket0) (h₁ : ClonesState L X ket1) :
+    ¬ ClonesState L X (invSqrtTwo • ket0 + (Complex.I * invSqrtTwo) • ket1) := by
+  refine no_clone_superposition ket0 ket1 inner_ket0_ket0 inner_ket1_ket1
+    inner_ket0_ket1 inner_ket1_ket0 L X h₀ h₁ invSqrtTwo (Complex.I * invSqrtTwo) ?_
+  have hne : invSqrtTwo ≠ 0 := by
+    unfold invSqrtTwo
+    exact_mod_cast (inv_ne_zero (Real.sqrt_ne_zero'.mpr (by norm_num)))
+  exact mul_ne_zero hne (mul_ne_zero Complex.I_ne_zero hne)
+
+/-! ### Section 12.5: Schrödinger's cat (Eq. 12.46) -/
+
+section Cat
+
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+
+lemma invSqrtTwo_mul_self : invSqrtTwo * invSqrtTwo = 1 / 2 := by
+  unfold invSqrtTwo
+  rw [← Complex.ofReal_mul, ← mul_inv, Real.mul_self_sqrt (by norm_num)]
+  norm_num
+
+lemma norm_invSqrtTwo : ‖invSqrtTwo‖ = (Real.sqrt 2)⁻¹ := by
+  unfold invSqrtTwo
+  rw [Complex.norm_real, Real.norm_of_nonneg (by positivity)]
+
+/-- Griffiths Eq. (12.46): the cat state `ψ = (1/√2)(ψ_alive + ψ_dead)`. -/
+def catState (alive dead : H) : H := invSqrtTwo • (alive + dead)
+
+/-- Griffiths Eq. (12.46) is normalised when `ψ_alive`, `ψ_dead` are orthogonal unit vectors. -/
+theorem catState_norm (alive dead : H) (ha : ‖alive‖ = 1) (hd : ‖dead‖ = 1)
+    (hor : ⟪alive, dead⟫_ℂ = 0) : ‖catState alive dead‖ = 1 := by
+  have h2 : ‖alive + dead‖ ^ 2 = 2 := by
+    rw [sq, norm_add_sq_eq_norm_sq_add_norm_sq_of_inner_eq_zero alive dead hor, ha, hd]
+    norm_num
+  have h3 : ‖alive + dead‖ = Real.sqrt 2 := by
+    rw [← h2, Real.sqrt_sq (norm_nonneg _)]
+  unfold catState
+  rw [norm_smul, norm_invSqrtTwo, h3, inv_mul_cancel₀]
+  exact (Real.sqrt_pos.mpr (by norm_num)).ne'
+
+/-- Griffiths Eq. (12.46) and the text's "equal parts of the living and dead cat":
+the probability of finding the cat alive, and of finding it dead, is `1/2` each. -/
+theorem catState_prob (alive dead : H) (ha : ‖alive‖ = 1) (hd : ‖dead‖ = 1)
+    (hor : ⟪alive, dead⟫_ℂ = 0) :
+    ‖⟪alive, catState alive dead⟫_ℂ‖ ^ 2 = 1 / 2 ∧
+      ‖⟪dead, catState alive dead⟫_ℂ‖ ^ 2 = 1 / 2 := by
+  have haa : ⟪alive, alive⟫_ℂ = 1 := by
+    rw [inner_self_eq_norm_sq_to_K, ha]; norm_num
+  have hdd : ⟪dead, dead⟫_ℂ = 1 := by
+    rw [inner_self_eq_norm_sq_to_K, hd]; norm_num
+  have hda : ⟪dead, alive⟫_ℂ = 0 := inner_eq_zero_symm.mp hor
+  constructor
+  · unfold catState
+    rw [inner_smul_right, inner_add_right, haa, hor, add_zero, norm_mul, norm_invSqrtTwo,
+      norm_one, mul_one]
+    have : (Real.sqrt 2)⁻¹ ^ 2 = 1 / 2 := by
+      rw [inv_pow, Real.sq_sqrt (by norm_num)]; norm_num
+    rw [this]
+  · unfold catState
+    rw [inner_smul_right, inner_add_right, hda, hdd, zero_add, norm_mul, norm_invSqrtTwo,
+      norm_one, mul_one]
+    have : (Real.sqrt 2)⁻¹ ^ 2 = 1 / 2 := by
+      rw [inv_pow, Real.sq_sqrt (by norm_num)]; norm_num
+    rw [this]
+
+end Cat
+
 end Griffiths.Ch12
