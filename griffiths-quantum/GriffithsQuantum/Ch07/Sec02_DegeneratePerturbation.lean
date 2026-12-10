@@ -127,8 +127,19 @@ theorem characteristic_roots (a d : ℝ) (c : ℂ) (E : ℝ) :
     linear_combination (1 / 4 : ℝ) * hs2
   rw [key, mul_eq_zero, sub_eq_zero, sub_eq_zero]
 
-/-- Griffiths Eq. (7.35): if `W_ab = 0` the good states are `ψₐ⁰, ψ_b⁰` themselves,
-with first-order energies `Wₐₐ` and `W_bb` (nondegenerate result). -/
+/-- Griffiths Eq. (7.35), eigen-part: if `W_ab = W_ba = 0` then `(1,0)` and `(0,1)` are
+eigenvectors of `W = diag(Wₐₐ, W_bb)` with eigenvalues `Wₐₐ` and `W_bb`; so the good states
+are `ψₐ⁰, ψ_b⁰` with first-order energies `Wₐₐ`, `W_bb`. -/
+theorem eq7_35 (Waa Wbb : ℂ) :
+    (!![Waa, 0; 0, Wbb]).mulVec ![1, 0] = Waa • ![1, 0] ∧
+      (!![Waa, 0; 0, Wbb]).mulVec ![0, 1] = Wbb • ![0, 1] := by
+  constructor
+  · ext i; fin_cases i <;> simp [Matrix.mulVec, dotProduct, Fin.sum_univ_two]
+  · ext i; fin_cases i <;> simp [Matrix.mulVec, dotProduct, Fin.sum_univ_two]
+
+/-- Auxiliary for Eq. (7.35): if `diag(Wₐₐ, W_bb)` has an eigenvector `(α, β)` with both
+components nonzero, then `Wₐₐ = W_bb = E¹` (so the diagonal case is genuinely degenerate
+only when the eigenvector is not a coordinate axis). -/
 theorem diagonal_case (Waa Wbb E1 : ℂ) (α β : ℂ) (hα : α ≠ 0) (hβ : β ≠ 0)
     (h : ((!![Waa, 0; 0, Wbb]).mulVec ![α, β] = E1 • ![α, β])) : Waa = E1 ∧ Wbb = E1 := by
   rw [matrix_form_iff] at h
@@ -283,6 +294,21 @@ theorem good_state_dichotomy (A : H →ₗ[ℂ] H) (hA : Quantum.IsHermitian A) 
     · exact absurd h hμν'
     · exact h
 
+/-- Griffiths Section 7.2.2 (consequence stated after Eq. (7.42)): if `A` is hermitian,
+commutes with `H'`, and `Aψₐ = μψₐ`, `Aψ_b = νψ_b` with `μ ≠ ν` real, then the matrix
+element `⟨ψₐ|H'|ψ_b⟩` vanishes. Hence `W` is automatically diagonal in the good basis. -/
+theorem good_state_W_diag (A H' : H →ₗ[ℂ] H) (hA : Quantum.IsHermitian A)
+    (hcomm : ∀ v, A (H' v) = H' (A v)) {μ ν : ℝ} (hμν : μ ≠ ν) {ψa ψb : H}
+    (ha : A ψa = (μ : ℂ) • ψa) (hb : A ψb = (ν : ℂ) • ψb) :
+    ⟪ψa, H' ψb⟫_ℂ = 0 := by
+  have h1 : ⟪A ψa, H' ψb⟫_ℂ = ⟪ψa, A (H' ψb)⟫_ℂ := (hA ψa (H' ψb)).symm
+  rw [ha, inner_smul_left, conj_ofReal, hcomm, hb, map_smul, inner_smul_right] at h1
+  have hd : ((μ : ℂ) - (ν : ℂ)) * ⟪ψa, H' ψb⟫_ℂ = 0 := by
+    linear_combination h1
+  have hμν' : (μ : ℂ) - (ν : ℂ) ≠ 0 := by
+    rw [sub_ne_zero]; exact_mod_cast hμν
+  exact (mul_eq_zero.mp hd).resolve_left hμν'
+
 /-! ## Concrete examples: the two-dimensional oscillator (Examples 7.2–7.4) -/
 
 /-- Griffiths Eq. (2.86), `n = 0`: `ψ₀(x) = (κ/π)^{1/4} e^{−κx²/2}` with `κ = mω/ħ`. -/
@@ -358,6 +384,24 @@ theorem example7_2_limit_psi01 {κ : ℝ} (hκ : 0 < κ) (x y : ℝ) :
   have := hc.tendsto
   simp only [add_zero, sub_zero, Real.sqrt_one, mul_one] at this
   rw [eq7_22_psi01] at this
+  exact this
+
+/-- Griffiths Eq. (7.22), second line, as a limit: `ψ₁⁺(x′)ψ₀⁻(y′) → (ψₐ⁰ + ψ_b⁰)/√2`
+as `ε → 0`, with `ω± = √(1±ε) ω` as in Example 7.2. -/
+theorem example7_2_limit_psi10 {κ : ℝ} (x y : ℝ) :
+    Filter.Tendsto
+      (fun ε : ℝ => osc1 (κ * Real.sqrt (1 + ε)) ((x + y) / Real.sqrt 2) *
+        osc0 (κ * Real.sqrt (1 - ε)) ((x - y) / Real.sqrt 2))
+      (nhds 0)
+      (nhds ((osc0 κ x * osc1 κ y + osc1 κ x * osc0 κ y) / Real.sqrt 2)) := by
+  have hc : ContinuousAt (fun ε : ℝ =>
+      osc1 (κ * Real.sqrt (1 + ε)) ((x + y) / Real.sqrt 2) *
+        osc0 (κ * Real.sqrt (1 - ε)) ((x - y) / Real.sqrt 2)) 0 := by
+    unfold osc0 osc1
+    fun_prop (disch := first | positivity | norm_num | exact Or.inr (by norm_num))
+  have := hc.tendsto
+  simp only [add_zero, sub_zero, Real.sqrt_one, mul_one] at this
+  rw [eq7_22_psi10] at this
   exact this
 
 /-- Griffiths Eq. (7.21): exact energies `E_mn = (m + ½)ħω₊ + (n + ½)ħω₋` with
@@ -642,10 +686,11 @@ theorem problem7_12d_first_order {V0 ε : ℝ} (hV : 0 ≤ V0) (hε : ε ^ 2 ≤
 end Problem7_12
 
 /-- Griffiths Example 7.3, statement only (proof needs the Gaussian second moment
-`∫x² e^{−κx²}`, not in this Mathlib version in closed form): the off-diagonal element
-`W_ab = εmω² · (∫ψ₀ x ψ₁ dx)(∫ψ₁ y ψ₀ dy)` of Eq. (7.27)-(7.30), with `κ = mω/ħ`, equals
-`εħω/2`. -/
-def example7_3_Wab_statement (ħ m ω ε : ℝ) : Prop :=
+`∫x² e^{−κx²} = √π/(2κ^{3/2})`, whose FTC proof needs limit bookkeeping not yet written).
+The off-diagonal element `W_ab = εmω² · (∫ψ₀ x ψ₁ dx)(∫ψ₁ y ψ₀ dy)` of Eq. (7.27)-(7.30),
+with `κ = mω/ħ`, equals `εħω/2`. The positivity hypotheses are the physical setting
+(`κ > 0` is needed: for `κ ≤ 0` the printed statement is false). -/
+def example7_3_Wab_statement (ħ m ω ε : ℝ) (_hħ : 0 < ħ) (_hm : 0 < m) (_hω : 0 < ω) : Prop :=
   ε * m * ω ^ 2 * (∫ x : ℝ, osc0 (m * ω / ħ) x * x * osc1 (m * ω / ħ) x) *
       (∫ y : ℝ, osc1 (m * ω / ħ) y * y * osc0 (m * ω / ħ) y) = ε * ħ * ω / 2
 
