@@ -267,3 +267,67 @@ theorem fig12_3_violation :
   linarith
 
 end Griffiths.Ch12
+
+/-! ## Problem 12.3 (a classical "baseball" hidden-variable model) -/
+
+namespace Griffiths.Ch12.Problem12_3
+
+open Real
+
+/-- Spin direction `S` of the classical baseball with polar angle `θ` and azimuth `φ`
+(hidden variable `λ = (θ, φ)`, Figure 12.5). -/
+def spinDir (θ φ : ℝ) : Vec3 :=
+  WithLp.toLp 2 ![Real.sin θ * Real.cos φ, Real.sin θ * Real.sin φ, Real.cos θ]
+
+/-- Detector direction `a = x̂` (Figure 12.5). -/
+def dirA : Vec3 := WithLp.toLp 2 ![1, 0, 0]
+
+/-- Detector direction `b` in the `x`–`y` plane, at angle `η` from `a` (Figure 12.5). -/
+def dirB (η : ℝ) : Vec3 := WithLp.toLp 2 ![Real.cos η, Real.sin η, 0]
+
+/-- Outcome of the electron detector, `A ≡ sign(a·S_a)` (Problem 12.3). -/
+def bbA (θ φ : ℝ) : ℝ := Real.sign (inner ℝ dirA (spinDir θ φ))
+
+/-- Outcome of the positron detector, `B ≡ sign(b·S_b)` with `S_b = −S_a` (Problem 12.3). -/
+def bbB (η θ φ : ℝ) : ℝ := Real.sign (inner ℝ (dirB η) (-(spinDir θ φ)))
+
+/-- Griffiths Problem 12.3(a): with `a` along `x̂` and `b` in the `x`–`y` plane at angle `η`,
+`A(a,λ) B(b,λ) = −sign[cos φ cos(φ − η)]`. Valid for every `φ` when `sin θ ≠ 0`
+(at `sin θ = 0`, i.e. `S` along `±ẑ`, `A = B = 0`; this is a measure-zero set of `λ`). -/
+theorem part_a (η θ φ : ℝ) (hθ : Real.sin θ ≠ 0) :
+    bbA θ φ * bbB η θ φ = -Real.sign (Real.cos φ * Real.cos (φ - η)) := by
+  have hA : inner ℝ dirA (spinDir θ φ) = Real.sin θ * Real.cos φ := by
+    rw [inner3]; simp [dirA, spinDir]
+  have hB : inner ℝ (dirB η) (-(spinDir θ φ)) = -(Real.sin θ * Real.cos (φ - η)) := by
+    rw [inner3, Real.cos_sub]; simp [dirB, spinDir] <;> ring
+  have hs : Real.sign (Real.sin θ) * Real.sign (Real.sin θ) = 1 := by
+    rcases lt_or_gt_of_ne hθ with h | h
+    · rw [Real.sign_of_neg h]; norm_num
+    · rw [Real.sign_of_pos h]; norm_num
+  unfold bbA bbB
+  rw [hA, hB, Real.sign_neg, rsign_mul, rsign_mul, rsign_mul]
+  linear_combination (-(Real.sign (Real.cos φ) * Real.sign (Real.cos (φ - η)))) * hs
+
+/-- Uniform distribution of the baseball's spin direction over the unit sphere, in the
+coordinates `(θ, φ)`: density `sin θ / (4π)` with respect to `dθ dφ` (Problem 12.3(b),
+"launched in any direction"). -/
+def sphereDensity (θ : ℝ) : ℝ := Real.sin θ / (4 * π)
+
+/-- Average over the sphere, `∫₀^π dθ ∫₀^{2π} dφ  sin θ/(4π) · f(θ,φ)`. -/
+def sphereAvg (f : ℝ → ℝ → ℝ) : ℝ :=
+  ∫ θ in (0:ℝ)..π, ∫ φ in (0:ℝ)..2 * π, sphereDensity θ * f θ φ
+
+/-- The sphere density is normalised: `∫ dΩ sin θ/(4π) = 1`. -/
+theorem sphereDensity_normalised :
+    ∫ θ in (0:ℝ)..π, ∫ φ in (0:ℝ)..2 * π, sphereDensity θ = 1 := by
+  have hπ : π ≠ 0 := Real.pi_ne_zero
+  have h : ∀ θ, ∫ φ in (0:ℝ)..2 * π, sphereDensity θ = Real.sin θ / 2 := by
+    intro θ
+    rw [intervalIntegral.integral_const, smul_eq_mul, sphereDensity]
+    field_simp
+    ring
+  simp only [h]
+  rw [intervalIntegral.integral_div, integral_sin, Real.cos_zero, Real.cos_pi]
+  norm_num
+
+end Griffiths.Ch12.Problem12_3
