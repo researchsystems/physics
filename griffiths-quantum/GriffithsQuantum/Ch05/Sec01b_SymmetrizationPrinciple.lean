@@ -51,17 +51,17 @@ def SatisfiesEq529 {X : Type*} (Ψ : X → X → Fin 2 → Fin 2 → ℂ) : Prop
 /-- The real number `1/√2` as a complex coefficient. -/
 def invSqrt2 : ℂ := ((1 / Real.sqrt 2 : ℝ) : ℂ)
 
-/-- Spin-½ singlet `(↑↓ − ↓↑)/√2` (Griffiths Eq. 4.175), as the coefficient `χ s t` of
+/-- Spin-½ singlet `(↑↓ − ↓↑)/√2` (Griffiths Eq. 4.176), as the coefficient `χ s t` of
 `|s⟩|t⟩` (`0 = ↑`, `1 = ↓`). -/
 def singletSpin : Fin 2 → Fin 2 → ℂ := ![![0, invSqrt2], ![-invSqrt2, 0]]
 
-/-- Spin-½ triplet `|1, 1⟩ = ↑↑` (Griffiths Eq. 4.176). -/
+/-- Spin-½ triplet `|1, 1⟩ = ↑↑` (Griffiths Eq. 4.175). -/
 def triplet1Spin : Fin 2 → Fin 2 → ℂ := ![![1, 0], ![0, 0]]
 
-/-- Spin-½ triplet `|1, 0⟩ = (↑↓ + ↓↑)/√2` (Griffiths Eq. 4.176). -/
+/-- Spin-½ triplet `|1, 0⟩ = (↑↓ + ↓↑)/√2` (Griffiths Eq. 4.175). -/
 def triplet0Spin : Fin 2 → Fin 2 → ℂ := ![![0, invSqrt2], ![invSqrt2, 0]]
 
-/-- Spin-½ triplet `|1, −1⟩ = ↓↓` (Griffiths Eq. 4.176). -/
+/-- Spin-½ triplet `|1, −1⟩ = ↓↓` (Griffiths Eq. 4.175). -/
 def tripletM1Spin : Fin 2 → Fin 2 → ℂ := ![![0, 0], ![0, 1]]
 
 /-- A two-particle spin state is symmetric under exchange of the two spins. -/
@@ -71,13 +71,13 @@ def IsSymSpin {n : ℕ} (χ : Fin n → Fin n → ℂ) : Prop := ∀ s t, χ t s
 def IsAntiSpin {n : ℕ} (χ : Fin n → Fin n → ℂ) : Prop := ∀ s t, χ t s = -χ s t
 
 /-- Griffiths §5.1.3: the singlet combination is antisymmetric under exchange
-(text following Eq. 5.29, from Eq. 4.175). -/
+(text following Eq. 5.29, from Eq. 4.176). -/
 theorem singlet_isAntiSpin : IsAntiSpin singletSpin := by
   intro s t
   fin_cases s <;> fin_cases t <;> simp [singletSpin]
 
 /-- Griffiths §5.1.3: the three triplet states are symmetric under exchange of the spins
-(text following Eq. 5.29, from Eq. 4.176). -/
+(text following Eq. 5.29, from Eq. 4.175). -/
 theorem triplet_isSymSpin :
     IsSymSpin triplet1Spin ∧ IsSymSpin triplet0Spin ∧ IsSymSpin tripletM1Spin := by
   refine ⟨?_, ?_, ?_⟩ <;> intro s t <;> fin_cases s <;> fin_cases t <;>
@@ -108,6 +108,17 @@ theorem eq529_triplet {X : Type*} (ψ : X → X → ℂ) (hψ : ∀ r₁ r₂, �
     SatisfiesEq529 (twoParticleState ψ χ) :=
   eq529_of_parities ψ χ (-1) 1 (fun r₁ r₂ => by rw [hψ r₁ r₂, neg_one_mul]) (fun s t => by
     rw [hχ s t]; ring) (by norm_num)
+
+/-- Griffiths §5.1.3 (remark after Eq. 5.29): if the spin state is the triplet `|1,1⟩ = ↑↑`,
+Eq. 5.29 forces the spatial part to vanish at coincident points, `ψ(r, r) = 0`. (For the singlet
+no such constraint arises; `ψ(r, r)` may be nonzero.) -/
+theorem eq529_triplet1_coincident {X : Type*} (ψ : X → X → ℂ)
+    (h : SatisfiesEq529 (twoParticleState ψ triplet1Spin)) (r : X) : ψ r r = 0 := by
+  have h00 : ψ r r * triplet1Spin 0 0 = -(ψ r r * triplet1Spin 0 0) := h r r 0 0
+  have e : triplet1Spin 0 0 = 1 := by simp [triplet1Spin]
+  rw [e] at h00
+  have h2 : (2 : ℂ) * ψ r r = 0 := by linear_combination h00
+  exact (mul_eq_zero.mp h2).resolve_left two_ne_zero
 
 /-! ### §5.1.4 The generalized symmetrization principle -/
 
@@ -158,9 +169,11 @@ def twoBodyHam (ħ m : ℝ) (V : (Fin 3 → ℝ) → (Fin 3 → ℝ) → ℝ)
   fun r₁ r₂ => -((ħ : ℂ) ^ 2 / (2 * (m : ℂ))) *
       (∑ k, (pd1 k (pd1 k Ψ) r₁ r₂ + pd2 k (pd2 k Ψ) r₁ r₂)) + (V r₁ r₂ : ℂ) * Ψ r₁ r₂
 
+/-- Exchange and the derivative in particle 1 (`∂₁ P̂ = P̂ ∂₂`). -/
 theorem pd1_exchange (k : Fin 3) (Ψ : (Fin 3 → ℝ) → (Fin 3 → ℝ) → ℂ) :
     pd1 k (exchangeOp (Fin 3 → ℝ) Ψ) = exchangeOp (Fin 3 → ℝ) (pd2 k Ψ) := rfl
 
+/-- Exchange and the derivative in particle 2 (`∂₂ P̂ = P̂ ∂₁`). -/
 theorem pd2_exchange (k : Fin 3) (Ψ : (Fin 3 → ℝ) → (Fin 3 → ℝ) → ℂ) :
     pd2 k (exchangeOp (Fin 3 → ℝ) Ψ) = exchangeOp (Fin 3 → ℝ) (pd1 k Ψ) := rfl
 
@@ -253,6 +266,8 @@ end Exchange
 
 namespace Problem5_8
 
+open MeasureTheory
+
 variable {X : Type*}
 
 /-- Problem 5.8(a): three distinguishable particles in orbitals `f 0 = ψ_a`, `f 1 = ψ_b`,
@@ -339,14 +354,160 @@ theorem fermionState_antisymmetrized (f : Fin 3 → X → ℂ) :
   push_cast
   ring
 
-/-- Problem 5.8(a)-(c) normalization, statement only. For orthonormal orbitals on `ℝ`
-(`∫ conj(f a y) f b y dy = δ_{ab}`), the state `fermionState f` has unit norm in `L²(ℝ³)`.
-The integral identity is not proved here (requires Fubini on `Fin 3 → ℝ` for products of
-orbitals; the discrete analogue is the same calculation). -/
-def fermionNormalization_statement : Prop :=
-  ∀ f : Fin 3 → ℝ → ℂ,
-    (∀ a b : Fin 3, ∫ y : ℝ, (starRingEnd ℂ) (f a y) * f b y = if a = b then 1 else 0) →
-      ∫ x : Fin 3 → ℝ, ‖fermionState f x‖ ^ 2 = 1
+/-- Problem 5.8 hypothesis: three orthonormal orbitals on `ℝ`. Each `f a` is square integrable
+(so that all the integrals below are genuine Lebesgue integrals, not vacuous `0`s), and
+`∫ conj(f a y) f b y dy = δ_{ab}`. -/
+def OrthonormalOrbitals (f : Fin 3 → ℝ → ℂ) : Prop :=
+  (∀ a, MemLp (f a) 2 volume) ∧
+    ∀ a b, ∫ y : ℝ, (starRingEnd ℂ) (f a y) * f b y = if a = b then 1 else 0
+
+/-- Product of two `L²(ℝ)` functions (conjugated first) is integrable. -/
+theorem integrable_conj_mul {f g : ℝ → ℂ} (hf : MemLp f 2 volume) (hg : MemLp g 2 volume) :
+    Integrable (fun y => (starRingEnd ℂ) (f y) * g y) volume :=
+  hf.star.integrable_mul hg
+
+/-- `∏ᵢ [τ i = σ i]` is the indicator of `τ = σ`. -/
+theorem prod_ite_perm_eq (τ σ : Equiv.Perm (Fin 3)) :
+    (∏ i, (if τ i = σ i then (1 : ℂ) else 0)) = if τ = σ then 1 else 0 := by
+  by_cases h : τ = σ
+  · subst h
+    simp
+  · obtain ⟨i, hi⟩ : ∃ i, τ i ≠ σ i := by
+      by_contra hc
+      push_neg at hc
+      exact h (Equiv.ext hc)
+    rw [if_neg h]
+    exact Finset.prod_eq_zero (Finset.mem_univ i) (if_neg hi)
+
+/-- Norm of a permutation sum of product states (Problem 5.8). For orthonormal orbitals the
+cross terms vanish, so `∫ |Σ_σ c_σ ∏ᵢ f_{σ i}(xᵢ)|² = Σ_σ |c_σ|²`. The integral is over
+`ℝ³` (three one-dimensional coordinates) with Lebesgue measure. -/
+theorem integral_perm_sum (f : Fin 3 → ℝ → ℂ) (hf : OrthonormalOrbitals f)
+    (c : Equiv.Perm (Fin 3) → ℂ) :
+    ∫ x : Fin 3 → ℝ, (starRingEnd ℂ) (∑ σ, c σ * prodTerm f σ x) * (∑ σ, c σ * prodTerm f σ x)
+      = ∑ σ, (starRingEnd ℂ) (c σ) * c σ := by
+  obtain ⟨hmem, hinner⟩ := hf
+  have hexp : ∀ x : Fin 3 → ℝ,
+      (starRingEnd ℂ) (∑ σ, c σ * prodTerm f σ x) * (∑ σ, c σ * prodTerm f σ x)
+        = ∑ τ, ∑ σ, ((starRingEnd ℂ) (c τ) * c σ) *
+            ∏ i, ((starRingEnd ℂ) (f (τ i) (x i)) * f (σ i) (x i)) := by
+    intro x
+    rw [map_sum, Finset.sum_mul_sum]
+    refine Finset.sum_congr rfl fun τ _ => Finset.sum_congr rfl fun σ _ => ?_
+    unfold prodTerm
+    rw [map_mul, map_prod, Finset.prod_mul_distrib]
+    ring
+  have hint : ∀ τ σ : Equiv.Perm (Fin 3), Integrable (fun x : Fin 3 → ℝ =>
+      ((starRingEnd ℂ) (c τ) * c σ) * ∏ i, ((starRingEnd ℂ) (f (τ i) (x i)) * f (σ i) (x i))) := by
+    intro τ σ
+    apply Integrable.const_mul
+    exact Integrable.fintype_prod (f := fun i y => (starRingEnd ℂ) (f (τ i) y) * f (σ i) y)
+      (fun i => integrable_conj_mul (hmem _) (hmem _))
+  have hcell : ∀ τ σ : Equiv.Perm (Fin 3), ∫ x : Fin 3 → ℝ,
+      ((starRingEnd ℂ) (c τ) * c σ) * ∏ i, ((starRingEnd ℂ) (f (τ i) (x i)) * f (σ i) (x i))
+        = (starRingEnd ℂ) (c τ) * c σ * (if τ = σ then 1 else 0) := by
+    intro τ σ
+    rw [integral_const_mul, integral_fintype_prod_volume_eq_prod
+      (fun i y => (starRingEnd ℂ) (f (τ i) y) * f (σ i) y)]
+    simp only [hinner, prod_ite_perm_eq]
+  have hsum : ∀ τ : Equiv.Perm (Fin 3), ∫ x : Fin 3 → ℝ, ∑ σ, ((starRingEnd ℂ) (c τ) * c σ) *
+      ∏ i, ((starRingEnd ℂ) (f (τ i) (x i)) * f (σ i) (x i))
+        = ∑ σ, ∫ x : Fin 3 → ℝ, ((starRingEnd ℂ) (c τ) * c σ) *
+            ∏ i, ((starRingEnd ℂ) (f (τ i) (x i)) * f (σ i) (x i)) :=
+    fun τ => MeasureTheory.integral_finsetSum _ (fun σ _ => hint τ σ)
+  simp only [hexp]
+  rw [MeasureTheory.integral_finsetSum _ (fun τ _ => MeasureTheory.integrable_finsetSum _ (fun σ _ => hint τ σ))]
+  simp only [hsum, hcell]
+  simp [mul_ite, Finset.sum_ite_eq']
+
+/-- `(1/√6)² = 1/6`, as a complex coefficient identity. -/
+theorem inv_sqrt6_sq : ((1 / Real.sqrt 6 : ℝ) : ℂ) * ((1 / Real.sqrt 6 : ℝ) : ℂ) = 1 / 6 := by
+  have h6 : (1 / Real.sqrt 6) * (1 / Real.sqrt 6) = (1 / 6 : ℝ) := by
+    rw [div_mul_div_comm, one_mul, Real.mul_self_sqrt (by norm_num : (0 : ℝ) ≤ 6)]
+  rw [← Complex.ofReal_mul, h6]
+  push_cast
+  ring
+
+/-- Sum of `1/6` over the six permutations of three objects is `1`. -/
+theorem sum_perm_sixth : ∑ _σ : Equiv.Perm (Fin 3), (1 / 6 : ℂ) = 1 := by
+  rw [Finset.sum_const, Finset.card_univ, Fintype.card_perm, Fintype.card_fin]
+  norm_num [Nat.factorial]
+
+/-- A complex function with `∫ conj(F) F = 1` has `∫ ‖F‖² = 1` (real). -/
+theorem integral_norm_sq_eq_one_of (F : (Fin 3 → ℝ) → ℂ)
+    (h : ∫ x : Fin 3 → ℝ, (starRingEnd ℂ) (F x) * F x = 1) :
+    ∫ x : Fin 3 → ℝ, ‖F x‖ ^ 2 = 1 := by
+  have hx : ∀ x, (((‖F x‖ ^ 2 : ℝ)) : ℂ) = (starRingEnd ℂ) (F x) * F x := fun x => by
+    rw [Complex.conj_mul']
+    norm_cast
+  have h2 : ∫ x : Fin 3 → ℝ, (((‖F x‖ ^ 2 : ℝ)) : ℂ) = 1 := by
+    simp only [hx]
+    exact h
+  have h3 : (((∫ x : Fin 3 → ℝ, ‖F x‖ ^ 2 : ℝ)) : ℂ) = 1 := by
+    rw [integral_complex_ofReal] at h2
+    exact h2
+  exact_mod_cast h3
+
+/-- Problem 5.8(a) normalization: for orthonormal orbitals the distinguishable product
+`ψ_a(x₁) ψ_b(x₂) ψ_c(x₃)` has unit norm in `L²(ℝ³)`. -/
+theorem distinguishable_normalized (f : Fin 3 → ℝ → ℂ) (hf : OrthonormalOrbitals f) :
+    ∫ x : Fin 3 → ℝ, ‖distinguishable f x‖ ^ 2 = 1 := by
+  refine integral_norm_sq_eq_one_of (distinguishable f) ?_
+  have hD : ∀ x, distinguishable f x = ∑ σ : Equiv.Perm (Fin 3),
+      (if σ = 1 then (1 : ℂ) else 0) * prodTerm f σ x := by
+    intro x
+    simp [distinguishable, prodTerm, Fin.prod_univ_three]
+  simp only [hD]
+  have h := integral_perm_sum f hf (fun σ => if σ = 1 then (1 : ℂ) else 0)
+  try simp only at h
+  rw [h]
+  simp
+
+/-- Problem 5.8(b) normalization: for orthonormal orbitals the bosonic state
+`(1/√6) Σ_σ ∏ᵢ f_{σ i}(xᵢ)` has unit norm in `L²(ℝ³)`. -/
+theorem bosonState_normalized (f : Fin 3 → ℝ → ℂ) (hf : OrthonormalOrbitals f) :
+    ∫ x : Fin 3 → ℝ, ‖bosonState f x‖ ^ 2 = 1 := by
+  refine integral_norm_sq_eq_one_of (bosonState f) ?_
+  have hB : ∀ x, bosonState f x = ∑ σ : Equiv.Perm (Fin 3),
+      ((1 / Real.sqrt 6 : ℝ) : ℂ) * prodTerm f σ x := by
+    intro x
+    unfold bosonState
+    rw [Finset.mul_sum]
+  simp only [hB]
+  have h := integral_perm_sum f hf (fun _ => ((1 / Real.sqrt 6 : ℝ) : ℂ))
+  try simp only at h
+  rw [h]
+  simp only [Complex.conj_ofReal]
+  simp only [inv_sqrt6_sq]
+  exact sum_perm_sixth
+
+/-- The sign of a permutation as the complex coefficient `(1/√6) sgn σ`. -/
+theorem sgn_coeff_norm (σ : Equiv.Perm (Fin 3)) :
+    (starRingEnd ℂ) (((1 / Real.sqrt 6 : ℝ) : ℂ) * ((Equiv.Perm.sign σ : ℤ) : ℂ)) *
+      (((1 / Real.sqrt 6 : ℝ) : ℂ) * ((Equiv.Perm.sign σ : ℤ) : ℂ)) = 1 / 6 := by
+  rcases Int.units_eq_one_or (Equiv.Perm.sign σ) with h | h <;> rw [h] <;>
+    simp only [Units.val_one, Units.val_neg, Int.cast_one, Int.cast_neg, map_mul, map_neg,
+      map_one, Complex.conj_ofReal] <;>
+    linear_combination inv_sqrt6_sq
+
+/-- Problem 5.8(c) normalization: for orthonormal orbitals the fermionic state
+`(1/√6) Σ_σ sgn(σ) ∏ᵢ f_{σ i}(xᵢ)` (the Slater determinant) has unit norm in `L²(ℝ³)`. -/
+theorem fermionState_normalized (f : Fin 3 → ℝ → ℂ) (hf : OrthonormalOrbitals f) :
+    ∫ x : Fin 3 → ℝ, ‖fermionState f x‖ ^ 2 = 1 := by
+  refine integral_norm_sq_eq_one_of (fermionState f) ?_
+  have hF : ∀ x, fermionState f x = ∑ σ : Equiv.Perm (Fin 3),
+      (((1 / Real.sqrt 6 : ℝ) : ℂ) * ((Equiv.Perm.sign σ : ℤ) : ℂ)) * prodTerm f σ x := by
+    intro x
+    unfold fermionState
+    rw [Finset.mul_sum]
+    exact Finset.sum_congr rfl fun σ _ => by ring
+  simp only [hF]
+  have h := integral_perm_sum f hf
+    (fun σ => ((1 / Real.sqrt 6 : ℝ) : ℂ) * ((Equiv.Perm.sign σ : ℤ) : ℂ))
+  try simp only at h
+  rw [h]
+  simp only [sgn_coeff_norm]
+  exact sum_perm_sixth
 
 end Problem5_8
 
@@ -371,6 +532,14 @@ def E1 (ħ m a : ℝ) : ℝ := π ^ 2 * ħ ^ 2 / (2 * m * a ^ 2)
 /-- Example 5.1 two-particle state `ψ_{n₁n₂}(x₁, x₂) = ψ_{n₁}(x₁) ψ_{n₂}(x₂)`. -/
 def psi2 (a : ℝ) (n₁ n₂ : ℕ) (x₁ x₂ : ℝ) : ℂ :=
   ((wellPsi a n₁ x₁ : ℝ) : ℂ) * ((wellPsi a n₂ x₂ : ℝ) : ℂ)
+
+/-- Boundary conditions of the well states, `ψₙ(0) = ψₙ(a) = 0` (Griffiths Eq. 2.28, `a ≠ 0`). -/
+theorem wellPsi_walls {a : ℝ} (ha : a ≠ 0) (n : ℕ) :
+    wellPsi a n 0 = 0 ∧ wellPsi a n a = 0 := by
+  refine ⟨by simp [wellPsi], ?_⟩
+  have e : (n : ℝ) * π / a * a = (n : ℝ) * π := div_mul_cancel₀ _ ha
+  unfold wellPsi
+  rw [e, Real.sin_nat_mul_pi, mul_zero]
 
 theorem hasDerivAt_wellPsi (a : ℝ) (n : ℕ) (x : ℝ) :
     HasDerivAt (wellPsi a n)
@@ -433,7 +602,14 @@ theorem spatial_energies (ħ m a : ℝ) :
 /-- The spatial state `(ψ₁₂ ± ψ₂₁)/√2` of the `{1,2}` configuration; the sign `+` is
 symmetric and `−` antisymmetric under exchange. -/
 def sym12 (a : ℝ) (x₁ x₂ : ℝ) : ℂ := (psi2 a 1 2 x₁ x₂ + psi2 a 2 1 x₁ x₂) * invSqrt2
+/-- The spatial state `(ψ₁₂ − ψ₂₁)/√2` of the `{1,2}` configuration; antisymmetric. -/
 def anti12 (a : ℝ) (x₁ x₂ : ℝ) : ℂ := (psi2 a 1 2 x₁ x₂ - psi2 a 2 1 x₁ x₂) * invSqrt2
+
+/-- The spatial state `(ψ₁₃ + ψ₃₁)/√2` of the `{1,3}` configuration; symmetric. -/
+def sym13 (a : ℝ) (x₁ x₂ : ℝ) : ℂ := (psi2 a 1 3 x₁ x₂ + psi2 a 3 1 x₁ x₂) * invSqrt2
+
+/-- The spatial state `(ψ₁₃ − ψ₃₁)/√2` of the `{1,3}` configuration; antisymmetric. -/
+def anti13 (a : ℝ) (x₁ x₂ : ℝ) : ℂ := (psi2 a 1 3 x₁ x₂ - psi2 a 3 1 x₁ x₂) * invSqrt2
 
 end Problem5_9
 
@@ -505,7 +681,7 @@ theorem config22_singlet_eq529 (a : ℝ) :
 
 /-- Problem 5.9(a), configuration `{1,3}` (energy `10E₁`, degeneracy 4): the symmetric spatial
 state `(ψ₁₃ + ψ₃₁)/√2` pairs with the singlet, and the antisymmetric `(ψ₁₃ − ψ₃₁)/√2` pairs
-with the three triplet states. -/
+with the triplet `|1,0⟩` (the other two triplets are in `config13_triplets_eq529`). -/
 theorem config13_eq529 (a : ℝ) :
     (∀ r₁ r₂ s₁ s₂, (psi2 a 1 3 r₁ r₂ + psi2 a 3 1 r₁ r₂) * invSqrt2 *
         Griffiths.Ch5.singletSpin s₁ s₂ =
@@ -585,6 +761,72 @@ theorem spin1_5E1_eq529 (a : ℝ) :
     | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti12 psi2; ring) _ h2c
     | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti12 psi2; ring) _ h2d
     | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti12 psi2; ring) _ h2e
+
+/-- Problem 5.9(a), configuration `{1,3}` (energy `10E₁`): the antisymmetric spatial state
+`(ψ₁₃ − ψ₃₁)/√2` pairs with the two triplet states `|1,1⟩` and `|1,−1⟩` (the third, `|1,0⟩`,
+is in `config13_eq529`). -/
+theorem config13_triplets_eq529 (a : ℝ) :
+    (∀ r₁ r₂ s₁ s₂, anti13 a r₁ r₂ * Griffiths.Ch5.triplet1Spin s₁ s₂ =
+      -(anti13 a r₂ r₁ * Griffiths.Ch5.triplet1Spin s₂ s₁)) ∧
+    (∀ r₁ r₂ s₁ s₂, anti13 a r₁ r₂ * Griffiths.Ch5.tripletM1Spin s₁ s₂ =
+      -(anti13 a r₂ r₁ * Griffiths.Ch5.tripletM1Spin s₂ s₁)) :=
+  ⟨exchange_anti_sym _ (fun r₁ r₂ => by unfold anti13 psi2; ring) _
+      Griffiths.Ch5.triplet_isSymSpin.1,
+    exchange_anti_sym _ (fun r₁ r₂ => by unfold anti13 psi2; ring) _
+      Griffiths.Ch5.triplet_isSymSpin.2.2⟩
+
+/-- Problem 5.9(b), configuration `{1,2}` (energy `5E₁`), symmetric spatial part: the symmetric
+`(ψ₁₂ + ψ₂₁)/√2` pairs with the three antisymmetric `j = 1` spin-1 states (three states). -/
+theorem sym12_spin1_eq529 (a : ℝ) :
+    (∀ r₁ r₂ s₁ s₂, sym12 a r₁ r₂ * cgJ1M1 s₁ s₂ = -(sym12 a r₂ r₁ * cgJ1M1 s₂ s₁)) ∧
+    (∀ r₁ r₂ s₁ s₂, sym12 a r₁ r₂ * cgJ1M0 s₁ s₂ = -(sym12 a r₂ r₁ * cgJ1M0 s₂ s₁)) ∧
+    (∀ r₁ r₂ s₁ s₂, sym12 a r₁ r₂ * cgJ1Mm1 s₁ s₂ = -(sym12 a r₂ r₁ * cgJ1Mm1 s₂ s₁)) := by
+  obtain ⟨h1, h0, hm⟩ := cg_j1_anti
+  exact ⟨exchange_sym_anti _ (fun r₁ r₂ => by unfold sym12 psi2; ring) _ h1,
+    exchange_sym_anti _ (fun r₁ r₂ => by unfold sym12 psi2; ring) _ h0,
+    exchange_sym_anti _ (fun r₁ r₂ => by unfold sym12 psi2; ring) _ hm⟩
+
+/-- Problem 5.9(b), configuration `{2,2}` (energy `8E₁`): the symmetric `ψ₂₂` pairs with the
+three antisymmetric `j = 1` spin-1 states (three states). -/
+theorem config22_spin1_eq529 (a : ℝ) :
+    (∀ r₁ r₂ s₁ s₂, psi2 a 2 2 r₁ r₂ * cgJ1M1 s₁ s₂ = -(psi2 a 2 2 r₂ r₁ * cgJ1M1 s₂ s₁)) ∧
+    (∀ r₁ r₂ s₁ s₂, psi2 a 2 2 r₁ r₂ * cgJ1M0 s₁ s₂ = -(psi2 a 2 2 r₂ r₁ * cgJ1M0 s₂ s₁)) ∧
+    (∀ r₁ r₂ s₁ s₂, psi2 a 2 2 r₁ r₂ * cgJ1Mm1 s₁ s₂ = -(psi2 a 2 2 r₂ r₁ * cgJ1Mm1 s₂ s₁)) := by
+  obtain ⟨h1, h0, hm⟩ := cg_j1_anti
+  exact ⟨exchange_sym_anti _ (fun r₁ r₂ => by unfold psi2; ring) _ h1,
+    exchange_sym_anti _ (fun r₁ r₂ => by unfold psi2; ring) _ h0,
+    exchange_sym_anti _ (fun r₁ r₂ => by unfold psi2; ring) _ hm⟩
+
+/-- Problem 5.9(b), configuration `{1,3}` (energy `10E₁`), symmetric spatial part: the symmetric
+`(ψ₁₃ + ψ₃₁)/√2` pairs with the three antisymmetric `j = 1` spin-1 states (three states). -/
+theorem sym13_spin1_eq529 (a : ℝ) :
+    (∀ r₁ r₂ s₁ s₂, sym13 a r₁ r₂ * cgJ1M1 s₁ s₂ = -(sym13 a r₂ r₁ * cgJ1M1 s₂ s₁)) ∧
+    (∀ r₁ r₂ s₁ s₂, sym13 a r₁ r₂ * cgJ1M0 s₁ s₂ = -(sym13 a r₂ r₁ * cgJ1M0 s₂ s₁)) ∧
+    (∀ r₁ r₂ s₁ s₂, sym13 a r₁ r₂ * cgJ1Mm1 s₁ s₂ = -(sym13 a r₂ r₁ * cgJ1Mm1 s₂ s₁)) := by
+  obtain ⟨h1, h0, hm⟩ := cg_j1_anti
+  exact ⟨exchange_sym_anti _ (fun r₁ r₂ => by unfold sym13 psi2; ring) _ h1,
+    exchange_sym_anti _ (fun r₁ r₂ => by unfold sym13 psi2; ring) _ h0,
+    exchange_sym_anti _ (fun r₁ r₂ => by unfold sym13 psi2; ring) _ hm⟩
+
+/-- Problem 5.9(b), configuration `{1,3}` (energy `10E₁`), antisymmetric spatial part: the
+antisymmetric `(ψ₁₃ − ψ₃₁)/√2` pairs with the spin-1 `j = 0` state and the five symmetric
+`j = 2` states (six states). -/
+theorem anti13_spin1_eq529 (a : ℝ) :
+    (∀ r₁ r₂ s₁ s₂, anti13 a r₁ r₂ * cgJ0M0 s₁ s₂ = -(anti13 a r₂ r₁ * cgJ0M0 s₂ s₁)) ∧
+    (∀ r₁ r₂ s₁ s₂, anti13 a r₁ r₂ * cgJ2M2 s₁ s₂ = -(anti13 a r₂ r₁ * cgJ2M2 s₂ s₁)) ∧
+    (∀ r₁ r₂ s₁ s₂, anti13 a r₁ r₂ * cgJ2M1 s₁ s₂ = -(anti13 a r₂ r₁ * cgJ2M1 s₂ s₁)) ∧
+    (∀ r₁ r₂ s₁ s₂, anti13 a r₁ r₂ * cgJ2M0 s₁ s₂ = -(anti13 a r₂ r₁ * cgJ2M0 s₂ s₁)) ∧
+    (∀ r₁ r₂ s₁ s₂, anti13 a r₁ r₂ * cgJ2Mm1 s₁ s₂ = -(anti13 a r₂ r₁ * cgJ2Mm1 s₂ s₁)) ∧
+    (∀ r₁ r₂ s₁ s₂, anti13 a r₁ r₂ * cgJ2Mm2 s₁ s₂ = -(anti13 a r₂ r₁ * cgJ2Mm2 s₂ s₁)) := by
+  obtain ⟨h2a, h2b, h2c, h2d, h2e⟩ := cg_j2_sym
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    first
+    | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti13 psi2; ring) _ cg_j0_sym
+    | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti13 psi2; ring) _ h2a
+    | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti13 psi2; ring) _ h2b
+    | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti13 psi2; ring) _ h2c
+    | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti13 psi2; ring) _ h2d
+    | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti13 psi2; ring) _ h2e
 
 end Problem5_9
 
@@ -675,9 +917,11 @@ theorem all_in_psi1_vanishes (ψ₁ : ℝ → ℂ) (σ : Fin 2) (x : Fin 3 → �
     unfold spinOrb
     by_cases h : s k = 1 <;> simp [h]
 
-/-- Problem 5.10(b): the ground-state energy `2E₁ + E₂` of three particles, with `E_n = n² E₁`
-(infinite square well; `E₁ = π²ħ²/(2ma²)`), namely `6E₁ = 3π²ħ²/(ma²)`. -/
-theorem ground_energy_value (ħ m a : ℝ) (hm : m ≠ 0) (ha : a ≠ 0) :
+/-- Problem 5.10(b), energy arithmetic only: the total energy `E₁ + E₁ + E₂` of the occupied
+orbitals `ψ₁, ψ₁, ψ₂` (with `E_n = n² E₁`, `E₁ = π²ħ²/(2ma²)`) is `6E₁ = 3π²ħ²/(ma²)`.
+NOT formalised here: that the Slater determinant is an eigenstate with this energy, its
+minimality, and the two-fold degeneracy (ψ₂↑ versus ψ₂↓). -/
+theorem ground_energy_arithmetic (ħ m a : ℝ) (hm : m ≠ 0) (ha : a ≠ 0) :
     (1 ^ 2 + 1 ^ 2 + 2 ^ 2 : ℝ) * Problem5_9.E1 ħ m a = 3 * π ^ 2 * ħ ^ 2 / (m * a ^ 2) := by
   unfold Problem5_9.E1
   field_simp
