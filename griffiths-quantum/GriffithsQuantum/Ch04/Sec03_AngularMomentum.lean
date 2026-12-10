@@ -1033,4 +1033,130 @@ theorem Lm_spherical (ħ r θ φ : ℝ) (ψ : ℝ × ℝ × ℝ → ℂ) (hψ : 
 
 end SphericalLadder
 
+section TestFunctions
+
+/-- The spherical-coordinate ladder operators acting on functions `F(θ, φ)`
+(Eqs. 4.129–4.130): `L_z = −iħ ∂_φ`, `L_± = ±ħ e^{±iφ}(∂_θ ± i cotθ ∂_φ)`. -/
+def tLp (ħ : ℝ) (F : ℝ → ℝ → ℂ) (θ φ : ℝ) : ℂ :=
+  (ħ : ℂ) * Complex.exp (I * (φ : ℂ)) *
+    (deriv (fun u => F u φ) θ + I * ((Real.cos θ / Real.sin θ : ℝ) : ℂ) * deriv (fun v => F θ v) φ)
+
+/-- Lowering operator in spherical coordinates (Eq. 4.130). -/
+def tLm (ħ : ℝ) (F : ℝ → ℝ → ℂ) (θ φ : ℝ) : ℂ :=
+  (-(ħ : ℂ)) * Complex.exp (-(I * (φ : ℂ))) *
+    (deriv (fun u => F u φ) θ - I * ((Real.cos θ / Real.sin θ : ℝ) : ℂ) * deriv (fun v => F θ v) φ)
+
+/-- `L_z = −iħ ∂/∂φ` (Eq. 4.129) acting on functions of `(θ, φ)`. -/
+def tLz (ħ : ℝ) (F : ℝ → ℝ → ℂ) (θ φ : ℝ) : ℂ :=
+  (-(I * ħ : ℂ)) * deriv (fun v => F θ v) φ
+
+/-- The test-function family `F(θ, φ) = g(θ) e^{imφ}` (the azimuthal dependence of the
+eigenfunctions `f^m_ℓ`). The results below are proved for this family only (a clearly labelled
+special case of Problem 4.24, as suggested by the book's hint to "use a test function"). -/
+def testF (g : ℝ → ℂ) (m : ℝ) (θ φ : ℝ) : ℂ :=
+  g θ * Complex.exp (I * ((m * φ : ℝ) : ℂ))
+
+/-- Derivative of `φ ↦ e^{imφ}`. -/
+theorem hasDerivAt_expIm (m φ : ℝ) :
+    HasDerivAt (fun v : ℝ => Complex.exp (I * ((m * v : ℝ) : ℂ)))
+      (Complex.exp (I * ((m * φ : ℝ) : ℂ)) * (I * (m : ℂ))) φ := by
+  have h1 : HasDerivAt (fun v : ℝ => m * v) m φ := by
+    simpa using (hasDerivAt_id φ).const_mul m
+  exact (((h1.ofReal_comp).const_mul I).cexp)
+
+/-- Product of an `θ`-dependent factor with `e^{ikφ}`: `L_±` on `a(θ) e^{ikφ}`. -/
+theorem tLp_sep (ħ : ℝ) (a : ℝ → ℂ) (a' : ℂ) (k : ℝ) (θ φ : ℝ) (ha : HasDerivAt a a' θ) :
+    tLp ħ (fun u v => a u * Complex.exp (I * ((k * v : ℝ) : ℂ))) θ φ
+      = (ħ : ℂ) * Complex.exp (I * (φ : ℂ)) * Complex.exp (I * ((k * φ : ℝ) : ℂ)) *
+        (a' + I * ((Real.cos θ / Real.sin θ : ℝ) : ℂ) * (a θ * (I * (k : ℂ)))) := by
+  unfold tLp
+  have hu : deriv (fun u => a u * Complex.exp (I * ((k * φ : ℝ) : ℂ))) θ
+      = a' * Complex.exp (I * ((k * φ : ℝ) : ℂ)) := (ha.mul_const _).deriv
+  have hv : deriv (fun v => a θ * Complex.exp (I * ((k * v : ℝ) : ℂ))) φ
+      = a θ * (Complex.exp (I * ((k * φ : ℝ) : ℂ)) * (I * (k : ℂ))) :=
+    ((hasDerivAt_expIm k φ).const_mul (a θ)).deriv
+  simp only
+  rw [hu, hv]
+  ring
+
+/-- `L_−` on `a(θ) e^{ikφ}`. -/
+theorem tLm_sep (ħ : ℝ) (a : ℝ → ℂ) (a' : ℂ) (k : ℝ) (θ φ : ℝ) (ha : HasDerivAt a a' θ) :
+    tLm ħ (fun u v => a u * Complex.exp (I * ((k * v : ℝ) : ℂ))) θ φ
+      = (-(ħ : ℂ)) * Complex.exp (-(I * (φ : ℂ))) * Complex.exp (I * ((k * φ : ℝ) : ℂ)) *
+        (a' - I * ((Real.cos θ / Real.sin θ : ℝ) : ℂ) * (a θ * (I * (k : ℂ)))) := by
+  unfold tLm
+  have hu : deriv (fun u => a u * Complex.exp (I * ((k * φ : ℝ) : ℂ))) θ
+      = a' * Complex.exp (I * ((k * φ : ℝ) : ℂ)) := (ha.mul_const _).deriv
+  have hv : deriv (fun v => a θ * Complex.exp (I * ((k * v : ℝ) : ℂ))) φ
+      = a θ * (Complex.exp (I * ((k * φ : ℝ) : ℂ)) * (I * (k : ℂ))) :=
+    ((hasDerivAt_expIm k φ).const_mul (a θ)).deriv
+  simp only
+  rw [hu, hv]
+  ring
+
+/-- `e^{i(m−1)φ} e^{iφ} = e^{imφ}`. -/
+theorem exp_shift (m φ : ℝ) :
+    Complex.exp (I * ((m * φ : ℝ) : ℂ)) = Complex.exp (I * (φ : ℂ)) *
+      Complex.exp (I * (((m - 1) * φ : ℝ) : ℂ)) := by
+  rw [← Complex.exp_add]; congr 1; push_cast; ring
+
+/-- `L_−` acting on `g(θ) e^{imφ}` (Eq. 4.130 applied to the test family): the result is
+`−ħ (g' + m cotθ g) e^{i(m−1)φ}`. -/
+theorem tLm_testF (ħ m : ℝ) (g : ℝ → ℂ) (hg : Differentiable ℝ g) (θ φ : ℝ) :
+    tLm ħ (testF g m) θ φ = (-(ħ : ℂ) * (deriv g θ + (m : ℂ) * ((Real.cos θ / Real.sin θ : ℝ) : ℂ)
+        * g θ)) * Complex.exp (I * (((m - 1) * φ : ℝ) : ℂ)) := by
+  have hu : deriv (fun u => testF g m u φ) θ = deriv g θ * Complex.exp (I * ((m * φ : ℝ) : ℂ)) :=
+    ((hg θ).hasDerivAt.mul_const _).deriv
+  have hv : deriv (fun v => testF g m θ v) φ
+      = g θ * (Complex.exp (I * ((m * φ : ℝ) : ℂ)) * (I * (m : ℂ))) :=
+    ((hasDerivAt_expIm m φ).const_mul (g θ)).deriv
+  unfold tLm
+  have hinv : Complex.exp (-(I * (φ : ℂ))) * Complex.exp (I * (φ : ℂ)) = 1 := by
+    rw [← Complex.exp_add]; simp
+  rw [hu, hv, exp_shift m φ]
+  linear_combination (-(ħ : ℂ) * deriv g θ * Complex.exp (I * (((m - 1) * φ : ℝ) : ℂ))
+      + (ħ : ℂ) * (m : ℂ) * ((Real.cos θ / Real.sin θ : ℝ) : ℂ) * g θ * I ^ 2
+        * Complex.exp (I * (((m - 1) * φ : ℝ) : ℂ))) * hinv
+    + ((ħ : ℂ) * (m : ℂ) * ((Real.cos θ / Real.sin θ : ℝ) : ℂ) * g θ
+        * Complex.exp (I * (((m - 1) * φ : ℝ) : ℂ))) * Complex.I_sq
+
+/-- Griffiths Eq. (4.131) (Problem 4.24(a)), for the test family `g(θ) e^{imφ}`:
+`L_+ L_− = −ħ² (∂_θ² + cotθ ∂_θ + cot²θ ∂_φ² + i ∂_φ)` acting on `g(θ) e^{imφ}`, which after
+`∂_φ → im`, `∂_φ² → −m²` reads `−ħ² e^{imφ}(g'' + cotθ g' − m² cot²θ g − m g)`. -/
+theorem tLp_tLm_testF (ħ m : ℝ) (g : ℝ → ℂ) (hg : Differentiable ℝ g)
+    (hg2 : Differentiable ℝ (deriv g)) (θ φ : ℝ) (hs : Real.sin θ ≠ 0) :
+    tLp ħ (tLm ħ (testF g m)) θ φ = -((ħ : ℂ) ^ 2) * Complex.exp (I * ((m * φ : ℝ) : ℂ)) *
+      (deriv (deriv g) θ + ((Real.cos θ / Real.sin θ : ℝ) : ℂ) * deriv g θ
+        - (m : ℂ) ^ 2 * ((Real.cos θ / Real.sin θ : ℝ) : ℂ) ^ 2 * g θ - (m : ℂ) * g θ) := by
+  have hG : tLm ħ (testF g m) = fun u v => (-(ħ : ℂ) * (deriv g u
+      + (m : ℂ) * ((Real.cos u / Real.sin u : ℝ) : ℂ) * g u)) * Complex.exp (I * (((m - 1) * v : ℝ) : ℂ)) :=
+    funext fun u => funext fun v => tLm_testF ħ m g hg u v
+  have hcot : HasDerivAt (fun u : ℝ => ((Real.cos u / Real.sin u : ℝ) : ℂ))
+      ((((-Real.sin θ * Real.sin θ - Real.cos θ * Real.cos θ) / Real.sin θ ^ 2 : ℝ)) : ℂ) θ :=
+    ((Real.hasDerivAt_cos θ).div (Real.hasDerivAt_sin θ) hs).ofReal_comp
+  have hterm := (hcot.const_mul (m : ℂ)).mul (hg θ).hasDerivAt
+  have ha : HasDerivAt (fun u : ℝ => -(ħ : ℂ) * (deriv g u
+      + (m : ℂ) * ((Real.cos u / Real.sin u : ℝ) : ℂ) * g u))
+      (-(ħ : ℂ) * (deriv (deriv g) θ + ((m : ℂ) * ((((-Real.sin θ * Real.sin θ
+        - Real.cos θ * Real.cos θ) / Real.sin θ ^ 2 : ℝ)) : ℂ) * g θ
+        + (m : ℂ) * ((Real.cos θ / Real.sin θ : ℝ) : ℂ) * deriv g θ))) θ :=
+    (((hg2 θ).hasDerivAt.add hterm).const_mul (-(ħ : ℂ))).congr_deriv (by ring)
+  have hCr : (-Real.sin θ * Real.sin θ - Real.cos θ * Real.cos θ) / Real.sin θ ^ 2
+      = -((Real.cos θ / Real.sin θ) ^ 2 + 1) := by
+    field_simp
+    ring
+  have hCc : ((((-Real.sin θ * Real.sin θ - Real.cos θ * Real.cos θ) / Real.sin θ ^ 2 : ℝ)) : ℂ)
+      = -((((Real.cos θ / Real.sin θ : ℝ)) : ℂ)) ^ 2 - 1 := by
+    rw [hCr]; push_cast; ring
+  rw [hG, tLp_sep ħ (fun u : ℝ => -(ħ : ℂ) * (deriv g u
+      + (m : ℂ) * ((Real.cos u / Real.sin u : ℝ) : ℂ) * g u)) _ (m - 1) θ φ ha, exp_shift m φ]
+  simp only [Complex.ofReal_sub, Complex.ofReal_one]
+  linear_combination (-(ħ : ℂ) ^ 2 * Complex.exp (I * (φ : ℂ))
+      * Complex.exp (I * (((m - 1) * φ : ℝ) : ℂ)) * (m : ℂ) * g θ) * hCc
+    + (-(ħ : ℂ) ^ 2 * Complex.exp (I * (φ : ℂ))
+      * Complex.exp (I * (((m - 1) * φ : ℝ) : ℂ)) * ((m : ℂ) - 1)
+      * ((Real.cos θ / Real.sin θ : ℝ) : ℂ) * (deriv g θ + (m : ℂ) * ((Real.cos θ / Real.sin θ : ℝ) : ℂ) * g θ)) * Complex.I_sq
+
+end TestFunctions
+
 end Griffiths.Ch4
