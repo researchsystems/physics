@@ -480,4 +480,247 @@ theorem degeneracy_485 (n : ℕ) : ∑ ℓ ∈ Finset.range n, (2 * ℓ + 1) = n
     rw [Finset.sum_range_succ, ih]
     ring
 
+
+/-! ## §4.2.1 (continued): radial integrals, normalisation, Laguerre polynomials (Eqs. 4.77–4.90) -/
+
+/-- Integrability of `r^k e^{−br}` on `(0, ∞)` for `b > 0`. -/
+lemma integrableOn_pow_mul_exp (k : ℕ) {b : ℝ} (hb : 0 < b) :
+    IntegrableOn (fun r : ℝ => r ^ k * Real.exp (-(b * r))) (Ioi (0 : ℝ)) := by
+  have h := integrableOn_rpow_mul_exp_neg_mul_rpow (p := 1) (s := (k : ℝ)) (b := b)
+    (by have := (Nat.cast_nonneg k : (0 : ℝ) ≤ k); linarith) one_pos hb
+  refine h.congr_fun (fun r _ => ?_) measurableSet_Ioi
+  simp [Real.rpow_natCast, Real.rpow_one, neg_mul]
+
+/-- `∫₀^∞ (c₀ + c₁ r + c₂ r² + c₃ r³ + c₄ r⁴) e^{−br} dr` for `b > 0`, from the moments
+`∫₀^∞ r^k e^{−br} dr = k!/b^{k+1}`. -/
+lemma integral_poly_mul_exp {b : ℝ} (hb : 0 < b) (c0 c1 c2 c3 c4 : ℝ) :
+    ∫ r in Ioi (0 : ℝ), (c0 + c1 * r + c2 * r ^ 2 + c3 * r ^ 3 + c4 * r ^ 4)
+        * Real.exp (-(b * r))
+      = c0 * (1 / b) + c1 * (1 / b ^ 2) + c2 * (2 / b ^ 3) + c3 * (6 / b ^ 4)
+          + c4 * (24 / b ^ 5) := by
+  have hfun : (fun r : ℝ => (c0 + c1 * r + c2 * r ^ 2 + c3 * r ^ 3 + c4 * r ^ 4)
+        * Real.exp (-(b * r)))
+      = fun r => c0 * (r ^ 0 * Real.exp (-(b * r))) + c1 * (r ^ 1 * Real.exp (-(b * r)))
+          + c2 * (r ^ 2 * Real.exp (-(b * r))) + c3 * (r ^ 3 * Real.exp (-(b * r)))
+          + c4 * (r ^ 4 * Real.exp (-(b * r))) := by
+    funext r
+    ring
+  have i0 : IntegrableOn (fun r : ℝ => c0 * (r ^ 0 * Real.exp (-(b * r)))) (Ioi (0 : ℝ)) :=
+    (integrableOn_pow_mul_exp 0 hb).const_mul c0
+  have i1 : IntegrableOn (fun r : ℝ => c1 * (r ^ 1 * Real.exp (-(b * r)))) (Ioi (0 : ℝ)) :=
+    (integrableOn_pow_mul_exp 1 hb).const_mul c1
+  have i2 : IntegrableOn (fun r : ℝ => c2 * (r ^ 2 * Real.exp (-(b * r)))) (Ioi (0 : ℝ)) :=
+    (integrableOn_pow_mul_exp 2 hb).const_mul c2
+  have i3 : IntegrableOn (fun r : ℝ => c3 * (r ^ 3 * Real.exp (-(b * r)))) (Ioi (0 : ℝ)) :=
+    (integrableOn_pow_mul_exp 3 hb).const_mul c3
+  have i4 : IntegrableOn (fun r : ℝ => c4 * (r ^ 4 * Real.exp (-(b * r)))) (Ioi (0 : ℝ)) :=
+    (integrableOn_pow_mul_exp 4 hb).const_mul c4
+  have i01 : IntegrableOn (fun r : ℝ => c0 * (r ^ 0 * Real.exp (-(b * r)))
+      + c1 * (r ^ 1 * Real.exp (-(b * r)))) (Ioi (0 : ℝ)) := i0.add i1
+  have i012 : IntegrableOn (fun r : ℝ => c0 * (r ^ 0 * Real.exp (-(b * r)))
+      + c1 * (r ^ 1 * Real.exp (-(b * r))) + c2 * (r ^ 2 * Real.exp (-(b * r)))) (Ioi (0 : ℝ)) :=
+    i01.add i2
+  have i0123 : IntegrableOn (fun r : ℝ => c0 * (r ^ 0 * Real.exp (-(b * r)))
+      + c1 * (r ^ 1 * Real.exp (-(b * r))) + c2 * (r ^ 2 * Real.exp (-(b * r)))
+      + c3 * (r ^ 3 * Real.exp (-(b * r)))) (Ioi (0 : ℝ)) := i012.add i3
+  rw [hfun, integral_add i0123 i4, integral_add i012 i3, integral_add i01 i2, integral_add i0 i1]
+  simp only [MeasureTheory.integral_const_mul]
+  rw [integral_pow_mul_exp_neg_mul_Ioi 0 hb, integral_pow_mul_exp_neg_mul_Ioi 1 hb,
+    integral_pow_mul_exp_neg_mul_Ioi 2 hb, integral_pow_mul_exp_neg_mul_Ioi 3 hb,
+    integral_pow_mul_exp_neg_mul_Ioi 4 hb]
+  norm_num [Nat.factorial] <;> ring
+
+/-- Griffiths Eq. (4.79) (normalisation): for `R₁₀ = (c₀/a) e^{−r/a}`,
+`∫₀^∞ |R₁₀|² r² dr = |c₀|² a/4`; so `∫ |R₁₀|² r² dr = 1` forces `c₀ = 2/√a`. -/
+lemma integral_R10_sq (c0 a : ℝ) (ha : 0 < a) :
+    ∫ r in Ioi (0 : ℝ), (c0 / a * Real.exp (-(r / a))) ^ 2 * r ^ 2 = c0 ^ 2 * a / 4 := by
+  have hfun : (fun r : ℝ => (c0 / a * Real.exp (-(r / a))) ^ 2 * r ^ 2)
+      = fun r => (0 + 0 * r + (c0 / a) ^ 2 * r ^ 2 + 0 * r ^ 3 + 0 * r ^ 4)
+          * Real.exp (-((2 / a) * r)) := by
+    funext r
+    have h : Real.exp (-(r / a)) ^ 2 = Real.exp (-((2 / a) * r)) := by
+      rw [← Real.exp_nat_mul]
+      congr 1
+      push_cast
+      ring
+    rw [mul_pow, h]
+    ring
+  rw [hfun, integral_poly_mul_exp (by positivity)]
+  field_simp
+  ring
+
+/-- Griffiths Eq. (4.79): the ground-state radial function `R₁₀ = (c₀/a) e^{−r/a}` with
+`c₀ = 2/√a` (normalised, Eq. 4.79–4.80). -/
+def R10 (a r : ℝ) : ℝ := 2 / Real.sqrt a / a * Real.exp (-(r / a))
+
+/-- Griffiths Table 4.7 (normalised): `R₂₀ = (1/√2) a^{−3/2} (1 − r/2a) e^{−r/2a}`. -/
+def R20 (a r : ℝ) : ℝ :=
+  1 / (Real.sqrt 2 * (a * Real.sqrt a)) * (1 - r / (2 * a)) * Real.exp (-(r / (2 * a)))
+
+/-- Griffiths Table 4.7 (normalised): `R₂₁ = (1/(2√6)) a^{−3/2} (r/a) e^{−r/2a}`. -/
+def R21 (a r : ℝ) : ℝ :=
+  1 / (2 * Real.sqrt 6 * (a * Real.sqrt a)) * (r / a) * Real.exp (-(r / (2 * a)))
+
+/-- Griffiths Eq. (4.79): `∫₀^∞ |R₁₀|² r² dr = 1` for the normalised ground state. -/
+theorem R10_normalized (a : ℝ) (ha : 0 < a) :
+    ∫ r in Ioi (0 : ℝ), R10 a r ^ 2 * r ^ 2 = 1 := by
+  unfold R10
+  rw [integral_R10_sq _ _ ha]
+  have h2 : Real.sqrt a ^ 2 = a := Real.sq_sqrt ha.le
+  field_simp
+  rw [h2]
+  ring
+
+/-- Griffiths Eq. (4.80) (ingredient): `∫₀^∞` of `(C (1 − r/2a) e^{−r/2a})² r² dr = C² · 2a³`. -/
+lemma integral_R20_general (C a : ℝ) (ha : 0 < a) :
+    ∫ r in Ioi (0 : ℝ), (C * (1 - r / (2 * a)) * Real.exp (-(r / (2 * a)))) ^ 2 * r ^ 2
+      = C ^ 2 * (2 * a ^ 3) := by
+  have hfun : (fun r : ℝ => (C * (1 - r / (2 * a)) * Real.exp (-(r / (2 * a)))) ^ 2 * r ^ 2)
+      = fun r => (0 + 0 * r + C ^ 2 * r ^ 2 + (C ^ 2 * (-(1 / a))) * r ^ 3
+          + (C ^ 2 * (1 / (4 * a ^ 2))) * r ^ 4) * Real.exp (-((1 / a) * r)) := by
+    funext r
+    have h : Real.exp (-(r / (2 * a))) ^ 2 = Real.exp (-((1 / a) * r)) := by
+      rw [← Real.exp_nat_mul]
+      congr 1
+      push_cast
+      ring
+    rw [mul_pow, mul_pow, h]
+    ring
+  rw [hfun, integral_poly_mul_exp (by positivity)]
+  field_simp
+  ring
+
+/-- Griffiths Table 4.7 / Problem 4.13(a): `∫₀^∞ |R₂₀|² r² dr = 1`. -/
+theorem R20_normalized (a : ℝ) (ha : 0 < a) :
+    ∫ r in Ioi (0 : ℝ), R20 a r ^ 2 * r ^ 2 = 1 := by
+  unfold R20
+  rw [integral_R20_general _ _ ha]
+  have h2 : Real.sqrt 2 ^ 2 = 2 := Real.sq_sqrt (by norm_num)
+  have h2a : Real.sqrt a ^ 2 = a := Real.sq_sqrt ha.le
+  rw [div_pow, one_pow, mul_pow, mul_pow, h2, h2a]
+  field_simp
+
+/-- Griffiths Eq. (4.83) / Problem 4.13(b) (ingredient): `∫₀^∞ (C (r/a) e^{−r/2a})² r² dr
+= C² · 24 a³`. -/
+lemma integral_R21_general (C a : ℝ) (ha : 0 < a) :
+    ∫ r in Ioi (0 : ℝ), (C * (r / a) * Real.exp (-(r / (2 * a)))) ^ 2 * r ^ 2
+      = C ^ 2 * (24 * a ^ 3) := by
+  have hfun : (fun r : ℝ => (C * (r / a) * Real.exp (-(r / (2 * a)))) ^ 2 * r ^ 2)
+      = fun r => (0 + 0 * r + 0 * r ^ 2 + 0 * r ^ 3 + (C ^ 2 / a ^ 2) * r ^ 4)
+          * Real.exp (-((1 / a) * r)) := by
+    funext r
+    have h : Real.exp (-(r / (2 * a))) ^ 2 = Real.exp (-((1 / a) * r)) := by
+      rw [← Real.exp_nat_mul]
+      congr 1
+      push_cast
+      ring
+    rw [mul_pow, mul_pow, h]
+    ring
+  rw [hfun, integral_poly_mul_exp (by positivity)]
+  field_simp
+  ring
+
+/-- Griffiths Problem 4.13(b) (normalisation): `∫₀^∞ |R₂₁|² r² dr = 1`. -/
+theorem R21_normalized (a : ℝ) (ha : 0 < a) :
+    ∫ r in Ioi (0 : ℝ), R21 a r ^ 2 * r ^ 2 = 1 := by
+  unfold R21
+  rw [integral_R21_general _ _ ha]
+  have h6 : Real.sqrt 6 ^ 2 = 6 := Real.sq_sqrt (by norm_num)
+  have h2a : Real.sqrt a ^ 2 = a := Real.sq_sqrt ha.le
+  rw [div_pow, one_pow]
+  simp only [mul_pow, h6, h2a]
+  field_simp
+  try ring
+
+/-- Griffiths Eq. (4.80) (ingredient): `R₁₀ Y₀₀ = e^{−r/a}/√(π a³)` with
+`Y₀₀ = 1/√(4π) = 1/(2√π)`, i.e. `ψ₁₀₀ = e^{−r/a}/√(πa³)`. -/
+theorem psi100_radial_eq (a r : ℝ) (ha : 0 < a) :
+    R10 a r * (1 / Real.sqrt (4 * π)) = 1 / Real.sqrt (π * a ^ 3) * Real.exp (-(r / a)) := by
+  have hpi : 0 < π := Real.pi_pos
+  have h4 : Real.sqrt (4 * π) = 2 * Real.sqrt π := by
+    rw [Real.sqrt_mul (by norm_num), show (4 : ℝ) = 2 ^ 2 by norm_num,
+      Real.sqrt_sq (by norm_num)]
+  have h3 : Real.sqrt (π * a ^ 3) = Real.sqrt π * (a * Real.sqrt a) := by
+    rw [Real.sqrt_mul hpi.le, show a ^ 3 = a ^ 2 * a by ring, Real.sqrt_mul (sq_nonneg a),
+      Real.sqrt_sq ha.le]
+    try ring
+  unfold R10
+  rw [h4, h3]
+  have hs : Real.sqrt π ≠ 0 := (Real.sqrt_pos.mpr hpi).ne'
+  have hsa : Real.sqrt a ≠ 0 := (Real.sqrt_pos.mpr ha).ne'
+  field_simp
+
+/-- Griffiths Eq. (4.82) (from the recursion (4.76) with `n = 2`, `ℓ = 0`):
+`R₂₀ = (c₀/2a)(1 − r/2a) e^{−r/2a}`. -/
+lemma hydR_2_0_eq (a c0 r : ℝ) (ha : a ≠ 0) (hr : r ≠ 0) :
+    hydR 2 0 a c0 r = c0 / (2 * a) * (1 - r / (2 * a)) * Real.exp (-(r / (2 * a))) := by
+  unfold hydR hydV
+  norm_num [hydCoeff, Finset.sum_range_succ]
+  field_simp
+  ring
+
+/-- Griffiths Eq. (4.83) (from the recursion (4.76) with `n = 2`, `ℓ = 1`):
+`R₂₁ = c₀ r/(4a²) e^{−r/2a}`. -/
+lemma hydR_2_1_eq (a c0 r : ℝ) (ha : a ≠ 0) (hr : r ≠ 0) :
+    hydR 2 1 a c0 r = c0 * r / (4 * a ^ 2) * Real.exp (-(r / (2 * a))) := by
+  unfold hydR hydV
+  norm_num [hydCoeff, Finset.sum_range_succ]
+  field_simp
+  ring
+
+/-- Griffiths Eq. (4.75) for `n = 1`: `R₁₀ = (c₀/a) e^{−r/a}` (no polynomial correction). -/
+lemma hydR_1_0_eq (a c0 r : ℝ) (ha : a ≠ 0) (hr : r ≠ 0) :
+    hydR 1 0 a c0 r = c0 / a * Real.exp (-(r / a)) := by
+  unfold hydR hydV
+  norm_num [hydCoeff, Finset.sum_range_succ]
+  field_simp
+  try ring
+
+/-- Griffiths Eq. (4.88): the `q`th Laguerre polynomial, in its explicit (Leibniz-rule) form
+`L_q(x) = Σ_{k=0}^{q} C(q,k) (−1)^k x^k/k!`. -/
+def laguerreL (q : ℕ) (x : ℝ) : ℝ :=
+  ∑ k ∈ Finset.range (q + 1), (q.choose k : ℝ) * (-1) ^ k * x ^ k / (k.factorial : ℝ)
+
+/-- Griffiths Eq. (4.87): the associated Laguerre polynomial `L_q^p(x) = (−1)^p (d/dx)^p L_{p+q}(x)`,
+in the explicit form `Σ_{k=0}^{q} C(p+q, p+k) (−1)^k x^k/k!`. -/
+def assocLaguerre (p q : ℕ) (x : ℝ) : ℝ :=
+  ∑ k ∈ Finset.range (q + 1), ((p + q).choose (p + k) : ℝ) * (-1) ^ k * x ^ k / (k.factorial : ℝ)
+
+/-- Griffiths Table 4.5 (and Problem 4.14(a)): the first four Laguerre polynomials. -/
+theorem laguerre_table_455 (x : ℝ) :
+    laguerreL 0 x = 1 ∧ laguerreL 1 x = 1 - x ∧ laguerreL 2 x = x ^ 2 / 2 - 2 * x + 1
+      ∧ laguerreL 3 x = -x ^ 3 / 6 + 3 * x ^ 2 / 2 - 3 * x + 1 := by
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> norm_num [laguerreL, Finset.sum_range_succ, Nat.choose] <;> ring
+
+/-- Griffiths Table 4.6: some associated Laguerre polynomials. -/
+theorem assoc_table_456 (x : ℝ) :
+    assocLaguerre 1 1 x = 2 - x ∧ assocLaguerre 0 2 x = x ^ 2 / 2 - 2 * x + 1
+      ∧ assocLaguerre 2 1 x = 3 - x ∧ assocLaguerre 1 2 x = x ^ 2 / 2 - 3 * x + 3 := by
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> norm_num [assocLaguerre, Finset.sum_range_succ, Nat.choose] <;> ring
+
+/-- Griffiths Eq. (4.86) (checked for `n = 2`, `ℓ = 0`): `v(ρ) = L^{2ℓ+1}_{n−ℓ−1}(2ρ)` up to the
+normalisation `C(n+ℓ, 2ℓ+1)`; here `L¹₁(2ρ) = 2(1 − ρ) = 2 v(ρ)`. -/
+theorem eq486_check_n2_l0 (ρ : ℝ) :
+    assocLaguerre 1 1 (2 * ρ) = 2 * hydV 2 0 ρ := by
+  norm_num [assocLaguerre, hydV, hydCoeff, Finset.sum_range_succ]
+  ring
+
+/-- Griffiths Eq. (4.86) (general statement, not formalised): for all `0 ≤ ℓ < n`,
+`L^{2ℓ+1}_{n−ℓ−1}(2ρ) = C(n+ℓ, 2ℓ+1) · v_{nℓ}(ρ)` with `v_{nℓ}` the series of Eq. (4.76). -/
+def eq486_statement : Prop :=
+  ∀ n ℓ : ℕ, ℓ < n → ∀ ρ : ℝ,
+    assocLaguerre (2 * ℓ + 1) (n - ℓ - 1) (2 * ρ) = ((n + ℓ).choose (2 * ℓ + 1) : ℝ) * hydV n ℓ ρ
+
+/-- Griffiths Problem 4.14(b),(c) (n = 5, ℓ = 2): `v(ρ) = L⁵₂(2ρ) = 21 − 14ρ + 2ρ²`
+from Eq. (4.87)–(4.88) ... -/
+theorem problem414_b (ρ : ℝ) : assocLaguerre 5 2 (2 * ρ) = 21 - 14 * ρ + 2 * ρ ^ 2 := by
+  norm_num [assocLaguerre, Finset.sum_range_succ, Nat.choose]
+  ring
+
+/-- Griffiths Problem 4.14(c): the same `v(ρ)` from the recursion (4.76) with `c₀ = 1`
+(`n = 5`, `ℓ = 2`): `v = 1 − (2/3)ρ + (2/21)ρ²`, i.e. `21 v = 21 − 14ρ + 2ρ²`. -/
+theorem problem414_c (ρ : ℝ) : hydV 5 2 ρ = (21 - 14 * ρ + 2 * ρ ^ 2) / 21 := by
+  norm_num [hydV, hydCoeff, Finset.sum_range_succ]
+  ring
+
 end Griffiths.Ch4
