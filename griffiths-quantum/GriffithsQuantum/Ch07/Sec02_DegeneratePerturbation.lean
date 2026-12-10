@@ -76,10 +76,35 @@ theorem inner_b_lin {H0 : H →ₗ[ℂ] H} {E0 : ℝ} {ψa ψb : H}
   simp only [inner_add_right, inner_smul_right, h.norm_b, hba]
   ring
 
+/-- Griffiths Eq. (7.23): the normalized combinations `ψ₊ = (ψₐ + ψ_b)/√2` and
+`ψ₋ = (ψ_b − ψₐ)/√2` are orthonormal, given the orthonormality of `ψₐ⁰, ψ_b⁰`. -/
+theorem eq7_23_orthonormal {H0 : H →ₗ[ℂ] H} {E0 : ℝ} {ψa ψb : H}
+    (h : TwoFoldDegenerate H0 E0 ψa ψb) :
+    ⟪((Real.sqrt 2 / 2 : ℝ) : ℂ) • ψa + ((Real.sqrt 2 / 2 : ℝ) : ℂ) • ψb,
+      ((Real.sqrt 2 / 2 : ℝ) : ℂ) • ψa + ((Real.sqrt 2 / 2 : ℝ) : ℂ) • ψb⟫_ℂ = 1 ∧
+    ⟪(-((Real.sqrt 2 / 2 : ℝ) : ℂ)) • ψa + ((Real.sqrt 2 / 2 : ℝ) : ℂ) • ψb,
+      (-((Real.sqrt 2 / 2 : ℝ) : ℂ)) • ψa + ((Real.sqrt 2 / 2 : ℝ) : ℂ) • ψb⟫_ℂ = 1 ∧
+    ⟪((Real.sqrt 2 / 2 : ℝ) : ℂ) • ψa + ((Real.sqrt 2 / 2 : ℝ) : ℂ) • ψb,
+      (-((Real.sqrt 2 / 2 : ℝ) : ℂ)) • ψa + ((Real.sqrt 2 / 2 : ℝ) : ℂ) • ψb⟫_ℂ = 0 := by
+  have hr2 : (Real.sqrt 2 / 2) * (Real.sqrt 2 / 2) = 1 / 2 := by
+    rw [div_mul_div_comm, Real.mul_self_sqrt (by norm_num)]
+    norm_num
+  have hrc : ((Real.sqrt 2 / 2 : ℝ) : ℂ) * ((Real.sqrt 2 / 2 : ℝ) : ℂ) = 1 / 2 := by
+    rw [← Complex.ofReal_mul, hr2]
+    norm_num
+  refine ⟨?_, ?_, ?_⟩
+  · rw [inner_lin_lin h, Complex.conj_ofReal]
+    linear_combination 2 * hrc
+  · rw [inner_lin_lin h, map_neg, Complex.conj_ofReal]
+    linear_combination 2 * hrc
+  · rw [inner_lin_lin h, Complex.conj_ofReal]
+    ring
+
 /-- Griffiths Eqs. (7.26)–(7.29): the order-`λ` Schrödinger equation
 `H⁰ψ¹ + H'ψ⁰ = E⁰ψ¹ + E¹ψ⁰`, with `ψ⁰ = α ψₐ⁰ + β ψ_b⁰`, implies
 `α Wₐₐ + β Wₐ_b = α E¹` and `α W_bₐ + β W_bb = β E¹`, where
-`W_ij = ⟨ψᵢ⁰|H'|ψⱼ⁰⟩` (`H⁰` hermitian). -/
+`W_ij = ⟨ψᵢ⁰|H'|ψⱼ⁰⟩` (`H⁰` hermitian). Eq. (7.26) is taken as the hypothesis `heq`;
+the λ-expansion (Eqs. 7.24–7.25) that produces it is not formalised here. -/
 theorem first_order_relations (H0 H' : H →ₗ[ℂ] H) (hH0 : Quantum.IsHermitian H0)
     {E0 E1 : ℝ} {ψa ψb ψ1 : H} (h : TwoFoldDegenerate H0 E0 ψa ψb) (α β : ℂ)
     (heq : H0 ψ1 + H' (α • ψa + β • ψb) = (E0 : ℂ) • ψ1 + (E1 : ℂ) • (α • ψa + β • ψb)) :
@@ -500,6 +525,46 @@ theorem eq7_34_eigen (c : ℝ) :
   · ext i; fin_cases i <;> simp [Matrix.mulVec, dotProduct, Fin.sum_univ_two]
   · ext i; fin_cases i <;> simp [Matrix.mulVec, dotProduct, Fin.sum_univ_two]
 
+-- Auxiliary (Problem 7.9(b) hint, via Mathlib's `fourierIntegral_gaussian`): for `a > 0`,
+-- `∫ e^{−x²/a²} e^{−ikx} dx = a√π e^{−k²a²/4}`.
+section GaussFourier
+
+open MeasureTheory
+
+theorem gauss_fourier (a : ℝ) (ha : 0 < a) (k : ℝ) :
+    ∫ x : ℝ, ((Real.exp (-(x ^ 2 / a ^ 2)) : ℝ) : ℂ) * cexp (-(I * (k : ℂ) * (x : ℂ))) =
+      ((a * Real.sqrt Real.pi * Real.exp (-(k ^ 2 * a ^ 2 / 4)) : ℝ) : ℂ) := by
+  have hb : (0 : ℝ) < ((1 / a ^ 2 : ℝ) : ℂ).re := by
+    rw [Complex.ofReal_re]; positivity
+  have key := fourierIntegral_gaussian hb (-(k : ℂ))
+  have e : ∀ x : ℝ, ((Real.exp (-(x ^ 2 / a ^ 2)) : ℝ) : ℂ) * cexp (-(I * (k : ℂ) * (x : ℂ))) =
+      cexp (I * (-(k : ℂ)) * (x : ℂ)) * cexp (-((1 / a ^ 2 : ℝ) : ℂ) * (x : ℂ) ^ 2) := by
+    intro x
+    rw [Complex.ofReal_exp, ← Complex.exp_add, ← Complex.exp_add]
+    congr 1
+    push_cast
+    ring
+  simp only [e]
+  rw [key]
+  have hsq : Real.pi / (1 / a ^ 2) = (a * Real.sqrt Real.pi) ^ 2 := by
+    rw [mul_pow, Real.sq_sqrt Real.pi_pos.le]
+    field_simp
+  have hpow : ((Real.pi : ℂ) / ((1 / a ^ 2 : ℝ) : ℂ)) ^ (1 / 2 : ℂ) =
+      ((a * Real.sqrt Real.pi : ℝ) : ℂ) := by
+    rw [← Complex.ofReal_div, hsq, show (1 / 2 : ℂ) = ((1 / 2 : ℝ) : ℂ) by norm_num]
+    rw [← Complex.ofReal_cpow (show (0 : ℝ) ≤ (a * Real.sqrt Real.pi) ^ 2 by positivity)]
+    congr 1
+    rw [← Real.sqrt_eq_rpow, Real.sqrt_sq (by positivity)]
+  have ha' : (a : ℂ) ≠ 0 := by exact_mod_cast ha.ne'
+  rw [hpow, show ((a * Real.sqrt Real.pi * Real.exp (-(k ^ 2 * a ^ 2 / 4)) : ℝ) : ℂ) =
+      ((a * Real.sqrt Real.pi : ℝ) : ℂ) * cexp (((-(k ^ 2 * a ^ 2 / 4)) : ℝ) : ℂ) by
+        rw [Complex.ofReal_mul, Complex.ofReal_exp]]
+  congr 2
+  push_cast
+  field_simp
+
+end GaussFourier
+
 /-! ## Problem 7.9: a particle on a ring with a "dimple" -/
 
 namespace Problem7_9
@@ -590,6 +655,118 @@ theorem problem7_9d_even (V0 a : ℝ) :
     ∀ x : ℝ, -V0 * Real.exp (-((-x) ^ 2 / a ^ 2)) = -V0 * Real.exp (-(x ^ 2 / a ^ 2)) := by
   intro x; rw [neg_sq]
 
+section Offdiag
+
+open MeasureTheory
+
+/-- Auxiliary: `conj(ψₙ(x)) ψₙ(x) = 1/L` for the ring states (Problem 7.9(a)). -/
+theorem ringPsi_sq_inv (L : ℝ) (hL : 0 < L) :
+    ((1 / Real.sqrt L : ℝ) : ℂ) * ((1 / Real.sqrt L : ℝ) : ℂ) = 1 / (L : ℂ) := by
+  have h : (1 / Real.sqrt L) * (1 / Real.sqrt L) = 1 / L := by
+    rw [div_mul_div_comm, one_mul, Real.mul_self_sqrt hL.le]
+  rw [← Complex.ofReal_mul, h]
+  push_cast
+  ring
+
+/-- Auxiliary: pointwise diagonal matrix element of a real potential between ring states. -/
+theorem ring_diag_pt (L : ℝ) (hL : 0 < L) (n : ℤ) (x h : ℝ) :
+    (starRingEnd ℂ) (ringPsi L n x) * ((h : ℝ) : ℂ) * ringPsi L n x = ((h / L : ℝ) : ℂ) := by
+  have hz : (starRingEnd ℂ) (2 * (Real.pi : ℂ) * I * (n : ℂ) * (x : ℂ) / (L : ℂ)) +
+      (2 * (Real.pi : ℂ) * I * (n : ℂ) * (x : ℂ) / (L : ℂ)) = 0 := by
+    simp only [map_div₀, map_mul, map_ofNat, Complex.conj_ofReal, Complex.conj_I, map_intCast]
+    ring
+  have hc : (starRingEnd ℂ) (Complex.exp (2 * (Real.pi : ℂ) * I * (n : ℂ) * (x : ℂ) / (L : ℂ))) *
+      Complex.exp (2 * (Real.pi : ℂ) * I * (n : ℂ) * (x : ℂ) / (L : ℂ)) = 1 := by
+    rw [← Complex.exp_conj, ← Complex.exp_add, hz, Complex.exp_zero]
+  unfold ringPsi
+  rw [map_mul, Complex.conj_ofReal]
+  have hr := ringPsi_sq_inv L hL
+  have hHL : ((h / L : ℝ) : ℂ) = (h : ℂ) / (L : ℂ) := by push_cast; ring
+  rw [hHL]
+  linear_combination ((h : ℂ) * ((starRingEnd ℂ) (Complex.exp (2 * (Real.pi : ℂ) * I * (n : ℂ) * (x : ℂ) / (L : ℂ))) *
+      Complex.exp (2 * (Real.pi : ℂ) * I * (n : ℂ) * (x : ℂ) / (L : ℂ)))) * hr
+    + ((h : ℂ) / (L : ℂ)) * hc
+
+/-- Auxiliary: pointwise off-diagonal matrix element `conj(ψₙ) H' ψ₋ₙ = H' e^{−4πinx/L}/L`. -/
+theorem ring_offdiag_pt (L : ℝ) (hL : 0 < L) (n : ℤ) (x h : ℝ) :
+    (starRingEnd ℂ) (ringPsi L n x) * ((h : ℝ) : ℂ) * ringPsi L (-n) x =
+      ((h : ℂ)) * cexp (-(4 * Real.pi * I * (n : ℂ) * (x : ℂ) / (L : ℂ))) / (L : ℂ) := by
+  have hc : (starRingEnd ℂ) (Complex.exp (2 * (Real.pi : ℂ) * I * (n : ℂ) * (x : ℂ) / (L : ℂ))) *
+      Complex.exp (2 * (Real.pi : ℂ) * I * ((-n : ℤ) : ℂ) * (x : ℂ) / (L : ℂ)) =
+      cexp (-(4 * Real.pi * I * (n : ℂ) * (x : ℂ) / (L : ℂ))) := by
+    rw [← Complex.exp_conj, ← Complex.exp_add]
+    congr 1
+    simp only [map_div₀, map_mul, map_ofNat, Complex.conj_ofReal, Complex.conj_I, map_intCast]
+    push_cast
+    ring
+  have hr := ringPsi_sq_inv L hL
+  unfold ringPsi
+  rw [map_mul, Complex.conj_ofReal]
+  linear_combination ((h : ℂ) * cexp (-(4 * Real.pi * I * (n : ℂ) * (x : ℂ) / (L : ℂ)))) * hr
+    + ((h : ℂ) * (((1 / Real.sqrt L : ℝ) : ℂ) * ((1 / Real.sqrt L : ℝ) : ℂ))) * hc
+
+/-- Griffiths Problem 7.9(b), diagonal element: `Wₙₙ = ⟨ψₙ|H'|ψₙ⟩ = −V₀a√π/L` for the
+Gaussian perturbation `H' = −V₀ e^{−x²/a²}` (integral extended to `ℝ`, as the hint says). -/
+theorem problem7_9b_diag (V0 a L : ℝ) (ha : 0 < a) (hL : 0 < L) (n : ℤ) :
+    ∫ x : ℝ, (starRingEnd ℂ) (ringPsi L n x) * ((-V0 * Real.exp (-(x ^ 2 / a ^ 2)) : ℝ) : ℂ) *
+      ringPsi L n x = ((-(V0 * a * Real.sqrt Real.pi / L) : ℝ) : ℂ) := by
+  simp only [ring_diag_pt L hL n _ _]
+  rw [integral_complex_ofReal, integral_div, problem7_9b_gauss ha]
+  congr 1
+  ring
+
+/-- Griffiths Problem 7.9(b), off-diagonal element (integral extended to `ℝ`):
+`Wₙ,₋ₙ = ⟨ψₙ|H'|ψ₋ₙ⟩ = −(V₀a√π/L) e^{−(2πna/L)²}`. Proof: Mathlib's Fourier transform of
+the Gaussian (`gauss_fourier`) with `k = 4πn/L`. -/
+theorem problem7_9b_offdiag (V0 a L : ℝ) (ha : 0 < a) (n : ℤ) :
+    (∫ x : ℝ, ((-V0 * Real.exp (-(x ^ 2 / a ^ 2)) : ℝ) : ℂ) *
+      cexp (-(4 * Real.pi * I * (n : ℂ) * (x : ℂ) / (L : ℂ))) / (L : ℂ)) =
+    ((-(V0 * a * Real.sqrt Real.pi / L) * Real.exp (-((2 * Real.pi * n * a / L) ^ 2)) : ℝ) : ℂ) := by
+  have hf : ∀ x : ℝ, ((-V0 * Real.exp (-(x ^ 2 / a ^ 2)) : ℝ) : ℂ) *
+      cexp (-(4 * Real.pi * I * (n : ℂ) * (x : ℂ) / (L : ℂ))) / (L : ℂ) =
+      (-(V0 : ℂ) / (L : ℂ)) * (((Real.exp (-(x ^ 2 / a ^ 2)) : ℝ) : ℂ) *
+        cexp (-(I * ((4 * Real.pi * n / L : ℝ) : ℂ) * (x : ℂ)))) := by
+    intro x
+    have h1 : cexp (-(4 * Real.pi * I * (n : ℂ) * (x : ℂ) / (L : ℂ))) =
+        cexp (-(I * ((4 * Real.pi * n / L : ℝ) : ℂ) * (x : ℂ))) := by
+      congr 1
+      push_cast
+      ring
+    rw [h1]
+    push_cast
+    ring
+  simp only [hf]
+  rw [integral_const_mul, gauss_fourier a ha (4 * Real.pi * n / L)]
+  have hk : (4 * Real.pi * n / L) ^ 2 * a ^ 2 / 4 = (2 * Real.pi * n * a / L) ^ 2 := by ring
+  rw [hk]
+  push_cast
+  ring
+
+/-- Griffiths Problem 7.9(b), off-diagonal element as a matrix element of the ring states. -/
+theorem problem7_9b_offdiag_ring (V0 a L : ℝ) (ha : 0 < a) (hL : 0 < L) (n : ℤ) :
+    ∫ x : ℝ, (starRingEnd ℂ) (ringPsi L n x) * ((-V0 * Real.exp (-(x ^ 2 / a ^ 2)) : ℝ) : ℂ) *
+      ringPsi L (-n) x =
+      ((-(V0 * a * Real.sqrt Real.pi / L) * Real.exp (-((2 * Real.pi * n * a / L) ^ 2)) : ℝ) : ℂ) := by
+  simp only [ring_offdiag_pt L hL n _ _]
+  exact problem7_9b_offdiag V0 a L ha n
+
+/-- Griffiths Problem 7.9(b): the first-order matrix of `H'` in the degenerate pair
+`{ψₙ, ψ₋ₙ}` is `W = [[w, c],[c, w]]` with `w = −V₀a√π/L` (diagonal, both entries) and
+`c = w e^{−(2πna/L)²}` (off-diagonal). Its eigenvalues `w ± c = −(V₀a√π/L)(1 ± e^{−(2πna/L)²})`
+are the first-order energies, with good states `(ψₙ ± ψ₋ₙ)/√2` (see `problem7_9c`). -/
+theorem problem7_9b_first_order (V0 a L : ℝ) (ha : 0 < a) (hL : 0 < L) (n : ℤ) :
+    (∫ x : ℝ, (starRingEnd ℂ) (ringPsi L n x) * ((-V0 * Real.exp (-(x ^ 2 / a ^ 2)) : ℝ) : ℂ) *
+      ringPsi L n x = ((-(V0 * a * Real.sqrt Real.pi / L) : ℝ) : ℂ)) ∧
+    (∫ x : ℝ, (starRingEnd ℂ) (ringPsi L (-n) x) * ((-V0 * Real.exp (-(x ^ 2 / a ^ 2)) : ℝ) : ℂ) *
+      ringPsi L (-n) x = ((-(V0 * a * Real.sqrt Real.pi / L) : ℝ) : ℂ)) ∧
+    (∫ x : ℝ, (starRingEnd ℂ) (ringPsi L n x) * ((-V0 * Real.exp (-(x ^ 2 / a ^ 2)) : ℝ) : ℂ) *
+      ringPsi L (-n) x =
+      ((-(V0 * a * Real.sqrt Real.pi / L) * Real.exp (-((2 * Real.pi * n * a / L) ^ 2)) : ℝ) : ℂ)) :=
+  ⟨problem7_9b_diag V0 a L ha hL n, problem7_9b_diag V0 a L ha hL (-n),
+    problem7_9b_offdiag_ring V0 a L ha hL n⟩
+
+end Offdiag
+
 end Problem7_9
 
 /-! ## Problem 7.12: a three-state system -/
@@ -624,7 +801,7 @@ theorem sqrt_bounds {ε : ℝ} (hε : ε ^ 2 ≤ 1) :
   have hs0 : 0 ≤ Real.sqrt (1 + 4 * ε ^ 2) := Real.sqrt_nonneg _
   constructor
   · by_contra h
-    push_neg at h
+    simp only [not_le] at h
     have hq0 : 0 ≤ 1 + 2 * ε ^ 2 - 2 * ε ^ 4 := by nlinarith [sq_nonneg ε]
     have : (1 + 2 * ε ^ 2 - 2 * ε ^ 4) ^ 2 > Real.sqrt (1 + 4 * ε ^ 2) ^ 2 := by
       nlinarith
@@ -692,22 +869,166 @@ theorem problem7_12d_first_order {V0 ε : ℝ} (hV : 0 ≤ V0) (hε : ε ^ 2 ≤
 
 end Problem7_12
 
-/-- Griffiths Example 7.3, statement only (proof needs the Gaussian second moment
-`∫x² e^{−κx²} = √π/(2κ^{3/2})`, whose FTC proof needs limit bookkeeping not yet written).
-The off-diagonal element `W_ab = εmω² · (∫ψ₀ x ψ₁ dx)(∫ψ₁ y ψ₀ dy)` of Eq. (7.27)-(7.30),
-with `κ = mω/ħ`, equals `εħω/2`. The positivity hypotheses are the physical setting
-(`κ > 0` is needed: for `κ ≤ 0` the printed statement is false). -/
-def example7_3_Wab_statement (ħ m ω ε : ℝ) (_hħ : 0 < ħ) (_hm : 0 < m) (_hω : 0 < ω) : Prop :=
-  ε * m * ω ^ 2 * (∫ x : ℝ, osc0 (m * ω / ħ) x * x * osc1 (m * ω / ħ) x) *
-      (∫ y : ℝ, osc1 (m * ω / ħ) y * y * osc0 (m * ω / ħ) y) = ε * ħ * ω / 2
+section Example7_3
 
-/-- Griffiths Problem 7.9(b), statement only (the off-diagonal element `⟨ψₙ|H'|ψ₋ₙ⟩`, with the
-Gaussian Fourier integral extended to `ℝ` as the hint instructs; the closed form
-`∫ e^{−ikx} e^{−x²/a²} dx = a√π e^{−k²a²/4}` is not proved here). -/
-def problem7_9b_offdiag_statement (V0 a L : ℝ) (n : ℤ) : Prop :=
-  (∫ x : ℝ, ((-V0 * Real.exp (-(x ^ 2 / a ^ 2)) : ℝ) : ℂ) *
-      Complex.exp (-(4 * Real.pi * Complex.I * (n : ℂ) * (x : ℂ) / (L : ℂ))) / (L : ℂ)) =
-    ((-(V0 * a * Real.sqrt Real.pi / L) * Real.exp (-((2 * Real.pi * n * a / L) ^ 2)) : ℝ) : ℂ)
+open MeasureTheory
+
+theorem osc0_even (κ x : ℝ) : osc0 κ (-x) = osc0 κ x := by
+  unfold osc0; rw [neg_sq]
+
+theorem osc1_odd (κ x : ℝ) : osc1 κ (-x) = -osc1 κ x := by
+  unfold osc1; rw [neg_sq]; ring
+
+/-- Auxiliary: an odd real integrand over `ℝ` integrates to zero. -/
+theorem integral_odd_zero_real (f : ℝ → ℝ) (hf : ∀ x, f (-x) = -f x) : ∫ x, f x = 0 := by
+  have h := integral_neg_eq_self f volume
+  simp only [hf, integral_neg] at h
+  linarith
+
+/-- Auxiliary: `c² √π = √κ` for `c = (κ/π)^{1/4}` and `κ > 0`. -/
+theorem c_sq_sqrt_pi {κ : ℝ} (hκ : 0 < κ) :
+    ((κ / Real.pi) ^ ((1 : ℝ) / 4)) ^ 2 * Real.sqrt Real.pi = Real.sqrt κ := by
+  have hc4 : ((κ / Real.pi) ^ ((1 : ℝ) / 4)) ^ 4 = κ / Real.pi := by
+    rw [← Real.rpow_natCast, ← Real.rpow_mul (by positivity)]
+    norm_num
+  have hsq : (((κ / Real.pi) ^ ((1 : ℝ) / 4)) ^ 2 * Real.sqrt Real.pi) ^ 2 = (Real.sqrt κ) ^ 2 := by
+    calc (((κ / Real.pi) ^ ((1 : ℝ) / 4)) ^ 2 * Real.sqrt Real.pi) ^ 2
+        = ((κ / Real.pi) ^ ((1 : ℝ) / 4)) ^ 4 * Real.pi := by
+          rw [mul_pow, Real.sq_sqrt Real.pi_pos.le]; ring
+      _ = κ := by rw [hc4]; field_simp
+      _ = (Real.sqrt κ) ^ 2 := (Real.sq_sqrt hκ.le).symm
+  rw [← Real.sqrt_sq (show 0 ≤ ((κ / Real.pi) ^ ((1 : ℝ) / 4)) ^ 2 * Real.sqrt Real.pi by positivity),
+    hsq, Real.sqrt_sq (Real.sqrt_nonneg _)]
+
+/-- Auxiliary Gaussian second moment: `∫ x² e^{−κx²} dx = √π / (2 κ √κ)` for `κ > 0`
+(Mathlib's Gamma-function integral over `(0,∞)`, doubled by parity). -/
+theorem gauss_second_moment {κ : ℝ} (hκ : 0 < κ) :
+    ∫ x : ℝ, x ^ 2 * Real.exp (-(κ * x ^ 2)) = Real.sqrt Real.pi / (2 * (κ * Real.sqrt κ)) := by
+  have hint : Integrable (fun x : ℝ => x ^ 2 * Real.exp (-(κ * x ^ 2))) := by
+    have := integrable_rpow_mul_exp_neg_mul_sq hκ (s := 2) (by norm_num)
+    simpa only [Real.rpow_two, neg_mul] using this
+  have hsplit := intervalIntegral.integral_Iic_add_Ioi
+    (f := fun x : ℝ => x ^ 2 * Real.exp (-(κ * x ^ 2))) (b := 0) (hint.integrableOn) (hint.integrableOn)
+  have hneg := integral_comp_neg_Ioi (c := 0) (f := fun x : ℝ => x ^ 2 * Real.exp (-(κ * x ^ 2)))
+  simp only [neg_zero, neg_sq] at hneg
+  have hpos := _root_.integral_rpow_mul_exp_neg_mul_rpow (p := 2) (q := 2) (b := κ)
+    (by norm_num) (by norm_num) hκ
+  simp only [Real.rpow_two, neg_mul] at hpos
+  have hG : Real.Gamma ((2 + 1) / 2) = Real.sqrt Real.pi / 2 := by
+    rw [show ((2 : ℝ) + 1) / 2 = 1 / 2 + 1 by norm_num, Real.Gamma_add_one (by norm_num),
+      Real.Gamma_one_half_eq]
+    ring
+  have hk : κ ^ (-((2 : ℝ) + 1) / 2) = (κ * Real.sqrt κ)⁻¹ := by
+    rw [show -((2 : ℝ) + 1) / 2 = -(1 + 1 / 2) by norm_num, Real.rpow_neg hκ.le,
+      Real.rpow_add hκ, Real.rpow_one, Real.sqrt_eq_rpow]
+  rw [hk, hG] at hpos
+  rw [← hsplit, ← hneg, hpos]
+  field_simp
+  ring
+
+/-- Auxiliary: the pointwise product `x ψ₀(x) ψ₁(x)` in terms of `x² e^{−κx²}`. -/
+theorem osc_prod_pointwise (κ x : ℝ) :
+    x * osc0 κ x * osc1 κ x =
+      (Real.sqrt 2 * Real.sqrt κ * ((κ / Real.pi) ^ ((1 : ℝ) / 4)) ^ 2) *
+        (x ^ 2 * Real.exp (-(κ * x ^ 2))) := by
+  have hee : Real.exp (-(κ * x ^ 2 / 2)) * Real.exp (-(κ * x ^ 2 / 2)) =
+      Real.exp (-(κ * x ^ 2)) := by
+    rw [← Real.exp_add]; congr 1; ring
+  unfold osc0 osc1
+  linear_combination (Real.sqrt 2 * Real.sqrt κ * ((κ / Real.pi) ^ ((1 : ℝ) / 4)) ^ 2 * x ^ 2) * hee
+
+/-- Griffiths Example 7.3 building block: `∫ x ψ₀(x) ψ₁(x) dx = √2 / (2√κ)` for `κ > 0`. -/
+theorem example7_3_integral_I {κ : ℝ} (hκ : 0 < κ) :
+    ∫ x : ℝ, x * osc0 κ x * osc1 κ x = Real.sqrt 2 / (2 * Real.sqrt κ) := by
+  simp only [osc_prod_pointwise]
+  rw [integral_const_mul, gauss_second_moment hκ]
+  have h := c_sq_sqrt_pi hκ
+  have hk2 : Real.sqrt κ * Real.sqrt κ = κ := Real.mul_self_sqrt hκ.le
+  have hs : 0 < Real.sqrt κ := Real.sqrt_pos.mpr hκ
+  rw [show Real.sqrt 2 * Real.sqrt κ * ((κ / Real.pi) ^ ((1 : ℝ) / 4)) ^ 2 *
+      (Real.sqrt Real.pi / (2 * (κ * Real.sqrt κ))) =
+      Real.sqrt 2 * (((κ / Real.pi) ^ ((1 : ℝ) / 4)) ^ 2 * Real.sqrt Real.pi) * Real.sqrt κ /
+        (2 * (κ * Real.sqrt κ)) by ring, h]
+  rw [div_eq_div_iff (by positivity) (by positivity)]
+  linear_combination (2 * Real.sqrt 2 * Real.sqrt κ) * hk2
+
+/-- Griffiths Example 7.3, diagonal element `W_aa = ⟨ψₐ|H'|ψₐ⟩ = 0` for `H' = εmω² xy`
+(the integral is a 2D integral written as an iterated integral; `κ` arbitrary). Vanishes by
+parity: the integrand factorises into an odd function of `x` times one of `y`. -/
+theorem example7_3_Waa (ε m ω κ : ℝ) :
+    ∫ x : ℝ, ∫ y : ℝ, conj (psiA κ x y) * ((ε * m * ω ^ 2 * x * y : ℝ) : ℂ) * psiA κ x y = 0 := by
+  have hin : ∀ x : ℝ, ∫ y : ℝ, conj (psiA κ x y) * ((ε * m * ω ^ 2 * x * y : ℝ) : ℂ) * psiA κ x y
+      = 0 := by
+    intro x
+    have hpt : ∀ y : ℝ, conj (psiA κ x y) * ((ε * m * ω ^ 2 * x * y : ℝ) : ℂ) * psiA κ x y =
+        ((ε * m * ω ^ 2 * x * osc0 κ x ^ 2 : ℝ) : ℂ) * ((y * osc1 κ y ^ 2 : ℝ) : ℂ) := by
+      intro y
+      unfold psiA
+      rw [Complex.conj_ofReal]
+      push_cast
+      ring
+    simp only [hpt]
+    have hodd : ∫ y : ℝ, y * osc1 κ y ^ 2 = 0 :=
+      integral_odd_zero_real (fun y => y * osc1 κ y ^ 2) (by intro y; simp only [osc1_odd]; ring)
+    rw [integral_const_mul, integral_complex_ofReal, hodd]
+    simp
+  simp only [hin, integral_zero]
+
+/-- Griffiths Example 7.3, diagonal element `W_bb = ⟨ψ_b|H'|ψ_b⟩ = 0` (parity, as for `W_aa`). -/
+theorem example7_3_Wbb (ε m ω κ : ℝ) :
+    ∫ x : ℝ, ∫ y : ℝ, conj (psiB κ x y) * ((ε * m * ω ^ 2 * x * y : ℝ) : ℂ) * psiB κ x y = 0 := by
+  have hin : ∀ x : ℝ, ∫ y : ℝ, conj (psiB κ x y) * ((ε * m * ω ^ 2 * x * y : ℝ) : ℂ) * psiB κ x y
+      = 0 := by
+    intro x
+    have hpt : ∀ y : ℝ, conj (psiB κ x y) * ((ε * m * ω ^ 2 * x * y : ℝ) : ℂ) * psiB κ x y =
+        ((ε * m * ω ^ 2 * x * osc1 κ x ^ 2 : ℝ) : ℂ) * ((y * osc0 κ y ^ 2 : ℝ) : ℂ) := by
+      intro y
+      unfold psiB
+      rw [Complex.conj_ofReal]
+      push_cast
+      ring
+    simp only [hpt]
+    have hodd : ∫ y : ℝ, y * osc0 κ y ^ 2 = 0 :=
+      integral_odd_zero_real (fun y => y * osc0 κ y ^ 2) (by intro y; simp only [osc0_even]; ring)
+    rw [integral_const_mul, integral_complex_ofReal, hodd]
+    simp
+  simp only [hin, integral_zero]
+
+/-- Griffiths Example 7.3, off-diagonal element `W_ab = ⟨ψₐ|H'|ψ_b⟩ = εħω/2` with
+`κ = mω/ħ` (positive constants). The 2D integral is written as an iterated integral. -/
+theorem example7_3_Wab {ħ m ω ε : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    ∫ x : ℝ, ∫ y : ℝ, conj (psiA (m * ω / ħ) x y) * ((ε * m * ω ^ 2 * x * y : ℝ) : ℂ) *
+      psiB (m * ω / ħ) x y = ((ε * ħ * ω / 2 : ℝ) : ℂ) := by
+  have hκ : 0 < m * ω / ħ := by positivity
+  set κ := m * ω / ħ with hκdef
+  have hI := example7_3_integral_I hκ
+  have hin : ∀ x : ℝ, ∫ y : ℝ, conj (psiA κ x y) * ((ε * m * ω ^ 2 * x * y : ℝ) : ℂ) *
+      psiB κ x y = ((ε * m * ω ^ 2 * (x * osc0 κ x * osc1 κ x) : ℝ) : ℂ) *
+        ((Real.sqrt 2 / (2 * Real.sqrt κ) : ℝ) : ℂ) := by
+    intro x
+    have hpt : ∀ y : ℝ, conj (psiA κ x y) * ((ε * m * ω ^ 2 * x * y : ℝ) : ℂ) *
+        psiB κ x y = ((ε * m * ω ^ 2 * (x * osc0 κ x * osc1 κ x) : ℝ) : ℂ) *
+          ((y * osc0 κ y * osc1 κ y : ℝ) : ℂ) := by
+      intro y
+      unfold psiA psiB
+      rw [Complex.conj_ofReal]
+      push_cast
+      ring
+    simp only [hpt]
+    rw [integral_const_mul, integral_complex_ofReal, hI]
+  simp only [hin]
+  rw [integral_mul_const, integral_complex_ofReal, ← Complex.ofReal_mul]
+  congr 1
+  rw [integral_const_mul, hI]
+  have hL : (Real.sqrt 2 / (2 * Real.sqrt κ)) ^ 2 = 1 / (2 * κ) := by
+    rw [div_pow, mul_pow, Real.sq_sqrt (by norm_num), Real.sq_sqrt hκ.le]
+    ring
+  have hfac : ε * m * ω ^ 2 * (Real.sqrt 2 / (2 * Real.sqrt κ)) * (Real.sqrt 2 / (2 * Real.sqrt κ))
+      = ε * m * ω ^ 2 * (Real.sqrt 2 / (2 * Real.sqrt κ)) ^ 2 := by ring
+  rw [hfac, hL, hκdef]
+  field_simp
+
+end Example7_3
 
 /-! ## Problem 7.11: delta-function bump in the infinite cubical well -/
 
