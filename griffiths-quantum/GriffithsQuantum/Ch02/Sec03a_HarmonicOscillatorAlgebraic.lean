@@ -552,4 +552,166 @@ theorem aPlus_psi0_eq_psi1 {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 
   push_cast
   linear_combination (((psi0R ħ m ω x : ℝ) : ℂ) * (x : ℂ)) * hL
     + (ladderC ħ m ω * ((psi0R ħ m ω x : ℝ) : ℂ) * (x : ℂ)) * hk2
+
+/-! ## Gaussian-polynomial functions
+
+The integrals in Eqs. (2.60)–(2.69) and Example 2.5 are over states of the form
+`P(x) e^{−c x²}` with `P` a real polynomial and `c = mω/2ħ`. The class `GaussPoly` collects
+them; it is closed under differentiation and under the ladder operators, and its members
+are integrable against polynomials (the "integrals exist" side condition of Griffiths,
+footnote 29). -/
+
+/-- A real-valued function `x ↦ P(x) e^{−c x²}` (with `P` a real polynomial). -/
+def GaussPoly (c : ℝ) (f : ℝ → ℂ) : Prop :=
+  ∃ P : Polynomial ℝ, ∀ x : ℝ, f x = ((P.eval x * Real.exp (-c * x ^ 2) : ℝ) : ℂ)
+
+/-- `xⁿ e^{−b x²}` is integrable on `ℝ` for `b > 0`. -/
+theorem integrable_pow_gauss {b : ℝ} (hb : 0 < b) (n : ℕ) :
+    Integrable (fun x : ℝ => x ^ n * Real.exp (-b * x ^ 2)) := by
+  have h := integrable_rpow_mul_exp_neg_mul_sq hb (s := (n : ℝ))
+    (by have := (Nat.cast_nonneg n : (0 : ℝ) ≤ n); linarith)
+  simpa only [Real.rpow_natCast] using h
+
+/-- For `b > 0` and a real polynomial `P`, `P(x) e^{−b x²}` is integrable. -/
+theorem integrable_poly_gauss {b : ℝ} (hb : 0 < b) (P : Polynomial ℝ) :
+    Integrable (fun x : ℝ => P.eval x * Real.exp (-b * x ^ 2)) := by
+  induction P using Polynomial.induction_on' with
+  | add p q hp hq =>
+    simp only [Polynomial.eval_add, add_mul]
+    exact hp.add hq
+  | monomial n a =>
+    simp only [Polynomial.eval_monomial]
+    have h := (integrable_pow_gauss hb n).const_mul a
+    simpa only [mul_assoc] using h
+
+/-- Products of two Gaussian-polynomial functions with a polynomial weight are integrable:
+`A(x) P(x) e^{−c x²} · Q(x) e^{−c x²}` (the integrand of `⟨f|A g⟩`). -/
+theorem integrable_gauss_prod {c : ℝ} (hc : 0 < c) (A P Q : Polynomial ℝ) :
+    Integrable (fun x : ℝ => A.eval x * (P.eval x * Real.exp (-c * x ^ 2))
+      * (Q.eval x * Real.exp (-c * x ^ 2))) := by
+  have h := integrable_poly_gauss (b := 2 * c) (by linarith) (A * P * Q)
+  refine h.congr (Filter.Eventually.of_forall fun x => ?_)
+  simp only [Polynomial.eval_mul]
+  rw [show -(2 * c) * x ^ 2 = -c * x ^ 2 + -c * x ^ 2 by ring, Real.exp_add]
+  ring
+
+/-- Derivative of `P(x) e^{−c x²}`. -/
+theorem gaussPoly_hasDerivAt (c : ℝ) (P : Polynomial ℝ) (x : ℝ) :
+    HasDerivAt (fun y : ℝ => P.eval y * Real.exp (-c * y ^ 2))
+      ((Polynomial.derivative P).eval x * Real.exp (-c * x ^ 2)
+        + P.eval x * (Real.exp (-c * x ^ 2) * (-c * (2 * x)))) x := by
+  have h1 : HasDerivAt (fun y : ℝ => P.eval y) ((Polynomial.derivative P).eval x) x :=
+    P.hasDerivAt x
+  have h3 : HasDerivAt (fun y : ℝ => -c * y ^ 2) (-c * (2 * x)) x := by
+    have := (hasDerivAt_pow 2 x).const_mul (-c)
+    convert this using 1
+    push_cast
+    ring
+  exact h1.mul h3.exp
+
+/-- The derivative of a Gaussian-polynomial function is Gaussian-polynomial:
+`(P e^{−cx²})' = (P' − 2c x P) e^{−cx²}`. -/
+theorem gaussPoly_deriv {c : ℝ} {f : ℝ → ℂ} (hf : GaussPoly c f) : GaussPoly c (deriv f) := by
+  obtain ⟨P, hP⟩ := hf
+  refine ⟨Polynomial.derivative P - Polynomial.C (2 * c) * Polynomial.X * P, fun x => ?_⟩
+  have hf' : (fun y : ℝ => ((P.eval y * Real.exp (-c * y ^ 2) : ℝ) : ℂ)) = _ := rfl
+  have hd : HasDerivAt (fun y : ℝ => ((P.eval y * Real.exp (-c * y ^ 2) : ℝ) : ℂ))
+      (((((Polynomial.derivative P).eval x * Real.exp (-c * x ^ 2)
+        + P.eval x * (Real.exp (-c * x ^ 2) * (-c * (2 * x)))) : ℝ)) : ℂ) x :=
+    (gaussPoly_hasDerivAt c P x).ofReal_comp
+  have hfun : f = fun y : ℝ => ((P.eval y * Real.exp (-c * y ^ 2) : ℝ) : ℂ) := funext hP
+  rw [hfun, hd.deriv]
+  congr 1
+  simp only [Polynomial.eval_sub, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X]
+  ring
+
+/-- Real ladder constant `1/√(2ħmω)` (the real number behind `ladderC`). -/
+theorem ladderC_eq_ofReal (ħ m ω : ℝ) :
+    ladderC ħ m ω = ((Real.sqrt (2 * ħ * m * ω))⁻¹ : ℝ) := rfl
+
+/-- The raising operator preserves the Gaussian-polynomial class, with the same `c = mω/2ħ`:
+`â₊(P e^{−cx²}) = L (−ħP' + 2mω x P) e^{−cx²}`, `L = 1/√(2ħmω)`. -/
+theorem gaussPoly_aPlus {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) {f : ℝ → ℂ}
+    (hf : GaussPoly (m * ω / (2 * ħ)) f) : GaussPoly (m * ω / (2 * ħ)) (aPlus ħ m ω f) := by
+  obtain ⟨P, hP⟩ := hf
+  set c := m * ω / (2 * ħ) with hc
+  refine ⟨Polynomial.C ((Real.sqrt (2 * ħ * m * ω))⁻¹) *
+    (Polynomial.C (-ħ) * Polynomial.derivative P + Polynomial.C (2 * m * ω) * Polynomial.X * P),
+    fun x => ?_⟩
+  have hfun : f = fun y : ℝ => ((P.eval y * Real.exp (-c * y ^ 2) : ℝ) : ℂ) := funext hP
+  have hd : deriv f x = ((((Polynomial.derivative P).eval x * Real.exp (-c * x ^ 2)
+        + P.eval x * (Real.exp (-c * x ^ 2) * (-c * (2 * x)))) : ℝ) : ℂ) := by
+    rw [hfun]
+    exact (gaussPoly_hasDerivAt c P x).ofReal_comp.deriv
+  rw [aPlus_eq, hd, hP x]
+  have hpos : 0 < 2 * ħ * m * ω := by positivity
+  have key : (Real.sqrt (2 * ħ * m * ω))⁻¹ * (-ħ * ((Polynomial.derivative P).eval x * Real.exp (-c * x ^ 2)
+        + P.eval x * (Real.exp (-c * x ^ 2) * (-c * (2 * x))))
+        + m * ω * x * (P.eval x * Real.exp (-c * x ^ 2)))
+      = (Polynomial.C ((Real.sqrt (2 * ħ * m * ω))⁻¹) *
+    (Polynomial.C (-ħ) * Polynomial.derivative P + Polynomial.C (2 * m * ω) * Polynomial.X * P)).eval x
+        * Real.exp (-c * x ^ 2) := by
+    simp only [Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_C, Polynomial.eval_X]
+    rw [hc]
+    field_simp
+    ring
+  have hL : ladderC ħ m ω * (-(ħ : ℂ) * ((((Polynomial.derivative P).eval x * Real.exp (-c * x ^ 2)
+        + P.eval x * (Real.exp (-c * x ^ 2) * (-c * (2 * x)))) : ℝ) : ℂ)
+        + ((m * ω * x : ℝ) : ℂ) * ((P.eval x * Real.exp (-c * x ^ 2) : ℝ) : ℂ))
+      = (((Real.sqrt (2 * ħ * m * ω))⁻¹ * (-ħ * ((Polynomial.derivative P).eval x * Real.exp (-c * x ^ 2)
+        + P.eval x * (Real.exp (-c * x ^ 2) * (-c * (2 * x))))
+        + m * ω * x * (P.eval x * Real.exp (-c * x ^ 2))) : ℝ) : ℂ) := by
+    rw [ladderC_eq_ofReal]
+    push_cast
+    ring
+  rw [hL, key]
+
+/-- The lowering operator preserves the Gaussian-polynomial class:
+`â₋(P e^{−cx²}) = L ħ P' e^{−cx²}` (the `−2c x P` and `mω x P` terms cancel). -/
+theorem gaussPoly_aMinus {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) {f : ℝ → ℂ}
+    (hf : GaussPoly (m * ω / (2 * ħ)) f) : GaussPoly (m * ω / (2 * ħ)) (aMinus ħ m ω f) := by
+  obtain ⟨P, hP⟩ := hf
+  set c := m * ω / (2 * ħ) with hc
+  refine ⟨Polynomial.C ((Real.sqrt (2 * ħ * m * ω))⁻¹ * ħ) * Polynomial.derivative P, fun x => ?_⟩
+  have hfun : f = fun y : ℝ => ((P.eval y * Real.exp (-c * y ^ 2) : ℝ) : ℂ) := funext hP
+  have hd : deriv f x = ((((Polynomial.derivative P).eval x * Real.exp (-c * x ^ 2)
+        + P.eval x * (Real.exp (-c * x ^ 2) * (-c * (2 * x)))) : ℝ) : ℂ) := by
+    rw [hfun]
+    exact (gaussPoly_hasDerivAt c P x).ofReal_comp.deriv
+  rw [aMinus_eq, hd, hP x]
+  have hħ' : (ħ : ℝ) ≠ 0 := hħ.ne'
+  have key : (Real.sqrt (2 * ħ * m * ω))⁻¹ * (ħ * ((Polynomial.derivative P).eval x * Real.exp (-c * x ^ 2)
+        + P.eval x * (Real.exp (-c * x ^ 2) * (-c * (2 * x))))
+        + m * ω * x * (P.eval x * Real.exp (-c * x ^ 2)))
+      = ((Polynomial.C ((Real.sqrt (2 * ħ * m * ω))⁻¹ * ħ) * Polynomial.derivative P).eval x)
+        * Real.exp (-c * x ^ 2) := by
+    simp only [Polynomial.eval_mul, Polynomial.eval_C]
+    rw [hc]
+    field_simp
+    ring
+  have hL : ladderC ħ m ω * ((ħ : ℂ) * ((((Polynomial.derivative P).eval x * Real.exp (-c * x ^ 2)
+        + P.eval x * (Real.exp (-c * x ^ 2) * (-c * (2 * x)))) : ℝ) : ℂ)
+        + ((m * ω * x : ℝ) : ℂ) * ((P.eval x * Real.exp (-c * x ^ 2) : ℝ) : ℂ))
+      = (((Real.sqrt (2 * ħ * m * ω))⁻¹ * (ħ * ((Polynomial.derivative P).eval x * Real.exp (-c * x ^ 2)
+        + P.eval x * (Real.exp (-c * x ^ 2) * (-c * (2 * x))))
+        + m * ω * x * (P.eval x * Real.exp (-c * x ^ 2))) : ℝ) : ℂ) := by
+    rw [ladderC_eq_ofReal]
+    push_cast
+    ring
+  rw [hL, key]
+
+/-- `ψ₀` (Griffiths Eq. 2.60) is Gaussian-polynomial with constant polynomial prefactor. -/
+theorem psi0_gaussPoly (ħ m ω : ℝ) : GaussPoly (m * ω / (2 * ħ)) (psi0 ħ m ω) := by
+  refine ⟨Polynomial.C (Real.sqrt (Real.sqrt (m * ω / (Real.pi * ħ)))), fun x => ?_⟩
+  simp only [psi0, psi0R, Polynomial.eval_C]
+  congr 2
+  ring_nf
+
+/-- Every `ψₙ` (unnormalised, `(â₊)ⁿψ₀`) is Gaussian-polynomial. -/
+theorem psiN_gaussPoly {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    GaussPoly (m * ω / (2 * ħ)) (psiN ħ m ω n) := by
+  induction n with
+  | zero => rw [psiN_zero]; exact psi0_gaussPoly ħ m ω
+  | succ k ih => rw [psiN_succ]; exact gaussPoly_aPlus hħ hm hω ih
+
 end Griffiths.Ch2
