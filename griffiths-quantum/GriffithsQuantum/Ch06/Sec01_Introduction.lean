@@ -300,6 +300,13 @@ theorem rotPlane_mem_disc (α : ℝ) {z : ℂ} (hz : z ∈ disc) : rotPlane α z
     one_mul] at hz ⊢
   exact hz
 
+/-- Griffiths §6.1, footnote 2: in two dimensions the parity `ψ(x, y) ↦ ψ(−x, −y)` is the
+same as a rotation through `π`; in the plane, the rotation through `π` is `z ↦ −z`. -/
+theorem rotPlane_pi (z : ℂ) : rotPlane π z = -z := by
+  unfold rotPlane
+  rw [Complex.exp_pi_mul_I]  -- ↑π * I form
+  ring
+
 /-! ## Problem 6.1 -/
 
 namespace Problem6_1
