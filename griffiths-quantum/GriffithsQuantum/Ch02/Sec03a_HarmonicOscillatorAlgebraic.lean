@@ -869,4 +869,243 @@ theorem adjoint_aMinus_gauss {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 
     (by simpa using integrable_gauss_pair hc hF hG (Polynomial.X : Polynomial ℝ))
     (by simpa using integrable_gauss_pair hc hF hG (1 : Polynomial ℝ))
 
+/-! ## Normalisation and the ladder of states (Eqs. 2.60, 2.62–2.69) -/
+
+/-- The Gaussian normalisation of Griffiths Eq. (2.60): `∫ |ψ₀|² dx = 1`. -/
+theorem psi0_norm {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    Quantum.l2inner (psi0 ħ m ω) (psi0 ħ m ω) = 1 := by
+  have hpt : ∀ x : ℝ, (starRingEnd ℂ) (psi0 ħ m ω x) * psi0 ħ m ω x
+      = ((Real.sqrt (m * ω / (Real.pi * ħ)) * Real.exp (-(m * ω / ħ) * x ^ 2) : ℝ) : ℂ) := by
+    intro x
+    have hK : Real.sqrt (Real.sqrt (m * ω / (Real.pi * ħ))) ^ 2
+        = Real.sqrt (m * ω / (Real.pi * ħ)) := Real.sq_sqrt (Real.sqrt_nonneg _)
+    have he : Real.exp (-(m * ω) / (2 * ħ) * x ^ 2) * Real.exp (-(m * ω) / (2 * ħ) * x ^ 2)
+        = Real.exp (-(m * ω / ħ) * x ^ 2) := by
+      rw [← Real.exp_add]
+      congr 1
+      ring
+    simp only [psi0, psi0R, Complex.conj_ofReal]
+    rw [← Complex.ofReal_mul]
+    congr 1
+    calc _ = Real.sqrt (Real.sqrt (m * ω / (Real.pi * ħ))) ^ 2
+          * (Real.exp (-(m * ω) / (2 * ħ) * x ^ 2) * Real.exp (-(m * ω) / (2 * ħ) * x ^ 2)) := by ring
+      _ = _ := by rw [hK, he]
+  unfold Quantum.l2inner
+  simp_rw [hpt]
+  rw [integral_complex_ofReal, integral_const_mul, integral_gaussian]
+  have hb : 0 < m * ω / ħ := by positivity
+  rw [← Real.sqrt_mul (by positivity)]
+  rw [show m * ω / (Real.pi * ħ) * (Real.pi / (m * ω / ħ)) = 1 by field_simp]
+  simp
+
+/-- The commutator `â₋â₊ − â₊â₋ = 1` (Eq. 2.56) in the form used for the states `ψₙ`:
+`â₋(â₊φ) = â₊(â₋φ) + φ` for smooth `φ`. -/
+theorem aMinus_aPlus_comm {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω)
+    {φ : ℝ → ℂ} (hφ : ContDiff ℝ ∞ φ) :
+    aMinus ħ m ω (aPlus ħ m ω φ) = fun x => aPlus ħ m ω (aMinus ħ m ω φ) x + φ x := by
+  funext x
+  have h : aMinus ħ m ω (aPlus ħ m ω φ) x - aPlus ħ m ω (aMinus ħ m ω φ) x = φ x :=
+    commutator_ladder_56 hħ hm hω hφ x
+  linear_combination h
+
+/-- Griffiths Eq. (2.66) ingredient: `â₋ (ψₙ₊₁) = (n+1) ψₙ` for the unnormalised states
+`ψₙ = (â₊)ⁿψ₀`, i.e. `â₋ (â₊)^{n+1} ψ₀ = (n+1) (â₊)ⁿ ψ₀`. -/
+theorem aMinus_psiN_succ {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (k : ℕ) :
+    aMinus ħ m ω (psiN ħ m ω (k + 1)) = fun x => ((k + 1 : ℕ) : ℂ) * psiN ħ m ω k x := by
+  induction k with
+  | zero =>
+    rw [psiN_succ ħ m ω 0, aMinus_aPlus_comm hħ hm hω (psiN_contDiff ħ m ω 0), psiN_zero,
+      aMinus_psi0 hħ]
+    funext x
+    simp [aPlus_zero, psiN_zero]
+  | succ k ih =>
+    rw [psiN_succ ħ m ω (k + 1), aMinus_aPlus_comm hħ hm hω (psiN_contDiff ħ m ω (k + 1)), ih,
+      aPlus_const_mul]
+    funext x
+    have hs : psiN ħ m ω (k + 1) = aPlus ħ m ω (psiN ħ m ω k) := psiN_succ ħ m ω k
+    rw [← hs]
+    push_cast
+    ring
+
+/-- `â₋ ψₙ` for the unnormalised states, valid for all `n` (`â₋ψ₀ = 0`). -/
+theorem aMinus_psiN {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    aMinus ħ m ω (psiN ħ m ω (n + 1)) = fun x => ((n + 1 : ℕ) : ℂ) * psiN ħ m ω n x :=
+  aMinus_psiN_succ hħ hm hω n
+
+/-- Griffiths Eq. (2.66), first part: `â₊â₋ ψₙ = n ψₙ` for the unnormalised states. -/
+theorem aPlus_aMinus_psiN {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    aPlus ħ m ω (aMinus ħ m ω (psiN ħ m ω n)) = fun x => (n : ℂ) * psiN ħ m ω n x := by
+  cases n with
+  | zero =>
+    rw [psiN_zero, aMinus_psi0 hħ]
+    funext x
+    simp [aPlus_zero]
+  | succ k =>
+    rw [aMinus_psiN hħ hm hω k, aPlus_const_mul, psiN_succ ħ m ω k]
+
+/-- Griffiths Eq. (2.66), second part: `â₋â₊ ψₙ = (n+1) ψₙ` for the unnormalised states. -/
+theorem aMinus_aPlus_psiN {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    aMinus ħ m ω (aPlus ħ m ω (psiN ħ m ω n)) = fun x => ((n : ℂ) + 1) * psiN ħ m ω n x := by
+  rw [aMinus_aPlus_comm hħ hm hω (psiN_contDiff ħ m ω n), aPlus_aMinus_psiN hħ hm hω n]
+  funext x
+  simp only
+  ring
+
+/-- Griffiths Eq. (2.66) for `â₊ψₙ`: the raised state is `ψₙ₊₁` (unnormalised). -/
+theorem aPlus_psiN {ħ m ω : ℝ} (n : ℕ) :
+    aPlus ħ m ω (psiN ħ m ω n) = psiN ħ m ω (n + 1) :=
+  (psiN_succ ħ m ω n).symm
+
+/-! ## Orthonormality of the states (Eqs. 2.67–2.69) -/
+
+theorem l2inner_const_mul_right (f g : ℝ → ℂ) (c : ℂ) :
+    Quantum.l2inner f (fun x => c * g x) = c * Quantum.l2inner f g := by
+  unfold Quantum.l2inner
+  rw [← integral_const_mul]
+  congr 1
+  funext x
+  ring
+
+theorem l2inner_const_mul_left (f g : ℝ → ℂ) (c : ℂ) :
+    Quantum.l2inner (fun x => c * f x) g = (starRingEnd ℂ) c * Quantum.l2inner f g := by
+  unfold Quantum.l2inner
+  rw [← integral_const_mul]
+  congr 1
+  funext x
+  simp only [map_mul]
+  ring
+
+/-- Griffiths Eq. (2.65) in inner-product form: `⟨f|â₊g⟩ = ⟨â₋f|g⟩` (Gaussian-polynomial
+states). -/
+theorem l2inner_aPlus_right {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω)
+    {f g : ℝ → ℂ} (hF : GaussPoly (m * ω / (2 * ħ)) f) (hG : GaussPoly (m * ω / (2 * ħ)) g) :
+    Quantum.l2inner f (aPlus ħ m ω g) = Quantum.l2inner (aMinus ħ m ω f) g :=
+  adjoint_aPlus_gauss hħ hm hω hF hG
+
+/-- Griffiths Eq. (2.65) in inner-product form: `⟨f|â₋g⟩ = ⟨â₊f|g⟩` (Gaussian-polynomial
+states). -/
+theorem l2inner_aMinus_right {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω)
+    {f g : ℝ → ℂ} (hF : GaussPoly (m * ω / (2 * ħ)) f) (hG : GaussPoly (m * ω / (2 * ħ)) g) :
+    Quantum.l2inner f (aMinus ħ m ω g) = Quantum.l2inner (aPlus ħ m ω f) g :=
+  adjoint_aMinus_gauss hħ hm hω hF hG
+
+/-- Orthogonality of the unnormalised states, `∫ (ψᵢ)* ψⱼ dx = δᵢⱼ · j! · ∫|ψ₀|²`
+(Griffiths Eq. 2.69 before normalisation; the proof is the ladder argument of the book). -/
+theorem psiN_orth {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    ∀ i j : ℕ, Quantum.l2inner (psiN ħ m ω i) (psiN ħ m ω j)
+      = if i = j then (j.factorial : ℂ) * Quantum.l2inner (psi0 ħ m ω) (psi0 ħ m ω) else 0 := by
+  intro i
+  induction i with
+  | zero =>
+    intro j
+    cases j with
+    | zero => simp [psiN_zero]
+    | succ k =>
+      rw [psiN_zero, psiN_succ ħ m ω k, l2inner_aPlus_right hħ hm hω (psi0_gaussPoly ħ m ω)
+        (psiN_gaussPoly hħ hm hω k), aMinus_psi0 hħ]
+      simp [Quantum.l2inner]
+  | succ i ih =>
+    intro j
+    cases j with
+    | zero =>
+      rw [psiN_zero, psiN_succ ħ m ω i, ← l2inner_aMinus_right hħ hm hω
+        (psiN_gaussPoly hħ hm hω i) (psi0_gaussPoly ħ m ω), aMinus_psi0 hħ]
+      simp [Quantum.l2inner]
+    | succ k =>
+      rw [psiN_succ ħ m ω i, ← l2inner_aMinus_right hħ hm hω (psiN_gaussPoly hħ hm hω i)
+        (psiN_gaussPoly hħ hm hω (k + 1)), aMinus_psiN hħ hm hω k, l2inner_const_mul_right, ih k]
+      by_cases h : i = k
+      · subst h
+        simp [Nat.factorial_succ]
+        ring
+      · simp [h]
+
+/-- The normalised states of Griffiths Eq. (2.68): `ψₙ = (1/√n!) (â₊)ⁿ ψ₀`. -/
+def stdState (ħ m ω : ℝ) (n : ℕ) : ℝ → ℂ :=
+  fun x => ((1 / Real.sqrt (n.factorial : ℝ) : ℝ) : ℂ) * psiN ħ m ω n x
+
+/-- Griffiths Eq. (2.68): the normalisation factor `Aₙ = 1/√n!`, i.e. `ψₙ = (1/√n!)(â₊)ⁿψ₀`
+is the normalised state; `∫ |ψₙ|² dx = 1` (with `∫|ψ₀|² = 1`, Eq. 2.60). -/
+theorem stdState_norm {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    Quantum.l2inner (stdState ħ m ω n) (stdState ħ m ω n) = 1 := by
+  have hN := psi0_norm hħ hm hω
+  have hpos : (0 : ℝ) < n.factorial := by exact_mod_cast Nat.factorial_pos n
+  have hr : (1 / Real.sqrt (n.factorial : ℝ)) ^ 2 * (n.factorial : ℝ) = 1 := by
+    rw [div_pow, Real.sq_sqrt hpos.le]
+    field_simp
+  unfold stdState
+  rw [l2inner_const_mul_left, l2inner_const_mul_right]
+  have h2 := psiN_orth hħ hm hω n n
+  rw [if_pos rfl, hN, mul_one] at h2
+  rw [h2]
+  simp only [map_div₀, map_one, Complex.conj_ofReal]
+  have hr' : (1 / Real.sqrt (n.factorial : ℝ)) * ((1 / Real.sqrt (n.factorial : ℝ))
+      * (n.factorial : ℝ)) = 1 := by
+    linear_combination hr
+  have hr'' : ((1 / Real.sqrt (n.factorial : ℝ) : ℝ) : ℂ) * (((1 / Real.sqrt (n.factorial : ℝ) : ℝ) : ℂ)
+      * ((n.factorial : ℕ) : ℂ)) = 1 := by
+    exact_mod_cast hr'
+  exact hr''
+
+/-- Griffiths Eq. (2.69): the normalised states are orthonormal, `∫ ψₘ* ψₙ dx = δₘₙ`. -/
+theorem stdState_orth {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n k : ℕ) :
+    Quantum.l2inner (stdState ħ m ω n) (stdState ħ m ω k) = if n = k then 1 else 0 := by
+  by_cases h : n = k
+  · subst h
+    rw [if_pos rfl]
+    exact stdState_norm hħ hm hω n
+  · unfold stdState
+    rw [l2inner_const_mul_left, l2inner_const_mul_right, psiN_orth hħ hm hω n k, if_neg h,
+      if_neg h]
+    simp
+
+/-- The factorial identity behind the ladder coefficients:
+`1/√n! = √(n+1) · 1/√((n+1)!)`. -/
+theorem fact_coeff_up (n : ℕ) :
+    (1 / Real.sqrt (n.factorial : ℝ))
+      = Real.sqrt ((n : ℝ) + 1) * (1 / Real.sqrt (((n + 1).factorial : ℕ) : ℝ)) := by
+  have h1 : (0 : ℝ) < n.factorial := by exact_mod_cast Nat.factorial_pos n
+  have h2 : (0 : ℝ) < (n : ℝ) + 1 := by positivity
+  have hf : (((n + 1).factorial : ℕ) : ℝ) = ((n : ℝ) + 1) * (n.factorial : ℝ) := by
+    rw [Nat.factorial_succ]
+    push_cast
+    ring
+  rw [hf, Real.sqrt_mul h2.le]
+  have hs1 : 0 < Real.sqrt ((n : ℝ) + 1) := Real.sqrt_pos.2 h2
+  have hs2 : 0 < Real.sqrt (n.factorial : ℝ) := Real.sqrt_pos.2 h1
+  field_simp
+
+/-- Griffiths Eq. (2.67), first part: `â₊ψₙ = √(n+1) ψₙ₊₁` for the normalised states. -/
+theorem stdState_aPlus {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    aPlus ħ m ω (stdState ħ m ω n)
+      = fun x => ((Real.sqrt ((n : ℝ) + 1) : ℝ) : ℂ) * stdState ħ m ω (n + 1) x := by
+  unfold stdState
+  rw [aPlus_const_mul, aPlus_psiN]
+  funext x
+  rw [fact_coeff_up n]
+  push_cast
+  ring
+
+/-- Griffiths Eq. (2.67), second part: `â₋ψₙ₊₁ = √(n+1) ψₙ` for the normalised states. -/
+theorem stdState_aMinus {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    aMinus ħ m ω (stdState ħ m ω (n + 1))
+      = fun x => ((Real.sqrt ((n : ℝ) + 1) : ℝ) : ℂ) * stdState ħ m ω n x := by
+  unfold stdState
+  rw [aMinus_const_mul, aMinus_psiN hħ hm hω n]
+  funext x
+  have h2 : (0 : ℝ) < (n : ℝ) + 1 := by positivity
+  have hsq : Real.sqrt ((n : ℝ) + 1) * Real.sqrt ((n : ℝ) + 1) = (n : ℝ) + 1 :=
+    Real.mul_self_sqrt h2.le
+  have key := fact_coeff_up n
+  have k2 : (1 / Real.sqrt (((n + 1).factorial : ℕ) : ℝ)) * ((n : ℝ) + 1)
+      = Real.sqrt ((n : ℝ) + 1) * (1 / Real.sqrt (n.factorial : ℝ)) := by
+    linear_combination (-(Real.sqrt ((n : ℝ) + 1))) * key
+      + (-(1 / Real.sqrt (((n + 1).factorial : ℕ) : ℝ))) * hsq
+  have k2c : ((1 / Real.sqrt (((n + 1).factorial : ℕ) : ℝ) : ℝ) : ℂ) * ((n : ℂ) + 1)
+      = ((Real.sqrt ((n : ℝ) + 1) : ℝ) : ℂ) * ((1 / Real.sqrt (n.factorial : ℝ) : ℝ) : ℂ) := by
+    exact_mod_cast k2
+  have hc : (((n + 1 : ℕ) : ℂ)) = (n : ℂ) + 1 := by push_cast; ring
+  rw [hc]
+  linear_combination (psiN ħ m ω n x) * k2c
+
 end Griffiths.Ch2
