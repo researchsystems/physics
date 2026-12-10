@@ -363,4 +363,125 @@ theorem AB_full_loop (Φ : ℝ) : ∫ _φ in (0 : ℝ)..(2 * π), Φ / (2 * π) 
   rw [AB_arc_integral]
   field_simp
 
+/-! ## Problem 4.44: gauge covariance of the minimal-coupling equation (one dimension)
+
+Eqs. (4.196)–(4.197): with `A' = A + ∂ₓΛ`, `ϕ' = ϕ − ∂_tΛ` and `Ψ' = e^{iqΛ/ħ}Ψ`,
+the wave function `Ψ'` solves the minimal-coupling equation with the transformed
+potentials whenever `Ψ` solves it with `(A, ϕ)`. -/
+
+/-- The gauge-transformed wave function `Ψ'(x,t) = e^{iqΛ(x,t)/ħ} Ψ(x,t)`
+(Griffiths Eq. 4.197, one-dimensional). -/
+def gaugeWave1 (ħ q : ℝ) (Λ : ℝ → ℝ → ℝ) (Ψ : ℝ → ℝ → ℂ) : ℝ → ℝ → ℂ :=
+  fun x t => exp (I * ((q * Λ x t / ħ : ℝ) : ℂ)) * Ψ x t
+
+/-- Real-valued partial derivative `∂ₓ f(x,t)` (for the real potentials `A`, `ϕ`, `Λ`). -/
+def rdx (f : ℝ → ℝ → ℝ) (x t : ℝ) : ℝ := deriv (fun y => f y t) x
+
+/-- Real-valued partial derivative `∂_t f(x,t)`. -/
+def rdt (f : ℝ → ℝ → ℝ) (x t : ℝ) : ℝ := deriv (fun s => f x s) t
+
+/-- Gauge covariance of the operator `D = −iħ∂ₓ − qA` (Griffiths Problem 4.44, step
+(4.210) in shifted form): with `A' = A + g'` and phase `e^{iq g/ħ}`,
+`D'(e^{iqg/ħ} u) = e^{iqg/ħ} D u`. -/
+theorem Dop_shift {ħ q : ℝ} (hħ : ħ ≠ 0) (A g g' : ℝ → ℝ)
+    (hg : ∀ y, HasDerivAt g (g' y) y) (u : ℝ → ℂ) (x : ℝ) (hu : DifferentiableAt ℝ u x) :
+    Dop ħ q (fun y => A y + g' y) (fun y => exp (I * ((q * g y / ħ : ℝ) : ℂ)) * u y) x
+      = exp (I * ((q * g x / ħ : ℝ) : ℂ)) * Dop ħ q A u x := by
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  have hθ : HasDerivAt (fun y => ((q * g y / ħ : ℝ) : ℂ)) ((q * g' x / ħ : ℝ) : ℂ) x :=
+    (((hg x).const_mul q).div_const ħ).ofReal_comp
+  have hexp : HasDerivAt (fun y => exp (I * ((q * g y / ħ : ℝ) : ℂ)))
+      (exp (I * ((q * g x / ħ : ℝ) : ℂ)) * (I * ((q * g' x / ħ : ℝ) : ℂ))) x :=
+    (hθ.const_mul I).cexp
+  have hprod := hexp.mul hu.hasDerivAt
+  have hd : deriv (fun y => exp (I * ((q * g y / ħ : ℝ) : ℂ)) * u y) x
+      = exp (I * ((q * g x / ħ : ℝ) : ℂ)) * (I * ((q * g' x / ħ : ℝ) : ℂ)) * u x
+        + exp (I * ((q * g x / ħ : ℝ) : ℂ)) * deriv u x := hprod.deriv
+  unfold Dop
+  rw [hd]
+  push_cast
+  field_simp
+  linear_combination (-((q : ℂ) * (g' x : ℂ) * u x)) * I_sq
+
+/-- Griffiths Problem 4.44 (one-dimensional form): if `Ψ` solves the minimal-coupling
+equation (Eq. 4.191) with potentials `(A, ϕ)`, then `Ψ' = e^{iqΛ/ħ} Ψ` solves it with
+`A' = A + ∂ₓΛ` and `ϕ' = ϕ − ∂_tΛ` (Eq. 4.196). Hypotheses are the differentiability
+(`C²` in `x`, `C¹` in `t`) needed for the derivatives to exist. -/
+theorem problem_4_44 {ħ m q : ℝ} (hħ : ħ ≠ 0) (A ϕ Λ : ℝ → ℝ → ℝ) (Ψ : ℝ → ℝ → ℂ)
+    (hΨx : ∀ t, Differentiable ℝ (fun y => Ψ y t))
+    (hΨxx : ∀ t, Differentiable ℝ (fun y => pdx Ψ y t))
+    (hΨt : ∀ x, Differentiable ℝ (fun s => Ψ x s))
+    (hA : ∀ t, Differentiable ℝ (fun y => A y t))
+    (hΛx : ∀ t, Differentiable ℝ (fun y => Λ y t))
+    (hΛt : ∀ x, Differentiable ℝ (fun s => Λ x s))
+    (hS : MinCoupling1D ħ m q A ϕ Ψ) :
+    MinCoupling1D ħ m q (fun x t => A x t + rdx Λ x t) (fun x t => ϕ x t - rdt Λ x t)
+      (gaugeWave1 ħ q Λ Ψ) := by
+  intro x t
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  -- time derivative of Ψ'
+  have hT : I * ħ * pdt (gaugeWave1 ħ q Λ Ψ) x t
+      = exp (I * ((q * Λ x t / ħ : ℝ) : ℂ)) * (I * ħ * pdt Ψ x t - (q : ℂ) * (rdt Λ x t : ℂ) * Ψ x t) := by
+    have hθ : HasDerivAt (fun s => ((q * Λ x s / ħ : ℝ) : ℂ)) ((q * rdt Λ x t / ħ : ℝ) : ℂ) t :=
+      (((hΛt x t).hasDerivAt.const_mul q).div_const ħ).ofReal_comp
+    have hexp : HasDerivAt (fun s => exp (I * ((q * Λ x s / ħ : ℝ) : ℂ)))
+        (exp (I * ((q * Λ x t / ħ : ℝ) : ℂ)) * (I * ((q * rdt Λ x t / ħ : ℝ) : ℂ))) t :=
+      (hθ.const_mul I).cexp
+    have hprod := hexp.mul (hΨt x t).hasDerivAt
+    have hd : deriv (fun s => exp (I * ((q * Λ x s / ħ : ℝ) : ℂ)) * Ψ x s) t
+        = exp (I * ((q * Λ x t / ħ : ℝ) : ℂ)) * (I * ((q * rdt Λ x t / ħ : ℝ) : ℂ)) * Ψ x t
+          + exp (I * ((q * Λ x t / ħ : ℝ) : ℂ)) * pdt Ψ x t := hprod.deriv
+    unfold pdt gaugeWave1
+    rw [hd]
+    unfold pdt
+    push_cast
+    field_simp
+    linear_combination ((q : ℂ) * (rdt Λ x t : ℂ) * Ψ x t) * I_sq
+  -- first-order gauge covariance of D
+  have hK1 : ∀ y, minD1 ħ q (fun z t => A z t + rdx Λ z t) (gaugeWave1 ħ q Λ Ψ) y t
+      = exp (I * ((q * Λ y t / ħ : ℝ) : ℂ)) * minD1 ħ q A Ψ y t := by
+    intro y
+    exact Dop_shift hħ (fun z => A z t) (fun z => Λ z t) (fun z => rdx Λ z t)
+      (fun z => (hΛx t z).hasDerivAt) (fun z => Ψ z t) y (hΨx t y)
+  have hfun : (fun y => minD1 ħ q (fun z t => A z t + rdx Λ z t) (gaugeWave1 ħ q Λ Ψ) y t)
+      = fun y => exp (I * ((q * Λ y t / ħ : ℝ) : ℂ)) * minD1 ħ q A Ψ y t := funext hK1
+  have hu : DifferentiableAt ℝ (fun y => minD1 ħ q A Ψ y t) x := by
+    have h1 : DifferentiableAt ℝ (fun y => -I * (ħ : ℂ) * pdx Ψ y t) x :=
+      (hΨxx t x).const_mul _
+    have h2 : DifferentiableAt ℝ (fun y => (q * A y t : ℂ) * Ψ y t) x := by
+      have hA1 : DifferentiableAt ℝ (fun y => (q * A y t : ℂ)) x :=
+        (((hA t x).hasDerivAt.ofReal_comp).const_mul (q : ℂ)).differentiableAt
+      exact hA1.mul (hΨx t x)
+    exact h1.sub h2
+  have hK2 : -I * ħ * pdx (minD1 ħ q (fun z t => A z t + rdx Λ z t) (gaugeWave1 ħ q Λ Ψ)) x t
+        - ((q : ℂ) * ((A x t + rdx Λ x t : ℝ) : ℂ))
+          * minD1 ħ q (fun z t => A z t + rdx Λ z t) (gaugeWave1 ħ q Λ Ψ) x t
+      = exp (I * ((q * Λ x t / ħ : ℝ) : ℂ)) * (-I * ħ * pdx (minD1 ħ q A Ψ) x t
+        - ((q : ℂ) * (A x t : ℂ)) * minD1 ħ q A Ψ x t) := by
+    have h : Dop ħ q (fun y => A y t + rdx Λ y t)
+        (fun y => exp (I * ((q * Λ y t / ħ : ℝ) : ℂ)) * minD1 ħ q A Ψ y t) x
+        = exp (I * ((q * Λ x t / ħ : ℝ) : ℂ)) * Dop ħ q (fun y => A y t) (fun y => minD1 ħ q A Ψ y t) x :=
+      Dop_shift hħ (fun z => A z t) (fun z => Λ z t) (fun z => rdx Λ z t)
+        (fun z => (hΛx t z).hasDerivAt) (fun y => minD1 ħ q A Ψ y t) x hu
+    have h2 : -I * ħ * pdx (minD1 ħ q (fun z t => A z t + rdx Λ z t) (gaugeWave1 ħ q Λ Ψ)) x t
+        - ((q : ℂ) * ((A x t + rdx Λ x t : ℝ) : ℂ))
+          * minD1 ħ q (fun z t => A z t + rdx Λ z t) (gaugeWave1 ħ q Λ Ψ) x t
+        = Dop ħ q (fun y => A y t + rdx Λ y t)
+          (fun y => minD1 ħ q (fun z t => A z t + rdx Λ z t) (gaugeWave1 ħ q Λ Ψ) y t) x := rfl
+    rw [h2, hfun, h]
+    rfl
+  -- the Schrödinger equation for Ψ
+  have hg1 : gaugeWave1 ħ q Λ Ψ x t = exp (I * ((q * Λ x t / ħ : ℝ) : ℂ)) * Ψ x t := rfl
+  show I * ħ * pdt (gaugeWave1 ħ q Λ Ψ) x t
+    = (1 / (2 * (m : ℂ))) * (-I * ħ * pdx (minD1 ħ q (fun z t => A z t + rdx Λ z t)
+          (gaugeWave1 ħ q Λ Ψ)) x t
+        - ((q : ℂ) * ((A x t + rdx Λ x t : ℝ) : ℂ))
+          * minD1 ħ q (fun z t => A z t + rdx Λ z t) (gaugeWave1 ħ q Λ Ψ) x t)
+      + ((q : ℂ) * ((ϕ x t - rdt Λ x t : ℝ) : ℂ)) * gaugeWave1 ħ q Λ Ψ x t
+  have hS' := hS x t
+  rw [hT, hK2, hg1]
+  generalize exp (I * ((q * Λ x t / ħ : ℝ) : ℂ)) = E
+  push_cast at hS' ⊢
+  linear_combination E * hS'
+
 end Griffiths.Ch4
