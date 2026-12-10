@@ -130,6 +130,25 @@ theorem eq529_triplet1_coincident {X : Type*} (ψ : X → X → ℂ)
   have h2 : (2 : ℂ) * ψ r r = 0 := by linear_combination h00
   exact (mul_eq_zero.mp h2).resolve_left two_ne_zero
 
+/-- Griffiths §5.1.3 (Pauli remark after Eq. 5.29), general form: for any symmetric spin state
+`χ` with a nonzero component (in particular each triplet state), Eq. 5.29 forces the spatial part
+to vanish at coincident points, `ψ(r, r) = 0`. -/
+theorem eq529_sym_coincident {X : Type*} (ψ : X → X → ℂ) (χ : Fin 2 → Fin 2 → ℂ)
+    (hχ : Griffiths.Ch5.IsSymSpin χ) (hne : ∃ s t, χ s t ≠ 0)
+    (h : SatisfiesEq529 (twoParticleState ψ χ)) (r : X) : ψ r r = 0 := by
+  obtain ⟨s, t, hst⟩ := hne
+  have h' : ψ r r * χ s t = -(ψ r r * χ t s) := h r r s t
+  rw [hχ s t] at h'
+  have h2 : (2 : ℂ) * (ψ r r * χ s t) = 0 := by linear_combination h'
+  have h3 : ψ r r * χ s t = 0 := (mul_eq_zero.mp h2).resolve_left two_ne_zero
+  exact (mul_eq_zero.mp h3).resolve_right hst
+
+/-- Griffiths §5.1.3 (Pauli remark after Eq. 5.29): for the singlet, `ψ(r, r)` need not vanish.
+The constant spatial state `ψ ≡ 1` (symmetric) with the singlet spin state satisfies Eq. 5.29. -/
+theorem pauli_singlet_allows_coincidence :
+    ∃ ψ : ℝ → ℝ → ℂ, (∀ r, ψ r r ≠ 0) ∧ SatisfiesEq529 (twoParticleState ψ singletSpin) :=
+  ⟨fun _ _ => 1, fun _ => one_ne_zero, eq529_singlet _ (fun _ _ => rfl)⟩
+
 /-! ### §5.1.4 The generalized symmetrization principle -/
 
 section Exchange
