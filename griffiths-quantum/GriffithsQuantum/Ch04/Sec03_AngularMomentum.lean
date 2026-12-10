@@ -497,4 +497,150 @@ end AngAlg
 
 end Ladder
 
+section Hilbert
+
+variable {ħ : ℝ} {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+
+namespace AngAlg
+
+/-- Griffiths Eq. (4.100): `σ_{L_x} σ_{L_y} ≥ (ħ/2) |⟨L_z⟩|`, from the generalised
+uncertainty principle (Core `Quantum.uncertainty_principle`) and `[L_x, L_y] = iħ L_z`. -/
+theorem uncertainty_Lx_Ly (A : AngAlg (H →ₗ[ℂ] H) ħ) (hħ : 0 ≤ ħ)
+    (hLx : Quantum.IsHermitian A.Lx) (hLy : Quantum.IsHermitian A.Ly)
+    (hLz : Quantum.IsHermitian A.Lz) {ψ : H} (hψ : ‖ψ‖ = 1) :
+    ħ / 2 * ‖Quantum.expect A.Lz ψ‖ ≤ Quantum.stdDev A.Lx ψ * Quantum.stdDev A.Ly ψ := by
+  have hcomm : ⁅A.Lx, A.Ly⁆ = (I * ħ : ℂ) • A.Lz := by
+    rw [Ring.lie_def]; exact A.hxy
+  have hc : Quantum.expect ⁅A.Lx, A.Ly⁆ ψ = (I * ħ : ℂ) * Quantum.expect A.Lz ψ := by
+    rw [hcomm]; unfold Quantum.expect; rw [LinearMap.smul_apply, inner_smul_right]
+  have hre : (Quantum.expect ⁅A.Lx, A.Ly⁆ ψ / (2 * I)).re
+      = ħ / 2 * (Quantum.expect A.Lz ψ).re := by
+    rw [hc]
+    have h : (I * (ħ : ℂ)) * Quantum.expect A.Lz ψ / (2 * I)
+        = ((ħ / 2 : ℝ) : ℂ) * Quantum.expect A.Lz ψ := by
+      field_simp
+      push_cast
+      ring
+    rw [h, Complex.re_ofReal_mul]
+  have hkey := Quantum.uncertainty_principle hLx hLy hψ
+  rw [hre] at hkey
+  have hE : Quantum.expect A.Lz ψ = ((Quantum.expect A.Lz ψ).re : ℂ) := by
+    apply Complex.ext <;> simp [Quantum.expect_im_eq_zero hLz ψ]
+  have hnorm : ‖Quantum.expect A.Lz ψ‖ = |(Quantum.expect A.Lz ψ).re| := by
+    conv_lhs => rw [hE]
+    rw [Complex.norm_real, Real.norm_eq_abs]
+  rw [hnorm]
+  have hvx : 0 ≤ Quantum.variance A.Lx ψ := by unfold Quantum.variance; positivity
+  have hvy : 0 ≤ Quantum.variance A.Ly ψ := by unfold Quantum.variance; positivity
+  have hprod : Quantum.stdDev A.Lx ψ * Quantum.stdDev A.Ly ψ
+      = Real.sqrt (Quantum.variance A.Lx ψ * Quantum.variance A.Ly ψ) := by
+    unfold Quantum.stdDev; rw [Real.sqrt_mul hvx]
+  rw [hprod]
+  apply Real.le_sqrt_of_sq_le
+  have h2 : (ħ / 2 * |(Quantum.expect A.Lz ψ).re|) ^ 2
+      = (ħ / 2 * (Quantum.expect A.Lz ψ).re) ^ 2 := by
+    rw [mul_pow, mul_pow, sq_abs]
+  rw [h2]
+  exact hkey
+
+/-- The lowering operator is the Hermitian conjugate of the raising operator
+(Problem 4.21 hint): `⟨L_+ u | v⟩ = ⟨u | L_− v⟩`, for Hermitian `L_x, L_y`. -/
+theorem adjoint_Lp (A : AngAlg (H →ₗ[ℂ] H) ħ) (hLx : Quantum.IsHermitian A.Lx)
+    (hLy : Quantum.IsHermitian A.Ly) (u v : H) :
+    ⟪A.Lp u, v⟫_ℂ = ⟪u, A.Lm v⟫_ℂ := by
+  simp only [Lp, Lm, LinearMap.add_apply, LinearMap.sub_apply, LinearMap.smul_apply,
+    inner_add_left, inner_sub_right, inner_smul_left, inner_smul_right, Complex.conj_I]
+  rw [← hLx u v, ← hLy u v]
+  ring
+
+/-- Hermitian conjugate, the other way: `⟨L_− u | v⟩ = ⟨u | L_+ v⟩`. -/
+theorem adjoint_Lm (A : AngAlg (H →ₗ[ℂ] H) ħ) (hLx : Quantum.IsHermitian A.Lx)
+    (hLy : Quantum.IsHermitian A.Ly) (u v : H) :
+    ⟪A.Lm u, v⟫_ℂ = ⟪u, A.Lp v⟫_ℂ := by
+  simp only [Lp, Lm, LinearMap.add_apply, LinearMap.sub_apply, LinearMap.smul_apply,
+    inner_add_right, inner_sub_left, inner_smul_left, inner_smul_right, Complex.conj_I]
+  rw [← hLx u v, ← hLy u v]
+  ring
+
+/-- Problem 4.21 (norm of the raised state): for a normalised eigenvector `f` of `L²` and
+`L_z`, `‖L_+ f‖² = ħ² [ℓ(ℓ+1) − m(m+1)]`. -/
+theorem norm_sq_Lp (A : AngAlg (H →ₗ[ℂ] H) ħ) (hLx : Quantum.IsHermitian A.Lx)
+    (hLy : Quantum.IsHermitian A.Ly) {f : H} {ℓ m : ℝ} (hf : ‖f‖ = 1)
+    (hz : A.Lz f = ((ħ : ℂ) * (m : ℂ)) • f)
+    (hsq : A.Lsq f = ((ħ : ℂ) ^ 2 * ((ℓ : ℂ) * ((ℓ : ℂ) + 1))) • f) :
+    ‖A.Lp f‖ ^ 2 = ħ ^ 2 * (ℓ * (ℓ + 1) - m * (m + 1)) := by
+  have hw : A.Lm (A.Lp f) = (((ħ : ℂ) ^ 2 * ((ℓ : ℂ) * ((ℓ : ℂ) + 1)))
+      - (ħ : ℂ) ^ 2 * (m : ℂ) ^ 2 - (ħ : ℂ) ^ 2 * (m : ℂ)) • f := by
+    have h := congrArg (fun T : H →ₗ[ℂ] H => T f) A.Lm_mul_Lp
+    simp only [mul_apply_eq_comp, LinearMap.sub_apply, LinearMap.smul_apply, hsq, hz, map_smul,
+      smul_smul] at h
+    rw [h]
+    module
+  have hff : ⟪f, f⟫_ℂ = 1 := by
+    rw [inner_self_eq_norm_sq_to_K, hf]; simp
+  have hkey : ⟪A.Lp f, A.Lp f⟫_ℂ = ((ħ ^ 2 * (ℓ * (ℓ + 1) - m * (m + 1)) : ℝ) : ℂ) := by
+    rw [adjoint_Lp A hLx hLy f (A.Lp f), hw, inner_smul_right, hff]
+    push_cast
+    ring
+  have h := inner_self_eq_norm_sq_to_K (𝕜 := ℂ) (A.Lp f)
+  rw [hkey] at h
+  apply Complex.ofReal_injective
+  rw [Complex.ofReal_pow]
+  exact h.symm
+
+/-- Problem 4.21 (norm of the lowered state): `‖L_− f‖² = ħ² [ℓ(ℓ+1) − m(m−1)]`. -/
+theorem norm_sq_Lm (A : AngAlg (H →ₗ[ℂ] H) ħ) (hLx : Quantum.IsHermitian A.Lx)
+    (hLy : Quantum.IsHermitian A.Ly) {f : H} {ℓ m : ℝ} (hf : ‖f‖ = 1)
+    (hz : A.Lz f = ((ħ : ℂ) * (m : ℂ)) • f)
+    (hsq : A.Lsq f = ((ħ : ℂ) ^ 2 * ((ℓ : ℂ) * ((ℓ : ℂ) + 1))) • f) :
+    ‖A.Lm f‖ ^ 2 = ħ ^ 2 * (ℓ * (ℓ + 1) - m * (m - 1)) := by
+  have hw : A.Lp (A.Lm f) = (((ħ : ℂ) ^ 2 * ((ℓ : ℂ) * ((ℓ : ℂ) + 1)))
+      - (ħ : ℂ) ^ 2 * (m : ℂ) ^ 2 + (ħ : ℂ) ^ 2 * (m : ℂ)) • f := by
+    have h := congrArg (fun T : H →ₗ[ℂ] H => T f) A.Lp_mul_Lm
+    simp only [mul_apply_eq_comp, LinearMap.sub_apply, LinearMap.add_apply,
+      LinearMap.smul_apply, hsq, hz, map_smul, smul_smul] at h
+    rw [h]
+    module
+  have hff : ⟪f, f⟫_ℂ = 1 := by
+    rw [inner_self_eq_norm_sq_to_K, hf]; simp
+  have hkey : ⟪A.Lm f, A.Lm f⟫_ℂ = ((ħ ^ 2 * (ℓ * (ℓ + 1) - m * (m - 1)) : ℝ) : ℂ) := by
+    rw [adjoint_Lm A hLx hLy f (A.Lm f), hw, inner_smul_right, hff]
+    push_cast
+    ring
+  have h := inner_self_eq_norm_sq_to_K (𝕜 := ℂ) (A.Lm f)
+  rw [hkey] at h
+  apply Complex.ofReal_injective
+  rw [Complex.ofReal_pow]
+  exact h.symm
+
+/-- Problem 4.21 (the constant `A^m_ℓ`, Eq. 4.120–4.121): if `L_+ f = a g` with `g` normalised
+and `ħ > 0`, then `|a| = ħ √((ℓ − m)(ℓ + m + 1))`. The phase of `a` is a convention (the book
+takes it real and positive). -/
+theorem norm_raising_coeff (A : AngAlg (H →ₗ[ℂ] H) ħ) (hħ : 0 < ħ)
+    (hLx : Quantum.IsHermitian A.Lx) (hLy : Quantum.IsHermitian A.Ly)
+    {f g : H} {a : ℂ} {ℓ m : ℝ} (hf : ‖f‖ = 1) (hg : ‖g‖ = 1)
+    (hz : A.Lz f = ((ħ : ℂ) * (m : ℂ)) • f)
+    (hsq : A.Lsq f = ((ħ : ℂ) ^ 2 * ((ℓ : ℂ) * ((ℓ : ℂ) + 1))) • f)
+    (hLp : A.Lp f = a • g) :
+    ‖a‖ = ħ * Real.sqrt ((ℓ - m) * (ℓ + m + 1)) := by
+  have h1 := norm_sq_Lp A hLx hLy hf hz hsq
+  rw [hLp, norm_smul, hg, mul_one] at h1
+  have hX : 0 ≤ (ℓ - m) * (ℓ + m + 1) := by
+    have hn : 0 ≤ ‖a‖ ^ 2 := by positivity
+    have hpos : 0 < ħ ^ 2 := by positivity
+    have heq : ħ ^ 2 * (ℓ * (ℓ + 1) - m * (m + 1)) = ħ ^ 2 * ((ℓ - m) * (ℓ + m + 1)) := by ring
+    rw [heq] at h1
+    by_contra hneg
+    push_neg at hneg
+    have : ħ ^ 2 * ((ℓ - m) * (ℓ + m + 1)) < 0 := mul_neg_of_pos_of_neg hpos hneg
+    linarith
+  have hsqrt : ‖a‖ = Real.sqrt (‖a‖ ^ 2) := (Real.sqrt_sq (norm_nonneg a)).symm
+  rw [hsqrt]
+  have heq : ħ ^ 2 * (ℓ * (ℓ + 1) - m * (m + 1)) = ħ ^ 2 * ((ℓ - m) * (ℓ + m + 1)) := by ring
+  rw [h1, heq, Real.sqrt_mul (by positivity), Real.sqrt_sq hħ.le]
+
+end AngAlg
+
+end Hilbert
+
 end Griffiths.Ch4
