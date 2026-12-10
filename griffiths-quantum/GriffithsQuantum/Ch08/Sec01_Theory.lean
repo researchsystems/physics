@@ -454,4 +454,113 @@ theorem example81_min_value (ħ m ω : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hω : 0
   field_simp
   ring
 
+/-! ### Example 8.2: gaussian trial function for the delta-function potential -/
+
+/-- Sifting property of the Dirac delta, `∫ f(x) δ(x − x₀) dx = f(x₀)`, used in the book
+to evaluate `⟨V⟩` for `V = −αδ(x)`. The delta function is not a function, so only this
+evaluation rule is recorded. -/
+def diracEval (f : ℝ → ℝ) (x₀ : ℝ) : ℝ := f x₀
+
+/-- `⟨V⟩ = −α ∫ ψ(x)² δ(x) dx = −α ψ(0)²` for the potential `V(x) = −αδ(x)`. -/
+def deltaExp (α : ℝ) (ψ : ℝ → ℝ) : ℝ := -α * diracEval (fun x => ψ x * ψ x) 0
+
+/-- Griffiths Eq. (8.8) (potential part): for a normalized gaussian trial function,
+`A² = √(2b/π)`, hence `⟨V⟩ = −α√(2b/π)`. -/
+theorem example82_potential (α b A : ℝ) (hb : 0 < b)
+    (hN : ∫ x, gaussTrial A b x * gaussTrial A b x = 1) :
+    deltaExp α (gaussTrial A b) = -α * Real.sqrt (2 * b / π) := by
+  rw [gaussTrial_norm A b] at hN
+  have hS : Real.sqrt (2 * b / π) * Real.sqrt (π / (2 * b)) = 1 := by
+    rw [← Real.sqrt_mul (by positivity)]
+    rw [show 2 * b / π * (π / (2 * b)) = 1 by field_simp]
+    exact Real.sqrt_one
+  have hS0 : Real.sqrt (π / (2 * b)) ≠ 0 := (Real.sqrt_pos.2 (by positivity)).ne'
+  have hA2 : A ^ 2 = Real.sqrt (2 * b / π) := mul_right_cancel₀ hS0 (hN.trans hS.symm)
+  have h0 : gaussTrial A b 0 * gaussTrial A b 0 = A ^ 2 := by
+    rw [gaussTrial_sq]; simp
+  unfold deltaExp diracEval
+  show -α * (gaussTrial A b 0 * gaussTrial A b 0) = _
+  rw [h0, hA2]
+
+/-- Griffiths Eq. (8.8): `⟨H⟩ = ħ²b/2m − α√(2b/π)` for the gaussian trial function
+and the delta-function potential. -/
+theorem example82_energy (ħ m α b A : ℝ) (hb : 0 < b)
+    (hN : ∫ x, gaussTrial A b x * gaussTrial A b x = 1) :
+    kineticExp ħ m (gaussTrial A b) + deltaExp α (gaussTrial A b)
+      = ħ ^ 2 * b / (2 * m) - α * Real.sqrt (2 * b / π) := by
+  rw [example81_kinetic ħ m b A hb hN, example82_potential α b A hb hN]
+  ring
+
+/-- Elementary minimum of a quadratic `c t² − d t` with `c > 0`: its least value is
+`−d²/4c`, attained at `t = d/2c`. -/
+theorem quad_min (c d t : ℝ) (hc : 0 < c) : -(d ^ 2 / (4 * c)) ≤ c * t ^ 2 - d * t := by
+  have hid : c * t ^ 2 - d * t + d ^ 2 / (4 * c) = c * (t - d / (2 * c)) ^ 2 := by
+    field_simp
+    ring
+  have h := mul_nonneg hc.le (sq_nonneg (t - d / (2 * c)))
+  linarith
+
+/-- Griffiths Eq. (8.9), lower bound: for every `b > 0`,
+`⟨H⟩(b) = ħ²b/2m − α√(2b/π) ≥ −mα²/(πħ²)`. -/
+theorem example82_bound (ħ m α b : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hb : 0 < b) :
+    -(m * α ^ 2 / (π * ħ ^ 2)) ≤ ħ ^ 2 * b / (2 * m) - α * Real.sqrt (2 * b / π) := by
+  have hk : Real.sqrt (2 * b / π) = Real.sqrt (2 / π) * Real.sqrt b := by
+    rw [← Real.sqrt_mul (by positivity)]
+    congr 1
+    ring
+  have hb2 : Real.sqrt b ^ 2 = b := Real.sq_sqrt hb.le
+  have hk2 : Real.sqrt (2 / π) ^ 2 = 2 / π := Real.sq_sqrt (by positivity)
+  have hc : 0 < ħ ^ 2 / (2 * m) := by positivity
+  have hq := quad_min (ħ ^ 2 / (2 * m)) (α * Real.sqrt (2 / π)) (Real.sqrt b) hc
+  have hval : (α * Real.sqrt (2 / π)) ^ 2 / (4 * (ħ ^ 2 / (2 * m))) = m * α ^ 2 / (π * ħ ^ 2) := by
+    rw [mul_pow, hk2]
+    field_simp
+    ring
+  have e : ħ ^ 2 * b / (2 * m) - α * Real.sqrt (2 * b / π)
+      = ħ ^ 2 / (2 * m) * Real.sqrt b ^ 2 - α * Real.sqrt (2 / π) * Real.sqrt b := by
+    rw [hk, hb2]
+    ring
+  rw [hval] at hq
+  rw [e]
+  linarith
+
+/-- The minimizing width of Griffiths Eq. (8.9): `b* = 2m²α²/(πħ⁴)`, at which
+`⟨H⟩_min = −mα²/(πħ²)`. -/
+theorem example82_min_value (ħ m α : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hα : 0 < α) :
+    ħ ^ 2 * (2 * m ^ 2 * α ^ 2 / (π * ħ ^ 4)) / (2 * m)
+      - α * Real.sqrt (2 * (2 * m ^ 2 * α ^ 2 / (π * ħ ^ 4)) / π)
+      = -(m * α ^ 2 / (π * ħ ^ 2)) := by
+  have hk2 : Real.sqrt (2 / π) ^ 2 = 2 / π := Real.sq_sqrt (by positivity)
+  have hk0 : 0 ≤ Real.sqrt (2 / π) := Real.sqrt_nonneg _
+  have hsplit : ∀ c : ℝ, 0 ≤ c → Real.sqrt (2 * c / π) = Real.sqrt (2 / π) * Real.sqrt c := by
+    intro c hc
+    rw [← Real.sqrt_mul (by positivity)]
+    congr 1
+    ring
+  rw [hsplit (2 * m ^ 2 * α ^ 2 / (π * ħ ^ 4)) (by positivity)]
+  generalize Real.sqrt (2 / π) = k at hk2 hk0 ⊢
+  have hsq : Real.sqrt (2 * m ^ 2 * α ^ 2 / (π * ħ ^ 4)) = m * α * k / ħ ^ 2 := by
+    rw [show 2 * m ^ 2 * α ^ 2 / (π * ħ ^ 4) = (m * α * k / ħ ^ 2) ^ 2 by
+      rw [div_pow, mul_pow, mul_pow, hk2]
+      field_simp]
+    exact Real.sqrt_sq (div_nonneg (mul_nonneg (mul_nonneg hm.le hα.le) hk0) (by positivity))
+  rw [hsq]
+  have e1 : ħ ^ 2 * (2 * m ^ 2 * α ^ 2 / (π * ħ ^ 4)) / (2 * m)
+      = m * α ^ 2 * (2 / π) / (2 * ħ ^ 2) := by
+    field_simp
+  have e2 : α * (k * (m * α * k / ħ ^ 2)) = m * α ^ 2 * k ^ 2 / ħ ^ 2 := by
+    field_simp
+  rw [e1, e2, hk2]
+  field_simp
+  ring
+
+/-- The exact ground state energy `−mα²/2ħ²` lies below the trial bound `−mα²/πħ²`
+(Griffiths Example 8.2, "somewhat higher than E_gs, since π > 2"). -/
+theorem example82_exact_below (ħ m α : ℝ) (hħ : 0 < ħ) (hm : 0 < m) :
+    -(m * α ^ 2 / (2 * ħ ^ 2)) ≤ -(m * α ^ 2 / (π * ħ ^ 2)) := by
+  have hpi : 2 ≤ π := by linarith [Real.pi_gt_three]
+  have h1 : m * α ^ 2 / (π * ħ ^ 2) ≤ m * α ^ 2 / (2 * ħ ^ 2) :=
+    div_le_div_of_nonneg_left (by positivity) (by positivity) (by nlinarith [sq_nonneg ħ])
+  linarith
+
 end Griffiths.Ch8
