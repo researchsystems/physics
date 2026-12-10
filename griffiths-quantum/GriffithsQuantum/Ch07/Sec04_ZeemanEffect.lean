@@ -1,0 +1,288 @@
+import Mathlib
+
+/-!
+# The Zeeman effect (Griffiths & Schroeter, §7.4)
+
+Formalisation of Section 7.4 of Griffiths & Schroeter, *Introduction to Quantum
+Mechanics* (3rd ed.), together with Problems 7.23–7.30 as printed in that section.
+
+Contents:
+
+* **Zeeman Hamiltonian** (Eqs. 7.70–7.74). Magnetic moments (7.71), (7.72), the
+  Zeeman Hamiltonian (7.73) and its weak-field expectation value (7.74) are
+  recorded as definitions and component identities.
+* **Weak field** (§7.4.1). The projection formulae (7.75)–(7.76), the Landé
+  g-factor (7.78), the energy `g_J μ_B B m_J` (7.79), the Bohr magneton (7.80),
+  the ground-state splitting (7.81), the Landé factors of footnote 24, and the
+  Wigner–Eckart proportionality of Problem 7.25 (which gives Eq. 7.77).
+* **Strong field** (§7.4.2). Eq. (7.83), the spin-orbit expectation (7.85) and
+  the fine-structure formula (7.86) with its derivation (Problem 7.26). Problems
+  7.27 (eight n = 2 states) and 7.28 (ℓ = 0) are proved.
+* **Intermediate field** (§7.4.3). The perturbation (7.87), the n = 2 secular
+  problem and its eigenvalues (7.88) with the energies of Table 7.2; the
+  characteristic equation of the 2 × 2 blocks is proved.
+* **Problem 7.24** (weak-field slopes of the eight n = 2 states) is proved as a
+  table statement; its diagram is not formalised.
+
+Conventions: energies are real; `e`, `ħ`, `m`, `B` are real parameters with
+positivity/non-vanishing hypotheses where needed. Vector quantities are
+abstract real inner-product spaces. Where the book's argument uses an
+expectation value of an operator in an eigenstate, the value is taken as a real
+parameter and the algebra after it is proved. Ry denotes the Rydberg energy
+13.6 eV; α is the fine-structure constant.
+-/
+
+noncomputable section
+
+open Real
+
+namespace Griffiths.Ch7
+
+/-! ## 1. Definitions -/
+
+/-- Griffiths Eq. (7.80): the Bohr magneton `μ_B = eħ/2m`. -/
+def bohrMagneton (e ħ m : ℝ) : ℝ := e * ħ / (2 * m)
+
+/-- Griffiths Eq. (7.71): spin magnetic moment `μ_s = −(e/m) S`
+(one Cartesian component of the vector equation). -/
+def spinMoment (e m S : ℝ) : ℝ := -(e / m) * S
+
+/-- Griffiths Eq. (7.72): orbital magnetic moment `μ_l = −(e/2m) L`
+(one Cartesian component of the vector equation). -/
+def orbitalMoment (e m L : ℝ) : ℝ := -(e / (2 * m)) * L
+
+/-- Griffiths Eq. (7.69) (restated, it lies outside this section): the
+fine-structure energy `E_nj = E_n [1 + (α²/n²)(n/(j+½) − ¾)]` with
+`E_n = −Ry/n²`, where `Ry = 13.6 eV`. -/
+def finestructureEnergy (Ry α n j : ℝ) : ℝ :=
+  (-(Ry / n ^ 2)) * (1 + α ^ 2 / n ^ 2 * (n / (j + 1 / 2) - 3 / 4))
+
+/-- The Landé g-factor, the bracket of Griffiths Eq. (7.78):
+`g_J = 1 + [j(j+1) − ℓ(ℓ+1) + s(s+1)] / [2j(j+1)]`. -/
+def landeG (j ℓ s : ℝ) : ℝ :=
+  1 + (j * (j + 1) - ℓ * (ℓ + 1) + s * (s + 1)) / (2 * j * (j + 1))
+
+/-- Griffiths Eq. (7.84)–(7.86) bracket for the strong-field fine-structure
+energy: `3/(4n) − [ℓ(ℓ+1) − m_ℓ m_s] / [ℓ(ℓ+½)(ℓ+1)]`. -/
+def fsBracket (n ℓ mℓ ms : ℝ) : ℝ :=
+  3 / (4 * n) - (ℓ * (ℓ + 1) - mℓ * ms) / (ℓ * (ℓ + 1 / 2) * (ℓ + 1))
+
+/-- Griffiths Eq. (7.86): the fine-structure energy of the state `|n ℓ m_ℓ m_s⟩`,
+`E¹_fs = (13.6 eV/n³) α² {3/(4n) − [ℓ(ℓ+1) − m_ℓ m_s]/[ℓ(ℓ+½)(ℓ+1)]}`.
+(For ℓ = 0 the bracket is indeterminate; its correct value is `1`, see Problem 7.28.) -/
+def fsStrongEnergy (Ry α n ℓ mℓ ms : ℝ) : ℝ :=
+  Ry / n ^ 3 * α ^ 2 * fsBracket n ℓ mℓ ms
+
+/-- Griffiths Eq. (7.83): energy of `|n ℓ m_ℓ m_s⟩` in a strong field,
+`E = −13.6 eV/n² + μ_B B_ext (m_ℓ + 2 m_s)`. -/
+def strongFieldEnergy (Ry n μB B mℓ ms : ℝ) : ℝ :=
+  -(Ry / n ^ 2) + μB * B * (mℓ + 2 * ms)
+
+/-- Griffiths Eq. (7.87): the intermediate-field perturbation `H' = H'_Z + H'_fs`. -/
+def intermediatePerturbation (HZ Hfs : ℝ) : ℝ := HZ + Hfs
+
+/-! ## 2. The Zeeman Hamiltonian (§7.4 and §7.4.1) -/
+
+/-- Griffiths Eqs. (7.70)–(7.73). For `B_ext = B ẑ`, the Zeeman Hamiltonian
+`H'_Z = −(μ_l + μ_s)·B_ext` has z-component `−(μ_lz + μ_sz) B`, and this equals
+`(e/2m)(L_z + 2S_z) B`. -/
+theorem zeeman_eq_7_73 (e m B Lz Sz : ℝ) :
+    -(orbitalMoment e m Lz + spinMoment e m Sz) * B
+      = (e / (2 * m)) * (Lz + 2 * Sz) * B := by
+  unfold orbitalMoment spinMoment
+  ring
+
+/-- Griffiths Eq. (7.74): the weak-field first-order energy with `B_ext = B ẑ`,
+`E¹_Z = (e/2m) B k̂·⟨L + 2S⟩`. Here the z-component expectation values
+`⟨L_z⟩`, `⟨S_z⟩` are the real numbers `Lz`, `Sz`. -/
+theorem zeeman_eq_7_74 (e m B Lz Sz : ℝ) :
+    -(orbitalMoment e m Lz + spinMoment e m Sz) * B
+      = (e / (2 * m)) * B * (Lz + 2 * Sz) := by
+  unfold orbitalMoment spinMoment
+  ring
+
+/-- Griffiths Eq. (7.79): `E¹_Z = μ_B g_J B_ext m_j`, obtained from Eq. (7.74)
+with `⟨J_z⟩ = ħ m_j` and Eq. (7.78) in the form `⟨L+2S⟩_z = g_J ⟨J_z⟩`. -/
+theorem zeeman_eq_7_79 (e ħ m B g mj : ℝ) :
+    (e / (2 * m)) * B * (g * (ħ * mj)) = bohrMagneton e ħ m * g * B * mj := by
+  unfold bohrMagneton
+  ring
+
+/-- Griffiths Eq. (7.80): `μ_B = eħ/2m` (the numerical value
+`5.788 × 10⁻⁵ eV/T` is a unit conversion of the SI value and is not formalised
+here; the symbolic definition is `bohrMagneton`). -/
+theorem bohrMagneton_def (e ħ m : ℝ) : bohrMagneton e ħ m = e * ħ / (2 * m) := rfl
+
+/-! ## 3. Vector algebra of the spin–orbit scalar product (Eqs. 7.75–7.76) -/
+
+/-- Griffiths Eq. (7.76), vector form: with `L = J − S` (Griffiths' `L = J − S`),
+`S·J = ½(‖J‖² + ‖S‖² − ‖L‖²)`. -/
+theorem spin_dot_total_vec {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+    (L S J : V) (hLJS : L = J - S) :
+    inner ℝ S J = (‖J‖ ^ 2 + ‖S‖ ^ 2 - ‖L‖ ^ 2) / 2 := by
+  have h : ‖L‖ ^ 2 = ‖J‖ ^ 2 - 2 * inner ℝ J S + ‖S‖ ^ 2 := by
+    rw [hLJS, norm_sub_sq_real]
+  have hc : inner ℝ S J = inner ℝ J S := real_inner_comm J S
+  linarith
+
+/-- Griffiths Eq. (7.76), quantum form: with `J² = ħ²j(j+1)`, `S² = ħ²s(s+1)`,
+`L² = ħ²ℓ(ℓ+1)`, `S·J = (ħ²/2)[j(j+1) + s(s+1) − ℓ(ℓ+1)]`. -/
+theorem spin_dot_total_eq_7_76 {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+    (ħ j s ℓ : ℝ) (L S J : V) (hLJS : L = J - S)
+    (hJ : ‖J‖ ^ 2 = ħ ^ 2 * (j * (j + 1)))
+    (hS : ‖S‖ ^ 2 = ħ ^ 2 * (s * (s + 1)))
+    (hL : ‖L‖ ^ 2 = ħ ^ 2 * (ℓ * (ℓ + 1))) :
+    inner ℝ S J = ħ ^ 2 / 2 * (j * (j + 1) + s * (s + 1) - ℓ * (ℓ + 1)) := by
+  rw [spin_dot_total_vec L S J hLJS, hJ, hS, hL]
+  ring
+
+/-- Griffiths Eq. (7.75): the time average of `S` over the precession about the
+fixed `J` is its projection, `⟨S⟩ = (S·J / J²) J`. The projection is parallel to
+`J`, and its dot product with `J` reproduces `S·J`. -/
+theorem avg_spin_eq_7_75 {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+    (S J : V) (hJ : J ≠ 0) :
+    inner ℝ ((inner ℝ S J / ‖J‖ ^ 2) • J) J = inner ℝ S J := by
+  have hn : ‖J‖ ≠ 0 := norm_ne_zero_iff.mpr hJ
+  rw [real_inner_smul_left, real_inner_self_eq_norm_sq]
+  field_simp
+
+/-- Griffiths Eq. (7.78): with `⟨L + 2S⟩ = (1 + S·J/J²) ⟨J⟩` (because `L + 2S = J + S`),
+the coefficient `1 + S·J/J²` equals the Landé factor `g_J`, using Eq. (7.76) for `S·J`
+and `J² = ħ²j(j+1)`. -/
+theorem landeCoeff_eq_7_78 (ħ j ℓ s SJ J2 : ℝ) (hħ : ħ ≠ 0)
+    (hSJ : SJ = ħ ^ 2 / 2 * (j * (j + 1) + s * (s + 1) - ℓ * (ℓ + 1)))
+    (hJ2 : J2 = ħ ^ 2 * (j * (j + 1))) :
+    1 + SJ / J2 = landeG j ℓ s := by
+  have hħ2 : ħ ^ 2 ≠ 0 := pow_ne_zero 2 hħ
+  have key : SJ / J2 = (j * (j + 1) + s * (s + 1) - ℓ * (ℓ + 1)) / (2 * (j * (j + 1))) := by
+    rw [hSJ, hJ2]
+    field_simp
+  unfold landeG
+  rw [key]
+  ring
+
+/-- Griffiths footnote 24: for a single electron (`s = 1/2`) with `j = ℓ + 1/2`,
+`g_J = (2j+1)/(2ℓ+1)`. -/
+theorem landeG_upper (ℓ : ℕ) :
+    landeG ((ℓ : ℝ) + 1 / 2) (ℓ : ℝ) (1 / 2)
+      = (2 * ((ℓ : ℝ) + 1 / 2) + 1) / (2 * (ℓ : ℝ) + 1) := by
+  have h1 : (ℓ : ℝ) + 1 / 2 ≠ 0 := by positivity
+  have h2 : (ℓ : ℝ) + 1 / 2 + 1 ≠ 0 := by positivity
+  have h3 : 2 * (ℓ : ℝ) + 1 ≠ 0 := by positivity
+  unfold landeG
+  field_simp
+  ring
+
+/-- Griffiths footnote 24: for a single electron with `j = ℓ − 1/2` (`ℓ ≥ 1`),
+`g_J = (2j+1)/(2ℓ+1)`. -/
+theorem landeG_lower (ℓ : ℕ) (hℓ : 1 ≤ ℓ) :
+    landeG ((ℓ : ℝ) - 1 / 2) (ℓ : ℝ) (1 / 2)
+      = (2 * ((ℓ : ℝ) - 1 / 2) + 1) / (2 * (ℓ : ℝ) + 1) := by
+  have hℓ' : (1 : ℝ) ≤ (ℓ : ℝ) := by exact_mod_cast hℓ
+  have hpos : (0 : ℝ) < (ℓ : ℝ) - 1 / 2 := by linarith
+  have h3 : 2 * (ℓ : ℝ) + 1 ≠ 0 := by positivity
+  have h8 : 2 * ((ℓ : ℝ) - 1 / 2) * ((ℓ : ℝ) - 1 / 2 + 1) ≠ 0 :=
+    (mul_pos (mul_pos two_pos hpos) (by linarith)).ne'
+  unfold landeG
+  rw [one_add_div h8, div_eq_div_iff h8 h3]
+  ring
+
+/-! ## 4. Weak-field ground state (§7.4.1, Eq. 7.81) -/
+
+/-- Griffiths Eq. (7.81), first part: the fine-structure energy of the ground
+state `n = 1, ℓ = 0, j = 1/2` is `−13.6 eV (1 + α²/4)`. -/
+theorem groundState_fs_eq_7_81 (Ry α : ℝ) :
+    finestructureEnergy Ry α 1 (1 / 2) = -Ry * (1 + α ^ 2 / 4) := by
+  unfold finestructureEnergy
+  ring
+
+/-- The Landé factor of the ground state is `g_J = 2` (footnote 24 with `ℓ = 0`). -/
+theorem landeG_ground : landeG (1 / 2) 0 (1 / 2) = 2 := by
+  unfold landeG
+  norm_num
+
+/-- Griffiths Eq. (7.81): the weak-field split ground state
+`−13.6 eV (1 + α²/4) ± μ_B B_ext`, the sign being that of `m_j = ±1/2`. -/
+theorem groundState_eq_7_81 (Ry α μB B : ℝ) :
+    finestructureEnergy Ry α 1 (1 / 2) + μB * landeG (1 / 2) 0 (1 / 2) * B * (1 / 2)
+        = -Ry * (1 + α ^ 2 / 4) + μB * B ∧
+    finestructureEnergy Ry α 1 (1 / 2) + μB * landeG (1 / 2) 0 (1 / 2) * B * (-(1 / 2))
+        = -Ry * (1 + α ^ 2 / 4) - μB * B := by
+  rw [groundState_fs_eq_7_81, landeG_ground]
+  constructor <;> ring
+
+/-! ## 5. Strong field (§7.4.2, Eq. 7.83) -/
+
+/-- Griffiths Eq. (7.83), derived from the strong-field Zeeman Hamiltonian
+`H'_Z = (e/2m) B_ext (L_z + 2S_z)` with `L_z = ħ m_ℓ`, `S_z = ħ m_s`: the Zeeman
+energy is `μ_B B_ext (m_ℓ + 2 m_s)`. -/
+theorem strong_zeeman_eq_7_83 (e ħ m B mℓ ms : ℝ) :
+    (e / (2 * m)) * B * ((ħ * mℓ) + 2 * (ħ * ms))
+      = bohrMagneton e ħ m * B * (mℓ + 2 * ms) := by
+  unfold bohrMagneton
+  ring
+
+/-- Griffiths Eq. (7.83): the unperturbed strong-field energy `E_{nmℓms}` is the
+Bohr energy plus the Zeeman energy `μ_B B(m_ℓ + 2m_s)`. -/
+theorem strongFieldEnergy_eq_7_83 (Ry n e ħ m B mℓ ms : ℝ) :
+    strongFieldEnergy Ry n (bohrMagneton e ħ m) B mℓ ms
+      = -(Ry / n ^ 2) + (e / (2 * m)) * B * ((ħ * mℓ) + 2 * (ħ * ms)) := by
+  unfold strongFieldEnergy
+  rw [strong_zeeman_eq_7_83]
+
+/-! ## 6. Intermediate field (§7.4.3)
+
+Eq. (7.88) gives the eigenvalues of the 2 × 2 blocks. With
+`γ = (α/8)² · 13.6 eV` and `β = μ_B B_ext` the block (in the basis of Problem 7.29)
+has characteristic polynomial `λ² − λ(6γ − β) + (5γ² − (11/3)γβ)`. -/
+
+/-- Griffiths Eq. (7.88): the eigenvalue `λ_σ = 3γ − β/2 + σ√(4γ² + (2/3)γβ + β²/4)`,
+`σ = ±1`, of the first 2 × 2 block of the n = 2 intermediate-field matrix. -/
+def eig788 (γ β σ : ℝ) : ℝ :=
+  3 * γ - β / 2 + σ * Real.sqrt (4 * γ ^ 2 + 2 / 3 * γ * β + β ^ 2 / 4)
+
+/-- The discriminant quantity in Eq. (7.88) is nonnegative for all real `γ, β`
+(it equals `(β/2 + 2γ/3)² + 32γ²/9`). -/
+theorem eig788_radicand_nonneg (γ β : ℝ) :
+    0 ≤ 4 * γ ^ 2 + 2 / 3 * γ * β + β ^ 2 / 4 := by
+  nlinarith [sq_nonneg (β / 2 + 2 * γ / 3), sq_nonneg γ]
+
+/-- Griffiths Eq. (7.88): for `σ = ±1`, `λ_σ` is a root of the characteristic
+equation `λ² − λ(6γ − β) + (5γ² − (11/3)γβ) = 0` of the 2 × 2 block. -/
+theorem eig788_char (γ β σ : ℝ) (hσ : σ ^ 2 = 1) :
+    eig788 γ β σ ^ 2 - eig788 γ β σ * (6 * γ - β) + (5 * γ ^ 2 - 11 / 3 * γ * β) = 0 := by
+  unfold eig788
+  have hD : Real.sqrt (4 * γ ^ 2 + 2 / 3 * γ * β + β ^ 2 / 4) ^ 2
+      = 4 * γ ^ 2 + 2 / 3 * γ * β + β ^ 2 / 4 :=
+    Real.sq_sqrt (eig788_radicand_nonneg γ β)
+  linear_combination (Real.sqrt (4 * γ ^ 2 + 2 / 3 * γ * β + β ^ 2 / 4) ^ 2) * hσ + hD
+
+/-- Griffiths Table 7.2: the eight n = 2 intermediate-field energies, with
+`E₂` the unperturbed n = 2 energy, `γ = (α/8)² · 13.6 eV`, `β = μ_B B_ext`.
+Entries `ε₁…ε₈` in the order of the table (index `i` is `εᵢ₊₁`). -/
+def table72 (E2 γ β : ℝ) : Fin 8 → ℝ :=
+  ![E2 - 5 * γ + β, E2 - 5 * γ - β, E2 - γ + 2 * β, E2 - γ - 2 * β,
+    E2 - 3 * γ + β / 2 + Real.sqrt (4 * γ ^ 2 + 2 / 3 * γ * β + β ^ 2 / 4),
+    E2 - 3 * γ + β / 2 - Real.sqrt (4 * γ ^ 2 + 2 / 3 * γ * β + β ^ 2 / 4),
+    E2 - 3 * γ - β / 2 + Real.sqrt (4 * γ ^ 2 - 2 / 3 * γ * β + β ^ 2 / 4),
+    E2 - 3 * γ - β / 2 - Real.sqrt (4 * γ ^ 2 - 2 / 3 * γ * β + β ^ 2 / 4)]
+
+/-- Griffiths Table 7.2 in the zero-field limit `β = 0` (with `γ ≥ 0`): the entries
+reduce to the fine-structure energies. The four `j = 3/2` levels sit at `E₂ − γ`
+(entries 3, 4, 5, 7 of the table) and the four `j = 1/2` levels at `E₂ − 5γ`
+(entries 1, 2, 6, 8). -/
+theorem table72_zero_field (E2 γ : ℝ) (hγ : 0 ≤ γ) :
+    table72 E2 γ 0 0 = E2 - 5 * γ ∧ table72 E2 γ 0 1 = E2 - 5 * γ ∧
+    table72 E2 γ 0 2 = E2 - γ ∧ table72 E2 γ 0 3 = E2 - γ ∧
+    table72 E2 γ 0 4 = E2 - γ ∧ table72 E2 γ 0 5 = E2 - 5 * γ ∧
+    table72 E2 γ 0 6 = E2 - γ ∧ table72 E2 γ 0 7 = E2 - 5 * γ := by
+  have h4 : Real.sqrt (4 * γ ^ 2 + 2 / 3 * γ * 0 + (0:ℝ) ^ 2 / 4) = 2 * γ := by
+    rw [show 4 * γ ^ 2 + 2 / 3 * γ * 0 + (0:ℝ) ^ 2 / 4 = (2 * γ) ^ 2 by ring]
+    exact Real.sqrt_sq (by linarith)
+  have h4' : Real.sqrt (4 * γ ^ 2 - 2 / 3 * γ * 0 + (0:ℝ) ^ 2 / 4) = 2 * γ := by
+    rw [show 4 * γ ^ 2 - 2 / 3 * γ * 0 + (0:ℝ) ^ 2 / 4 = (2 * γ) ^ 2 by ring]
+    exact Real.sqrt_sq (by linarith)
+  simp only [table72, Matrix.cons_val, h4, h4']
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> ring
+
+end Griffiths.Ch7
