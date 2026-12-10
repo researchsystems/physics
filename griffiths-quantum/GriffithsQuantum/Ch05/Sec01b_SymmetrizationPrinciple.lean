@@ -215,6 +215,23 @@ theorem expect_stationary_of_commute {Hs : Type*} [NormedAddCommGroup Hs]
   rw [hcomm] at h
   simpa [Quantum.expect] using h
 
+/-- Griffiths §5.1.4 (after Eq. 5.32), abstract form: if the exchange operator commutes with the
+Hamiltonian (Eq. 5.31, bounded form `P Ham = Ham P`), it commutes with the time-evolution
+operator `exp(−iĤt/ħ)`, so an initial eigenstate of `P̂` with eigenvalue `ε` remains an
+eigenstate with the same eigenvalue at all times. This is the statement that symmetric
+(`ε = 1`) and antisymmetric (`ε = −1`) states stay so. Stated for bounded operators on a
+complex Banach space; the unbounded two-particle Hamiltonian is not treated concretely. -/
+theorem exchange_eigenstate_preserved {Hs : Type*} [NormedAddCommGroup Hs]
+    [InnerProductSpace ℂ Hs] [CompleteSpace Hs] (Ham P : Hs →L[ℂ] Hs)
+    (hcomm : Commute P Ham) (ħ t : ℝ) (ε : ℂ) (ψ0 : Hs) (hψ0 : P ψ0 = ε • ψ0) :
+    P (NormedSpace.exp ((-(Complex.I * (t : ℂ) / (ħ : ℂ))) • Ham) ψ0) =
+      ε • NormedSpace.exp ((-(Complex.I * (t : ℂ) / (ħ : ℂ))) • Ham) ψ0 := by
+  have hU := ((hcomm.smul_right (-(Complex.I * (t : ℂ) / (ħ : ℂ)))).exp_right)
+  have h2 := congrArg (fun A : Hs →L[ℂ] Hs => A ψ0) hU.eq
+  simp only [ContinuousLinearMap.mul_apply] at h2
+  rw [hψ0, map_smul] at h2
+  exact h2
+
 /-- Griffiths Eq. (5.33), the symmetrization axiom for two identical particles with sign `ε`
 (`ε = +1` for bosons, `ε = −1` for fermions): `Ψ(1,2) = ε Ψ(2,1)`. -/
 def SymmetrizedWith (ε : ℂ) (Ψ : E → E → ℂ) : Prop := ∀ a b, Ψ a b = ε * Ψ b a
@@ -261,6 +278,200 @@ theorem symmetrizedN_two_iff (ε : ℂ) (Ψ : E → E → ℂ) :
     · exact absurd rfl hij
 
 end Exchange
+
+/-! ### Independent particles: kinetic eigen-equations for products (Griffiths §5.1.4, Problem 5.10) -/
+
+/-- Partial derivative `∂ᵢ F` of an `n`-particle function with respect to the `i`-th
+coordinate, the other coordinates held fixed. -/
+def pdiC {n : ℕ} (i : Fin n) (F : (Fin n → ℝ) → ℂ) (x : Fin n → ℝ) : ℂ :=
+  deriv (fun y : ℝ => F (Function.update x i y)) (x i)
+
+/-- Kinetic energy of `n` independent particles, `-(ħ²/2m) ∑ᵢ ∂ᵢ² F` (no potential; the
+kinetic part of the Hamiltonian of Griffiths §5.1.4). -/
+def kinN {n : ℕ} (ħ m : ℝ) (F : (Fin n → ℝ) → ℂ) (x : Fin n → ℝ) : ℂ :=
+  -((ħ : ℂ) ^ 2 / (2 * m)) * ∑ i, pdiC i (pdiC i F) x
+
+theorem indep_update_prod {n : ℕ} (h : Fin n → ℝ → ℂ) (i : Fin n) (x : Fin n → ℝ) (y : ℝ) :
+    ∏ k, h k (Function.update x i y k) = h i y * ∏ k ∈ univ.erase i, h k (x k) := by
+  rw [← Finset.mul_prod_erase univ _ (mem_univ i), Function.update_self]
+  congr 1
+  refine Finset.prod_congr rfl fun k hk => ?_
+  rw [Function.update_of_ne (Finset.ne_of_mem_erase hk)]
+
+theorem indep_pdi_mul_indep {n : ℕ} (i : Fin n) (a : ℝ → ℂ) (P : (Fin n → ℝ) → ℂ)
+    (hP : ∀ x y, P (Function.update x i y) = P x) (x : Fin n → ℝ) :
+    pdiC i (fun z => a (z i) * P z) x = deriv a (x i) * P x := by
+  unfold pdiC
+  simp only [Function.update_self, hP]
+  exact deriv_mul_const_field (P x)
+
+theorem indep_pdi_const_mul {n : ℕ} (i : Fin n) (c : ℂ) (G : (Fin n → ℝ) → ℂ) (x : Fin n → ℝ) :
+    pdiC i (fun z => c * G z) x = c * pdiC i G x := by
+  unfold pdiC
+  exact deriv_const_mul_field c
+
+theorem indep_diff_update_prod {n : ℕ} (h : Fin n → ℝ → ℂ) (hd : ∀ k, Differentiable ℝ (h k))
+    (i : Fin n) (x : Fin n → ℝ) :
+    DifferentiableAt ℝ (fun y => ∏ k, h k (Function.update x i y k)) (x i) := by
+  have : (fun y => ∏ k, h k (Function.update x i y k)) =
+      fun y => h i y * ∏ k ∈ univ.erase i, h k (x k) := by
+    funext y; exact indep_update_prod h i x y
+  rw [this]
+  exact ((hd i) (x i)).mul_const _
+
+theorem indep_pdi_sum {n : ℕ} (i : Fin n) {ι : Type*} (S : Finset ι) (A : ι → (Fin n → ℝ) → ℂ)
+    (x : Fin n → ℝ) (hA : ∀ σ ∈ S, DifferentiableAt ℝ (fun y => A σ (Function.update x i y)) (x i)) :
+    pdiC i (fun z => ∑ σ ∈ S, A σ z) x = ∑ σ ∈ S, pdiC i (A σ) x := by
+  unfold pdiC
+  have : (fun y => ∑ σ ∈ S, A σ (Function.update x i y)) =
+      ∑ σ ∈ S, (fun y => A σ (Function.update x i y)) := by
+    funext y; simp [Finset.sum_apply]
+  rw [this, deriv_sum hA]
+
+/-- Pointwise: derivative formula for a finite sum of products. -/
+theorem indep_pdi_prod_sum {n : ℕ} {ι : Type*} (h : Fin n → ℝ → ℂ) (hd : ∀ k, Differentiable ℝ (h k))
+    (i : Fin n) (S : Finset ι) (σ : ι → Equiv.Perm (Fin n)) (c : ι → ℂ) (x : Fin n → ℝ) :
+    pdiC i (fun z => ∑ s ∈ S, c s * ∏ k, h (σ s k) (z k)) x =
+      ∑ s ∈ S, c s * (deriv (h (σ s i)) (x i) * ∏ k ∈ univ.erase i, h (σ s k) (x k)) := by
+  rw [indep_pdi_sum i S (fun s z => c s * ∏ k, h (σ s k) (z k)) x]
+  · refine Finset.sum_congr rfl fun s _ => ?_
+    rw [indep_pdi_const_mul]
+    congr 1
+    unfold pdiC
+    have : (fun y => ∏ k, h (σ s k) (Function.update x i y k)) =
+        fun y => h (σ s i) y * ∏ k ∈ univ.erase i, h (σ s k) (x k) := by
+      funext y
+      rw [indep_update_prod]
+    rw [this]
+    exact deriv_mul_const_field _
+  · intro s _
+    have := indep_diff_update_prod (fun k => h (σ s k)) (fun k => hd (σ s k)) i x
+    exact this.const_mul (c s)
+
+
+/-- Second partial derivative of a finite sum of products. -/
+theorem indep_pdi_pdi_sum {n : ℕ} {ι : Type*} (h : Fin n → ℝ → ℂ) (hd : ∀ k, Differentiable ℝ (h k))
+    (hdd : ∀ k, Differentiable ℝ (deriv (h k)))
+    (i : Fin n) (S : Finset ι) (σ : ι → Equiv.Perm (Fin n)) (c : ι → ℂ) (x : Fin n → ℝ) :
+    pdiC i (pdiC i (fun z => ∑ s ∈ S, c s * ∏ k, h (σ s k) (z k))) x =
+      ∑ s ∈ S, c s * (deriv (deriv (h (σ s i))) (x i) * ∏ k ∈ univ.erase i, h (σ s k) (x k)) := by
+  have hfun : pdiC i (fun z => ∑ s ∈ S, c s * ∏ k, h (σ s k) (z k)) =
+      fun z => ∑ s ∈ S, c s * (deriv (h (σ s i)) (z i) * ∏ k ∈ univ.erase i, h (σ s k) (z k)) := by
+    funext z
+    exact indep_pdi_prod_sum h hd i S σ c z
+  rw [hfun]
+  rw [indep_pdi_sum i S (fun s z => c s * (deriv (h (σ s i)) (z i) * ∏ k ∈ univ.erase i, h (σ s k) (z k))) x]
+  · refine Finset.sum_congr rfl fun s _ => ?_
+    rw [indep_pdi_const_mul]
+    congr 1
+    have hP : ∀ z y, (∏ k ∈ univ.erase i, h (σ s k) (Function.update z i y k)) =
+        ∏ k ∈ univ.erase i, h (σ s k) (z k) := by
+      intro z y
+      refine Finset.prod_congr rfl fun k hk => ?_
+      rw [Function.update_of_ne (Finset.ne_of_mem_erase hk)]
+    exact indep_pdi_mul_indep i (deriv (h (σ s i))) (fun z => ∏ k ∈ univ.erase i, h (σ s k) (z k))
+      (fun z y => hP z y) x
+  · intro s _
+    have hP : ∀ y, (∏ k ∈ univ.erase i, h (σ s k) (Function.update x i y k)) =
+        ∏ k ∈ univ.erase i, h (σ s k) (x k) := by
+      intro y
+      refine Finset.prod_congr rfl fun k hk => ?_
+      rw [Function.update_of_ne (Finset.ne_of_mem_erase hk)]
+    have : (fun y => c s * (deriv (h (σ s i)) (Function.update x i y i) *
+        ∏ k ∈ univ.erase i, h (σ s k) (Function.update x i y k))) =
+        fun y => c s * (deriv (h (σ s i)) y * ∏ k ∈ univ.erase i, h (σ s k) (x k)) := by
+      funext y
+      rw [Function.update_self, hP y]
+    rw [this]
+    exact ((hdd (σ s i)) (x i)).mul_const _ |>.const_mul (c s)
+
+/-- Kinetic eigen-equation for a finite sum of products of single-particle eigenfunctions:
+if `h j` solves the one-particle equation with energy `e j` (no potential), then
+`-(ħ²/2m) ∑ᵢ ∂ᵢ² F = (∑ⱼ e j) F` for `F = ∑_{s∈S} c s ∏ₖ h (σ s k) (xₖ)`. -/
+theorem indep_kin_eigen {n : ℕ} {ι : Type*} (ħ m : ℝ) (h : Fin n → ℝ → ℂ) (e : Fin n → ℝ)
+    (hT : ∀ j, Quantum.TISE ħ m (fun _ => 0) (h j) (e j))
+    (hd : ∀ k, Differentiable ℝ (h k)) (hdd : ∀ k, Differentiable ℝ (deriv (h k)))
+    (S : Finset ι) (σ : ι → Equiv.Perm (Fin n)) (c : ι → ℂ) (x : Fin n → ℝ) :
+    kinN ħ m (fun z => ∑ s ∈ S, c s * ∏ k, h (σ s k) (z k)) x =
+      ((∑ j, e j : ℝ) : ℂ) * ∑ s ∈ S, c s * ∏ k, h (σ s k) (x k) := by
+  unfold kinN
+  simp only [indep_pdi_pdi_sum h hd hdd _ S σ c x]
+  simp only [Finset.mul_sum]
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun s hs => ?_
+  have key : ∀ i : Fin n,
+      -((ħ : ℂ) ^ 2 / (2 * m)) * (c s * (deriv (deriv (h (σ s i))) (x i) *
+        ∏ k ∈ univ.erase i, h (σ s k) (x k))) =
+      c s * (((e (σ s i) : ℝ) : ℂ) * ∏ k, h (σ s k) (x k)) := by
+    intro i
+    have ht := hT (σ s i) (x i)
+    unfold Quantum.hamiltonian at ht
+    simp only [Pi.zero_apply, Complex.ofReal_zero, zero_mul, add_zero] at ht
+    have hprod : h (σ s i) (x i) * ∏ k ∈ univ.erase i, h (σ s k) (x k) = ∏ k, h (σ s k) (x k) :=
+      Finset.mul_prod_erase univ (fun k => h (σ s k) (x k)) (mem_univ i)
+    rw [← hprod]
+    linear_combination (c s * ∏ k ∈ univ.erase i, h (σ s k) (x k)) * ht
+  rw [Finset.sum_congr rfl (fun i _ => key i)]
+  have hsplit : ∑ i : Fin n, c s * (((e (σ s i) : ℝ) : ℂ) * ∏ k, h (σ s k) (x k)) =
+      (c s * ∏ k, h (σ s k) (x k)) * ∑ i : Fin n, ((e (σ s i) : ℝ) : ℂ) := by
+    rw [Finset.mul_sum]
+    exact Finset.sum_congr rfl fun i _ => by ring
+  have hE : ∑ i : Fin n, ((e (σ s i) : ℝ) : ℂ) = ((∑ j, e j : ℝ) : ℂ) := by
+    rw [Equiv.sum_comp (σ s) (fun j => ((e j : ℝ) : ℂ))]
+    norm_cast
+  rw [hsplit, hE]
+  ring
+
+
+/-- Two-particle sum of the two orbital assignments, with coefficients `c₁` (identity) and `c₂`
+(exchange). -/
+theorem indep_two_particle_eigen (ħ m : ℝ) (g₁ g₂ : ℝ → ℂ) (e₁ e₂ : ℝ)
+    (h₁ : Quantum.TISE ħ m (fun _ => 0) g₁ e₁) (h₂ : Quantum.TISE ħ m (fun _ => 0) g₂ e₂)
+    (d₁ : Differentiable ℝ g₁) (d₂ : Differentiable ℝ g₂)
+    (dd₁ : Differentiable ℝ (deriv g₁)) (dd₂ : Differentiable ℝ (deriv g₂))
+    (c₁ c₂ : ℂ) (x : Fin 2 → ℝ) :
+    kinN ħ m (fun z => c₁ * (g₁ (z 0) * g₂ (z 1)) + c₂ * (g₂ (z 0) * g₁ (z 1))) x =
+      ((e₁ + e₂ : ℝ) : ℂ) * (c₁ * (g₁ (x 0) * g₂ (x 1)) + c₂ * (g₂ (x 0) * g₁ (x 1))) := by
+  let h : Fin 2 → ℝ → ℂ := ![g₁, g₂]
+  let e : Fin 2 → ℝ := ![e₁, e₂]
+  have hT : ∀ j, Quantum.TISE ħ m (fun _ => 0) (h j) (e j) := by
+    intro j
+    fin_cases j
+    · exact h₁
+    · exact h₂
+  have hd : ∀ j, Differentiable ℝ (h j) := by
+    intro j
+    fin_cases j
+    · exact d₁
+    · exact d₂
+  have hdd : ∀ j, Differentiable ℝ (deriv (h j)) := by
+    intro j
+    fin_cases j
+    · exact dd₁
+    · exact dd₂
+  have hne : (Equiv.swap (0 : Fin 2) 1) ≠ 1 := by decide
+  have hrep : ∀ z : Fin 2 → ℝ, c₁ * (g₁ (z 0) * g₂ (z 1)) + c₂ * (g₂ (z 0) * g₁ (z 1)) =
+      ∑ s ∈ ({1, Equiv.swap (0 : Fin 2) 1} : Finset (Equiv.Perm (Fin 2))),
+        (fun s : Equiv.Perm (Fin 2) => if s = 1 then c₁ else c₂) s * ∏ k, h (s k) (z k) := by
+    intro z
+    rw [Finset.sum_pair hne.symm]
+    simp [h, Fin.prod_univ_two]
+  have hF : (fun z : Fin 2 → ℝ => c₁ * (g₁ (z 0) * g₂ (z 1)) + c₂ * (g₂ (z 0) * g₁ (z 1)))
+      = fun z => ∑ s ∈ ({1, Equiv.swap (0 : Fin 2) 1} : Finset (Equiv.Perm (Fin 2))),
+        (fun s : Equiv.Perm (Fin 2) => if s = 1 then c₁ else c₂) s * ∏ k, h (s k) (z k) := by
+    funext z
+    exact hrep z
+  have hx := hrep x
+  have hsum : ∑ j, e j = e₁ + e₂ := by simp [e, Fin.sum_univ_two]
+  have := indep_kin_eigen ħ m h e hT hd hdd
+    ({1, Equiv.swap (0 : Fin 2) 1} : Finset (Equiv.Perm (Fin 2)))
+    (fun s => s) (fun s : Equiv.Perm (Fin 2) => if s = 1 then c₁ else c₂) x
+  rw [hF, hx]
+  rw [hsum] at this
+  exact this
+
+
+
 
 /-! ### Problem 5.8: three-particle states (distinguishable, bosons, fermions) -/
 
@@ -576,6 +787,24 @@ theorem wellPsiC_TISE {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) (n : ℕ) :
   field_simp
   ring
 
+open Real in
+theorem wellPsiC_diff (a : ℝ) (n : ℕ) : Differentiable ℝ (wellPsiC a n) := by
+  intro y
+  exact (hasDerivAt_wellPsi a n y).ofReal_comp.differentiableAt
+
+open Real in
+theorem wellPsiC_deriv_diff (a : ℝ) (n : ℕ) : Differentiable ℝ (deriv (wellPsiC a n)) := by
+  have hd : deriv (wellPsiC a n) = fun y => ((Real.sqrt (2 / a) * ((n : ℝ) * π / a)
+      * Real.cos ((n : ℝ) * π / a * y) : ℝ) : ℂ) := by
+    funext y
+    exact (hasDerivAt_wellPsi a n y).ofReal_comp.deriv
+  rw [hd]
+  have hr : Differentiable ℝ (fun y : ℝ => Real.sqrt (2 / a) * ((n : ℝ) * π / a)
+      * Real.cos ((n : ℝ) * π / a * y)) := by fun_prop
+  intro y
+  exact (hr y).hasDerivAt.ofReal_comp.differentiableAt
+
+
 /-- Griffiths §5.1 (Example 5.1 context): the two-particle product state is an eigenstate of
 `Ĥ₁ + Ĥ₂`, with energy `Eₙ₁ + Eₙ₂` (inside the well, `V = 0`). -/
 theorem psi2_energy {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) (n₁ n₂ : ℕ) (x₁ x₂ : ℝ) :
@@ -610,6 +839,106 @@ def sym13 (a : ℝ) (x₁ x₂ : ℝ) : ℂ := (psi2 a 1 3 x₁ x₂ + psi2 a 3 
 
 /-- The spatial state `(ψ₁₃ − ψ₃₁)/√2` of the `{1,3}` configuration; antisymmetric. -/
 def anti13 (a : ℝ) (x₁ x₂ : ℝ) : ℂ := (psi2 a 1 3 x₁ x₂ - psi2 a 3 1 x₁ x₂) * invSqrt2
+
+/-- Two-term spatial state `c₁ ψ_{n₁}(x₁)ψ_{n₂}(x₂) + c₂ ψ_{n₂}(x₁)ψ_{n₁}(x₂)` (Example 5.1
+products, Eqs. 5.23–5.25 setting) is an eigenfunction of the two-particle kinetic energy
+`Ĥ₁ + Ĥ₂` with eigenvalue `E = (n₁² + n₂²) E₁` (`V = 0` inside the well). -/
+theorem pair_eigen {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) (n₁ n₂ : ℕ) (c₁ c₂ : ℂ)
+    (E : ℝ) (hE : ((n₁ : ℝ) ^ 2 + (n₂ : ℝ) ^ 2) * E1 ħ m a = E) (x : Fin 2 → ℝ) :
+    Griffiths.Ch5.kinN ħ m (fun z => c₁ * (wellPsiC a n₁ (z 0) * wellPsiC a n₂ (z 1))
+        + c₂ * (wellPsiC a n₂ (z 0) * wellPsiC a n₁ (z 1))) x =
+      (E : ℂ) * (c₁ * (wellPsiC a n₁ (x 0) * wellPsiC a n₂ (x 1))
+        + c₂ * (wellPsiC a n₂ (x 0) * wellPsiC a n₁ (x 1))) := by
+  have h := Griffiths.Ch5.indep_two_particle_eigen ħ m (wellPsiC a n₁) (wellPsiC a n₂)
+    ((n₁ : ℝ) ^ 2 * E1 ħ m a) ((n₂ : ℝ) ^ 2 * E1 ħ m a) (wellPsiC_TISE hm ha n₁)
+    (wellPsiC_TISE hm ha n₂) (wellPsiC_diff a n₁) (wellPsiC_diff a n₂)
+    (wellPsiC_deriv_diff a n₁) (wellPsiC_deriv_diff a n₂) c₁ c₂ x
+  rw [show (n₁ : ℝ) ^ 2 * E1 ħ m a + (n₂ : ℝ) ^ 2 * E1 ħ m a = E by rw [← hE]; ring] at h
+  exact h
+
+/-- Griffiths Problem 5.9(a), configuration `{1,2}`, symmetric spatial state: `sym12` is an
+eigenfunction of `Ĥ₁ + Ĥ₂` with eigenvalue `5E₁` (`1² + 2² = 5`). -/
+theorem sym12_eigen {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) (x : Fin 2 → ℝ) :
+    Griffiths.Ch5.kinN ħ m (fun z => sym12 a (z 0) (z 1)) x =
+      ((5 * E1 ħ m a : ℝ) : ℂ) * sym12 a (x 0) (x 1) := by
+  have h := pair_eigen hm ha 1 2 invSqrt2 invSqrt2 (5 * E1 ħ m a) (by push_cast; ring) x
+  have hF : ∀ y₀ y₁, sym12 a y₀ y₁ = invSqrt2 * (wellPsiC a 1 y₀ * wellPsiC a 2 y₁)
+      + invSqrt2 * (wellPsiC a 2 y₀ * wellPsiC a 1 y₁) := by
+    intro y₀ y₁
+    unfold sym12 psi2 wellPsiC
+    ring
+  simp only [hF]
+  exact h
+
+/-- Griffiths Problem 5.9(a), configuration `{1,2}`, antisymmetric spatial state: `anti12` is an
+eigenfunction of `Ĥ₁ + Ĥ₂` with eigenvalue `5E₁`. -/
+theorem anti12_eigen {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) (x : Fin 2 → ℝ) :
+    Griffiths.Ch5.kinN ħ m (fun z => anti12 a (z 0) (z 1)) x =
+      ((5 * E1 ħ m a : ℝ) : ℂ) * anti12 a (x 0) (x 1) := by
+  have h := pair_eigen hm ha 1 2 invSqrt2 (-invSqrt2) (5 * E1 ħ m a) (by push_cast; ring) x
+  have hF : ∀ y₀ y₁, anti12 a y₀ y₁ = invSqrt2 * (wellPsiC a 1 y₀ * wellPsiC a 2 y₁)
+      + (-invSqrt2) * (wellPsiC a 2 y₀ * wellPsiC a 1 y₁) := by
+    intro y₀ y₁
+    unfold anti12 psi2 wellPsiC
+    ring
+  simp only [hF]
+  exact h
+
+/-- Griffiths Problem 5.9(a), configuration `{2,2}` (energy `8E₁`): `ψ₂₂` is an eigenfunction of
+`Ĥ₁ + Ĥ₂` with eigenvalue `8E₁`. -/
+theorem config22_eigen {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) (x : Fin 2 → ℝ) :
+    Griffiths.Ch5.kinN ħ m (fun z => psi2 a 2 2 (z 0) (z 1)) x =
+      ((8 * E1 ħ m a : ℝ) : ℂ) * psi2 a 2 2 (x 0) (x 1) := by
+  have h := pair_eigen hm ha 2 2 1 0 (8 * E1 ħ m a) (by push_cast; ring) x
+  have hF : ∀ y₀ y₁, psi2 a 2 2 y₀ y₁ = 1 * (wellPsiC a 2 y₀ * wellPsiC a 2 y₁)
+      + 0 * (wellPsiC a 2 y₀ * wellPsiC a 2 y₁) := by
+    intro y₀ y₁
+    unfold psi2 wellPsiC
+    ring
+  simp only [hF]
+  exact h
+
+/-- Griffiths Problem 5.9(a), configuration `{1,3}`, symmetric spatial state: `sym13` is an
+eigenfunction of `Ĥ₁ + Ĥ₂` with eigenvalue `10E₁` (`1² + 3² = 10`). -/
+theorem sym13_eigen {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) (x : Fin 2 → ℝ) :
+    Griffiths.Ch5.kinN ħ m (fun z => sym13 a (z 0) (z 1)) x =
+      ((10 * E1 ħ m a : ℝ) : ℂ) * sym13 a (x 0) (x 1) := by
+  have h := pair_eigen hm ha 1 3 invSqrt2 invSqrt2 (10 * E1 ħ m a) (by push_cast; ring) x
+  have hF : ∀ y₀ y₁, sym13 a y₀ y₁ = invSqrt2 * (wellPsiC a 1 y₀ * wellPsiC a 3 y₁)
+      + invSqrt2 * (wellPsiC a 3 y₀ * wellPsiC a 1 y₁) := by
+    intro y₀ y₁
+    unfold sym13 psi2 wellPsiC
+    ring
+  simp only [hF]
+  exact h
+
+/-- Griffiths Problem 5.9(a), configuration `{1,3}`, antisymmetric spatial state: `anti13` is an
+eigenfunction of `Ĥ₁ + Ĥ₂` with eigenvalue `10E₁`. -/
+theorem anti13_eigen {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) (x : Fin 2 → ℝ) :
+    Griffiths.Ch5.kinN ħ m (fun z => anti13 a (z 0) (z 1)) x =
+      ((10 * E1 ħ m a : ℝ) : ℂ) * anti13 a (x 0) (x 1) := by
+  have h := pair_eigen hm ha 1 3 invSqrt2 (-invSqrt2) (10 * E1 ħ m a) (by push_cast; ring) x
+  have hF : ∀ y₀ y₁, anti13 a y₀ y₁ = invSqrt2 * (wellPsiC a 1 y₀ * wellPsiC a 3 y₁)
+      + (-invSqrt2) * (wellPsiC a 3 y₀ * wellPsiC a 1 y₁) := by
+    intro y₀ y₁
+    unfold anti13 psi2 wellPsiC
+    ring
+  simp only [hF]
+  exact h
+
+/-- Griffiths Problem 5.9(a), configuration `{1,1}` (energy `2E₁`): `ψ₁₁` is an eigenfunction of
+`Ĥ₁ + Ĥ₂` with eigenvalue `2E₁`. -/
+theorem config11_eigen {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) (x : Fin 2 → ℝ) :
+    Griffiths.Ch5.kinN ħ m (fun z => psi2 a 1 1 (z 0) (z 1)) x =
+      ((2 * E1 ħ m a : ℝ) : ℂ) * psi2 a 1 1 (x 0) (x 1) := by
+  have h := pair_eigen hm ha 1 1 1 0 (2 * E1 ħ m a) (by push_cast; ring) x
+  have hF : ∀ y₀ y₁, psi2 a 1 1 y₀ y₁ = 1 * (wellPsiC a 1 y₀ * wellPsiC a 1 y₁)
+      + 0 * (wellPsiC a 1 y₀ * wellPsiC a 1 y₁) := by
+    intro y₀ y₁
+    unfold psi2 wellPsiC
+    ring
+  simp only [hF]
+  exact h
 
 end Problem5_9
 
@@ -902,6 +1231,139 @@ theorem slaterDet_swap01 (φ : Fin 3 → (ℝ → ℂ) × Fin 2) (x : Fin 3 → 
 opposite spins, and one in `ψ₂` (spin up), `φ = ((ψ₁,↑), (ψ₁,↓), (ψ₂,↑))`. -/
 def groundOrbitals (ψ₁ ψ₂ : ℝ → ℂ) : Fin 3 → (ℝ → ℂ) × Fin 2 := ![(ψ₁, 0), (ψ₁, 1), (ψ₂, 0)]
 
+theorem slaterDet_expand (φ : Fin 3 → (ℝ → ℂ) × Fin 2) (x : Fin 3 → ℝ) (s : Fin 3 → Fin 2) :
+    slaterDet φ x s = ∑ σ : Equiv.Perm (Fin 3), ((Equiv.Perm.sign σ : ℤ) : ℂ) *
+      ((∏ j, (if s j = (φ (σ⁻¹ j)).2 then (1 : ℂ) else 0)) * ∏ j, (φ (σ⁻¹ j)).1 (x j)) := by
+  unfold slaterDet
+  rw [Matrix.det_apply']
+  refine Finset.sum_congr rfl fun σ _ => ?_
+  congr 1
+  have hperm : ∏ i, (Matrix.of fun i j => spinOrb (φ j).1 (φ j).2 (x i) (s i)) (σ i) i =
+      ∏ j, spinOrb (φ (σ⁻¹ j)).1 (φ (σ⁻¹ j)).2 (x j) (s j) := by
+    rw [← Equiv.prod_comp σ (fun j => spinOrb (φ (σ⁻¹ j)).1 (φ (σ⁻¹ j)).2 (x j) (s j))]
+    refine Finset.prod_congr rfl fun i _ => ?_
+    simp [Matrix.of_apply]
+  rw [hperm, ← Finset.prod_mul_distrib]
+  refine Finset.prod_congr rfl fun j _ => ?_
+  unfold spinOrb
+  ring
+
+theorem slaterDet_eigen (ħ m : ℝ) (φ : Fin 3 → (ℝ → ℂ) × Fin 2) (e : Fin 3 → ℝ)
+    (hT : ∀ j, Quantum.TISE ħ m (fun _ => 0) (φ j).1 (e j))
+    (hd : ∀ j, Differentiable ℝ (φ j).1) (hdd : ∀ j, Differentiable ℝ (deriv (φ j).1))
+    (x : Fin 3 → ℝ) (s : Fin 3 → Fin 2) :
+    kinN ħ m (fun z => slaterDet φ z s) x = ((∑ j, e j : ℝ) : ℂ) * slaterDet φ x s := by
+  have hfun : (fun z => slaterDet φ z s) = fun z => ∑ σ : Equiv.Perm (Fin 3),
+      (((Equiv.Perm.sign σ : ℤ) : ℂ) * ∏ j, (if s j = (φ (σ⁻¹ j)).2 then (1 : ℂ) else 0)) *
+        ∏ k, (fun j => (φ j).1) (σ⁻¹ k) (z k) := by
+    funext z
+    rw [slaterDet_expand]
+    refine Finset.sum_congr rfl fun σ _ => ?_
+    ring
+  rw [hfun, slaterDet_expand]
+  have := indep_kin_eigen ħ m (fun j => (φ j).1) e hT hd hdd (Finset.univ : Finset (Equiv.Perm (Fin 3)))
+    (fun σ => σ⁻¹) (fun σ => ((Equiv.Perm.sign σ : ℤ) : ℂ) *
+      ∏ j, (if s j = (φ (σ⁻¹ j)).2 then (1 : ℂ) else 0)) x
+  refine Eq.trans this ?_
+  congr 1
+  refine Finset.sum_congr rfl fun σ _ => ?_
+  ring
+
+
+
+/-- Problem 5.10(b): the Slater determinant with the unpaired electron in `ψ₂` spin *down*,
+`((ψ₁,↑), (ψ₁,↓), (ψ₂,↓))`, the second ground-state configuration (degeneracy 2). -/
+def groundOrbitalsDown (ψ₁ ψ₂ : ℝ → ℂ) : Fin 3 → (ℝ → ℂ) × Fin 2 :=
+  ![(ψ₁, 0), (ψ₁, 1), (ψ₂, 1)]
+
+/-- Problem 5.10(b), eigen-equation for the ground configuration: a Slater determinant whose
+orbitals are `ψ₁`, `ψ₁`, `ψ₂` has spatial energies `E₁, E₁, 4E₁` and total kinetic energy
+`6E₁` (for every spin assignment). -/
+theorem ground_orbital_eigen {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0)
+    (φ : Fin 3 → (ℝ → ℂ) × Fin 2) (h0 : (φ 0).1 = Problem5_9.wellPsiC a 1)
+    (h1 : (φ 1).1 = Problem5_9.wellPsiC a 1) (h2 : (φ 2).1 = Problem5_9.wellPsiC a 2)
+    (x : Fin 3 → ℝ) (s : Fin 3 → Fin 2) :
+    kinN ħ m (fun z => slaterDet φ z s) x =
+      ((6 * Problem5_9.E1 ħ m a : ℝ) : ℂ) * slaterDet φ x s := by
+  have e1 : Quantum.TISE ħ m (fun _ => 0) (Problem5_9.wellPsiC a 1) (Problem5_9.E1 ħ m a) := by
+    have := Problem5_9.wellPsiC_TISE (ħ := ħ) hm ha 1
+    simpa using this
+  have e2 : Quantum.TISE ħ m (fun _ => 0) (Problem5_9.wellPsiC a 2)
+      (4 * Problem5_9.E1 ħ m a) := by
+    have := Problem5_9.wellPsiC_TISE (ħ := ħ) hm ha 2
+    have e : ((2 : ℕ) : ℝ) ^ 2 * Problem5_9.E1 ħ m a = 4 * Problem5_9.E1 ħ m a := by
+      push_cast
+      ring
+    rw [e] at this
+    exact this
+  have hT : ∀ j, Quantum.TISE ħ m (fun _ => 0) (φ j).1
+      (![Problem5_9.E1 ħ m a, Problem5_9.E1 ħ m a, 4 * Problem5_9.E1 ħ m a] j) := by
+    intro j
+    fin_cases j
+    · show Quantum.TISE ħ m (fun _ => 0) (φ 0).1 (Problem5_9.E1 ħ m a)
+      rw [h0]
+      exact e1
+    · show Quantum.TISE ħ m (fun _ => 0) (φ 1).1 (Problem5_9.E1 ħ m a)
+      rw [h1]
+      exact e1
+    · show Quantum.TISE ħ m (fun _ => 0) (φ 2).1 (4 * Problem5_9.E1 ħ m a)
+      rw [h2]
+      exact e2
+  have hd : ∀ j, Differentiable ℝ (φ j).1 := by
+    intro j
+    fin_cases j
+    · show Differentiable ℝ (φ 0).1
+      rw [h0]
+      exact Problem5_9.wellPsiC_diff a 1
+    · show Differentiable ℝ (φ 1).1
+      rw [h1]
+      exact Problem5_9.wellPsiC_diff a 1
+    · show Differentiable ℝ (φ 2).1
+      rw [h2]
+      exact Problem5_9.wellPsiC_diff a 2
+  have hdd : ∀ j, Differentiable ℝ (deriv (φ j).1) := by
+    intro j
+    fin_cases j
+    · show Differentiable ℝ (deriv (φ 0).1)
+      rw [h0]
+      exact Problem5_9.wellPsiC_deriv_diff a 1
+    · show Differentiable ℝ (deriv (φ 1).1)
+      rw [h1]
+      exact Problem5_9.wellPsiC_deriv_diff a 1
+    · show Differentiable ℝ (deriv (φ 2).1)
+      rw [h2]
+      exact Problem5_9.wellPsiC_deriv_diff a 2
+  have hsum : (∑ j : Fin 3, (![Problem5_9.E1 ħ m a, Problem5_9.E1 ħ m a,
+      4 * Problem5_9.E1 ħ m a] : Fin 3 → ℝ) j) = 6 * Problem5_9.E1 ħ m a := by
+    simp [Fin.sum_univ_three]
+    ring
+  have key := slaterDet_eigen ħ m φ ![Problem5_9.E1 ħ m a, Problem5_9.E1 ħ m a,
+    4 * Problem5_9.E1 ħ m a] hT hd hdd x s
+  rw [hsum] at key
+  exact key
+
+/-- Problem 5.10(b), ground state with the unpaired electron spin up (`groundOrbitals`):
+the Slater determinant is an eigenfunction of the three-particle kinetic energy with energy
+`6E₁ = 3π²ħ²/(ma²)` (`ground_energy_arithmetic`). Minimality is not formalised. -/
+theorem groundState_eigen {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) (x : Fin 3 → ℝ)
+    (s : Fin 3 → Fin 2) :
+    kinN ħ m (fun z => slaterDet
+        (groundOrbitals (Problem5_9.wellPsiC a 1) (Problem5_9.wellPsiC a 2)) z s) x =
+      ((6 * Problem5_9.E1 ħ m a : ℝ) : ℂ) *
+        slaterDet (groundOrbitals (Problem5_9.wellPsiC a 1) (Problem5_9.wellPsiC a 2)) x s :=
+  ground_orbital_eigen hm ha _ rfl rfl rfl x s
+
+/-- Problem 5.10(b), the second ground state (unpaired electron spin down, `groundOrbitalsDown`):
+the same energy `6E₁`. Together with `groundState_eigen` this exhibits the two-fold degeneracy
+of the ground configuration (the two determinants are different spin states). -/
+theorem groundStateDown_eigen {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) (x : Fin 3 → ℝ)
+    (s : Fin 3 → Fin 2) :
+    kinN ħ m (fun z => slaterDet
+        (groundOrbitalsDown (Problem5_9.wellPsiC a 1) (Problem5_9.wellPsiC a 2)) z s) x =
+      ((6 * Problem5_9.E1 ħ m a : ℝ) : ℂ) *
+        slaterDet (groundOrbitalsDown (Problem5_9.wellPsiC a 1) (Problem5_9.wellPsiC a 2)) x s :=
+  ground_orbital_eigen hm ha _ rfl rfl rfl x s
+
 /-- Problem 5.10(b): the all-in-`ψ₁` configuration vanishes: a spatial state `ψ₁` can hold only
 two spin states, so a determinant with three spin-orbitals built from `ψ₁` is zero. -/
 theorem all_in_psi1_vanishes (ψ₁ : ℝ → ℂ) (σ : Fin 2) (x : Fin 3 → ℝ) (s : Fin 3 → Fin 2) :
@@ -917,10 +1379,9 @@ theorem all_in_psi1_vanishes (ψ₁ : ℝ → ℂ) (σ : Fin 2) (x : Fin 3 → �
     unfold spinOrb
     by_cases h : s k = 1 <;> simp [h]
 
-/-- Problem 5.10(b), energy arithmetic only: the total energy `E₁ + E₁ + E₂` of the occupied
-orbitals `ψ₁, ψ₁, ψ₂` (with `E_n = n² E₁`, `E₁ = π²ħ²/(2ma²)`) is `6E₁ = 3π²ħ²/(ma²)`.
-NOT formalised here: that the Slater determinant is an eigenstate with this energy, its
-minimality, and the two-fold degeneracy (ψ₂↑ versus ψ₂↓). -/
+/-- Problem 5.10(b), arithmetic of the ground-state energy: `(1²+1²+2²)E₁ = 6E₁ = 3π²ħ²/(ma²)`
+(with `E_n = n² E₁`, `E₁ = π²ħ²/(2ma²)`). The eigen-equation with this energy is
+`groundState_eigen`; minimality among antisymmetric states is not formalised. -/
 theorem ground_energy_arithmetic (ħ m a : ℝ) (hm : m ≠ 0) (ha : a ≠ 0) :
     (1 ^ 2 + 1 ^ 2 + 2 ^ 2 : ℝ) * Problem5_9.E1 ħ m a = 3 * π ^ 2 * ħ ^ 2 / (m * a ^ 2) := by
   unfold Problem5_9.E1
