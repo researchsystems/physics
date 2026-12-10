@@ -196,10 +196,41 @@ theorem hasDerivAt_integral_density {ħ m : ℝ} {V : ℝ → ℝ → ℝ} {Ψ :
 
 /-! ## Eqs. (1.26)–(1.27) and preservation of normalization -/
 
-/-- Griffiths Eqs. (1.26)–(1.27): the time derivative of the normalization integral is a
-boundary term `(iħ/2m)(Ψ* ∂Ψ/∂x − ∂Ψ*/∂x Ψ)` evaluated at `±∞`. If `Ψ` and `∂Ψ/∂x` go to
-zero at `±∞` (the book's footnote 15), that term vanishes, so the integral of
-`∂|Ψ|²/∂t` is zero. -/
+/-- Limit of the bracket: if `Ψ` and `∂Ψ/∂x` tend to `0` along a filter `l`, then the real part
+of `(iħ/2m)(Ψ* ∂Ψ/∂x − ∂Ψ*/∂x Ψ)` tends to `0` along `l`. -/
+theorem bracket_re_tendsto_zero {ħ m : ℝ} {Ψ : ℝ → ℝ → ℂ} {t : ℝ} {l : Filter ℝ}
+    (h1 : Tendsto (fun x => Ψ x t) l (𝓝 0)) (h2 : Tendsto (fun x => pdx Ψ x t) l (𝓝 0)) :
+    Tendsto (fun x => (normBracket ħ m Ψ x t).re) l (𝓝 0) := by
+  have c1 : Tendsto (fun x => conj (Ψ x t)) l (𝓝 0) := by
+    simpa [Function.comp_def] using (Complex.continuous_conj.tendsto (0 : ℂ)).comp h1
+  have c2 : Tendsto (fun x => conj (pdx Ψ x t)) l (𝓝 0) := by
+    simpa [Function.comp_def] using (Complex.continuous_conj.tendsto (0 : ℂ)).comp h2
+  have hc := ((c1.mul h2).sub (c2.mul h1)).const_mul (I * (ħ : ℂ) / (2 * (m : ℂ)))
+  have hcomplex : Tendsto (fun x => normBracket ħ m Ψ x t) l (𝓝 0) := by
+    unfold normBracket
+    simpa using hc
+  have := (Complex.continuous_re.tendsto (0 : ℂ)).comp hcomplex
+  simpa [Function.comp_def] using this
+
+/-- Griffiths Eq. (1.26), with general boundary values: if the real part of the bracket
+`(iħ/2m)(Ψ* ∂Ψ/∂x − ∂Ψ*/∂x Ψ)` has limit `Lp` at `+∞` and `Lm` at `−∞`, then
+`d/dt ∫|Ψ|² dx`, which equals `∫ ∂|Ψ|²/∂t dx` (Eq. 1.21), is `Lp − Lm`. The book's
+Eq. (1.26) is this statement with `Lp`, `Lm` the boundary values of the bracket. -/
+theorem integral_densityTimeDeriv_eq_boundary {ħ m : ℝ} {V : ℝ → ℝ → ℝ} {Ψ : ℝ → ℝ → ℂ}
+    (hħ : ħ ≠ 0) (hm : m ≠ 0) (hSE : SchrodingerEq ħ m V Ψ)
+    (hdx : ∀ t, Differentiable ℝ (fun x => Ψ x t))
+    (hdx2 : ∀ t, Differentiable ℝ (fun x => pdx Ψ x t))
+    (t : ℝ) (hF'int : Integrable (fun x => densityTimeDeriv Ψ x t)) (Lp Lm : ℝ)
+    (htop : Tendsto (fun x => (normBracket ħ m Ψ x t).re) atTop (𝓝 Lp))
+    (hbot : Tendsto (fun x => (normBracket ħ m Ψ x t).re) atBot (𝓝 Lm)) :
+    ∫ x, densityTimeDeriv Ψ x t = Lp - Lm := by
+  have hderiv : ∀ x, HasDerivAt (fun y => (normBracket ħ m Ψ y t).re)
+      (densityTimeDeriv Ψ x t) x :=
+    fun x => hasDerivAt_bracket_re hħ hm hSE t (hdx t) (hdx2 t) x
+  exact integral_of_hasDerivAt_of_tendsto hderiv hF'int hbot htop
+
+/-- Griffiths Eq. (1.27): if `Ψ` and `∂Ψ/∂x` go to zero at `±∞` (footnote 15), the integral of
+`∂|Ψ|²/∂t` vanishes. This is Eq. (1.26) with both boundary values `0`. -/
 theorem integral_densityTimeDeriv_eq_zero {ħ m : ℝ} {V : ℝ → ℝ → ℝ} {Ψ : ℝ → ℝ → ℂ}
     (hħ : ħ ≠ 0) (hm : m ≠ 0) (hSE : SchrodingerEq ħ m V Ψ)
     (hdx : ∀ t, Differentiable ℝ (fun x => Ψ x t))
@@ -211,32 +242,31 @@ theorem integral_densityTimeDeriv_eq_zero {ħ m : ℝ} {V : ℝ → ℝ → ℝ}
     (hpxtop : Tendsto (fun x => pdx Ψ x t) atTop (𝓝 0))
     (hpxbot : Tendsto (fun x => pdx Ψ x t) atBot (𝓝 0)) :
     ∫ x, densityTimeDeriv Ψ x t = 0 := by
-  have hderiv : ∀ x, HasDerivAt (fun y => (normBracket ħ m Ψ y t).re)
-      (densityTimeDeriv Ψ x t) x :=
-    fun x => hasDerivAt_bracket_re hħ hm hSE t (hdx t) (hdx2 t) x
-  have hB : ∀ {l : Filter ℝ}, Tendsto (fun x => Ψ x t) l (𝓝 0) →
-      Tendsto (fun x => pdx Ψ x t) l (𝓝 0) →
-      Tendsto (fun x => (normBracket ħ m Ψ x t).re) l (𝓝 0) := by
-    intro l h1 h2
-    have c1 : Tendsto (fun x => conj (Ψ x t)) l (𝓝 0) := by
-      simpa [Function.comp_def] using (Complex.continuous_conj.tendsto (0 : ℂ)).comp h1
-    have c2 : Tendsto (fun x => conj (pdx Ψ x t)) l (𝓝 0) := by
-      simpa [Function.comp_def] using (Complex.continuous_conj.tendsto (0 : ℂ)).comp h2
-    have hc := ((c1.mul h2).sub (c2.mul h1)).const_mul (I * (ħ : ℂ) / (2 * (m : ℂ)))
-    have hcomplex : Tendsto (fun x => normBracket ħ m Ψ x t) l (𝓝 0) := by
-      unfold normBracket
-      simpa using hc
-    have := (Complex.continuous_re.tendsto (0 : ℂ)).comp hcomplex
-    simpa [Function.comp_def] using this
-  have htop := hB hΨtop hpxtop
-  have hbot := hB hΨbot hpxbot
-  have := integral_of_hasDerivAt_of_tendsto hderiv hF'int hbot htop
-  simpa using this
+  rw [integral_densityTimeDeriv_eq_boundary hħ hm hSE hdx hdx2 t hF'int 0 0
+    (bracket_re_tendsto_zero hΨtop hpxtop) (bracket_re_tendsto_zero hΨbot hpxbot), sub_self]
+
+/-- Eqs. (1.21) and (1.27) combined, as a derivative statement: the normalization integral
+`s ↦ ∫|Ψ(x,s)|² dx` has derivative `0` at every time `t`. -/
+theorem hasDerivAt_normalization_zero {ħ m : ℝ} {V : ℝ → ℝ → ℝ} {Ψ : ℝ → ℝ → ℂ}
+    (hħ : ħ ≠ 0) (hm : m ≠ 0) (hSE : SchrodingerEq ħ m V Ψ)
+    (hdx : ∀ t, Differentiable ℝ (fun x => Ψ x t))
+    (hdt : ∀ x, Differentiable ℝ (fun t => Ψ x t))
+    (hdx2 : ∀ t, Differentiable ℝ (fun x => pdx Ψ x t))
+    (hint : ∀ t, Integrable (fun x => probDensity Ψ x t))
+    (hdom : ∀ t₀, ∃ ε > 0, ∃ bound : ℝ → ℝ, Integrable bound ∧
+      ∀ t, dist t t₀ < ε → ∀ x, ‖densityTimeDeriv Ψ x t‖ ≤ bound x)
+    (hbdry : ∀ t, Tendsto (fun x => Ψ x t) atTop (𝓝 0) ∧ Tendsto (fun x => Ψ x t) atBot (𝓝 0) ∧
+      Tendsto (fun x => pdx Ψ x t) atTop (𝓝 0) ∧ Tendsto (fun x => pdx Ψ x t) atBot (𝓝 0))
+    (t : ℝ) : HasDerivAt (fun s => ∫ x, probDensity Ψ x s) 0 t := by
+  obtain ⟨hF'int, hh⟩ := hasDerivAt_integral_density hSE hdx hdt hint hdom hħ hm t
+  obtain ⟨h1, h2, h3, h4⟩ := hbdry t
+  rw [integral_densityTimeDeriv_eq_zero hħ hm hSE hdx hdx2 t hF'int h1 h2 h3 h4] at hh
+  exact hh
 
 /-- Griffiths Eq. (1.27) and the closing argument of §1.4: if `Ψ` solves the
 Schrödinger equation, is square-integrable, and satisfies the boundary conditions at
-`±∞`, then the normalization integral is constant in time. Hence a wave function
-normalized at `t = 0` stays normalized for all `t`. -/
+`±∞`, then the normalization integral is constant in time (`hasDerivAt_normalization_zero`).
+Hence a wave function normalized at `t = 0` stays normalized for all `t`. -/
 theorem normalized_preserved {ħ m : ℝ} {V : ℝ → ℝ → ℝ} {Ψ : ℝ → ℝ → ℂ}
     (hħ : ħ ≠ 0) (hm : m ≠ 0) (hSE : SchrodingerEq ħ m V Ψ)
     (hdx : ∀ t, Differentiable ℝ (fun x => Ψ x t))
@@ -249,16 +279,77 @@ theorem normalized_preserved {ħ m : ℝ} {V : ℝ → ℝ → ℝ} {Ψ : ℝ �
       Tendsto (fun x => pdx Ψ x t) atTop (𝓝 0) ∧ Tendsto (fun x => pdx Ψ x t) atBot (𝓝 0))
     (h0 : IsNormalizedAt Ψ 0) :
     ∀ t, IsNormalizedAt Ψ t := by
-  have hd : ∀ t, HasDerivAt (fun s => ∫ x, probDensity Ψ x s) 0 t := by
-    intro t
-    obtain ⟨hF'int, hh⟩ := hasDerivAt_integral_density hSE hdx hdt hint hdom hħ hm t
-    obtain ⟨h1, h2, h3, h4⟩ := hbdry t
-    rw [integral_densityTimeDeriv_eq_zero hħ hm hSE hdx hdx2 t hF'int h1 h2 h3 h4] at hh
-    exact hh
+  have hd : ∀ t, HasDerivAt (fun s => ∫ x, probDensity Ψ x s) 0 t :=
+    hasDerivAt_normalization_zero hħ hm hSE hdx hdt hdx2 hint hdom hbdry
   have hconst := is_const_of_deriv_eq_zero (fun t => (hd t).differentiableAt)
     (fun t => (hd t).deriv)
   intro t
   exact (hconst t 0).trans h0
+
+/-! ## Scaling and phase freedom (text after Eq. 1.20) -/
+
+theorem pdt_smul (c : ℂ) (Ψ : ℝ → ℝ → ℂ) (x t : ℝ) :
+    pdt (fun x t => c * Ψ x t) x t = c * pdt Ψ x t := by
+  unfold pdt
+  exact congrFun (deriv_const_mul_field' (v := fun s => Ψ x s) c) t
+
+theorem pdx_smul (c : ℂ) (Ψ : ℝ → ℝ → ℂ) (x t : ℝ) :
+    pdx (fun x t => c * Ψ x t) x t = c * pdx Ψ x t := by
+  unfold pdx
+  exact congrFun (deriv_const_mul_field' (v := fun y => Ψ y t) c) x
+
+theorem pdx2_smul (c : ℂ) (Ψ : ℝ → ℝ → ℂ) (x t : ℝ) :
+    pdx2 (fun x t => c * Ψ x t) x t = c * pdx2 Ψ x t := by
+  unfold pdx2
+  have hp : (fun y => pdx (fun x t => c * Ψ x t) y t) = fun y => c * pdx Ψ y t :=
+    funext fun y => pdx_smul c Ψ y t
+  rw [hp]
+  exact congrFun (deriv_const_mul_field' (v := fun y => pdx Ψ y t) c) x
+
+/-- Griffiths Eq. (1.1) is linear: if `Ψ` solves the Schrödinger equation, so does `c Ψ` for
+every complex constant `c` (the text's "a glance reveals"). -/
+theorem schrodingerEq_smul {ħ m : ℝ} {V : ℝ → ℝ → ℝ} {Ψ : ℝ → ℝ → ℂ} (c : ℂ)
+    (hSE : SchrodingerEq ħ m V Ψ) :
+    SchrodingerEq ħ m V (fun x t => c * Ψ x t) := by
+  intro x t
+  rw [pdt_smul, pdx2_smul]
+  linear_combination c * hSE x t
+
+/-- `|c Ψ|² = |c|² |Ψ|²`. -/
+theorem probDensity_smul (c : ℂ) (Ψ : ℝ → ℝ → ℂ) (x t : ℝ) :
+    probDensity (fun x t => c * Ψ x t) x t = ‖c‖ ^ 2 * probDensity Ψ x t := by
+  simp only [probDensity, Complex.normSq_eq_norm_sq, norm_mul, mul_pow]
+
+/-- A phase `e^{iθ}` leaves the probability density unchanged, so the phase of the normalization
+constant is physically irrelevant (text after Eq. 1.20). -/
+theorem probDensity_phase (θ : ℝ) (Ψ : ℝ → ℝ → ℂ) (x t : ℝ) :
+    probDensity (fun x t => Complex.exp (θ * I) * Ψ x t) x t = probDensity Ψ x t := by
+  rw [probDensity_smul, Complex.norm_exp_ofReal_mul_I]
+  simp
+
+/-- Normalization of `c Ψ` fixes only `|c|`: if `Ψ` is normalized at `t` and `c Ψ` is too,
+then `|c|² = 1`. -/
+theorem norm_sq_eq_one_of_normalized {Ψ : ℝ → ℝ → ℂ} {t : ℝ} (c : ℂ)
+    (h1 : IsNormalizedAt Ψ t) (h2 : IsNormalizedAt (fun x s => c * Ψ x s) t) :
+    ‖c‖ ^ 2 = 1 := by
+  unfold IsNormalizedAt at h1 h2
+  simp only [probDensity_smul, MeasureTheory.integral_const_mul] at h2
+  rw [h1, mul_one] at h2
+  exact h2
+
+/-- If `|c|² = 1` and `Ψ` is normalized at `t`, so is `c Ψ`. -/
+theorem isNormalizedAt_smul {Ψ : ℝ → ℝ → ℂ} {t : ℝ} (c : ℂ)
+    (h : IsNormalizedAt Ψ t) (hc : ‖c‖ ^ 2 = 1) :
+    IsNormalizedAt (fun x s => c * Ψ x s) t := by
+  unfold IsNormalizedAt at h ⊢
+  simp only [probDensity_smul, MeasureTheory.integral_const_mul]
+  rw [hc, one_mul, h]
+
+/-- Griffiths text (after Eq. 1.20): the zero function is not normalizable, since its integral is
+`0 ≠ 1`. -/
+theorem not_isNormalizedAt_zero (t : ℝ) : ¬ IsNormalizedAt (fun _ _ => (0 : ℂ)) t := by
+  unfold IsNormalizedAt probDensity
+  simp
 
 end Griffiths.Ch1
 
@@ -273,7 +364,7 @@ theorem integral_sq_linear {A c : ℝ} (hc : 0 < c) :
     funext x; ring
   rw [e, intervalIntegral.integral_const_mul, integral_pow]
   have hc' : c ≠ 0 := ne_of_gt hc
-  (try field_simp) <;> (try norm_num) <;> (try ring)
+  (try field_simp) <;> (try norm_num) 
 
 /-- `∫_0^c (b − u)(A u / c)² du = A² (b c/3 − c²/4)`. -/
 theorem integral_weighted_sq {A b c : ℝ} (hc : c ≠ 0) :
@@ -319,7 +410,9 @@ open Griffiths.Ch1.Helpers Quantum
 
 /-- Griffiths Problem 1.4: at `t = 0`, `Ψ(x,0) = A x/a` for `0 ≤ x ≤ a`,
 `A(b−x)/(b−a)` for `a ≤ x ≤ b`, and `0` otherwise (`A, a, b` positive). At `x = a` both
-branches equal `A`, so `Ψ` is continuous. -/
+branches equal `A`, so `Ψ` is continuous. The book takes `b > a`; the lemmas below that
+assume only `a ≤ b` also cover the degenerate case `a = b` (the limiting check in part (d),
+where the second branch is empty and `Ψ` is `A x/a` on `[0, a]`). -/
 def psi (A a b : ℝ) (x : ℝ) : ℂ :=
   if 0 ≤ x ∧ x ≤ a then ((A * x / a : ℝ) : ℂ)
   else if a < x ∧ x ≤ b then ((A * (b - x) / (b - a) : ℝ) : ℂ)
@@ -702,7 +795,7 @@ theorem integral_sq_exp_abs {lam : ℝ} (hl : 0 < lam) :
     simp only [sq_abs]
   rw [e, h, moment2 (c := 2 * lam) (by linarith)]
   have : lam ≠ 0 := hl.ne'
-  (try field_simp) <;> (try ring)
+  field_simp
 
 /-- Griffiths Problem 1.5(a): `Ψ` is normalized iff `A = √λ`. -/
 theorem normalized_iff {A lam ω : ℝ} (hA : 0 < A) (hl : 0 < lam) :
@@ -747,7 +840,6 @@ theorem expectX2_eq {A lam ω t : ℝ} (hl : 0 < lam) (hA2 : A ^ 2 = lam) :
   rw [e, MeasureTheory.integral_const_mul, integral_sq_exp_abs hl, hA2]
   have : lam ≠ 0 := hl.ne'
   all_goals (try field_simp)
-  all_goals (try ring)
 
 /-- The spread `σ = √(⟨x²⟩ − ⟨x⟩²)` (Griffiths Problem 1.5(c)), built from the expectation
 values `⟨x⟩ = ∫ x|Ψ|² dx` (`Quantum.expectX`) and `⟨x²⟩ = ∫ x²|Ψ|² dx`. -/
@@ -791,7 +883,7 @@ theorem prob_outside_formula {A lam ω : ℝ} (hl : 0 < lam) {σ : ℝ} (hσ : 0
     rw [abs_of_pos (show 0 < u from lt_trans hσ hu)]
   rw [hcongr, MeasureTheory.integral_const_mul, integral_exp_mul_Ioi (by linarith) σ]
   have : lam ≠ 0 := hl.ne'
-  (try field_simp) <;> (try ring)
+  field_simp
 
 /-- Griffiths Problem 1.5(c): with `σ = spreadX Ψ 0` and `⟨x⟩ = expectX Ψ 0`, the probability of
 finding the particle outside `⟨x⟩ ± σ`, i.e. on `{x | |x − ⟨x⟩| > σ}`, is `e^{−√2}`. The
