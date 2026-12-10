@@ -831,3 +831,125 @@ theorem problem2_5e {ħ m a : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (ha : 0 < a) :
     linarith
 
 end Griffiths.Ch2.Problem2_5
+
+/-! ## Problem 2.6 -/
+
+namespace Griffiths.Ch2.Problem2_6
+
+open Griffiths.Ch2.Aux22
+open Griffiths.Ch2.Problem2_5 (omega phase_diff)
+
+/-- Griffiths Problem 2.6: `Ψ(x,t) = (1/√2)[ψ₁ e^{−iE₁t/ħ} + e^{iφ} ψ₂ e^{−iE₂t/ħ}]`
+(Eq. 2.7 applied to each stationary state, with relative phase `φ`). -/
+def psi26 (ħ m a φ : ℝ) (x t : ℝ) : ℂ :=
+  (((Real.sqrt 2)⁻¹ : ℝ) : ℂ) * (Quantum.stationaryState ħ (energyLevel ħ m a 1) (wellState a 1) x t
+    + Complex.exp ((φ : ℂ) * I) * Quantum.stationaryState ħ (energyLevel ħ m a 2) (wellState a 2) x t)
+
+/-- Problem 2.6, explicit form: `Ψ(x,t) = (1/√2)[ψ₁ e^{i(−E₁t/ħ)} + ψ₂ e^{i(φ − E₂t/ħ)}]`. -/
+theorem psi26_eq (ħ m a φ x t : ℝ) :
+    psi26 ħ m a φ x t
+      = (((Real.sqrt 2)⁻¹ : ℝ) : ℂ) * (wellState a 1 x * Complex.exp (((-(energyLevel ħ m a 1 * t / ħ)) : ℝ) * I)
+        + wellState a 2 x * Complex.exp ((((φ + -(energyLevel ħ m a 2 * t / ħ)) : ℝ) : ℂ) * I)) := by
+  unfold psi26
+  rw [stationaryState_eq_exp, stationaryState_eq_exp,
+    show (((φ + -(energyLevel ħ m a 2 * t / ħ)) : ℝ) : ℂ) * I
+      = (φ : ℂ) * I + (((-(energyLevel ħ m a 2 * t / ħ)) : ℝ) : ℂ) * I by push_cast; ring,
+    Complex.exp_add]
+  ring
+
+/-- `|Ψ(x,t)|²` as a sum over the two stationary states, with relative phase `φ`. -/
+theorem normSq_psi26_sn {ħ m a : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (ha : 0 < a) (φ x t : ℝ) :
+    Complex.normSq (psi26 ħ m a φ x t)
+      = (1 / 2) * (sn a 1 x * sn a 1 x + sn a 2 x * sn a 2 x
+          + 2 * (sn a 1 x * sn a 2 x) * Real.cos (3 * omega ħ m a * t - φ)) := by
+  rw [psi26_eq]
+  simp only [wellState]
+  have hc : ((Real.sqrt 2)⁻¹) ^ 2 = 1 / 2 := by
+    rw [inv_pow, Real.sq_sqrt (by norm_num)]
+    norm_num
+  have hcos : Real.cos ((φ + -(energyLevel ħ m a 2 * t / ħ)) - -(energyLevel ħ m a 1 * t / ħ))
+      = Real.cos (3 * omega ħ m a * t - φ) := by
+    rw [show (φ + -(energyLevel ħ m a 2 * t / ħ)) - -(energyLevel ħ m a 1 * t / ħ)
+        = -(3 * omega ħ m a * t - φ) by linarith [phase_diff hħ hm ha t], Real.cos_neg]
+  rw [normSq_mul_two_phase, hcos, hc]
+  ring
+
+/-- Problem 2.6: `|Ψ(x,t)|² = (1/a)[sin²(πx/a) + sin²(2πx/a)] + (2/a) sin(πx/a) sin(2πx/a) cos(3ωt − φ)`. -/
+theorem normSq_psi26 {ħ m a : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (ha : 0 < a) (φ x t : ℝ) :
+    Complex.normSq (psi26 ħ m a φ x t)
+      = (1 / a) * (Real.sin (π * x / a) ^ 2 + Real.sin (2 * (π * x / a)) ^ 2)
+        + (2 / a) * Real.sin (π * x / a) * Real.sin (2 * (π * x / a))
+          * Real.cos (3 * omega ħ m a * t - φ) := by
+  rw [normSq_psi26_sn hħ hm ha, sn_one, sn_two]
+  have hs : Real.sqrt (2 / a) ^ 2 = 2 / a := Real.sq_sqrt (by positivity)
+  linear_combination (1 / 2 : ℝ) * (Real.sin (π * x / a) ^ 2 + Real.sin (2 * (π * x / a)) ^ 2
+    + 2 * Real.sin (π * x / a) * Real.sin (2 * (π * x / a)) * Real.cos (3 * omega ħ m a * t - φ)) * hs
+
+/-- Problem 2.6: the normalization `∫₀ᵃ |Ψ|² dx = 1` holds for every `φ` and `t`. -/
+theorem integral_normSq_psi26 {ħ m a : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (ha : 0 < a) (φ t : ℝ) :
+    ∫ x in (0 : ℝ)..a, Complex.normSq (psi26 ħ m a φ x t) = 1 := by
+  rw [intervalIntegral.integral_congr (fun x _ => normSq_psi26_sn hħ hm ha φ x t)]
+  have c11 : Continuous fun x => sn a 1 x * sn a 1 x := by unfold sn; fun_prop
+  have c22 : Continuous fun x => sn a 2 x * sn a 2 x := by unfold sn; fun_prop
+  have c12 : Continuous fun x => sn a 1 x * sn a 2 x := by unfold sn; fun_prop
+  have i11 := c11.intervalIntegrable (μ := volume) 0 a
+  have i22 := c22.intervalIntegrable (μ := volume) 0 a
+  have i12 := c12.intervalIntegrable (μ := volume) 0 a
+  rw [intervalIntegral.integral_congr (g := fun x => (1 / 2) * (sn a 1 x * sn a 1 x)
+      + (1 / 2) * (sn a 2 x * sn a 2 x)
+      + Real.cos (3 * omega ħ m a * t - φ) * (sn a 1 x * sn a 2 x))
+    (fun x _ => by ring)]
+  rw [intervalIntegral.integral_add (((i11.const_mul _)).add (i22.const_mul _))
+      ((i12.const_mul _)),
+    intervalIntegral.integral_add (i11.const_mul _) (i22.const_mul _),
+    intervalIntegral.integral_const_mul, intervalIntegral.integral_const_mul,
+    intervalIntegral.integral_const_mul,
+    integral_sn_mul_sn ha one_pos one_pos, integral_sn_mul_sn ha two_pos two_pos,
+    integral_sn_mul_sn ha one_pos two_pos]
+  norm_num
+
+/-- Problem 2.6: `⟨x⟩ = a/2 − (16a/(9π²)) cos(3ωt − φ)` for the phase-shifted state. -/
+theorem mean_x {ħ m a : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (ha : 0 < a) (φ t : ℝ) :
+    ∫ x in (0 : ℝ)..a, x * Complex.normSq (psi26 ħ m a φ x t)
+      = a / 2 - (16 * a / (9 * π ^ 2)) * Real.cos (3 * omega ħ m a * t - φ) := by
+  have hf : ∀ x : ℝ, x * Complex.normSq (psi26 ħ m a φ x t)
+      = (1 / a) * (x * Real.sin (π * x / a) ^ 2) + (1 / a) * (x * Real.sin (2 * (π * x / a)) ^ 2)
+        + ((2 / a) * Real.cos (3 * omega ħ m a * t - φ))
+          * (x * (Real.sin (π * x / a) * Real.sin (2 * (π * x / a)))) := by
+    intro x
+    rw [normSq_psi26 hħ hm ha]
+    ring
+  rw [intervalIntegral.integral_congr (fun x _ => hf x)]
+  have k1 : Continuous fun x : ℝ => (1 / a) * (x * Real.sin (π * x / a) ^ 2) := by fun_prop
+  have k2 : Continuous fun x : ℝ => (1 / a) * (x * Real.sin (2 * (π * x / a)) ^ 2) := by fun_prop
+  have k3 : Continuous fun x : ℝ => ((2 / a) * Real.cos (3 * omega ħ m a * t - φ))
+      * (x * (Real.sin (π * x / a) * Real.sin (2 * (π * x / a)))) := by fun_prop
+  rw [intervalIntegral.integral_add ((k1.intervalIntegrable 0 a).add (k2.intervalIntegrable 0 a))
+      (k3.intervalIntegrable 0 a),
+    intervalIntegral.integral_add (k1.intervalIntegrable 0 a) (k2.intervalIntegrable 0 a)]
+  simp only [intervalIntegral.integral_const_mul]
+  rw [int_x_sin_sq_one ha, int_x_sin_sq_two ha, int_x_sin_sin ha]
+  field_simp
+  ring
+
+/-- Problem 2.6, `φ = 0`: the result of Problem 2.5(c) is recovered. -/
+theorem mean_x_phase_zero {ħ m a : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (ha : 0 < a) (t : ℝ) :
+    ∫ x in (0 : ℝ)..a, x * Complex.normSq (psi26 ħ m a 0 x t)
+      = a / 2 - (16 * a / (9 * π ^ 2)) * Real.cos (3 * omega ħ m a * t) := by
+  rw [mean_x hħ hm ha 0 t, sub_zero]
+
+/-- Problem 2.6, `φ = π/2`: `⟨x⟩ = a/2 − (16a/(9π²)) sin(3ωt)`. -/
+theorem mean_x_phase_half_pi {ħ m a : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (ha : 0 < a) (t : ℝ) :
+    ∫ x in (0 : ℝ)..a, x * Complex.normSq (psi26 ħ m a (π / 2) x t)
+      = a / 2 - (16 * a / (9 * π ^ 2)) * Real.sin (3 * omega ħ m a * t) := by
+  rw [mean_x hħ hm ha (π / 2) t, Real.cos_sub_pi_div_two]
+
+/-- Problem 2.6, `φ = π`: `⟨x⟩ = a/2 + (16a/(9π²)) cos(3ωt)`. -/
+theorem mean_x_phase_pi {ħ m a : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (ha : 0 < a) (t : ℝ) :
+    ∫ x in (0 : ℝ)..a, x * Complex.normSq (psi26 ħ m a π x t)
+      = a / 2 + (16 * a / (9 * π ^ 2)) * Real.cos (3 * omega ħ m a * t) := by
+  rw [mean_x hħ hm ha π t, Real.cos_sub_pi]
+  ring
+
+end Griffiths.Ch2.Problem2_6
+
