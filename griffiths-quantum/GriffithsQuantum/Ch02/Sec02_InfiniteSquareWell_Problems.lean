@@ -1122,5 +1122,136 @@ theorem integral_tri_mul_sin {a : ℝ} (ha : 0 < a) {n : ℕ} (hn : 0 < n) :
   field_simp
   ring
 
+/-- The expansion coefficient `cₙ = ∫ ψₙ* Ψ(x,0) dx` of the triangular state (Eq. 2.40). -/
+def coeff27 (a : ℝ) (n : ℕ) : ℂ :=
+  ∫ x in (0 : ℝ)..a, conj (wellState a n x) * psi27_0 a x
+
+/-- Griffiths Problem 2.7(b): `cₙ = 4√6 sin(nπ/2)/(n²π²)`; in particular `cₙ = 0` for even `n`. -/
+theorem coeff27_eq {a : ℝ} (ha : 0 < a) {n : ℕ} (hn : 0 < n) :
+    coeff27 a n = ((4 * Real.sqrt 6 * Real.sin (n * π / 2) / (n ^ 2 * π ^ 2) : ℝ) : ℂ) := by
+  have hf : ∀ x : ℝ, conj (wellState a n x) * psi27_0 a x
+      = ((Real.sqrt (12 / a ^ 3) * Real.sqrt (2 / a) : ℝ) : ℂ)
+        * ((tri a x * Real.sin (n * π * x / a) : ℝ) : ℂ) := by
+    intro x
+    unfold psi27_0 wellState sn
+    simp only [Complex.conj_ofReal]
+    push_cast
+    ring
+  unfold coeff27
+  rw [intervalIntegral.integral_congr (fun x _ => hf x), intervalIntegral.integral_const_mul,
+    intervalIntegral.integral_ofReal, integral_tri_mul_sin ha hn, sqrt_prod ha,
+    ← Complex.ofReal_mul]
+  congr 1
+  have hn0 : (n : ℝ) ≠ 0 := by exact_mod_cast hn.ne'
+  have hπ : π ≠ 0 := Real.pi_ne_zero
+  field_simp
+  ring
+
+/-- Griffiths Problem 2.7(c): `|c₁|² = 96/π⁴`. -/
+theorem prob27c_normSq {a : ℝ} (ha : 0 < a) :
+    Complex.normSq (coeff27 a 1) = 96 / π ^ 4 := by
+  rw [coeff27_eq ha one_pos, Complex.normSq_ofReal]
+  have e : Real.sin (((1 : ℕ) : ℝ) * π / 2) = 1 := by
+    rw [Nat.cast_one, one_mul, Real.sin_pi_div_two]
+  rw [e, show ∀ r : ℝ, r * r = r ^ 2 from fun r => (sq r).symm]
+  rw [show (4 * Real.sqrt 6 * 1 / (((1 : ℕ) : ℝ) ^ 2 * π ^ 2)) = 4 * Real.sqrt 6 / π ^ 2 by
+    rw [Nat.cast_one]; ring]
+  rw [div_pow, mul_pow, Real.sq_sqrt (by norm_num)]
+  ring
+
+/-- Problem 2.7(c), numerical content: `0.9855 < |c₁|² < 0.9856`. -/
+theorem prob27c_bounds : (0.9855 : ℝ) < 96 / π ^ 4 ∧ 96 / π ^ 4 < 0.9856 := by
+  have hlo : π ^ 4 < (3.1416 : ℝ) ^ 4 :=
+    pow_lt_pow_left₀ Real.pi_lt_d4 Real.pi_pos.le (by norm_num)
+  have hhi : (3.141592 : ℝ) ^ 4 < π ^ 4 :=
+    pow_lt_pow_left₀ Real.pi_gt_d6 (by norm_num) (by norm_num)
+  have hpos : 0 < π ^ 4 := by positivity
+  constructor
+  · rw [lt_div_iff₀ hpos]
+    norm_num at hlo
+    linarith
+  · rw [div_lt_iff₀ hpos]
+    norm_num at hhi
+    linarith
+
+/-- `∑_{j≥0} 1/(2j+1)² = π²/8` (the odd-index zeta sum, from `ζ(2) = π²/6`). -/
+theorem tsum_odd_inv_sq : ∑' j : ℕ, 1 / (((2 * j + 1 : ℕ)) : ℝ) ^ 2 = π ^ 2 / 8 := by
+  set f : ℕ → ℝ := fun n => 1 / (n : ℝ) ^ 2 with hfdef
+  have hS : Summable f := Real.summable_one_div_nat_pow.mpr (by norm_num)
+  have he : ∀ j : ℕ, f (2 * j) = (1 / 4) * f j := by
+    intro j
+    simp only [hfdef]
+    push_cast
+    rw [mul_pow]
+    ring
+  have hE : Summable (fun k => f (2 * k)) := by
+    simp_rw [he]
+    exact hS.mul_left _
+  have hO : Summable (fun k => f (2 * k + 1)) :=
+    hS.comp_injective (i := fun k : ℕ => 2 * k + 1) (fun a b h => by simp only at h; omega)
+  have hsum := tsum_even_add_odd hE hO
+  have hEsum : ∑' k, f (2 * k) = (1 / 4) * ∑' k, f k := by
+    simp_rw [he]
+    exact tsum_mul_left
+  have hOdd : ∑' k, f (2 * k + 1) = ∑' j : ℕ, 1 / (((2 * j + 1 : ℕ)) : ℝ) ^ 2 := rfl
+  have hzeta : ∑' n : ℕ, f n = π ^ 2 / 6 := hasSum_zeta_two.tsum_eq
+  rw [← hOdd]
+  rw [hEsum, hzeta] at hsum
+  linarith
+
+/-- `∑ₙ sin²(nπ/2)/n² = π²/8`: only odd `n` contribute. -/
+theorem sum_sin2_div_sq : ∑' n : ℕ, Real.sin (n * π / 2) ^ 2 / (n : ℝ) ^ 2 = π ^ 2 / 8 := by
+  set f : ℕ → ℝ := fun n => Real.sin (n * π / 2) ^ 2 / (n : ℝ) ^ 2 with hfdef
+  have hev : ∀ k : ℕ, f (2 * k) = 0 := by
+    intro k
+    simp only [hfdef]
+    rw [show ((2 * k : ℕ) : ℝ) * π / 2 = (k : ℝ) * π by push_cast; ring, Real.sin_nat_mul_pi]
+    simp
+  have hodd : ∀ k : ℕ, f (2 * k + 1) = 1 / (((2 * k + 1 : ℕ)) : ℝ) ^ 2 := by
+    intro k
+    simp only [hfdef]
+    have h1 : ((2 * k + 1 : ℕ) : ℝ) * π / 2 = (k : ℝ) * π + π / 2 := by push_cast; ring
+    rw [h1, Real.sin_add_pi_div_two, Real.cos_nat_mul_pi]
+    have h2 : ((-1 : ℝ) ^ k) ^ 2 = 1 := by
+      rw [← pow_mul, mul_comm, pow_mul]
+      norm_num
+    rw [h2, one_div]
+  have hS : Summable (fun n : ℕ => 1 / (n : ℝ) ^ 2) := Real.summable_one_div_nat_pow.mpr (by norm_num)
+  have hE : Summable (fun k => f (2 * k)) := by
+    simp only [hev]
+    exact summable_zero
+  have hO : Summable (fun k => f (2 * k + 1)) := by
+    simp only [hodd]
+    exact hS.comp_injective (i := fun k : ℕ => 2 * k + 1) (fun a b h => by simp only at h; omega)
+  have hsplit := tsum_even_add_odd hE hO
+  simp only [hev, tsum_zero, zero_add] at hsplit
+  have hodd_sum : ∑' k, f (2 * k + 1) = π ^ 2 / 8 := by
+    simp only [hodd]
+    exact tsum_odd_inv_sq
+  rw [hodd_sum] at hsplit
+  exact hsplit.symm
+
+/-- Griffiths Problem 2.7(d): `⟨H⟩ = Σₙ |cₙ|² Eₙ = 6ħ²/(ma²)` (Eq. 2.21). -/
+theorem problem2_7d {ħ m a : ℝ} (ha : 0 < a) (hm : m ≠ 0) :
+    ∑' n : ℕ, Complex.normSq (coeff27 a n) * energyLevel ħ m a n = 6 * ħ ^ 2 / (m * a ^ 2) := by
+  have hterm : ∀ n : ℕ, Complex.normSq (coeff27 a n) * energyLevel ħ m a n
+      = (48 * ħ ^ 2 / (π ^ 2 * m * a ^ 2)) * (Real.sin (n * π / 2) ^ 2 / (n : ℝ) ^ 2) := by
+    intro n
+    rcases Nat.eq_zero_or_pos n with h0 | hpos
+    · subst h0
+      simp [energyLevel]
+    · have hn0 : (n : ℝ) ≠ 0 := by exact_mod_cast hpos.ne'
+      have hπ : π ≠ 0 := Real.pi_ne_zero
+      rw [coeff27_eq ha hpos, Complex.normSq_ofReal]
+      have h6 : Real.sqrt 6 ^ 2 = 6 := Real.sq_sqrt (by norm_num)
+      unfold energyLevel
+      field_simp
+      rw [h6]
+      ring
+  rw [tsum_congr hterm, tsum_mul_left, sum_sin2_div_sq]
+  have hπ : π ≠ 0 := Real.pi_ne_zero
+  field_simp
+  ring
+
 end Griffiths.Ch2.Problem2_7
 
