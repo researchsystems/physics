@@ -28,12 +28,13 @@ stated for arbitrary functions and need no regularity hypotheses (they hold beca
 Operator algebra (Eqs. (6.16), (6.17), (6.20), (6.24), (6.26), Problems 6.9, 6.11, 6.12) is
 formalised in an abstract ring / Hilbert space, following the book's argument.
 
-Not formalised as theorems (statement-only or skipped; see the docstrings):
-the general claim that a parity eigenstate of a central potential has parity `(−1)^ℓ`
-(needs spherical harmonics), the uniqueness argument "even at `t = 0` ⇒ even at all `t`"
-(needs uniqueness for the Schrödinger equation), the existence of a simultaneous eigenbasis
-of commuting Hermitian operators (Appendix A.5), and the figures and footnotes that are
-pictorial or historical. Problem 6.7, Problem 6.14 and §6.5 belong to other units.
+Not formalised as theorems (see the docstrings): the general claim that a parity eigenstate of a
+central potential has parity `(−1)^ℓ` (needs spherical harmonics; only the `ℓ = 1` shape
+`f(|r|)·z` is proved), the uniqueness argument "even at `t = 0` ⇒ even at all `t`" (needs
+uniqueness for the Schrödinger equation), the existence of a simultaneous eigenbasis of commuting
+Hermitian operators (Appendix A.5; taken as a hypothesis), the numerical value of `⟨p̂_e⟩` in
+Problem 6.13(b) (statement only), and the figures and footnotes that are pictorial or historical.
+Problem 6.7, Problem 6.14 and §6.5 belong to other units.
 -/
 
 noncomputable section
@@ -495,6 +496,104 @@ theorem parity3_eigenvalue (ψ : Pos3 → ℂ) (hψ : ψ ≠ 0) {ev : ℂ}
   have h4 : (ev * ev - 1) * ψ x0 = 0 := by linear_combination -(hpt x0)
   have h3 : ev * ev = 1 := sub_eq_zero.mp ((mul_eq_zero.mp h4).resolve_right hx0)
   exact mul_self_eq_one_iff.mp h3
+
+/-- Griffiths §6.4.2 (special case of the central-potential statement `ψ_nℓm = R_n Y_ℓm`, parity
+`(−1)^ℓ`): a function of the form `f(|r|) · z` (the `ℓ = 1`, `m = 0` shape `cos θ`) is odd. -/
+theorem parity3_radial_times_z (f : ℝ → ℂ) :
+    parity3 (fun r => f ‖r‖ * ((r 2 : ℝ) : ℂ)) = fun r => -(f ‖r‖ * ((r 2 : ℝ) : ℂ)) := by
+  funext r
+  show f ‖-r‖ * (((-r) 2 : ℝ) : ℂ) = -(f ‖r‖ * ((r 2 : ℝ) : ℂ))
+  rw [norm_neg]
+  simp only [PiLp.neg_apply, Complex.ofReal_neg]
+  ring
+
+/-- Griffiths §6.4.1 (text): for a potential with `V(x) = V(−x)`, the (normalizable, hence
+nondegenerate) stationary states are parity eigenstates, `P̂ψ = ±ψ`. Here the nondegeneracy of
+normalizable solutions at a given energy is the hypothesis `hnd` (Griffiths' argument: `P̂ψ` is
+again a normalizable solution at the same energy, hence a multiple of `ψ`); the parity
+eigenvalue `c` is then forced to be `±1` by `P̂² = 1`. -/
+theorem parity_eigen_of_nondegenerate (ħ m : ℝ) (V : ℝ → ℝ) (hV : ∀ x, V (-x) = V x) (E : ℝ)
+    (hnd : ∀ φ χ : ℝ → ℂ, TISE ħ m V φ E → TISE ħ m V χ E →
+      Integrable (fun x => ‖φ x‖ ^ 2) → Integrable (fun x => ‖χ x‖ ^ 2) →
+        ∃ c : ℂ, χ = fun x => c * φ x)
+    (ψ : ℝ → ℂ) (hψ : TISE ħ m V ψ E) (hL : Integrable (fun x => ‖ψ x‖ ^ 2))
+    (hψ0 : ψ ≠ 0) :
+    ∃ ε : ℂ, (ε = 1 ∨ ε = -1) ∧ parity1 ψ = fun x => ε * ψ x := by
+  have hTP : TISE ħ m V (parity1 ψ) E := by
+    intro x
+    have h := congrFun (parity1_hamiltonian_comm ħ m V hV ψ) x
+    rw [show hamiltonian ħ m V (parity1 ψ) x = parity1 (hamiltonian ħ m V ψ) x from h]
+    exact hψ (-x)
+  have hLp : Integrable (fun x => ‖parity1 ψ x‖ ^ 2) := hL.comp_neg
+  obtain ⟨c, hc⟩ := hnd ψ (parity1 ψ) hψ hTP hL hLp
+  have hc2 : c * c = 1 := by
+    obtain ⟨x0, hx0⟩ : ∃ x0, ψ x0 ≠ 0 := by
+      by_contra hcon
+      push Not at hcon
+      exact hψ0 (funext hcon)
+    have e1 : ψ (-x0) = c * ψ x0 := by
+      have h3 : parity1 ψ x0 = c * ψ x0 := by rw [hc]
+      exact h3
+    have e2 : c * ψ (-x0) = ψ x0 := by
+      have h1 : parity1 ψ (-x0) = c * ψ (-x0) := by rw [hc]
+      have h2 : parity1 ψ (-x0) = ψ x0 := by
+        show ψ (-(-x0)) = ψ x0
+        rw [neg_neg]
+      exact h1.symm.trans h2
+    have h4 : (c * c - 1) * ψ x0 = 0 := by
+      linear_combination e2 - c * e1
+    exact sub_eq_zero.mp ((mul_eq_zero.mp h4).resolve_right hx0)
+  exact ⟨c, mul_self_eq_one_iff.mp hc2, hc⟩
+
+/-! ### Problem 6.13(b): the n = 2 state with a nonvanishing dipole moment -/
+
+/-- Hydrogen `ψ₂₀₀(r) = (32π a³)^{−1/2} (2 − r/a) e^{−r/2a}` (Griffiths Table 4.1 / §4.2.3). -/
+def psi200 (a : ℝ) (r : Pos3) : ℂ :=
+  (((Real.sqrt (32 * Real.pi * a ^ 3))⁻¹ * (2 - ‖r‖ / a) * Real.exp (-‖r‖ / (2 * a)) : ℝ) : ℂ)
+
+/-- Hydrogen `ψ₂₁₀(r) = (32π a³)^{−1/2} (r/a) e^{−r/2a} cos θ = (32π a³)^{−1/2} (z/a) e^{−r/2a}`. -/
+def psi210 (a : ℝ) (r : Pos3) : ℂ :=
+  (((Real.sqrt (32 * Real.pi * a ^ 3))⁻¹ * (r 2 / a) * Real.exp (-‖r‖ / (2 * a)) : ℝ) : ℂ)
+
+/-- The superposition `ψ = (ψ₂₀₀ + ψ₂₁₀)/√2` of Problem 6.13(b). -/
+def psiMix (a : ℝ) (r : Pos3) : ℂ := ((Real.sqrt 2)⁻¹ : ℝ) * (psi200 a r + psi210 a r)
+
+/-- Griffiths Problem 6.13(b), the part that does not need a calculation: `ψ = (ψ₂₀₀+ψ₂₁₀)/√2` is
+not an even function (its `ψ₂₁₀` part is odd), so the parity argument of part (a) does not force
+`⟨p̂_e⟩ = 0` for this state. -/
+theorem psiMix_not_even {a : ℝ} (ha : 0 < a) (r : Pos3) (hz : r 2 ≠ 0) :
+    psiMix a (-r) ≠ psiMix a r := by
+  have hN : (Real.sqrt (32 * Real.pi * a ^ 3))⁻¹ ≠ 0 := by
+    have : 0 < Real.sqrt (32 * Real.pi * a ^ 3) := Real.sqrt_pos.mpr (by positivity)
+    exact (inv_pos.mpr this).ne'
+  have h200 : psi200 a (-r) = psi200 a r := by
+    simp [psi200, norm_neg]
+  have h210 : psi210 a (-r) = -psi210 a r := by
+    simp only [psi210, PiLp.neg_apply, norm_neg]
+    push_cast
+    ring
+  have hp : psi210 a r ≠ 0 := by
+    have hr : (Real.sqrt (32 * Real.pi * a ^ 3))⁻¹ * (r 2 / a) * Real.exp (-‖r‖ / (2 * a)) ≠ 0 :=
+      mul_ne_zero (mul_ne_zero hN (div_ne_zero hz ha.ne')) (Real.exp_pos _).ne'
+    exact Complex.ofReal_ne_zero.mpr hr
+  have hs : ((Real.sqrt 2)⁻¹ : ℝ) ≠ 0 := inv_ne_zero (by positivity)
+  intro h
+  unfold psiMix at h
+  rw [h200, h210] at h
+  have h3 : (((Real.sqrt 2)⁻¹ : ℝ) : ℂ) * (2 * psi210 a r) = 0 := by
+    linear_combination -h
+  have h4 : (2 : ℂ) * psi210 a r = 0 :=
+    (mul_eq_zero.mp h3).resolve_left (Complex.ofReal_ne_zero.mpr hs)
+  exact hp ((mul_eq_zero.mp h4).resolve_left two_ne_zero)
+
+
+/-- Griffiths Problem 6.13(b), value (statement only). For `ψ = (ψ₂₀₀+ψ₂₁₀)/√2`, the cross term
+`∫ ψ* z ψ` is `−3a` (radial integral `∫₀^∞ v⁴(2−v)e^{−v} dv = −72`, angular factor `4π/3`, and the
+normalization `(32π a³)^{−1}`), so `⟨p̂_e,z⟩ = q⟨z⟩ = −3 q a` (for the electron, `q = −e`, this is
+`+3ea`). Statement only: the three-dimensional integral needs the spherical-coordinate reduction
+(`integral_fun_norm_addHaar`) and the Gamma-function integrals, which were not completed. -/
+def hydrogen_n2_pe_statement (a q : ℝ) : Prop :=
+  expectDipole q 2 (psiMix a) = ((-(3 * q * a) : ℝ) : ℂ)
 
 /-! ## §6.4.3 Selection rules -/
 
