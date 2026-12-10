@@ -10,8 +10,8 @@ This file formalises the section text:
 
 * Eq. (1.39): the de Broglie formula `p = h/λ = 2πħ/λ` (`eq_1_39_deBroglie`).
 * Eq. (1.40): Heisenberg's uncertainty principle `σ_x σ_p ≥ ħ/2`, in the abstract
-  Hilbert-space setting of the Core (`eq_1_40_heisenberg`), and as a statement for
-  wave functions in position space (`eq_1_40_wave_statement`, statement only).
+  Hilbert-space setting of the Core (`eq_1_40_heisenberg`), and for wave functions in
+  position space (`eq_1_40_wave`, proved under explicit regularity hypotheses).
 * The qualitative discussion on pp. 19–20 is not a mathematical claim and is not
   formalised.
 
@@ -36,14 +36,20 @@ open Quantum
 
 /-! ## Section 1.6 text -/
 
-/-- Griffiths Eq. (1.39), the de Broglie formula `p = h/λ = 2πħ/λ` (with
-`h = 2πħ`). Here `p` is the momentum, `lam` (= λ) the wavelength. -/
+/-- Griffiths Eq. (1.39), the de Broglie formula `p = h/λ = 2πħ/λ` (with `h = 2πħ`).
+This is the algebraic content only (the physical postulate `p = h/λ` is not a theorem);
+`lam` is the wavelength. See `eq_1_39_deBroglie_momentum` for the statement with `p`. -/
 theorem eq_1_39_deBroglie (h ħ lam : ℝ) (hh : h = 2 * π * ħ) :
     h / lam = 2 * π * ħ / lam ∧ h / lam = ħ * (2 * π / lam) := by
   subst hh
   constructor
   · rfl
   · ring
+
+/-- Griffiths Eq. (1.39) with the momentum: if `p = h/λ` and `h = 2πħ`, then `p = 2πħ/λ`. -/
+theorem eq_1_39_deBroglie_momentum (p h ħ lam : ℝ) (hp : p = h / lam) (hh : h = 2 * π * ħ) :
+    p = 2 * π * ħ / lam := by
+  rw [hp, hh]
 
 /-- Griffiths Eq. (1.40), Heisenberg's uncertainty principle `σ_x σ_p ≥ ħ/2`, for a
 normalized state of a pair of Hermitian operators `x̂, p̂` satisfying the canonical
@@ -68,7 +74,9 @@ def sigmaX (Ψ : ℝ → ℝ → ℂ) (t : ℝ) : ℝ :=
   Real.sqrt (expectX2 Ψ t - expectX Ψ t ^ 2)
 
 /-- `σ_p = √(⟨p²⟩ − ⟨p⟩²)` for a wave function (the real parts are the physical
-expectation values). -/
+expectation values). `Real.sqrt` of a negative number is `0` in Lean; under the hypotheses
+of `eq_1_40_wave` the bracket is `ħ²·(∫|∂Ψ/∂x|² − (Im∫Ψ*∂Ψ/∂x)²) > 0`, so no truncation
+occurs there. -/
 def sigmaP (ħ : ℝ) (Ψ : ℝ → ℝ → ℂ) (t : ℝ) : ℝ :=
   Real.sqrt ((expectP2 ħ Ψ t).re - (expectP ħ Ψ t).re ^ 2)
 
@@ -806,5 +814,58 @@ theorem problem1_9_d (A a m ħ t : ℝ) (hA : 0 < A) (ha : 0 < a) (hm : 0 < m) (
     rw [show ħ / (4 * a * m) * (ħ * a * m) = (ħ / 2) ^ 2 by field_simp; ring]
     exact Real.sqrt_sq (by positivity)
   exact ⟨sX, sP, hprod, hprod.ge⟩
+
+/-! ### Problem 1.9(d): consistency with Eq. (1.40), derived from the general theorem -/
+
+/-- The Problem 1.9 wave function is `C²` in `x` (it is `A e^{−αx² − iat}`). -/
+theorem gaussPsi_contDiff (A a m ħ t : ℝ) : ContDiff ℝ 2 (fun y => gaussPsi A a m ħ y t) := by
+  have e : (fun y => gaussPsi A a m ħ y t)
+      = fun y : ℝ => (A : ℂ) * cexp (-((a * m / ħ : ℝ) : ℂ) * (y : ℂ) ^ 2 - (a : ℂ) * I * (t : ℂ)) :=
+    funext fun y => gaussPsi_eq A a m ħ y t
+  rw [e]
+  have hy : ContDiff ℝ 2 (fun y : ℝ => (y : ℂ)) := Complex.ofRealCLM.contDiff
+  exact contDiff_const.mul (Complex.contDiff_exp.comp
+    ((contDiff_const.mul (hy.pow 2)).sub contDiff_const))
+
+/-- `conj(Ψ) ∂²Ψ/∂x²` is integrable for the Problem 1.9 wave function (`b = 2am/ħ > 0`). -/
+theorem gauss_hP2 (A a m ħ t : ℝ) (hA : 0 ≤ A) (hb : 0 < 2 * a * m / ħ) :
+    Integrable (fun x : ℝ => conj (gaussPsi A a m ħ x t) * pdx2 (gaussPsi A a m ħ) x t) := by
+  have hr : Integrable (fun x : ℝ => 4 * (a * m / ħ) ^ 2 * (x ^ 2 * probDensity (gaussPsi A a m ħ) x t)
+      - 2 * (a * m / ħ) * probDensity (gaussPsi A a m ħ) x t) :=
+    ((integrable_sq_density_gaussPsi A a m ħ t hA hb).const_mul (4 * ((a * m / ħ) ^ 2))).sub
+      ((integrable_density_gaussPsi A a m ħ t hA hb).const_mul (2 * (a * m / ħ)))
+  refine unc_int_congr_ofReal hr (fun x => ?_)
+  have hc := Complex.normSq_eq_conj_mul_self (z := gaussPsi A a m ħ x t)
+  rw [pdx2_gaussPsi]
+  unfold probDensity
+  push_cast
+  linear_combination (-(4 * ((a : ℂ) * m / ħ) ^ 2 * (x : ℂ) ^ 2 - 2 * ((a : ℂ) * m / ħ))) * hc
+
+/-- `|∂Ψ/∂x|²` is integrable for the Problem 1.9 wave function. -/
+theorem gauss_hD (A a m ħ t : ℝ) (hA : 0 ≤ A) (hb : 0 < 2 * a * m / ħ) :
+    Integrable (fun x : ℝ => ‖pdx (gaussPsi A a m ħ) x t‖ ^ 2) := by
+  have hr := (integrable_sq_density_gaussPsi A a m ħ t hA hb).const_mul (4 * ((a * m / ħ) ^ 2))
+  refine hr.congr (ae_of_all _ fun x => ?_)
+  show 4 * (a * m / ħ) ^ 2 * (x ^ 2 * probDensity (gaussPsi A a m ħ) x t)
+    = ‖pdx (gaussPsi A a m ħ) x t‖ ^ 2
+  unfold probDensity
+  rw [pdx_gaussPsi, ← Complex.normSq_eq_norm_sq, map_mul]
+  have hn : Complex.normSq (-(2 * ((a * m / ħ : ℝ) : ℂ) * (x : ℂ))) = (2 * (a * m / ħ) * x) ^ 2 := by
+    rw [show -(2 * ((a * m / ħ : ℝ) : ℂ) * (x : ℂ)) = ((-(2 * (a * m / ħ) * x) : ℝ) : ℂ) by
+      push_cast; ring, Complex.normSq_ofReal]
+    ring
+  rw [hn]
+  ring
+
+/-- Griffiths Problem 1.9(d), consistency with Eq. (1.40): the Gaussian packet satisfies
+`σ_x σ_p ≥ ħ/2` as a consequence of the general wave-function theorem `eq_1_40_wave`
+(for a normalized state, `A > 0`). Its explicit value `ħ/2` is `problem1_9_d`. -/
+theorem problem1_9_uncertainty (A a m ħ t : ℝ) (hA : 0 < A) (ha : 0 < a) (hm : 0 < m)
+    (hħ : 0 < ħ) (hnorm : IsNormalizedAt (gaussPsi A a m ħ) t) :
+    ħ / 2 ≤ sigmaX (gaussPsi A a m ħ) t * sigmaP ħ (gaussPsi A a m ħ) t := by
+  have hb : 0 < 2 * a * m / ħ := by positivity
+  exact eq_1_40_wave ħ (gaussPsi A a m ħ) t hħ.le hnorm (gaussPsi_contDiff A a m ħ t)
+    (integrable_sq_density_gaussPsi A a m ħ t hA.le hb) (gauss_hP2 A a m ħ t hA.le hb)
+    (gauss_hD A a m ħ t hA.le hb)
 
 end Griffiths.Ch1
