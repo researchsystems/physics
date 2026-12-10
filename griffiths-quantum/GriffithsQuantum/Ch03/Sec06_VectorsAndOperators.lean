@@ -287,4 +287,127 @@ theorem twoLevelState_schrodinger (ħ g h : ℝ) (hħ : ħ ≠ 0) (t : ℝ) (i :
 
 end TwoLevel
 
+/-! ### §3.6.3 — Changing bases in Dirac notation (Eqs. (3.77)–(3.80), (3.95)–(3.110), Examples 3.9, 3.10) -/
+
+section Representations
+
+variable {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+
+/-- Griffiths Eqs. (3.77)–(3.79) (definition): the components of a state `|S⟩` in a basis of kets
+labelled by a real variable, `Ψ(x) = ⟨x|S⟩` (position), `Φ(p) = ⟨p|S⟩` (momentum). -/
+def componentFn (ket : ℝ → H) (S : H) : ℝ → ℂ := fun x => ⟪ket x, S⟫_ℂ
+
+/-- Griffiths Eq. (3.32), with the normalisation of Eq. (3.54): the momentum eigenfunction
+`f_p(x) = ⟨x|p⟩ = (1/√(2πħ)) e^{ipx/ħ}`. -/
+def fMom (ħ p x : ℝ) : ℂ :=
+  ((1 / Real.sqrt (2 * Real.pi * ħ) : ℝ) : ℂ) * Complex.exp (I * ((p * x / ħ : ℝ) : ℂ))
+
+/-- The kernel `⟨p|x⟩ = ⟨x|p⟩* = (1/√(2πħ)) e^{-ipx/ħ}` appearing in Eq. (3.54) and Example 3.9. -/
+def braKernel (ħ p x : ℝ) : ℂ :=
+  ((1 / Real.sqrt (2 * Real.pi * ħ) : ℝ) : ℂ) * Complex.exp (-I * ((p * x / ħ : ℝ) : ℂ))
+
+/-- Griffiths Eq. (3.54): the momentum-space wave function `Φ(p) = ∫ ⟨p|x⟩ Ψ(x) dx` (the time
+argument is suppressed). -/
+def phiOf (ħ : ℝ) (Ψ : ℝ → ℂ) (p : ℝ) : ℂ := ∫ x, braKernel ħ p x * Ψ x
+
+/-- `⟨p|x⟩ = ⟨x|p⟩*`, i.e. `braKernel ħ p x = conj (fMom ħ p x)` (Griffiths Example 3.9). -/
+theorem braKernel_eq_conj (ħ p x : ℝ) : braKernel ħ p x = conj (fMom ħ p x) := by
+  simp [braKernel, fMom, ← Complex.exp_conj]
+
+/-- Griffiths Example 3.9 (Eq. (3.108)): the momentum-space wave function obtained from the
+resolution of the identity, `Φ(p) = ∫ ⟨p|x⟩ Ψ(x) dx = ∫ ⟨p|x⟩ ⟨x|S⟩ dx`, is `∫ ⟨x|p⟩* Ψ dx`. -/
+theorem example39_momentum_from_position (ħ : ℝ) (Ψ : ℝ → ℂ) (p : ℝ) :
+    phiOf ħ Ψ p = ∫ x, conj (fMom ħ p x) * Ψ x := by
+  simp only [phiOf, braKernel_eq_conj]
+
+/-- The modulus of the momentum kernel is the constant `1/√(2πħ)`. -/
+theorem norm_braKernel {ħ : ℝ} (hħ : 0 < ħ) (p x : ℝ) :
+    ‖braKernel ħ p x‖ = 1 / Real.sqrt (2 * Real.pi * ħ) := by
+  have hpos : 0 < 1 / Real.sqrt (2 * Real.pi * ħ) := by
+    apply div_pos one_pos; apply Real.sqrt_pos.mpr; positivity
+  simp [braKernel, Complex.norm_exp]
+
+/-- The momentum kernel is continuous in `x`. -/
+theorem continuous_braKernel (ħ p : ℝ) : Continuous fun x => braKernel ħ p x := by
+  unfold braKernel; fun_prop
+
+/-- The kernel derivative: `∂/∂p ⟨p|x⟩ = ⟨p|x⟩ (-i x/ħ)`. -/
+theorem hasDerivAt_braKernel (ħ p x : ℝ) :
+    HasDerivAt (fun q => braKernel ħ q x) (braKernel ħ p x * (-I * ((x / ħ : ℝ) : ℂ))) p := by
+  have h1 : HasDerivAt (fun q : ℝ => q * x / ħ) (x / ħ) p := by
+    simpa using ((hasDerivAt_id p).mul_const x).div_const ħ
+  have h2 := (((h1.ofReal_comp).const_mul (-I)).cexp).const_mul
+    ((1 / Real.sqrt (2 * Real.pi * ħ) : ℝ) : ℂ)
+  exact h2.congr_deriv (by unfold braKernel; ring)
+
+/-- `x ↦ ⟨p|x⟩Ψ(x)` is integrable when `Ψ` is. -/
+theorem integrable_braKernel_mul {ħ : ℝ} (hħ : 0 < ħ) {Ψ : ℝ → ℂ} (hΨ : Integrable Ψ) (p : ℝ) :
+    Integrable (fun x => braKernel ħ p x * Ψ x) := by
+  refine Integrable.mono' (hΨ.norm.const_mul (1 / Real.sqrt (2 * Real.pi * ħ)))
+    ((continuous_braKernel ħ p).aestronglyMeasurable.mul hΨ.aestronglyMeasurable)
+    (ae_of_all _ fun x => ?_)
+  rw [norm_mul, norm_braKernel hħ]
+
+/-- Griffiths Example 3.10 (Eq. (3.110)): the position operator in the momentum basis. For a
+normalisable `Ψ` with `x Ψ(x)` integrable, `⟨p|x̂|S⟩ = ∫ ⟨p|x⟩ x Ψ(x) dx = iħ ∂Φ/∂p`, where
+`Φ(p) = ∫ ⟨p|x⟩ Ψ(x) dx` (Eq. (3.54)). The derivative is taken under the integral sign, justified
+by dominated convergence with bound `|x| |Ψ(x)| / (ħ √(2πħ))`. -/
+theorem example310_position_operator_momentum {ħ : ℝ} (hħ : 0 < ħ) {Ψ : ℝ → ℂ}
+    (hΨ : Integrable Ψ) (hxΨ : Integrable (fun x : ℝ => (x : ℂ) * Ψ x)) (p : ℝ) :
+    ∫ x, braKernel ħ p x * ((x : ℂ) * Ψ x) = I * ħ * deriv (phiOf ħ Ψ) p := by
+  have hħC : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ.ne'
+  have hderiv : HasDerivAt (phiOf ħ Ψ)
+      (∫ x, braKernel ħ p x * (-I * ((x / ħ : ℝ) : ℂ)) * Ψ x) p := by
+    refine (hasDerivAt_integral_of_dominated_loc_of_deriv_le (μ := volume)
+      (F := fun q (x : ℝ) => braKernel ħ q x * Ψ x)
+      (F' := fun q (x : ℝ) => braKernel ħ q x * (-I * ((x / ħ : ℝ) : ℂ)) * Ψ x)
+      (x₀ := p) (s := Set.univ)
+      (bound := fun (x : ℝ) => (1 / Real.sqrt (2 * Real.pi * ħ)) / ħ * ‖(x : ℂ) * Ψ x‖)
+      Filter.univ_mem ?_ (integrable_braKernel_mul hħ hΨ p) ?_ ?_ ?_ ?_).2
+    · exact Filter.Eventually.of_forall fun q => (integrable_braKernel_mul hħ hΨ q).aestronglyMeasurable
+    · exact (((continuous_braKernel ħ p).mul
+        (by fun_prop : Continuous fun x : ℝ => -I * ((x / ħ : ℝ) : ℂ))).aestronglyMeasurable).mul
+        hΨ.aestronglyMeasurable
+    · refine ae_of_all _ fun (x : ℝ) q _ => ?_
+      have hn : ‖-I * ((x / ħ : ℝ) : ℂ)‖ = |x| / ħ := by
+        simp [abs_of_pos hħ]
+      simp only [norm_mul, norm_braKernel hħ, hn, Complex.norm_real, Real.norm_eq_abs]
+      apply le_of_eq
+      ring
+    · exact hxΨ.norm.const_mul _
+    · refine ae_of_all _ fun (x : ℝ) q _ => ?_
+      exact (hasDerivAt_braKernel ħ q x).mul_const (Ψ x)
+  rw [hderiv.deriv, ← integral_const_mul]
+  congr 1
+  funext x
+  have hx : (ħ : ℂ) * ((x / ħ : ℝ) : ℂ) = (x : ℂ) := by
+    push_cast; field_simp
+  have hI : I * I = -1 := Complex.I_mul_I
+  linear_combination (braKernel ħ p x * Ψ x * (x : ℂ)) * hI
+    + (braKernel ħ p x * Ψ x * (I * I)) * hx
+
+/-- Griffiths Eq. (3.80) (Fourier-inversion form of the change of basis; statement only).
+The inversion `Ψ(x) = ∫ Φ(p) ⟨x|p⟩ dp` with `⟨x|p⟩ = f_p(x)` of Eq. (3.32), for normalisable and
+continuous `Ψ` whose momentum transform `Φ` is integrable. Proving it needs Fourier inversion for
+`L¹`-functions with the normalisation of Eq. (3.54), which is not wired up here. -/
+def fourierInversion_statement : Prop :=
+  ∀ (ħ : ℝ), 0 < ħ → ∀ Ψ : ℝ → ℂ, Integrable Ψ → Continuous Ψ →
+    Integrable (phiOf ħ Ψ) → ∀ x : ℝ, ∫ p, fMom ħ p x * phiOf ħ Ψ p = Ψ x
+
+/-- Griffiths Eqs. (3.95), (3.106) (continuum completeness, statement only): for a
+continuously labelled orthonormal family of kets `|z⟩`, the resolution of the identity
+`∫ |z⟩⟨z| dz = 1̂` holds as an identity of vectors: `∫ ⟨z|S⟩ |z⟩ dz = |S⟩` for every `S`. The
+Dirac-delta normalisation `⟨z|z'⟩ = δ(z - z')` (Eq. (3.95)) is recorded in
+`diracOrthonormality_statement`. -/
+def continuumCompleteness_statement (ket : ℝ → H) : Prop :=
+  ∀ S : H, ∫ z, ⟪ket z, S⟫_ℂ • ket z = S
+
+/-- Griffiths Eq. (3.95) (statement only): `⟨z|z'⟩ = δ(z − z')` in the distributional sense, i.e.
+for every continuous compactly supported test function `f`, `∫ ⟨z|z'⟩ f(z') dz' = f(z)`. -/
+def diracOrthonormality_statement (ket : ℝ → H) : Prop :=
+  ∀ (f : ℝ → ℂ), Continuous f → HasCompactSupport f → ∀ z : ℝ,
+    ∫ z', ⟪ket z, ket z'⟫_ℂ * f z' = f z
+
+end Representations
+
 end Griffiths.Ch3
