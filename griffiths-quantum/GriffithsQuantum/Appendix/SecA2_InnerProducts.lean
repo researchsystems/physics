@@ -406,4 +406,121 @@ theorem gs_inner_values :
     simp only [map_neg, map_one, map_sub, map_ofNat, Complex.conj_I, map_add, map_mul]
     linear_combination (-50 : ℂ) * Complex.I_sq
 
+/-- Problem A.4, Gram–Schmidt step (ii) for the given vectors: `|e₂⟩ − ⟨e₁'|e₂⟩ |e₁'⟩`
+with `⟨e₁'|e₂⟩ = 2`, which equals `(−1) ı̂ + (2) ĵ + (1 − i) k̂`. -/
+theorem gs_step2_vector : ge2 - (2 : ℂ) • gsf1 = vec3 (-1) 2 (1 - Complex.I) := by
+  unfold gsf1 ge1 ge2
+  ext i
+  fin_cases i <;> simp [vec3] <;> ring
+
+/-- Problem A.4, the projection `⟨e₁'|e₂⟩ = 2` used in step (ii). -/
+theorem gs_proj12 : inner ℂ gsf1 ge2 = 2 := by
+  unfold gsf1
+  rw [inner_smul_left, gs_inner_values.2.1]
+  simp only [map_div₀, map_one, map_ofNat]
+  norm_num
+
+/-- Problem A.4: `⟨e₁'|e₃⟩ = 14` and `⟨e₂'|e₃⟩ = 8√7 = 56/√7` used in step (iii). -/
+theorem gs_proj13 : inner ℂ gsf1 ge3 = 14 := by
+  unfold gsf1
+  rw [inner_smul_left, gs_inner_values.2.2.1]
+  simp only [map_div₀, map_one, map_ofNat]
+  norm_num
+
+theorem gs_proj23 : inner ℂ gsf2 ge3 = 8 * ((√7 : ℝ) : ℂ) := by
+  have h7ne : ((√7 : ℝ) : ℂ) ≠ 0 := by
+    exact_mod_cast (Real.sqrt_pos.2 (by norm_num : (0:ℝ) < 7)).ne'
+  have hv : inner ℂ (vec3 (-1) 2 (1 - Complex.I)) ge3 = 56 := by
+    unfold ge3
+    rw [innerProd_vec3]
+    simp only [map_neg, map_one, map_sub, map_ofNat, Complex.conj_I, map_add, map_mul, map_zero]
+    norm_num
+  unfold gsf2
+  rw [inner_smul_left, hv, map_inv₀, Complex.conj_ofReal]
+  have h56 : (56 : ℂ) = 8 * (((√7 : ℝ) : ℂ) * ((√7 : ℝ) : ℂ)) := by
+    rw [sqrt7_mul_self]
+    norm_num
+  rw [h56]
+  field_simp
+
+/-- Problem A.4, Gram–Schmidt step (iii) for the given vectors: `|e₃⟩ − ⟨e₁'|e₃⟩|e₁'⟩ −
+⟨e₂'|e₃⟩|e₂'⟩ = (1 − 7i) ı̂ + (5) ĵ + (−8 + i) k̂`. -/
+theorem gs_step3_vector :
+    ge3 - (14 : ℂ) • gsf1 - (8 * ((√7 : ℝ) : ℂ)) • gsf2 =
+      vec3 (1 - 7 * Complex.I) 5 (-8 + Complex.I) := by
+  have h7ne : ((√7 : ℝ) : ℂ) ≠ 0 := by
+    exact_mod_cast (Real.sqrt_pos.2 (by norm_num : (0:ℝ) < 7)).ne'
+  have hsinv : ((√7 : ℝ) : ℂ) * (((√7 : ℝ) : ℂ))⁻¹ = 1 := mul_inv_cancel₀ h7ne
+  unfold gsf1 gsf2 ge1 ge3
+  ext i
+  fin_cases i
+  · simp [vec3]
+    field_simp
+    try ring
+  · simp [vec3]
+    field_simp
+    try ring
+  · simp [vec3]
+    field_simp
+    try ring
+
+/-- Problem A.4, orthonormality of the three explicit Gram–Schmidt vectors (Eq. (A.23)):
+`|e₁'⟩ = (1/2)|e₁⟩`, `|e₂'⟩ = (1/√7)(−1, 2, 1−i)`, `|e₃'⟩ = (1/(2√35))(1−7i, 5, −8+i)`. -/
+theorem gs_explicit_orthonormal : IsGriffithsOrthonormal ![gsf1, gsf2, gsf3] := by
+  have h7ne : ((√7 : ℝ) : ℂ) ≠ 0 := by
+    exact_mod_cast (Real.sqrt_pos.2 (by norm_num : (0:ℝ) < 7)).ne'
+  have h35ne : ((√35 : ℝ) : ℂ) ≠ 0 := by
+    exact_mod_cast (Real.sqrt_pos.2 (by norm_num : (0:ℝ) < 35)).ne'
+  have n1 : inner ℂ gsf1 gsf1 = 1 := by
+    unfold gsf1
+    rw [inner_smul_left, inner_smul_right, gs_inner_values.1]
+    simp only [map_div₀, map_one, map_ofNat]
+    norm_num
+  have n2 : inner ℂ gsf2 gsf2 = 1 := by
+    unfold gsf2
+    rw [inner_smul_left, inner_smul_right, gs_inner_values.2.2.2.1, map_inv₀,
+      Complex.conj_ofReal]
+    rw [← sqrt7_mul_self]
+    field_simp
+  have n3 : inner ℂ gsf3 gsf3 = 1 := by
+    unfold gsf3
+    rw [inner_smul_left, inner_smul_right, gs_inner_values.2.2.2.2.2.2.2, map_inv₀, map_mul,
+      map_ofNat, Complex.conj_ofReal]
+    rw [show (140 : ℂ) = 2 * 2 * (((√35 : ℝ) : ℂ) * ((√35 : ℝ) : ℂ)) by
+      rw [sqrt35_mul_self]; norm_num]
+    field_simp
+  have o12 : inner ℂ gsf1 gsf2 = 0 := by
+    unfold gsf1 gsf2
+    rw [inner_smul_left, inner_smul_right, gs_inner_values.2.2.2.2.1, mul_zero, mul_zero]
+  have o13 : inner ℂ gsf1 gsf3 = 0 := by
+    unfold gsf1 gsf3
+    rw [inner_smul_left, inner_smul_right, gs_inner_values.2.2.2.2.2.1, mul_zero, mul_zero]
+  have o23 : inner ℂ gsf2 gsf3 = 0 := by
+    unfold gsf2 gsf3
+    rw [inner_smul_left, inner_smul_right, gs_inner_values.2.2.2.2.2.2.1, mul_zero, mul_zero]
+  have o21 : inner ℂ gsf2 gsf1 = 0 := by
+    rw [innerProd_conj_symm, o12, map_zero]
+  have o31 : inner ℂ gsf3 gsf1 = 0 := by
+    rw [innerProd_conj_symm, o13, map_zero]
+  have o32 : inner ℂ gsf3 gsf2 = 0 := by
+    rw [innerProd_conj_symm, o23, map_zero]
+  intro i j
+  fin_cases i <;> fin_cases j <;>
+    simp only [Fin.isValue, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons,
+      Matrix.cons_val_two, Matrix.tail_cons, Matrix.cons_val, n1, n2, n3, o12, o13, o21, o23,
+      o31, o32, ↓reduceIte, Fin.reduceFinMk, Fin.zero_eta, Fin.mk_one, Fin.reduceEq]
+
+/-- Problem A.4, the general Gram–Schmidt procedure of the book: for a linearly independent
+family `|e₁⟩, …, |eₙ⟩` (Mathlib's `gramSchmidtNormed`, which is exactly the book's recursion:
+subtract the projections on the previously constructed vectors, then normalise), the output is
+an orthonormal set (Eq. (A.23)) spanning the same subspace. -/
+theorem gramSchmidt_procedure {n : ℕ} (e : Fin n → V) (he : LinearIndependent ℂ e) :
+    IsGriffithsOrthonormal (InnerProductSpace.gramSchmidtNormed ℂ e) ∧
+      Submodule.span ℂ (Set.range (InnerProductSpace.gramSchmidtNormed ℂ e)) =
+        Submodule.span ℂ (Set.range e) :=
+  ⟨(isGriffithsOrthonormal_iff_orthonormal _).2
+      (InnerProductSpace.gramSchmidtNormed_orthonormal (𝕜 := ℂ) he),
+    (InnerProductSpace.span_gramSchmidtNormed_range (𝕜 := ℂ) e).trans
+      (InnerProductSpace.span_gramSchmidt (𝕜 := ℂ) e)⟩
+
 end Griffiths.ChA
