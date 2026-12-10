@@ -197,4 +197,213 @@ theorem gaussPlusE_second_deriv (ξ : ℝ) :
   rw [hd.deriv]
   ring
 
+/-! ## Peeling off the Gaussian (Eqs. 2.78–2.79) -/
+
+/-- Product rule for `ψ = h · e^{−ξ²/2}`: `ψ' = (h' − ξh) e^{−ξ²/2}`. -/
+theorem deriv_peel {h : ℝ → ℂ} (hh : Differentiable ℝ h) :
+    deriv (fun y => h y * gaussE y) = fun y => (deriv h y - (y : ℂ) * h y) * gaussE y := by
+  funext y
+  have h2 : HasDerivAt (fun z => h z * gaussE z)
+      (deriv h y * gaussE y + h y * (-(y : ℂ) * gaussE y)) y :=
+    (hh y).hasDerivAt.mul (hasDerivAt_gaussE y)
+  rw [h2.deriv]
+  ring
+
+/-- `ψ'' = (h'' − 2ξh' + (ξ² − 1)h) e^{−ξ²/2}` for `ψ = h e^{−ξ²/2}` (Griffiths Eq. 2.78). -/
+theorem deriv_deriv_peel {h : ℝ → ℂ} (hh : Differentiable ℝ h) (hh' : Differentiable ℝ (deriv h))
+    (ξ : ℝ) :
+    deriv (deriv (fun y => h y * gaussE y)) ξ =
+      (deriv (deriv h) ξ - 2 * (ξ : ℂ) * deriv h ξ + ((ξ : ℂ) ^ 2 - 1) * h ξ) * gaussE ξ := by
+  rw [deriv_peel hh]
+  have hx : HasDerivAt (fun y : ℝ => (y : ℂ)) 1 ξ := by
+    simpa using (hasDerivAt_id ξ).ofReal_comp
+  have hA : HasDerivAt (fun y => deriv h y - (y : ℂ) * h y)
+      (deriv (deriv h) ξ - (1 * h ξ + (ξ : ℂ) * deriv h ξ)) ξ :=
+    (hh' ξ).hasDerivAt.sub (hx.mul (hh ξ).hasDerivAt)
+  have hB : HasDerivAt (fun y => (deriv h y - (y : ℂ) * h y) * gaussE y)
+      ((deriv (deriv h) ξ - (1 * h ξ + (ξ : ℂ) * deriv h ξ)) * gaussE ξ
+        + (deriv h ξ - (ξ : ℂ) * h ξ) * (-(ξ : ℂ) * gaussE ξ)) ξ :=
+    hA.mul (hasDerivAt_gaussE ξ)
+  rw [hB.deriv]
+  ring
+
+/-- Griffiths Eqs. (2.78)–(2.79): with `ψ = h e^{−ξ²/2}`, the equation `ψ'' = (ξ² − K)ψ` holds
+at every `ξ` iff `h'' − 2ξh' + (K − 1)h = 0` holds at every `ξ`. -/
+theorem peel_iff {h : ℝ → ℂ} (hh : Differentiable ℝ h) (hh' : Differentiable ℝ (deriv h))
+    (K : ℂ) :
+    (∀ ξ : ℝ, deriv (deriv (fun y => h y * gaussE y)) ξ = ((ξ : ℂ) ^ 2 - K) * (h ξ * gaussE ξ)) ↔
+    (∀ ξ : ℝ, deriv (deriv h) ξ - 2 * (ξ : ℂ) * deriv h ξ + (K - 1) * h ξ = 0) := by
+  constructor
+  · intro H ξ
+    have e3 : (deriv (deriv h) ξ - 2 * (ξ : ℂ) * deriv h ξ + ((ξ : ℂ) ^ 2 - 1) * h ξ) * gaussE ξ
+        = ((ξ : ℂ) ^ 2 - K) * h ξ * gaussE ξ := by
+      rw [← deriv_deriv_peel hh hh' ξ, H ξ]
+      ring
+    have e4 := mul_right_cancel₀ (Complex.exp_ne_zero _) e3
+    linear_combination e4
+  · intro H ξ
+    rw [deriv_deriv_peel hh hh' ξ]
+    linear_combination (gaussE ξ) * H ξ
+
+/-! ## The power series and its recursion (Eqs. 2.80–2.82) -/
+
+/-- The formal power series `h(ξ) = ∑ⱼ aⱼ ξʲ` of Griffiths Eq. (2.80). -/
+def seriesH (a : ℕ → ℂ) : PowerSeries ℂ := PowerSeries.mk a
+
+/-- The coefficient of `ξʲ` in `h'' − 2ξh'` is `(j+1)(j+2) a_{j+2} − 2j a_j` (Griffiths Eq. 2.81). -/
+theorem coeff_X_mul_deriv_series (a : ℕ → ℂ) (j : ℕ) :
+    PowerSeries.coeff j (PowerSeries.X * PowerSeries.derivative (seriesH a)) = (j : ℂ) * a j := by
+  cases j with
+  | zero => simp
+  | succ k =>
+    rw [PowerSeries.coeff_succ_X_mul, PowerSeries.coeff_derivative]
+    simp [seriesH]
+    push_cast
+    ring
+
+/-- Griffiths Eq. (2.81): the `ξʲ` coefficient of `h'' − 2ξh' + (K−1)h` is
+`(j+1)(j+2) a_{j+2} − 2j a_j + (K−1) a_j`. -/
+theorem coeff_ode_series (K : ℂ) (a : ℕ → ℂ) (j : ℕ) :
+    PowerSeries.coeff j (PowerSeries.derivative (PowerSeries.derivative (seriesH a))
+      - (2 : ℂ) • (PowerSeries.X * PowerSeries.derivative (seriesH a)) + (K - 1) • seriesH a)
+      = ((j : ℂ) + 1) * ((j : ℂ) + 2) * a (j + 2) - 2 * (j : ℂ) * a j + (K - 1) * a j := by
+  rw [map_add, map_sub, PowerSeries.coeff_smul, PowerSeries.coeff_smul,
+    coeff_X_mul_deriv_series, PowerSeries.coeff_derivative, PowerSeries.coeff_derivative]
+  simp [seriesH]
+  push_cast
+  ring
+
+/-- The recursion coefficient of Griffiths Eq. (2.82): `a_{j+2} = c_j a_j`,
+`c_j = (2j + 1 − K) / ((j+1)(j+2))`. -/
+def recCoef (K : ℂ) (j : ℕ) : ℂ := (2 * (j : ℂ) + 1 - K) / (((j : ℂ) + 1) * ((j : ℂ) + 2))
+
+/-- The coefficient sequence determined by the two free constants `a₀`, `a₁` (Eq. 2.82). -/
+def recSeq (K a0 a1 : ℂ) : ℕ → ℂ
+  | 0 => a0
+  | 1 => a1
+  | (j + 2) => recCoef K j * recSeq K a0 a1 j
+
+theorem recSeq_succ_succ (K a0 a1 : ℂ) (j : ℕ) :
+    recSeq K a0 a1 (j + 2) = recCoef K j * recSeq K a0 a1 j := rfl
+
+/-- Griffiths Eq. (2.81)–(2.82): `h = ∑ aⱼ ξʲ` solves `h'' − 2ξh' + (K−1)h = 0` (as formal power
+series, i.e. coefficientwise) iff `a` obeys the recursion (2.82) with `a₀, a₁` free. -/
+theorem series_ode_iff_recursion (K : ℂ) (a : ℕ → ℂ) :
+    PowerSeries.derivative (PowerSeries.derivative (seriesH a))
+      - (2 : ℂ) • (PowerSeries.X * PowerSeries.derivative (seriesH a)) + (K - 1) • seriesH a = 0
+    ↔ ∀ j : ℕ, a (j + 2) = recCoef K j * a j := by
+  rw [PowerSeries.ext_iff]
+  have key : ∀ n, PowerSeries.coeff n (0 : PowerSeries ℂ) = 0 := fun n => map_zero _
+  constructor
+  · intro H j
+    have hj := H j
+    rw [coeff_ode_series, map_zero] at hj
+    have h1 : ((j : ℂ) + 1) ≠ 0 := by exact_mod_cast Nat.succ_ne_zero j
+    have h2 : ((j : ℂ) + 2) ≠ 0 := by
+      exact_mod_cast (show j + 2 ≠ 0 by omega)
+    unfold recCoef
+    field_simp
+    linear_combination hj
+  · intro H j
+    rw [coeff_ode_series, H j, map_zero]
+    have h1 : ((j : ℂ) + 1) ≠ 0 := by exact_mod_cast Nat.succ_ne_zero j
+    have h2 : ((j : ℂ) + 2) ≠ 0 := by
+      exact_mod_cast (show j + 2 ≠ 0 by omega)
+    unfold recCoef
+    field_simp
+    ring
+
+/-- Griffiths Eq. (2.82): the recursion fixes `a` in terms of `a₀ = a 0` and `a₁ = a 1`. -/
+theorem eq_recSeq_of_recursion (K : ℂ) (a : ℕ → ℂ) (h : ∀ j, a (j + 2) = recCoef K j * a j) :
+    a = recSeq K (a 0) (a 1) := by
+  funext j
+  induction j using Nat.strong_induction_on with
+  | _ j ih =>
+    rcases j with _ | _ | k
+    · rfl
+    · rfl
+    · show a (k + 2) = recSeq K (a 0) (a 1) (k + 2)
+      rw [h k, recSeq_succ_succ, ih k (by omega)]
+
+/-- Griffiths Eq. (2.83): with `a₀ = 0` the even coefficients all vanish (the odd series
+`h_odd` is then the whole solution). -/
+theorem recSeq_even_zero (K a1 : ℂ) (k : ℕ) : recSeq K 0 a1 (2 * k) = 0 := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    have e : 2 * (k + 1) = 2 * k + 2 := by ring
+    rw [e, recSeq_succ_succ, ih, mul_zero]
+
+/-- Griffiths Eq. (2.83): with `a₁ = 0` the odd coefficients all vanish (`h_even` only). -/
+theorem recSeq_odd_zero (K a0 : ℂ) (k : ℕ) : recSeq K a0 0 (2 * k + 1) = 0 := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    have e : 2 * (k + 1) + 1 = (2 * k + 1) + 2 := by ring
+    rw [e, recSeq_succ_succ, ih, mul_zero]
+
+/-- Griffiths Eq. (2.82), explicit low coefficients: `a₂ = (1−K)/2 · a₀`. -/
+theorem recSeq_two (K a0 a1 : ℂ) : recSeq K a0 a1 2 = (1 - K) / 2 * a0 := by
+  show recCoef K 0 * a0 = _
+  unfold recCoef
+  ring
+
+/-- Griffiths Eq. (2.82): `a₃ = (3−K)/6 · a₁`. -/
+theorem recSeq_three (K a0 a1 : ℂ) : recSeq K a0 a1 3 = (3 - K) / 6 * a1 := by
+  show recCoef K 1 * a1 = _
+  unfold recCoef
+  ring
+
+/-- Griffiths Eq. (2.82): `a₄ = (5−K)(1−K)/24 · a₀`. -/
+theorem recSeq_four (K a0 a1 : ℂ) : recSeq K a0 a1 4 = (5 - K) * (1 - K) / 24 * a0 := by
+  show recCoef K 2 * recSeq K a0 a1 2 = _
+  rw [recSeq_two]
+  unfold recCoef
+  push_cast
+  ring
+
+/-- Griffiths Eq. (2.82): `a₅ = (7−K)(3−K)/120 · a₁`. -/
+theorem recSeq_five (K a0 a1 : ℂ) : recSeq K a0 a1 5 = (7 - K) * (3 - K) / 120 * a1 := by
+  show recCoef K 3 * recSeq K a0 a1 3 = _
+  rw [recSeq_three]
+  unfold recCoef
+  push_cast
+  ring
+
+/-! ## Termination and quantization (Eqs. 2.84–2.85) -/
+
+/-- Griffiths Eq. (2.85): for `K = 2n+1` the recursion reads `a_{j+2} = −2(n−j)/((j+1)(j+2)) a_j`. -/
+theorem recCoef_quantized (n j : ℕ) :
+    recCoef (2 * (n : ℂ) + 1) j = -2 * ((n : ℂ) - (j : ℂ)) / (((j : ℂ) + 1) * ((j : ℂ) + 2)) := by
+  unfold recCoef
+  congr 1
+  ring
+
+/-- Griffiths Eqs. (2.84)–(2.85): if `K = 2n+1` the series in the parity class of `n` terminates:
+`a_{n+2+2k} = 0` for all `k`, so the series is a polynomial of degree `n`. -/
+theorem recSeq_terminates (n : ℕ) (a0 a1 K : ℂ) (hK : K = 2 * (n : ℂ) + 1) (k : ℕ) :
+    recSeq K a0 a1 (n + 2 + 2 * k) = 0 := by
+  subst hK
+  induction k with
+  | zero =>
+    show recCoef _ n * recSeq _ a0 a1 n = 0
+    unfold recCoef
+    simp
+  | succ k ih =>
+    have e : n + 2 + 2 * (k + 1) = (n + 2 + 2 * k) + 2 := by ring
+    rw [e, recSeq_succ_succ, ih, mul_zero]
+
+/-- Griffiths Eq. (2.84): the condition `K = 2E/(ħω) = 2n+1` is equivalent to
+`E = (n + ½) ħω`. -/
+theorem energy_of_K (ħ ω E : ℝ) (hħ : 0 < ħ) (hω : 0 < ω) (n : ℕ) :
+    Kof ħ ω E = 2 * (n : ℝ) + 1 ↔ E = ((n : ℝ) + 1 / 2) * ħ * ω := by
+  have hne : ħ * ω ≠ 0 := by positivity
+  unfold Kof
+  rw [div_eq_iff hne]
+  constructor
+  · intro h
+    linear_combination h / 2
+  · intro h
+    linear_combination 2 * h
+
 end Griffiths.Ch2
