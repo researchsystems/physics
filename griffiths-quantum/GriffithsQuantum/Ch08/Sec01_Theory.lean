@@ -1619,4 +1619,382 @@ theorem problem85_bouncing (ħ m g : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hg : 0 < 
       nlinarith [mul_le_mul_of_nonneg_right hnum hX]
     exact le_of_pow_le_pow_left₀ (by norm_num) (by positivity) hle
 
+/-! ### Problem 8.2: Lorentzian trial function for the harmonic oscillator -/
+
+/-- Griffiths Problem 8.2 trial wave function `ψ(x) = A/(x² + b²)`. -/
+def lorentzTrial (A b x : ℝ) : ℝ := A / (x ^ 2 + b ^ 2)
+
+theorem lorentzDen_ne (b : ℝ) (hb : 0 < b) (x : ℝ) : x ^ 2 + b ^ 2 ≠ 0 := by positivity
+
+/-- `x ↦ 1/(x² + b²)` is integrable on `ℝ` (scaling of `1/(1+x²)`). -/
+theorem integrable_inv_sq_add (b : ℝ) (hb : 0 < b) :
+    Integrable (fun x : ℝ => 1 / (x ^ 2 + b ^ 2)) := by
+  have h := (integrable_inv_one_add_sq.comp_div hb.ne').const_mul ((b ^ 2)⁻¹)
+  refine h.congr (Filter.Eventually.of_forall (fun x => ?_))
+  show (b ^ 2)⁻¹ * (1 + (x / b) ^ 2)⁻¹ = 1 / (x ^ 2 + b ^ 2)
+  have hb0 : b ≠ 0 := hb.ne'
+  have hD : x ^ 2 + b ^ 2 ≠ 0 := lorentzDen_ne b hb x
+  have hD' : b ^ 2 + x ^ 2 ≠ 0 := by positivity
+  field_simp <;> ring
+
+/-- Pointwise bound `1/(x²+b²)^(m+1) ≤ (b^{2m})⁻¹ · 1/(x²+b²)`. -/
+theorem inv_pow_le (b : ℝ) (hb : 0 < b) (m : ℕ) (x : ℝ) :
+    1 / (x ^ 2 + b ^ 2) ^ (m + 1) ≤ (b ^ (2 * m))⁻¹ * (1 / (x ^ 2 + b ^ 2)) := by
+  have hD : b ^ 2 ≤ x ^ 2 + b ^ 2 := by nlinarith [sq_nonneg x]
+  have hDpos : 0 < x ^ 2 + b ^ 2 := by positivity
+  have h1 : b ^ (2 * m) ≤ (x ^ 2 + b ^ 2) ^ m := by
+    rw [pow_mul]
+    exact pow_le_pow_left₀ (by positivity) hD m
+  calc 1 / (x ^ 2 + b ^ 2) ^ (m + 1) = 1 / ((x ^ 2 + b ^ 2) ^ m * (x ^ 2 + b ^ 2)) := by
+        rw [pow_succ]
+    _ ≤ 1 / (b ^ (2 * m) * (x ^ 2 + b ^ 2)) :=
+        one_div_le_one_div_of_le (by positivity) (mul_le_mul_of_nonneg_right h1 hDpos.le)
+    _ = (b ^ (2 * m))⁻¹ * (1 / (x ^ 2 + b ^ 2)) := by field_simp
+
+/-- `x ↦ 1/(x²+b²)^(m+1)` is integrable on `ℝ`. -/
+theorem integrable_inv_pow_succ (b : ℝ) (hb : 0 < b) (m : ℕ) :
+    Integrable (fun x : ℝ => 1 / (x ^ 2 + b ^ 2) ^ (m + 1)) := by
+  have hc : Continuous fun x : ℝ => x ^ 2 + b ^ 2 := (continuous_pow 2).add continuous_const
+  refine Integrable.mono' ((integrable_inv_sq_add b hb).const_mul ((b ^ (2 * m))⁻¹)) ?_
+    (Filter.Eventually.of_forall (fun x => ?_))
+  · exact (continuous_const.div (hc.pow (m + 1))
+      (fun x => pow_ne_zero _ (lorentzDen_ne b hb x))).aestronglyMeasurable
+  · show ‖1 / (x ^ 2 + b ^ 2) ^ (m + 1)‖ ≤ (b ^ (2 * m))⁻¹ * (1 / (x ^ 2 + b ^ 2))
+    rw [Real.norm_of_nonneg (by positivity : (0:ℝ) ≤ 1 / (x ^ 2 + b ^ 2) ^ (m + 1))]
+    exact inv_pow_le b hb m x
+
+/-- `x ↦ x/(x²+b²)^(k+2)` is integrable on `ℝ` (bounded by `(1/2b)/(x²+b²)^(k+1)`). -/
+theorem integrable_x_div_pow (b : ℝ) (hb : 0 < b) (k : ℕ) :
+    Integrable (fun x : ℝ => x / (x ^ 2 + b ^ 2) ^ (k + 2)) := by
+  have hc : Continuous fun x : ℝ => x ^ 2 + b ^ 2 := (continuous_pow 2).add continuous_const
+  refine Integrable.mono' ((integrable_inv_pow_succ b hb k).const_mul (1 / (2 * b))) ?_
+    (Filter.Eventually.of_forall (fun x => ?_))
+  · exact (continuous_id.div (hc.pow (k + 2))
+      (fun x => pow_ne_zero _ (lorentzDen_ne b hb x))).aestronglyMeasurable
+  · show ‖x / (x ^ 2 + b ^ 2) ^ (k + 2)‖ ≤ 1 / (2 * b) * (1 / (x ^ 2 + b ^ 2) ^ (k + 1))
+    have hsplit : (x ^ 2 + b ^ 2) ^ (k + 2) = (x ^ 2 + b ^ 2) ^ (k + 1) * (x ^ 2 + b ^ 2) :=
+      pow_succ _ _
+    rw [Real.norm_eq_abs, abs_div, abs_of_pos (by positivity : (0:ℝ) < (x ^ 2 + b ^ 2) ^ (k + 2)),
+      hsplit]
+    have hP : 0 < (x ^ 2 + b ^ 2) ^ (k + 1) := by positivity
+    have hD : 0 < x ^ 2 + b ^ 2 := by positivity
+    have key : 1 / (2 * b) * (1 / (x ^ 2 + b ^ 2) ^ (k + 1))
+        - |x| / ((x ^ 2 + b ^ 2) ^ (k + 1) * (x ^ 2 + b ^ 2))
+        = (x ^ 2 + b ^ 2 - 2 * b * |x|) / (2 * b * ((x ^ 2 + b ^ 2) ^ (k + 1) * (x ^ 2 + b ^ 2))) := by
+      field_simp
+    have hnum : 0 ≤ x ^ 2 + b ^ 2 - 2 * b * |x| := by
+      nlinarith [sq_abs x, sq_nonneg (|x| - b)]
+    have hfrac : 0 ≤ (x ^ 2 + b ^ 2 - 2 * b * |x|)
+        / (2 * b * ((x ^ 2 + b ^ 2) ^ (k + 1) * (x ^ 2 + b ^ 2))) :=
+      div_nonneg hnum (by positivity)
+    linarith [key, hfrac]
+
+/-- `∫ dx/(x²+b²) = π/b` (base case, via `arctan(x/b)/b`). -/
+theorem int_inv_sq_add (b : ℝ) (hb : 0 < b) :
+    ∫ x : ℝ, 1 / (x ^ 2 + b ^ 2) = π / b := by
+  have hb0 : b ≠ 0 := hb.ne'
+  have hderiv : ∀ x : ℝ,
+      HasDerivAt (fun y : ℝ => Real.arctan (y / b) / b) (1 / (x ^ 2 + b ^ 2)) x := by
+    intro x
+    have h := ((hasDerivAt_arctan (x / b)).comp x ((hasDerivAt_id' x).div_const b)).div_const b
+    refine h.congr_deriv ?_
+    have hD : x ^ 2 + b ^ 2 ≠ 0 := lorentzDen_ne b hb x
+    have hD' : b ^ 2 + x ^ 2 ≠ 0 := by positivity
+    have hD'' : 1 + (x / b) ^ 2 ≠ 0 := by positivity
+    field_simp <;> ring
+  have htop : Filter.Tendsto (fun y : ℝ => Real.arctan (y / b) / b) Filter.atTop
+      (nhds (π / 2 / b)) :=
+    ((tendsto_nhds_of_tendsto_nhdsWithin tendsto_arctan_atTop).comp
+      (Filter.tendsto_id.atTop_div_const hb)).div_const b
+  have hbot : Filter.Tendsto (fun y : ℝ => Real.arctan (y / b) / b) Filter.atBot
+      (nhds (-(π / 2) / b)) :=
+    ((tendsto_nhds_of_tendsto_nhdsWithin tendsto_arctan_atBot).comp
+      (Filter.tendsto_id.atBot_div_const hb)).div_const b
+  rw [integral_of_hasDerivAt_of_tendsto hderiv (integrable_inv_sq_add b hb) hbot htop]
+  ring
+
+/-- Derivative of `x/(2b²(x²+b²)) + arctan(x/b)/(2b³)` equals `1/(x²+b²)²`. -/
+theorem hasDerivAt_antideriv_sq (b x : ℝ) (hb : 0 < b) :
+    HasDerivAt (fun y : ℝ => y / (2 * b ^ 2 * (y ^ 2 + b ^ 2)) + Real.arctan (y / b) / (2 * b ^ 3))
+      (1 / (x ^ 2 + b ^ 2) ^ 2) x := by
+  have hb0 : b ≠ 0 := hb.ne'
+  have hg : HasDerivAt (fun y : ℝ => 2 * b ^ 2 * (y ^ 2 + b ^ 2)) (2 * b ^ 2 * (2 * x)) x := by
+    have := ((hasDerivAt_pow 2 x).add_const (b ^ 2)).const_mul (2 * b ^ 2)
+    simpa using this
+  have hne : 2 * b ^ 2 * (x ^ 2 + b ^ 2) ≠ 0 := by positivity
+  have hr := (hasDerivAt_id' x).div hg hne
+  have ha := ((hasDerivAt_arctan (x / b)).comp x ((hasDerivAt_id' x).div_const b)).div_const
+    (2 * b ^ 3)
+  refine (hr.add ha).congr_deriv ?_
+  have hD : x ^ 2 + b ^ 2 ≠ 0 := lorentzDen_ne b hb x
+  have hD' : b ^ 2 + x ^ 2 ≠ 0 := by positivity
+  have hD'' : 1 + (x / b) ^ 2 ≠ 0 := by positivity
+  field_simp <;> ring
+
+/-- Limit of `y/(2b²(y²+b²))` at `±∞` is `0`. -/
+theorem tendsto_rat_antideriv (b : ℝ) (hb : 0 < b) :
+    Filter.Tendsto (fun y : ℝ => y / (2 * b ^ 2 * (y ^ 2 + b ^ 2))) Filter.atTop (nhds 0) := by
+  have hT : Filter.Tendsto (fun y : ℝ => y + b ^ 2 / y) Filter.atTop Filter.atTop :=
+    Filter.Tendsto.atTop_add Filter.tendsto_id
+      (Filter.Tendsto.div_atTop tendsto_const_nhds Filter.tendsto_id)
+  have hinv : Filter.Tendsto (fun y : ℝ => (2 * b ^ 2)⁻¹ * (y + b ^ 2 / y)⁻¹) Filter.atTop
+      (nhds 0) := by
+    have h := (hT.inv_tendsto_atTop).const_mul ((2 * b ^ 2)⁻¹)
+    rw [mul_zero] at h
+    exact h
+  refine Filter.Tendsto.congr' ?_ hinv
+  refine (Filter.eventually_gt_atTop (0 : ℝ)).mono (fun y hy => ?_)
+  have hy0 : y ≠ 0 := hy.ne'
+  have hD : y ^ 2 + b ^ 2 ≠ 0 := lorentzDen_ne b hb y
+  show (2 * b ^ 2)⁻¹ * (y + b ^ 2 / y)⁻¹ = y / (2 * b ^ 2 * (y ^ 2 + b ^ 2))
+  field_simp <;> ring
+
+/-- `∫ dx/(x²+b²)² = π/(2b³)` (via the antiderivative of `hasDerivAt_antideriv_sq`). -/
+theorem int_inv_sq_sq (b : ℝ) (hb : 0 < b) :
+    ∫ x : ℝ, 1 / (x ^ 2 + b ^ 2) ^ 2 = π / (2 * b ^ 3) := by
+  have hf : Integrable (fun x : ℝ => 1 / (x ^ 2 + b ^ 2) ^ 2) := integrable_inv_pow_succ b hb 1
+  have hrat_top := tendsto_rat_antideriv b hb
+  have hrat_bot : Filter.Tendsto (fun y : ℝ => y / (2 * b ^ 2 * (y ^ 2 + b ^ 2))) Filter.atBot
+      (nhds 0) := by
+    have h := (hrat_top.comp Filter.tendsto_neg_atBot_atTop).neg
+    rw [neg_zero] at h
+    refine Filter.Tendsto.congr (fun y => ?_) h
+    simp only [Function.comp_apply, neg_sq]
+    ring
+  have harc_top : Filter.Tendsto (fun y : ℝ => Real.arctan (y / b) / (2 * b ^ 3)) Filter.atTop
+      (nhds (π / 2 / (2 * b ^ 3))) :=
+    ((tendsto_nhds_of_tendsto_nhdsWithin tendsto_arctan_atTop).comp
+      (Filter.tendsto_id.atTop_div_const hb)).div_const (2 * b ^ 3)
+  have harc_bot : Filter.Tendsto (fun y : ℝ => Real.arctan (y / b) / (2 * b ^ 3)) Filter.atBot
+      (nhds (-(π / 2) / (2 * b ^ 3))) :=
+    ((tendsto_nhds_of_tendsto_nhdsWithin tendsto_arctan_atBot).comp
+      (Filter.tendsto_id.atBot_div_const hb)).div_const (2 * b ^ 3)
+  rw [integral_of_hasDerivAt_of_tendsto (fun x => hasDerivAt_antideriv_sq b x hb) hf
+    (hrat_bot.add harc_bot) (hrat_top.add harc_top)]
+  ring
+
+/-- Derivative of `x/(x²+b²)²`: `(1−4)/(x²+b²)² + 4b²/(x²+b²)³`. -/
+theorem hasDerivAt_x_div_sq (b x : ℝ) (hb : 0 < b) :
+    HasDerivAt (fun y : ℝ => y / (y ^ 2 + b ^ 2) ^ 2)
+      ((1 - 4) * (1 / (x ^ 2 + b ^ 2) ^ 2) + (4 * b ^ 2) * (1 / (x ^ 2 + b ^ 2) ^ 3)) x := by
+  have hg : HasDerivAt (fun y : ℝ => y ^ 2 + b ^ 2) (2 * x) x := by
+    simpa using (hasDerivAt_pow 2 x).add_const (b ^ 2)
+  have hp := hg.pow 2
+  have hD : (x ^ 2 + b ^ 2) ^ 2 ≠ 0 := pow_ne_zero _ (lorentzDen_ne b hb x)
+  have h := (hasDerivAt_id' x).div hp hD
+  refine h.congr_deriv ?_
+  have hD' : x ^ 2 + b ^ 2 ≠ 0 := lorentzDen_ne b hb x
+  norm_num <;> field_simp <;> ring
+
+/-- Derivative of `x/(x²+b²)³`: `(1−6)/(x²+b²)³ + 6b²/(x²+b²)⁴`. -/
+theorem hasDerivAt_x_div_cube (b x : ℝ) (hb : 0 < b) :
+    HasDerivAt (fun y : ℝ => y / (y ^ 2 + b ^ 2) ^ 3)
+      ((1 - 6) * (1 / (x ^ 2 + b ^ 2) ^ 3) + (6 * b ^ 2) * (1 / (x ^ 2 + b ^ 2) ^ 4)) x := by
+  have hg : HasDerivAt (fun y : ℝ => y ^ 2 + b ^ 2) (2 * x) x := by
+    simpa using (hasDerivAt_pow 2 x).add_const (b ^ 2)
+  have hp := hg.pow 3
+  have hD : (x ^ 2 + b ^ 2) ^ 3 ≠ 0 := pow_ne_zero _ (lorentzDen_ne b hb x)
+  have h := (hasDerivAt_id' x).div hp hD
+  refine h.congr_deriv ?_
+  have hD' : x ^ 2 + b ^ 2 ≠ 0 := lorentzDen_ne b hb x
+  norm_num <;> field_simp <;> ring
+
+/-- Recursion `∫ 1/(x²+b²)³ = (3/4b²) ∫ 1/(x²+b²)²` (from `d/dx [x/(x²+b²)²] = 0` integrated). -/
+theorem int_inv_cube (b : ℝ) (hb : 0 < b) :
+    ∫ x : ℝ, 1 / (x ^ 2 + b ^ 2) ^ 3 = 3 / (4 * b ^ 2) * ∫ x : ℝ, 1 / (x ^ 2 + b ^ 2) ^ 2 := by
+  have hf1 : Integrable (fun x : ℝ => (1 - 4) * (1 / (x ^ 2 + b ^ 2) ^ 2)) :=
+    (integrable_inv_pow_succ b hb 1).const_mul _
+  have hf2 : Integrable (fun x : ℝ => (4 * b ^ 2) * (1 / (x ^ 2 + b ^ 2) ^ 3)) :=
+    (integrable_inv_pow_succ b hb 2).const_mul _
+  have hsum : Integrable (fun x : ℝ =>
+      (1 - 4) * (1 / (x ^ 2 + b ^ 2) ^ 2) + (4 * b ^ 2) * (1 / (x ^ 2 + b ^ 2) ^ 3)) :=
+    hf1.add hf2
+  have hfx : Integrable (fun x : ℝ => x / (x ^ 2 + b ^ 2) ^ 2) := integrable_x_div_pow b hb 0
+  have h0 := integral_eq_zero_of_hasDerivAt_of_integrable
+    (fun x => hasDerivAt_x_div_sq b x hb) hsum hfx
+  rw [integral_add hf1 hf2, integral_const_mul, integral_const_mul] at h0
+  rw [div_mul_eq_mul_div, eq_div_iff (by positivity)]
+  linarith
+
+/-- Recursion `∫ 1/(x²+b²)⁴ = (5/6b²) ∫ 1/(x²+b²)³`. -/
+theorem int_inv_pow_four (b : ℝ) (hb : 0 < b) :
+    ∫ x : ℝ, 1 / (x ^ 2 + b ^ 2) ^ 4 = 5 / (6 * b ^ 2) * ∫ x : ℝ, 1 / (x ^ 2 + b ^ 2) ^ 3 := by
+  have hf1 : Integrable (fun x : ℝ => (1 - 6) * (1 / (x ^ 2 + b ^ 2) ^ 3)) :=
+    (integrable_inv_pow_succ b hb 2).const_mul _
+  have hf2 : Integrable (fun x : ℝ => (6 * b ^ 2) * (1 / (x ^ 2 + b ^ 2) ^ 4)) :=
+    (integrable_inv_pow_succ b hb 3).const_mul _
+  have hsum : Integrable (fun x : ℝ =>
+      (1 - 6) * (1 / (x ^ 2 + b ^ 2) ^ 3) + (6 * b ^ 2) * (1 / (x ^ 2 + b ^ 2) ^ 4)) :=
+    hf1.add hf2
+  have hfx : Integrable (fun x : ℝ => x / (x ^ 2 + b ^ 2) ^ 3) := integrable_x_div_pow b hb 1
+  have h0 := integral_eq_zero_of_hasDerivAt_of_integrable
+    (fun x => hasDerivAt_x_div_cube b x hb) hsum hfx
+  rw [integral_add hf1 hf2, integral_const_mul, integral_const_mul] at h0
+  rw [div_mul_eq_mul_div, eq_div_iff (by positivity)]
+  linarith
+
+/-- `∫ 1/(x²+b²)³ = 3π/(8b⁵)`. -/
+theorem int_inv_cube_val (b : ℝ) (hb : 0 < b) :
+    ∫ x : ℝ, 1 / (x ^ 2 + b ^ 2) ^ 3 = 3 * π / (8 * b ^ 5) := by
+  have hb0 : b ≠ 0 := hb.ne'
+  rw [int_inv_cube b hb, int_inv_sq_sq b hb]
+  field_simp
+  ring
+
+/-- `∫ 1/(x²+b²)⁴ = 5π/(16b⁷)`. -/
+theorem int_inv_pow_four_val (b : ℝ) (hb : 0 < b) :
+    ∫ x : ℝ, 1 / (x ^ 2 + b ^ 2) ^ 4 = 5 * π / (16 * b ^ 7) := by
+  have hb0 : b ≠ 0 := hb.ne'
+  rw [int_inv_pow_four b hb, int_inv_cube_val b hb]
+  field_simp
+  ring
+
+/-- Normalization of the Lorentzian trial function: `∫ψ² dx = A² π/(2b³)`. -/
+theorem lorentz_norm (A b : ℝ) (hb : 0 < b) :
+    ∫ x : ℝ, lorentzTrial A b x * lorentzTrial A b x = A ^ 2 * (π / (2 * b ^ 3)) := by
+  have hfun : (fun x : ℝ => lorentzTrial A b x * lorentzTrial A b x)
+      = fun x : ℝ => A ^ 2 * (1 / (x ^ 2 + b ^ 2) ^ 2) := by
+    funext x
+    have hD : x ^ 2 + b ^ 2 ≠ 0 := lorentzDen_ne b hb x
+    unfold lorentzTrial
+    field_simp <;> ring
+  rw [hfun, integral_const_mul, int_inv_sq_sq b hb]
+
+/-- Derivative of the Lorentzian trial function: `ψ' = −2Ax/(x²+b²)²`. -/
+theorem lorentz_hasDerivAt (A b x : ℝ) (hb : 0 < b) :
+    HasDerivAt (lorentzTrial A b) (-(A * (2 * x)) / (x ^ 2 + b ^ 2) ^ 2) x := by
+  have hg : HasDerivAt (fun y : ℝ => y ^ 2 + b ^ 2) (2 * x) x := by
+    simpa using (hasDerivAt_pow 2 x).add_const (b ^ 2)
+  have hD : x ^ 2 + b ^ 2 ≠ 0 := lorentzDen_ne b hb x
+  have h := (hasDerivAt_const x A).div hg hD
+  show HasDerivAt (fun y : ℝ => A / (y ^ 2 + b ^ 2)) _ x
+  refine h.congr_deriv ?_
+  beta_reduce
+  ring
+
+/-- Kinetic integral: `∫ (ψ')² dx = A² π/(4b⁵)`. -/
+theorem lorentz_kinetic_integral (A b : ℝ) (hb : 0 < b) :
+    ∫ x : ℝ, deriv (lorentzTrial A b) x ^ 2 = A ^ 2 * π / (4 * b ^ 5) := by
+  have hfun : (fun x : ℝ => deriv (lorentzTrial A b) x ^ 2)
+      = fun x : ℝ => (4 * A ^ 2) * (1 / (x ^ 2 + b ^ 2) ^ 3)
+          - (4 * A ^ 2 * b ^ 2) * (1 / (x ^ 2 + b ^ 2) ^ 4) := by
+    funext x
+    rw [(lorentz_hasDerivAt A b x hb).deriv]
+    have hD : x ^ 2 + b ^ 2 ≠ 0 := by positivity
+    field_simp
+    ring
+  have h3 : Integrable (fun x : ℝ => (4 * A ^ 2) * (1 / (x ^ 2 + b ^ 2) ^ 3)) :=
+    (integrable_inv_pow_succ b hb 2).const_mul _
+  have h4 : Integrable (fun x : ℝ => (4 * A ^ 2 * b ^ 2) * (1 / (x ^ 2 + b ^ 2) ^ 4)) :=
+    (integrable_inv_pow_succ b hb 3).const_mul _
+  rw [hfun, integral_sub h3 h4, integral_const_mul, integral_const_mul, int_inv_cube_val b hb,
+    int_inv_pow_four_val b hb]
+  have hb0 : b ≠ 0 := hb.ne'
+  field_simp
+  ring
+
+/-- Potential energy of the Lorentzian trial function for `V = ½mω²x²`:
+`⟨V⟩ = ½mω² A² π/(2b)`. -/
+theorem lorentz_potential (m ω A b : ℝ) (hb : 0 < b) :
+    potentialExp (fun x => 1 / 2 * m * ω ^ 2 * x ^ 2) (lorentzTrial A b)
+      = 1 / 2 * m * ω ^ 2 * A ^ 2 * (π / (2 * b)) := by
+  have hfun : (fun x : ℝ => lorentzTrial A b x * (1 / 2 * m * ω ^ 2 * x ^ 2 * lorentzTrial A b x))
+      = fun x : ℝ => (1 / 2 * m * ω ^ 2 * A ^ 2) * (1 / (x ^ 2 + b ^ 2))
+          - (1 / 2 * m * ω ^ 2 * A ^ 2 * b ^ 2) * (1 / (x ^ 2 + b ^ 2) ^ 2) := by
+    funext x
+    unfold lorentzTrial
+    have hD : x ^ 2 + b ^ 2 ≠ 0 := by positivity
+    field_simp
+    ring
+  have h1 : Integrable (fun x : ℝ => (1 / 2 * m * ω ^ 2 * A ^ 2) * (1 / (x ^ 2 + b ^ 2))) :=
+    (integrable_inv_sq_add b hb).const_mul _
+  have h2 : Integrable (fun x : ℝ => (1 / 2 * m * ω ^ 2 * A ^ 2 * b ^ 2) * (1 / (x ^ 2 + b ^ 2) ^ 2)) :=
+    (integrable_inv_pow_succ b hb 1).const_mul _
+  unfold potentialExp
+  show ∫ x : ℝ, lorentzTrial A b x * (1 / 2 * m * ω ^ 2 * x ^ 2 * lorentzTrial A b x) = _
+  rw [hfun, integral_sub h1 h2, integral_const_mul, integral_const_mul, int_inv_sq_add b hb,
+    int_inv_sq_sq b hb]
+  have hb0 : b ≠ 0 := hb.ne'
+  field_simp
+  ring
+
+/-- Griffiths Problem 8.2: the Lorentzian trial energy with the normalization
+`A² = 2b³/π` (from `∫ψ² = A²π/(2b³) = 1`) is `⟨H⟩(b) = ħ²/(4mb²) + mω²b²/2`. -/
+theorem problem82_energy (ħ m ω A b : ℝ) (hm : 0 < m) (hb : 0 < b)
+    (hN : ∫ x : ℝ, lorentzTrial A b x * lorentzTrial A b x = 1) :
+    kineticFirst ħ m (lorentzTrial A b) + potentialExp (fun x => 1 / 2 * m * ω ^ 2 * x ^ 2)
+        (lorentzTrial A b)
+      = ħ ^ 2 / (4 * m * b ^ 2) + m * ω ^ 2 * b ^ 2 / 2 := by
+  rw [lorentz_norm A b hb] at hN
+  have hpi : π ≠ 0 := Real.pi_ne_zero
+  have hb0 : b ≠ 0 := hb.ne'
+  have hm0 : m ≠ 0 := hm.ne'
+  have hA2 : A ^ 2 = 2 * b ^ 3 / π := by
+    rw [eq_div_iff hpi]
+    field_simp at hN
+    linarith
+  unfold kineticFirst
+  rw [lorentz_kinetic_integral A b hb, lorentz_potential m ω A b hb, hA2]
+  field_simp
+
+/-- Existence of a positive normalized Lorentzian trial function of width `b`. -/
+theorem exists_normalized_lorentz (b : ℝ) (hb : 0 < b) :
+    ∃ A : ℝ, 0 < A ∧ ∫ x : ℝ, lorentzTrial A b x * lorentzTrial A b x = 1 := by
+  refine ⟨Real.sqrt (2 * b ^ 3 / Real.pi), Real.sqrt_pos.2 (by positivity), ?_⟩
+  rw [lorentz_norm _ b hb, Real.sq_sqrt (by positivity)]
+  have hb0 : b ≠ 0 := hb.ne'
+  have hpi : π ≠ 0 := Real.pi_ne_zero
+  field_simp
+
+/-- For a positive energy `E` with `E² = ħ²ω²/2`, the Lorentzian trial family contains
+a normalized member whose energy is exactly `E`. -/
+theorem problem82_attain (ħ m ω E : ℝ) (hm : 0 < m) (hω : 0 < ω) (hE : 0 < E)
+    (hE2 : E ^ 2 = ħ ^ 2 * ω ^ 2 / 2) :
+    ∃ b A : ℝ, 0 < b ∧ ∫ x : ℝ, lorentzTrial A b x * lorentzTrial A b x = 1 ∧
+      kineticFirst ħ m (lorentzTrial A b)
+        + potentialExp (fun x => 1 / 2 * m * ω ^ 2 * x ^ 2) (lorentzTrial A b) = E := by
+  have hm0 : m ≠ 0 := hm.ne'
+  have hω0 : ω ≠ 0 := hω.ne'
+  have hq : 0 < E / (m * ω ^ 2) := by positivity
+  have hbpos : 0 < Real.sqrt (E / (m * ω ^ 2)) := Real.sqrt_pos.2 hq
+  have hb2 : Real.sqrt (E / (m * ω ^ 2)) ^ 2 = E / (m * ω ^ 2) := Real.sq_sqrt hq.le
+  obtain ⟨A, _, hN⟩ := exists_normalized_lorentz _ hbpos
+  refine ⟨Real.sqrt (E / (m * ω ^ 2)), A, hbpos, hN, ?_⟩
+  rw [problem82_energy ħ m ω A _ hm hbpos hN, hb2]
+  have hħ2 : ħ ^ 2 = 2 * E ^ 2 / ω ^ 2 := by
+    rw [eq_div_iff (pow_ne_zero 2 hω0), hE2]
+    ring
+  rw [hħ2]
+  field_simp <;> ring
+
+/-- Griffiths Problem 8.2 (harmonic oscillator, Lorentzian trial function `ψ = A/(x²+b²)`):
+the best bound from this family is `Emin > 0` with `Emin² = ħ²ω²/2`, i.e.
+`Emin = ħω/√2 ≈ 0.707 ħω`, which lies above the exact `E_gs = ħω/2` (Eq. 2.62). -/
+theorem problem82_bound (ħ m ω : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    ∃ Emin : ℝ, 0 < Emin ∧ Emin ^ 2 = ħ ^ 2 * ω ^ 2 / 2 ∧
+      (∀ b A : ℝ, 0 < b → ∫ x : ℝ, lorentzTrial A b x * lorentzTrial A b x = 1 →
+          Emin ≤ kineticFirst ħ m (lorentzTrial A b)
+            + potentialExp (fun x => 1 / 2 * m * ω ^ 2 * x ^ 2) (lorentzTrial A b)) ∧
+      ∃ b A : ℝ, 0 < b ∧ ∫ x : ℝ, lorentzTrial A b x * lorentzTrial A b x = 1 ∧
+          kineticFirst ħ m (lorentzTrial A b)
+            + potentialExp (fun x => 1 / 2 * m * ω ^ 2 * x ^ 2) (lorentzTrial A b) = Emin := by
+  have hħω : 0 < ħ ^ 2 * ω ^ 2 / 2 := by positivity
+  have hEpos : 0 < Real.sqrt (ħ ^ 2 * ω ^ 2 / 2) := Real.sqrt_pos.2 hħω
+  have hE2 : Real.sqrt (ħ ^ 2 * ω ^ 2 / 2) ^ 2 = ħ ^ 2 * ω ^ 2 / 2 := Real.sq_sqrt hħω.le
+  refine ⟨Real.sqrt (ħ ^ 2 * ω ^ 2 / 2), hEpos, hE2, ?_,
+    problem82_attain ħ m ω _ hm hω hEpos hE2⟩
+  intro b A hb hN
+  rw [problem82_energy ħ m ω A b hm hb hN]
+  set E := Real.sqrt (ħ ^ 2 * ω ^ 2 / 2) with hEdef
+  have hp : 0 < ħ ^ 2 / (4 * m * b ^ 2) := by positivity
+  have hq : 0 < m * ω ^ 2 * b ^ 2 / 2 := by positivity
+  have hpq : 4 * (ħ ^ 2 / (4 * m * b ^ 2)) * (m * ω ^ 2 * b ^ 2 / 2) = ħ ^ 2 * ω ^ 2 / 2 := by
+    have hb0 : b ≠ 0 := hb.ne'
+    have hm0 : m ≠ 0 := hm.ne'
+    field_simp
+  have hsq : E ^ 2 ≤ (ħ ^ 2 / (4 * m * b ^ 2) + m * ω ^ 2 * b ^ 2 / 2) ^ 2 := by
+    rw [hE2, ← hpq]
+    nlinarith [sq_nonneg (ħ ^ 2 / (4 * m * b ^ 2) - m * ω ^ 2 * b ^ 2 / 2)]
+  exact le_of_pow_le_pow_left₀ two_ne_zero (by positivity) hsq
+
 end Griffiths.Ch8
