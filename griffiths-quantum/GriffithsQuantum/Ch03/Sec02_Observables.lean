@@ -1006,6 +1006,107 @@ theorem problem3_6_spectrum :
     have := congrFun h 0
     simp at this
 
+/-- Solutions of `f'' = r² f` with `r ≠ 0` (no periodicity assumed) are
+`f(y) = A e^{ry} + B e^{−ry}` for constants `A, B`. -/
+theorem second_order_solution {f : ℝ → ℂ} {r : ℂ} (hr0 : r ≠ 0) (hf : ContDiff ℝ 2 f)
+    (heig : ∀ y, deriv (deriv f) y = r * r * f y) :
+    ∃ A B : ℂ, ∀ y : ℝ, f y = A * exp (r * (y : ℂ)) + B * exp (-r * (y : ℂ)) := by
+  have hfd : Differentiable ℝ f := hf.differentiable (by norm_num)
+  have hf1 : Differentiable ℝ (deriv f) :=
+    (hf.deriv' : ContDiff ℝ 1 (deriv f)).differentiable (by norm_num)
+  have hu : ∀ y, HasDerivAt (fun s => deriv f s - r * f s) (-r * (deriv f y - r * f y)) y := by
+    intro y
+    have h := (hf1 y).hasDerivAt.sub ((hfd y).hasDerivAt.const_mul r)
+    have e : -r * (deriv f y - r * f y) = deriv (deriv f) y - r * deriv f y := by
+      rw [heig y]; ring
+    rw [e]; exact h
+  have hv : ∀ y, HasDerivAt (fun s => deriv f s + r * f s) (r * (deriv f y + r * f y)) y := by
+    intro y
+    have h := (hf1 y).hasDerivAt.add ((hfd y).hasDerivAt.const_mul r)
+    have e : r * (deriv f y + r * f y) = deriv (deriv f) y + r * deriv f y := by
+      rw [heig y]; ring
+    rw [e]; exact h
+  have hU := linear_ode_solution (w := fun s => deriv f s - r * f s) (c := -r) hu
+  have hV := linear_ode_solution (w := fun s => deriv f s + r * f s) (c := r) hv
+  set u0 : ℂ := deriv f 0 - r * f 0 with hu0
+  set v0 : ℂ := deriv f 0 + r * f 0 with hv0
+  refine ⟨v0 / (2 * r), (-u0) / (2 * r), fun y => ?_⟩
+  have h1 : 2 * r * f y = (deriv f y + r * f y) - (deriv f y - r * f y) := by ring
+  have hUy : deriv f y - r * f y = u0 * exp (-r * (y : ℂ)) := hU y
+  have hVy : deriv f y + r * f y = v0 * exp (r * (y : ℂ)) := hV y
+  have key : f y = (v0 * exp (r * (y : ℂ)) + (-u0) * exp (-r * (y : ℂ))) / (2 * r) := by
+    rw [eq_div_iff (mul_ne_zero two_ne_zero hr0)]
+    linear_combination h1 + hVy - hUy
+  rw [key]
+  ring
+
+/-- **Problem 3.6** (complete eigenspace): for `n ∈ ℤ`, a function `f` is a `2π`-periodic `C²`
+eigenfunction of `d²/dφ²` with eigenvalue `−n²` iff `f = A e^{inφ} + B e^{−inφ}` for constants
+`A, B`. For `n ≠ 0` the eigenspace is therefore spanned by the two non-proportional functions
+`e^{±inφ}` (`problem3_6_degenerate`), so the eigenvalue `−n²` is doubly degenerate; for `n = 0`
+the eigenspace consists of the constants (`problem3_6_zero_eigen`). -/
+theorem problem3_6_eigenspace (n : ℤ) (f : ℝ → ℂ) :
+    (ContDiff ℝ 2 f ∧ Function.Periodic f (2 * π) ∧
+        ∀ φ, deriv (deriv f) φ = -(n : ℂ) ^ 2 * f φ)
+      ↔ ∃ A B : ℂ, ∀ φ : ℝ,
+          f φ = A * exp (I * (n : ℂ) * (φ : ℂ)) + B * exp (-I * (n : ℂ) * (φ : ℂ)) := by
+  constructor
+  · rintro ⟨hf, _hper, heig⟩
+    by_cases hn : n = 0
+    · subst hn
+      have hc := problem3_6_zero_eigen hf _hper (fun φ => by simpa using heig φ)
+      exact ⟨f 0, 0, fun φ => by simp [hc φ]⟩
+    · have hr0 : I * (n : ℂ) ≠ 0 := mul_ne_zero I_ne_zero (by exact_mod_cast hn)
+      obtain ⟨A, B, h⟩ := second_order_solution hr0 hf
+        (fun y => by linear_combination heig y + (-(n : ℂ) ^ 2 * f y) * I_sq)
+      refine ⟨A, B, fun φ => ?_⟩
+      rw [h φ, show -(I * (n : ℂ)) * (φ : ℂ) = -I * (n : ℂ) * (φ : ℂ) by ring]
+  · rintro ⟨A, B, h⟩
+    have hfun : f = fun φ : ℝ =>
+        A * exp (I * (n : ℂ) * (φ : ℂ)) + B * exp (-I * (n : ℂ) * (φ : ℂ)) := funext h
+    subst hfun
+    have hC : ∀ c : ℂ, ContDiff ℝ 2 (fun y : ℝ => exp (c * (y : ℂ))) := fun c => by
+      have hl : ContDiff ℝ 2 (fun φ : ℝ => (φ : ℂ)) := Complex.ofRealCLM.contDiff
+      exact (contDiff_const.mul hl).cexp
+    have hD : ∀ (c : ℂ) (t : ℝ),
+        HasDerivAt (fun y : ℝ => exp (c * (y : ℂ))) (c * exp (c * (t : ℂ))) t := by
+      intro c t
+      have hl : HasDerivAt (fun y : ℝ => c * (y : ℂ)) c t := by
+        simpa using ((hasDerivAt_id t).ofReal_comp).const_mul c
+      convert hl.cexp using 1
+      ring
+    refine ⟨?_, ?_, ?_⟩
+    · exact ((contDiff_const (c := A)).mul (hC (I * (n : ℂ)))).add
+        ((contDiff_const (c := B)).mul (hC (-I * (n : ℂ))))
+    · intro x
+      have e1 : exp (I * (n : ℂ) * ((x + 2 * π : ℝ) : ℂ)) = exp (I * (n : ℂ) * (x : ℂ)) := by
+        rw [show I * (n : ℂ) * ((x + 2 * π : ℝ) : ℂ)
+            = I * (n : ℂ) * (x : ℂ) + (n : ℂ) * (2 * π * I) by push_cast; ring,
+          Complex.exp_add, Complex.exp_int_mul_two_pi_mul_I, mul_one]
+      have e2 : exp (-I * (n : ℂ) * ((x + 2 * π : ℝ) : ℂ)) = exp (-I * (n : ℂ) * (x : ℂ)) := by
+        rw [show -I * (n : ℂ) * ((x + 2 * π : ℝ) : ℂ)
+            = -I * (n : ℂ) * (x : ℂ) + ((-n : ℤ) : ℂ) * (2 * π * I) by push_cast; ring,
+          Complex.exp_add, Complex.exp_int_mul_two_pi_mul_I, mul_one]
+      simp only
+      rw [e1, e2]
+    · intro φ
+      have hd1 : deriv (fun y : ℝ => A * exp (I * (n : ℂ) * (y : ℂ))
+            + B * exp (-I * (n : ℂ) * (y : ℂ)))
+          = fun t : ℝ => A * (I * (n : ℂ) * exp (I * (n : ℂ) * (t : ℂ)))
+            + B * (-I * (n : ℂ) * exp (-I * (n : ℂ) * (t : ℂ))) := by
+        funext t
+        exact (((hD (I * (n : ℂ)) t).const_mul A).add ((hD (-I * (n : ℂ)) t).const_mul B)).deriv
+      have hdd : deriv (deriv (fun y : ℝ => A * exp (I * (n : ℂ) * (y : ℂ))
+            + B * exp (-I * (n : ℂ) * (y : ℂ)))) φ
+          = A * (I * (n : ℂ) * (I * (n : ℂ) * exp (I * (n : ℂ) * (φ : ℂ))))
+            + B * (-I * (n : ℂ) * (-I * (n : ℂ) * exp (-I * (n : ℂ) * (φ : ℂ)))) := by
+        rw [hd1]
+        exact (((((hD (I * (n : ℂ)) φ).const_mul (I * (n : ℂ))).const_mul A).add
+          ((((hD (-I * (n : ℂ)) φ).const_mul (-I * (n : ℂ))).const_mul B)))).deriv
+      rw [hdd]
+      linear_combination (A * exp (I * (n : ℂ) * (φ : ℂ)) * (n : ℂ) ^ 2) * I_sq
+        + (B * exp (-I * (n : ℂ) * (φ : ℂ)) * (n : ℂ) ^ 2) * I_sq
+
 /-! ## Eq. (3.24): the time-independent Schrödinger equation as an eigenvalue equation -/
 
 /-- Griffiths Eq. (3.24) (definitional unfolding of `TISE`): `Ĥψ = Eψ` (as functions) is the
