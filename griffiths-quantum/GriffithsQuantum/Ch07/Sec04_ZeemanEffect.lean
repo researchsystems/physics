@@ -475,4 +475,149 @@ theorem problem7_27_p_m1_down (Ry α μB B : ℝ) :
   norm_num
   ring
 
+
+/-! ## 8. Problem 7.26: the strong-field fine-structure formula (Eq. 7.86) -/
+
+/-- Griffiths Problem 7.26. Starting from the relativistic correction (Eq. 7.58),
+`E¹_r = −(E_n²/2mc²)[4n/(ℓ+½) − 3]`, and the spin–orbit term (Eq. 7.63) with
+`⟨1/r³⟩ = 1/[ℓ(ℓ+½)(ℓ+1) n³ a³]` (Eq. 7.66) and `S·L = ħ² m_ℓ m_s` (Eq. 7.85), the first-order
+fine-structure energy `E¹_fs = E¹_r + E¹_so` is Eq. (7.86):
+`(Ry α²/n³) {3/(4n) − [ℓ(ℓ+1) − m_ℓ m_s]/[ℓ(ℓ+½)(ℓ+1)]}` with `Ry = α² mc²/2`.
+Here `α = e²/(4πε₀ħc)` (fine-structure constant) and `a = 4πε₀ħ²/(me²)` (Bohr radius, Eq. 4.72)
+are given by their defining equations; `E_n = −Ry/n²` (Eq. 4.70). The expectation values of
+Eqs. (7.58), (7.66) and (7.85) enter as hypotheses (they are earlier results of the book). -/
+theorem problem7_26 (e ε₀ ħ m c α a n ℓ mℓ ms En Er Eso : ℝ)
+    (he : e ≠ 0) (hε : ε₀ ≠ 0) (hħ : ħ ≠ 0) (hm : m ≠ 0) (hc : c ≠ 0) (hn : n ≠ 0)
+    (hℓ : ℓ ≠ 0) (hℓ1 : ℓ + 1 ≠ 0) (hℓ2 : ℓ + 1 / 2 ≠ 0)
+    (hα : α = e ^ 2 / (4 * π * ε₀ * ħ * c))
+    (ha : a = 4 * π * ε₀ * ħ ^ 2 / (m * e ^ 2))
+    (hEn : En = -(α ^ 2 * m * c ^ 2 / 2) / n ^ 2)
+    (hEr : Er = -(En ^ 2) / (2 * m * c ^ 2) * (4 * n / (ℓ + 1 / 2) - 3))
+    (hEso : Eso = (e ^ 2 / (8 * π * ε₀)) * (1 / (m ^ 2 * c ^ 2))
+        * (1 / (ℓ * (ℓ + 1 / 2) * (ℓ + 1) * n ^ 3 * a ^ 3)) * (ħ ^ 2 * mℓ * ms)) :
+    Er + Eso = fsStrongEnergy (α ^ 2 * m * c ^ 2 / 2) α n ℓ mℓ ms := by
+  have hπ : π ≠ 0 := Real.pi_ne_zero
+  subst hα ha hEn hEr hEso
+  unfold fsStrongEnergy fsBracket
+  field_simp
+  ring
+
+/-! ## 9. Problem 7.29: the matrix `W` for n = 2 (Eq. 7.88 and the printed matrix)
+
+Product basis `|ℓ m_ℓ m_s⟩` ordered as
+`0: |0 0 ↑⟩, 1: |0 0 ↓⟩, 2: |1 1 ↑⟩, 3: |1 1 ↓⟩, 4: |1 0 ↑⟩, 5: |1 0 ↓⟩, 6: |1 −1 ↑⟩, 7: |1 −1 ↓⟩`.
+The Zeeman operator `H'_Z = β (L_z + 2S_z)/ħ` is diagonal with entries `m_ℓ + 2m_s`. The fine-structure
+operator is diagonal in the basis `ψ₁…ψ₈` of Griffiths §7.4.3 with eigenvalues `−5γ, −5γ, −γ, −γ, −γ, −5γ, −γ, −5γ`
+(Eq. 7.68). The Clebsch–Gordan vectors `ψⱼ` are the columns of `psiMat`. -/
+
+/-- Zeeman eigenvalues `m_ℓ + 2 m_s` (in units of `β = μ_B B_ext`) on the product basis. -/
+def zeemanDiag : Fin 8 → ℝ := ![1, -1, 2, 0, 1, -1, 0, -2]
+
+/-- Fine-structure eigenvalues (in units of `γ`) of `ψ₁…ψ₈` (Griffiths Eq. 7.68, n = 2). -/
+def fsDiag : Fin 8 → ℝ := ![-5, -5, -1, -1, -1, -5, -1, -5]
+
+/-- Clebsch–Gordan change of basis `ψⱼ = Σᵢ (psiMat a b) i j · |product state i⟩`, with
+`a = √(2/3)`, `b = √(1/3)` (Griffiths §7.4.3). -/
+def psiMat (a b : ℝ) : Matrix (Fin 8) (Fin 8) ℝ :=
+  !![1, 0, 0, 0, 0, 0, 0, 0;
+     0, 1, 0, 0, 0, 0, 0, 0;
+     0, 0, 1, 0, 0, 0, 0, 0;
+     0, 0, 0, 0, b, a, 0, 0;
+     0, 0, 0, 0, a, -b, 0, 0;
+     0, 0, 0, 0, 0, 0, a, b;
+     0, 0, 0, 0, 0, 0, b, -a;
+     0, 0, 0, 1, 0, 0, 0, 0]
+
+/-- The printed matrix `−W` of Griffiths §7.4.3 (in the basis `ψ₁…ψ₈`), with `β = μ_B B_ext` and
+`γ = (α/8)² · 13.6 eV`. -/
+def printedNegW (β γ : ℝ) : Matrix (Fin 8) (Fin 8) ℝ :=
+  !![5 * γ - β, 0, 0, 0, 0, 0, 0, 0;
+     0, 5 * γ + β, 0, 0, 0, 0, 0, 0;
+     0, 0, γ - 2 * β, 0, 0, 0, 0, 0;
+     0, 0, 0, γ + 2 * β, 0, 0, 0, 0;
+     0, 0, 0, 0, γ - 2 / 3 * β, √2 / 3 * β, 0, 0;
+     0, 0, 0, 0, √2 / 3 * β, 5 * γ - 1 / 3 * β, 0, 0;
+     0, 0, 0, 0, 0, 0, γ + 2 / 3 * β, √2 / 3 * β;
+     0, 0, 0, 0, 0, 0, √2 / 3 * β, 5 * γ + 1 / 3 * β]
+
+/-- Griffiths Problem 7.29 (algebraic core): for `a² = 2/3`, `b² = 1/3`, `ab = √2/3`, the printed
+matrix `−W` equals `−β Pᵀ diag(m_ℓ+2m_s) P − γ diag(fsDiag)`. -/
+theorem problem7_29_W_matrix_gen (β γ a b : ℝ) (ha2 : a ^ 2 = 2 / 3) (hb2 : b ^ 2 = 1 / 3)
+    (hab : a * b = √2 / 3) :
+    printedNegW β γ
+      = -β • (Matrix.transpose (psiMat a b) * Matrix.diagonal zeemanDiag * psiMat a b)
+        - γ • Matrix.diagonal fsDiag := by
+  ext i j
+  fin_cases i <;> fin_cases j <;>
+    simp [printedNegW, psiMat, zeemanDiag, fsDiag, Matrix.mul_apply, Fin.sum_univ_eight,
+      Matrix.diagonal] <;>
+    first
+      | ring1
+      | (linear_combination β * hab)
+      | (linear_combination (-β) * hab)
+      | (linear_combination β * ha2)
+      | (linear_combination (-β) * ha2)
+      | (linear_combination β * hb2)
+      | (linear_combination (-β) * hb2)
+      | (linear_combination β * (ha2 - hb2))
+      | (linear_combination (-β) * (ha2 - hb2))
+
+/-- Griffiths Problem 7.29: the printed matrix `−W` of §7.4.3 is `−(H'_Z + H'_fs)` in the
+`ψ₁…ψ₈` basis, with `H'_Z` and `H'_fs` as in `problem7_29_W_matrix_gen` and `a = √(2/3)`,
+`b = √(1/3)`. -/
+theorem problem7_29_W_matrix (β γ : ℝ) :
+    printedNegW β γ
+      = -β • (Matrix.transpose (psiMat (√(2 / 3)) (√(1 / 3)))
+          * Matrix.diagonal zeemanDiag * psiMat (√(2 / 3)) (√(1 / 3)))
+        - γ • Matrix.diagonal fsDiag := by
+  have ha2 : (√(2 / 3) : ℝ) ^ 2 = 2 / 3 := Real.sq_sqrt (by norm_num)
+  have hb2 : (√(1 / 3) : ℝ) ^ 2 = 1 / 3 := Real.sq_sqrt (by norm_num)
+  have hab : √(2 / 3) * √(1 / 3) = √2 / 3 := by
+    rw [← Real.sqrt_mul (by norm_num)]
+    rw [show (2 / 3 : ℝ) * (1 / 3) = (√2 / 3) ^ 2 by
+      rw [div_pow, Real.sq_sqrt (by norm_num)]; norm_num]
+    exact Real.sqrt_sq (by positivity)
+  exact problem7_29_W_matrix_gen β γ _ _ ha2 hb2 hab
+
+/-- Eq. (7.88), first block: the `2 × 2` block of `−W` on `(ψ₅, ψ₆)`, `[[γ − 2β/3, √2β/3],
+[√2β/3, 5γ − β/3]]`, has `det(block − x) = λ² − x(6γ − β) + (5γ² − (11/3)γβ)`. -/
+theorem block1_det_7_88 (β γ x : ℝ) :
+    Matrix.det !![γ - 2 / 3 * β - x, √2 / 3 * β; √2 / 3 * β, 5 * γ - 1 / 3 * β - x]
+      = x ^ 2 - x * (6 * γ - β) + (5 * γ ^ 2 - 11 / 3 * γ * β) := by
+  have h2 : (√2 : ℝ) ^ 2 = 2 := Real.sq_sqrt (by norm_num)
+  rw [Matrix.det_fin_two_of]
+  linear_combination (-(β ^ 2) / 9) * h2
+
+/-- Eq. (7.88) second block: `[[γ + 2β/3, √2β/3], [√2β/3, 5γ + β/3]]` has characteristic polynomial
+`λ² − x(6γ + β) + (5γ² + (11/3)γβ)`, the first block with `β → −β`. -/
+theorem block2_det_7_88 (β γ x : ℝ) :
+    Matrix.det !![γ + 2 / 3 * β - x, √2 / 3 * β; √2 / 3 * β, 5 * γ + 1 / 3 * β - x]
+      = x ^ 2 - x * (6 * γ + β) + (5 * γ ^ 2 + 11 / 3 * γ * β) := by
+  have h2 : (√2 : ℝ) ^ 2 = 2 := Real.sq_sqrt (by norm_num)
+  rw [Matrix.det_fin_two_of]
+  linear_combination (-(β ^ 2) / 9) * h2
+
+/-- Eq. (7.88): both eigenvalues `λ_σ = eig788 γ β σ` (σ = ±1) of the first block are roots of its
+determinant equation. -/
+theorem block1_eig_7_88 (β γ σ : ℝ) (hσ : σ ^ 2 = 1) :
+    Matrix.det !![γ - 2 / 3 * β - eig788 γ β σ, √2 / 3 * β;
+                  √2 / 3 * β, 5 * γ - 1 / 3 * β - eig788 γ β σ] = 0 := by
+  rw [block1_det_7_88]
+  exact eig788_char γ β σ hσ
+
+/-- Eq. (7.88): the second block has eigenvalues `eig788 γ (−β) σ`. -/
+theorem block2_eig_7_88 (β γ σ : ℝ) (hσ : σ ^ 2 = 1) :
+    Matrix.det !![γ + 2 / 3 * β - eig788 γ (-β) σ, √2 / 3 * β;
+                  √2 / 3 * β, 5 * γ + 1 / 3 * β - eig788 γ (-β) σ] = 0 := by
+  rw [block2_det_7_88]
+  have h := eig788_char γ (-β) σ hσ
+  linear_combination h
+
+/-- Griffiths Table 7.2, rows 5–6 in terms of the Eq. (7.88) eigenvalues: the table energies are
+`E₂ − λ_σ` with `σ = −1` (entry 5) and `σ = +1` (entry 6). -/
+theorem table72_block1 (E2 γ β : ℝ) :
+    table72 E2 γ β 4 = E2 - eig788 γ β (-1) ∧ table72 E2 γ β 5 = E2 - eig788 γ β 1 := by
+  unfold table72 eig788
+  constructor <;> simp <;> ring
+
 end Griffiths.Ch7
