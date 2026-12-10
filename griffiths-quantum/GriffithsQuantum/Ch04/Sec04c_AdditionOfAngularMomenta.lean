@@ -584,6 +584,92 @@ theorem chi_solves_tdse (γ B0 ω ħ t : ℝ) (hω : ω ≠ 0) (k : Fin 2) :
       simp only [Complex.I_sq]
       ring
 
+/-- The overlap `⟨x|χ⟩ = Σᵢ x̄ᵢ χᵢ` of two single-particle spin states. -/
+def pInner (x χ : SpinHalfVec) : ℂ := ∑ i, conj (x i) * χ i
+
+lemma exp_pm_I_mul (y : ℝ) :
+    Complex.exp (I * (y : ℂ)) - Complex.exp (-I * (y : ℂ)) = 2 * I * (Real.sin y : ℂ) := by
+  have e1 : Complex.exp (I * (y : ℂ)) = Complex.cos y + Complex.sin y * I := by
+    rw [mul_comm, Complex.exp_mul_I]
+  have e2 : Complex.exp (-I * (y : ℂ)) = Complex.cos y - Complex.sin y * I := by
+    rw [show -I * (y : ℂ) = ((-y : ℝ) : ℂ) * I by push_cast; ring, Complex.exp_mul_I,
+      Complex.ofReal_neg, Complex.cos_neg, Complex.sin_neg]
+    ring
+  rw [e1, e2, ← Complex.ofReal_sin]
+  ring
+
+/-- Problem 4.36(c): the probability of obtaining `S_x = −ħ/2` at time `t` is
+`|⟨χ₋^{(x)}|χ(t)⟩|² = sin²(γB₀ sin(ωt)/(2ω))`. -/
+theorem problem4_36c (γ B0 ω t : ℝ) :
+    Complex.normSq (pInner xDown (chi γ B0 ω t)) = Real.sin (alpha γ B0 ω t) ^ 2 := by
+  have hc : conj invSqrtTwo = invSqrtTwo := by
+    unfold invSqrtTwo
+    exact Complex.conj_ofReal _
+  have key := exp_pm_I_mul (alpha γ B0 ω t)
+  have hsum : pInner xDown (chi γ B0 ω t) = I * (Real.sin (alpha γ B0 ω t) : ℂ) := by
+    unfold pInner xDown chi
+    simp only [Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons,
+      map_neg, hc]
+    linear_combination (invSqrtTwo) ^ 2 * key + 2 * I * (Real.sin (alpha γ B0 ω t) : ℂ) * invSqrtTwo_sq
+  rw [hsum, Complex.normSq_apply]
+  simp only [Complex.mul_re, Complex.mul_im, Complex.I_re, Complex.I_im, Complex.ofReal_re,
+    Complex.ofReal_im]
+  ring
+
+/-- Problem 4.36(d), first half: complete flip (probability one) of `S_x` occurs at some time
+exactly when `π ω ≤ |γ| B₀`; so the minimum field for a complete flip is `B₀ = π ω / |γ|`. -/
+theorem problem4_36d (γ B0 ω : ℝ) (hω : 0 < ω) (hB : 0 < B0) :
+    (∃ t : ℝ, Real.sin (alpha γ B0 ω t) ^ 2 = 1) ↔ Real.pi * ω ≤ |γ| * B0 := by
+  obtain ⟨c, hcdef⟩ : ∃ c : ℝ, c = γ * B0 / (2 * ω) := ⟨_, rfl⟩
+  have hc : ∀ t, alpha γ B0 ω t = c * Real.sin (ω * t) := by
+    intro t; rw [hcdef]; unfold alpha; ring
+  have habs : |c| = |γ| * B0 / (2 * ω) := by
+    rw [hcdef, abs_div, abs_mul, abs_of_pos hB, abs_of_pos (by positivity : (0 : ℝ) < 2 * ω)]
+  constructor
+  · rintro ⟨t, ht⟩
+    have hcos2 : Real.cos (alpha γ B0 ω t) ^ 2 = 0 := by
+      have := Real.sin_sq_add_cos_sq (alpha γ B0 ω t)
+      linarith
+    have hcos : Real.cos (alpha γ B0 ω t) = 0 := (pow_eq_zero_iff two_ne_zero).mp hcos2
+    obtain ⟨k, hk⟩ := Real.cos_eq_zero_iff.mp hcos
+    have hk1 : (1 : ℝ) ≤ |2 * (k : ℝ) + 1| := by
+      have h1 : (1 : ℝ) ≤ |((2 * k + 1 : ℤ) : ℝ)| := by
+        rw [← Int.cast_abs]
+        exact_mod_cast Int.one_le_abs (by omega)
+      push_cast at h1
+      exact h1
+    have hA : Real.pi / 2 ≤ |alpha γ B0 ω t| := by
+      rw [hk, abs_div, abs_mul, abs_of_pos Real.pi_pos, abs_two]
+      nlinarith [Real.pi_pos]
+    have hle : |alpha γ B0 ω t| ≤ |c| := by
+      rw [hc t, abs_mul]
+      exact mul_le_of_le_one_right (abs_nonneg c) (Real.abs_sin_le_one _)
+    have hpc : Real.pi / 2 ≤ |γ| * B0 / (2 * ω) := by
+      rw [← habs]; linarith
+    rw [le_div_iff₀ (by positivity)] at hpc
+    nlinarith
+  · intro hle
+    have hc_abs : Real.pi / 2 ≤ |c| := by
+      rw [habs, le_div_iff₀ (by positivity)]
+      nlinarith
+    have hcne : c ≠ 0 := by
+      intro h; rw [h, abs_zero] at hc_abs; linarith [Real.pi_pos]
+    obtain ⟨s0, hs0def⟩ : ∃ s0 : ℝ, s0 = Real.pi / (2 * c) := ⟨_, rfl⟩
+    have hs0abs : |s0| ≤ 1 := by
+      have : |s0| = Real.pi / (2 * |c|) := by
+        rw [hs0def, abs_div, abs_mul, abs_of_pos Real.pi_pos, abs_two]
+      rw [this, div_le_one (by positivity)]
+      linarith
+    obtain ⟨h1, h2⟩ := abs_le.mp hs0abs
+    have hcs : c * s0 = Real.pi / 2 := by
+      rw [hs0def]; field_simp
+    refine ⟨Real.arcsin s0 / ω, ?_⟩
+    have hsin : Real.sin (ω * (Real.arcsin s0 / ω)) = s0 := by
+      have : ω * (Real.arcsin s0 / ω) = Real.arcsin s0 := by field_simp
+      rw [this, Real.sin_arcsin h1 h2]
+    rw [hc, hsin, hcs, Real.sin_pi_div_two]
+    norm_num
+
 end Problem4_36
 
 end Griffiths.Ch4.AddAM
