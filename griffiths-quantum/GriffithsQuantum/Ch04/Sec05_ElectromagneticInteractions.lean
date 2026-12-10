@@ -577,4 +577,60 @@ theorem landau_z_ground_state {ħ q K m : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (
   field_simp
   ring
 
+/-! ## Eqs. (4.207)–(4.212): removing a curl-free vector potential by a phase
+
+With `ħ g' = qA` (Eq. 4.209) and `Ψ = e^{ig}Ψ'` (Eq. 4.208), the equation
+`(1/2m)(−iħ∂ − qA)²Ψ = iħ ∂Ψ/∂t` (Eq. 4.207) becomes the free equation
+`−(ħ²/2m) ∂²Ψ'/∂x² = iħ ∂Ψ'/∂t` (Eq. 4.212), one dimension. -/
+
+/-- Griffiths Eqs. (4.207)–(4.212), one-dimensional: if `Ψ'` solves the free equation
+`−(ħ²/2m)∂ₓ²Ψ' = iħ∂_tΨ'`, then `Ψ = e^{ig}Ψ'`, with `ħg' = qA` (static `A`),
+solves `(1/2m)(−iħ∂ₓ − qA)²Ψ = iħ∂_tΨ`. -/
+theorem eq_4_212_gauge_removal {ħ m q : ℝ} (hħ : ħ ≠ 0) (A g : ℝ → ℝ)
+    (hg : ∀ x, HasDerivAt g (q / ħ * A x) x) (Ψ' : ℝ → ℝ → ℂ)
+    (hΨx : ∀ t, Differentiable ℝ (fun y => Ψ' y t))
+    (hΨxx : ∀ t, Differentiable ℝ (fun y => deriv (fun z => Ψ' z t) y))
+    (hΨt : ∀ x, Differentiable ℝ (fun s => Ψ' x s))
+    (hfree : ∀ x t, -((ħ : ℂ) ^ 2 / (2 * (m : ℂ))) * pdx2 Ψ' x t = I * ħ * pdt Ψ' x t) :
+    ∀ x t, (1 / (2 * (m : ℂ))) * Dop ħ q A (Dop ħ q A (fun y => exp (I * (g y : ℂ)) * Ψ' y t)) x
+      = I * ħ * pdt (fun y s => exp (I * (g y : ℂ)) * Ψ' y s) x t := by
+  intro x t
+  have hdd := Dop_sq_gauge_phase hħ A g hg (fun y => Ψ' y t) (hΨx t) (hΨxx t) x
+  have hT : pdt (fun y s => exp (I * (g y : ℂ)) * Ψ' y s) x t
+      = exp (I * (g x : ℂ)) * pdt Ψ' x t := by
+    unfold pdt
+    exact ((hΨt x t).hasDerivAt.const_mul (exp (I * (g x : ℂ)))).deriv
+  rw [hT, hdd]
+  have hf2 : -((ħ : ℂ) ^ 2 / (2 * (m : ℂ))) * deriv (deriv (fun z => Ψ' z t)) x
+      = I * ħ * pdt Ψ' x t := hfree x t
+  linear_combination (exp (I * (g x : ℂ))) * hf2
+
+/-! ## Eq. (4.201)–(4.204): the ODE on the ring -/
+
+/-- Griffiths Eqs. (4.201)–(4.204): for `f(φ) = e^{iλφ}` the residual of the ODE
+`f'' − 2iβ f' + ε f` is `(−λ² + 2βλ + ε) f`; it vanishes exactly when
+`λ = β ± √(β² + ε)` (Eq. 4.204). -/
+theorem ode_residual_plane_wave (β ε l : ℝ) (φ : ℝ) :
+    deriv (deriv (fun y : ℝ => exp (I * (l : ℂ) * (y : ℂ)))) φ
+        - 2 * I * (β : ℂ) * deriv (fun y : ℝ => exp (I * (l : ℂ) * (y : ℂ))) φ
+        + (ε : ℂ) * exp (I * (l : ℂ) * (φ : ℂ))
+      = (-(l : ℂ) ^ 2 + 2 * (β : ℂ) * l + ε) * exp (I * (l : ℂ) * (φ : ℂ)) := by
+  have hd : ∀ y : ℝ, HasDerivAt (fun y : ℝ => exp (I * (l : ℂ) * (y : ℂ)))
+      (exp (I * (l : ℂ) * (y : ℂ)) * (I * (l : ℂ))) y := by
+    intro y
+    have h1 : HasDerivAt (fun y : ℝ => (y : ℂ)) 1 y := by
+      simpa using (hasDerivAt_id y).ofReal_comp
+    exact ((h1.const_mul (I * (l : ℂ))).cexp).congr_deriv (by ring)
+  have hf : deriv (fun y : ℝ => exp (I * (l : ℂ) * (y : ℂ)))
+      = fun y : ℝ => exp (I * (l : ℂ) * (y : ℂ)) * (I * (l : ℂ)) :=
+    funext fun y => (hd y).deriv
+  have hff : deriv (deriv (fun y : ℝ => exp (I * (l : ℂ) * (y : ℂ)))) φ
+      = (I * (l : ℂ)) * ((I * (l : ℂ)) * exp (I * (l : ℂ) * (φ : ℂ))) := by
+    rw [hf]
+    rw [((hd φ).mul_const (I * (l : ℂ))).deriv]
+    ring
+  rw [hff, hf]
+  simp only
+  linear_combination (exp (I * (l : ℂ) * (φ : ℂ)) * ((l : ℂ) ^ 2 - 2 * (β : ℂ) * l)) * I_sq
+
 end Griffiths.Ch4
