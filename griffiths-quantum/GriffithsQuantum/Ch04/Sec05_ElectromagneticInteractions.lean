@@ -484,4 +484,97 @@ theorem problem_4_44 {ħ m q : ℝ} (hħ : ħ ≠ 0) (A ϕ Λ : ℝ → ℝ → 
   push_cast at hS' ⊢
   linear_combination E * hS'
 
+/-! ## Problem 4.43: the fields `A = (B₀/2)(x ŷ − y x̂)`, `ϕ = K z²`
+
+Part (a): `E = −∇ϕ − ∂A/∂t = −2Kz ẑ` and `B = ∇ × A = B₀ ẑ`. -/
+
+/-- The vector potential of Problem 4.43: `A = (B₀/2)(x ŷ − y x̂)`. -/
+def A43 (B0 : ℝ) : (Fin 3 → ℝ) → ℝ → Fin 3 → ℝ :=
+  fun r _ => ![-(B0 / 2) * r 1, (B0 / 2) * r 0, 0]
+
+/-- The scalar potential of Problem 4.43: `ϕ = K z²`. -/
+def phi43 (K : ℝ) : (Fin 3 → ℝ) → ℝ → ℝ :=
+  fun r _ => K * (r 2) ^ 2
+
+/-- Griffiths Problem 4.43(a): `E = −2Kz ẑ` for the fields of Problem 4.43. -/
+theorem problem_4_43_E (B0 K : ℝ) (r : Fin 3 → ℝ) (t : ℝ) :
+    elecField (phi43 K) (A43 B0) r t = ![0, 0, -(2 * K * r 2)] := by
+  funext i
+  fin_cases i <;>
+    simp [elecField, partialR, timeDerivR, phi43, A43, Function.update_apply] <;> ring
+
+/-- Griffiths Problem 4.43(a): `B = B₀ ẑ` for the fields of Problem 4.43. -/
+theorem problem_4_43_B (B0 K : ℝ) (r : Fin 3 → ℝ) (t : ℝ) :
+    magField (A43 B0) r t = ![0, 0, B0] := by
+  funext i
+  fin_cases i <;>
+    simp [magField, partialR, A43, Function.update_apply] <;> ring
+
+/-! ### Problem 4.43(b): allowed energies
+
+`E(n₁,n₂) = (n₁ + ½) ħω₁ + (n₂ + ½) ħω₂` with `ω₁ = qB₀/m`, `ω₂ = √(2qK/m)`
+(Eq. 4.195, with `ħ` restored). -/
+
+/-- The frequencies of Problem 4.43(b): `ω₁ = qB₀/m` and `ω₂ = √(2qK/m)`. -/
+def landauOmega1 (q B0 m : ℝ) : ℝ := q * B0 / m
+def landauOmega2 (q K m : ℝ) : ℝ := Real.sqrt (2 * q * K / m)
+
+/-- Griffiths Eq. (4.195): the allowed energies `E(n₁,n₂)`, `n₁,n₂ = 0,1,2,…`. -/
+def landauEnergy (ħ q B0 K m : ℝ) (n1 n2 : ℕ) : ℝ :=
+  (n1 + 1 / 2) * ħ * landauOmega1 q B0 m + (n2 + 1 / 2) * ħ * landauOmega2 q K m
+
+/-- The time-independent minimal-coupling equation in three dimensions, `Ĥψ = Eψ` with
+`Ĥ = (1/2m) Σᵢ Πᵢ² + qϕ` (Griffiths Eqs. 4.190 and 4.191, stationary form), for
+`ψ(r)` (evaluated at time `0`, the fields being static). -/
+def TISE3 (ħ m q : ℝ) (A : (Fin 3 → ℝ) → ℝ → Fin 3 → ℝ) (ϕ : (Fin 3 → ℝ) → ℝ → ℝ)
+    (ψ : (Fin 3 → ℝ) → ℂ) (E : ℝ) : Prop :=
+  ∀ r : Fin 3 → ℝ,
+    (1 / (2 * (m : ℂ))) * ∑ i : Fin 3,
+        piOp ħ q A (fun r' _ => piOp ħ q A (fun r'' _ => ψ r'') i r' 0) i r 0
+      + (q * ϕ r 0 : ℂ) * ψ r = (E : ℂ) * ψ r
+
+/-- Statement only (Griffiths Problem 4.43(b), Eq. 4.195): every allowed energy
+`E(n₁,n₂)` is an energy of a stationary state of Problem 4.43's Hamiltonian
+(existence part). The completeness part (that there are no other energies) and the
+explicit Landau-level eigenfunctions are not formalised. -/
+def landau_eigenvalue_statement (ħ q B0 K m : ℝ) : Prop :=
+  ∀ n1 n2 : ℕ, ∃ ψ : (Fin 3 → ℝ) → ℂ, ψ ≠ 0 ∧
+    TISE3 ħ m q (A43 B0) (phi43 K) ψ (landauEnergy ħ q B0 K m n1 n2)
+
+/-- One-dimensional ground state of the `z`-oscillator in Problem 4.43(b): with
+`ω₂ = √(2qK/m)` and `a = mω₂/(2ħ)`, `ψ(z) = e^{−a z²}` satisfies
+`−(ħ²/2m) ψ'' + qK z² ψ = (ħω₂/2) ψ`, so the `z`-part of the ground state has energy
+`ħω₂/2`, the `n₂ = 0` term of Eq. (4.195). -/
+theorem landau_z_ground_state {ħ q K m : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (hq : 0 < q * K)
+    (hmpos : 0 < m) (z : ℝ) :
+    -(ħ ^ 2 / (2 * m)) * deriv (deriv (fun y : ℝ => Real.exp (-(m * landauOmega2 q K m / (2 * ħ)) * y ^ 2))) z
+      + q * K * z ^ 2 * Real.exp (-(m * landauOmega2 q K m / (2 * ħ)) * z ^ 2)
+      = (ħ * landauOmega2 q K m / 2) * Real.exp (-(m * landauOmega2 q K m / (2 * ħ)) * z ^ 2) := by
+  have hsq : landauOmega2 q K m ^ 2 = 2 * q * K / m := by
+    unfold landauOmega2
+    rw [Real.sq_sqrt (div_nonneg (by nlinarith) hmpos.le)]
+  have hK : q * K = m * landauOmega2 q K m ^ 2 / 2 := by
+    rw [hsq]
+    field_simp
+  generalize landauOmega2 q K m = ω at hK ⊢
+  generalize hA : m * ω / (2 * ħ) = a
+  have hd1 : ∀ y : ℝ, HasDerivAt (fun y : ℝ => Real.exp (-a * y ^ 2))
+      (Real.exp (-a * y ^ 2) * (-a * (2 * y))) y := by
+    intro y
+    have h : HasDerivAt (fun y : ℝ => -a * y ^ 2) (-a * (2 * y)) y := by
+      simpa using (hasDerivAt_pow 2 y).const_mul (-a)
+    exact h.exp
+  have hfun : deriv (fun y : ℝ => Real.exp (-a * y ^ 2))
+      = fun y => Real.exp (-a * y ^ 2) * (-a * (2 * y)) := funext fun y => (hd1 y).deriv
+  have hl : HasDerivAt (fun y : ℝ => -a * (2 * y)) (-a * 2) z := by
+    simpa using ((hasDerivAt_id' z).const_mul 2).const_mul (-a)
+  have hd2 : deriv (deriv (fun y : ℝ => Real.exp (-a * y ^ 2))) z
+      = Real.exp (-a * z ^ 2) * (-a * (2 * z)) * (-a * (2 * z))
+        + Real.exp (-a * z ^ 2) * (-a * 2) := by
+    rw [hfun]
+    exact ((hd1 z).mul hl).deriv
+  rw [hd2, hK, ← hA]
+  field_simp
+  ring
+
 end Griffiths.Ch4
