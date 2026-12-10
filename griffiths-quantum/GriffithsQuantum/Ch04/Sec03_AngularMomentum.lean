@@ -1567,4 +1567,137 @@ def gradSph_statement : Prop :=
 
 end Problems26_27
 
+section TorqueVector
+
+variable {R : Type*} [Ring R] [Algebra ℂ R] {ħ : ℝ}
+
+namespace Canonical
+
+variable (C : Canonical R ħ)
+
+/-- Griffiths Problem 4.22(c)–(d): `[L_x, p²] = 0` (`p² = p_x² + p_y² + p_z²`). -/
+theorem comm_Lx_p2 : ⁅C.Lx, C.px * C.px + C.py * C.py + C.pz * C.pz⁆ = 0 := by
+  simp only [Lx, Ly, Lz, Ring.lie_def, mul_sub, sub_mul, mul_add, add_mul, mul_assoc,
+    smul_mul_assoc, mul_smul_comm, smul_sub, one_mul, mul_one, zero_mul, mul_zero, sub_zero, zero_sub,
+    ang_swap C.hxy, ang_swap C.hxz, ang_swap C.hxpx, ang_swap C.hxpy, ang_swap C.hxpz,
+    ang_swap C.hyz, ang_swap C.hypx, ang_swap C.hypy, ang_swap C.hypz, ang_swap C.hzpx,
+    ang_swap C.hzpy, ang_swap C.hzpz, ang_swap C.hpxpy, ang_swap C.hpxpz, ang_swap C.hpypz,
+    ang_swap1 C.hxy, ang_swap1 C.hxz, ang_swap1 C.hxpx, ang_swap1 C.hxpy, ang_swap1 C.hxpz,
+    ang_swap1 C.hyz, ang_swap1 C.hypx, ang_swap1 C.hypy, ang_swap1 C.hypz, ang_swap1 C.hzpx,
+    ang_swap1 C.hzpy, ang_swap1 C.hzpz, ang_swap1 C.hpxpy, ang_swap1 C.hpxpz, ang_swap1 C.hpypz]
+  module
+
+/-- Griffiths Problem 4.22(c)–(d): `[L_y, p²] = 0`. -/
+theorem comm_Ly_p2 : ⁅C.Ly, C.px * C.px + C.py * C.py + C.pz * C.pz⁆ = 0 := by
+  simp only [Lx, Ly, Lz, Ring.lie_def, mul_sub, sub_mul, mul_add, add_mul, mul_assoc,
+    smul_mul_assoc, mul_smul_comm, smul_sub, one_mul, mul_one, zero_mul, mul_zero, sub_zero, zero_sub,
+    ang_swap C.hxy, ang_swap C.hxz, ang_swap C.hxpx, ang_swap C.hxpy, ang_swap C.hxpz,
+    ang_swap C.hyz, ang_swap C.hypx, ang_swap C.hypy, ang_swap C.hypz, ang_swap C.hzpx,
+    ang_swap C.hzpy, ang_swap C.hzpz, ang_swap C.hpxpy, ang_swap C.hpxpz, ang_swap C.hpypz,
+    ang_swap1 C.hxy, ang_swap1 C.hxz, ang_swap1 C.hxpx, ang_swap1 C.hxpy, ang_swap1 C.hxpz,
+    ang_swap1 C.hyz, ang_swap1 C.hypx, ang_swap1 C.hypy, ang_swap1 C.hypz, ang_swap1 C.hzpx,
+    ang_swap1 C.hzpy, ang_swap1 C.hzpz, ang_swap1 C.hpxpy, ang_swap1 C.hpxpz, ang_swap1 C.hpypz]
+  module
+
+/-- Griffiths Problem 4.22(d), `x`-component: `[L_x, V] = −iħ(y ∂_zV − z ∂_yV)` in operator form,
+with `Vy, Vz` the partial derivatives of `V` (hypotheses `[y,V] = [z,V] = 0`,
+`[p_y,V] = −iħ Vy`, `[p_z,V] = −iħ Vz`). -/
+theorem comm_Lx_V (V Vy Vz : R) (hyV : ⁅C.y, V⁆ = 0) (hzV : ⁅C.z, V⁆ = 0)
+    (hpyV : ⁅C.py, V⁆ = (-(I * ħ : ℂ)) • Vy) (hpzV : ⁅C.pz, V⁆ = (-(I * ħ : ℂ)) • Vz) :
+    ⁅C.Lx, V⁆ = (-(I * ħ : ℂ)) • (C.y * Vz - C.z * Vy) := by
+  have e : ⁅C.Lx, V⁆ = C.y * ⁅C.pz, V⁆ + ⁅C.y, V⁆ * C.pz
+      - (C.z * ⁅C.py, V⁆ + ⁅C.z, V⁆ * C.py) := by
+    simp only [Lx, Ring.lie_def]
+    noncomm_ring
+  rw [e, hyV, hzV, hpyV, hpzV]
+  simp only [zero_mul, add_zero, zero_add, mul_smul_comm, smul_sub]
+
+/-- Griffiths Problem 4.22(d), `y`-component: `[L_y, V] = −iħ(z ∂_xV − x ∂_zV)`. -/
+theorem comm_Ly_V (V Vx Vz : R) (hxV : ⁅C.x, V⁆ = 0) (hzV : ⁅C.z, V⁆ = 0)
+    (hpxV : ⁅C.px, V⁆ = (-(I * ħ : ℂ)) • Vx) (hpzV : ⁅C.pz, V⁆ = (-(I * ħ : ℂ)) • Vz) :
+    ⁅C.Ly, V⁆ = (-(I * ħ : ℂ)) • (C.z * Vx - C.x * Vz) := by
+  have e : ⁅C.Ly, V⁆ = C.z * ⁅C.px, V⁆ + ⁅C.z, V⁆ * C.px
+      - (C.x * ⁅C.pz, V⁆ + ⁅C.x, V⁆ * C.pz) := by
+    simp only [Ly, Ring.lie_def]
+    noncomm_ring
+  rw [e, hxV, hzV, hpxV, hpzV]
+  simp only [zero_mul, add_zero, zero_add, mul_smul_comm, smul_sub]
+
+/-- `[L_x, H] = [V, L_x]` for `H = p²/(2m) + V` (Problem 4.22(d), using `[L_x, p²] = 0`). -/
+theorem comm_kinetic_Lx (m : ℝ) (V : R) :
+    ⁅(1 / (2 * m) : ℝ) • (C.px * C.px + C.py * C.py + C.pz * C.pz) + V, C.Lx⁆ = ⁅V, C.Lx⁆ := by
+  have h := C.comm_Lx_p2
+  rw [Ring.lie_def, sub_eq_zero] at h
+  exact bracket_smul_add_of_comm _ V C.Lx _ h.symm
+
+/-- `[L_y, H] = [V, L_y]` for `H = p²/(2m) + V` (Problem 4.22(d)). -/
+theorem comm_kinetic_Ly (m : ℝ) (V : R) :
+    ⁅(1 / (2 * m) : ℝ) • (C.px * C.px + C.py * C.py + C.pz * C.pz) + V, C.Ly⁆ = ⁅V, C.Ly⁆ := by
+  have h := C.comm_Ly_p2
+  rw [Ring.lie_def, sub_eq_zero] at h
+  exact bracket_smul_add_of_comm _ V C.Ly _ h.symm
+
+/-- Griffiths Problem 4.23(a), `x`-component (operator form):
+`(i/ħ)[H, L_x] = −(y ∂_zV − z ∂_yV) = N_x`, the `x`-component of the torque `r × (−∇V)`. -/
+theorem torque_operator_x (m : ℝ) (V Vy Vz : R) (hħ : (ħ : ℂ) ≠ 0)
+    (hyV : ⁅C.y, V⁆ = 0) (hzV : ⁅C.z, V⁆ = 0)
+    (hpyV : ⁅C.py, V⁆ = (-(I * ħ : ℂ)) • Vy) (hpzV : ⁅C.pz, V⁆ = (-(I * ħ : ℂ)) • Vz) :
+    (I / (ħ : ℂ)) • ⁅(1 / (2 * m) : ℝ) • (C.px * C.px + C.py * C.py + C.pz * C.pz) + V, C.Lx⁆
+      = -(C.y * Vz - C.z * Vy) := by
+  rw [comm_kinetic_Lx C m V]
+  have hVL : ⁅V, C.Lx⁆ = (I * ħ : ℂ) • (C.y * Vz - C.z * Vy) := by
+    have hskew : ⁅V, C.Lx⁆ = -⁅C.Lx, V⁆ := by
+      simp only [Ring.lie_def]; noncomm_ring
+    rw [hskew, C.comm_Lx_V V Vy Vz hyV hzV hpyV hpzV, neg_smul, neg_neg]
+  rw [hVL, smul_smul]
+  have hc : I / (ħ : ℂ) * (I * ħ) = -1 := by
+    have h : I / (ħ : ℂ) * (I * ħ) = I * I * ((ħ : ℂ) / ħ) := by ring
+    rw [h, div_self hħ, mul_one, I_mul_I]
+  rw [hc, neg_one_smul]
+
+/-- Griffiths Problem 4.23(a), `y`-component (operator form):
+`(i/ħ)[H, L_y] = −(z ∂_xV − x ∂_zV) = N_y`. -/
+theorem torque_operator_y (m : ℝ) (V Vx Vz : R) (hħ : (ħ : ℂ) ≠ 0)
+    (hxV : ⁅C.x, V⁆ = 0) (hzV : ⁅C.z, V⁆ = 0)
+    (hpxV : ⁅C.px, V⁆ = (-(I * ħ : ℂ)) • Vx) (hpzV : ⁅C.pz, V⁆ = (-(I * ħ : ℂ)) • Vz) :
+    (I / (ħ : ℂ)) • ⁅(1 / (2 * m) : ℝ) • (C.px * C.px + C.py * C.py + C.pz * C.pz) + V, C.Ly⁆
+      = -(C.z * Vx - C.x * Vz) := by
+  rw [comm_kinetic_Ly C m V]
+  have hVL : ⁅V, C.Ly⁆ = (I * ħ : ℂ) • (C.z * Vx - C.x * Vz) := by
+    have hskew : ⁅V, C.Ly⁆ = -⁅C.Ly, V⁆ := by
+      simp only [Ring.lie_def]; noncomm_ring
+    rw [hskew, C.comm_Ly_V V Vx Vz hxV hzV hpxV hpzV, neg_smul, neg_neg]
+  rw [hVL, smul_smul]
+  have hc : I / (ħ : ℂ) * (I * ħ) = -1 := by
+    have h : I / (ħ : ℂ) * (I * ħ) = I * I * ((ħ : ℂ) / ħ) := by ring
+    rw [h, div_self hħ, mul_one, I_mul_I]
+  rw [hc, neg_one_smul]
+
+end Canonical
+
+/-- Griffiths Problem 4.23(b) (function level): for a spherically symmetric `V = F(r)`, all three
+components of the torque `N = r × (−∇V)` vanish, i.e. the three expressions
+`y∂_zV − z∂_yV`, `z∂_xV − x∂_zV` and `x∂_yV − y∂_xV` are zero (the last is `radial_torque_zero`). -/
+theorem radial_torque_all (F : ℝ → ℂ) (hF : Differentiable ℝ F) (x y z : ℝ) :
+    y * deriv (fun s => radialPot F x y s) z - z * deriv (fun t => radialPot F x t z) y = 0 ∧
+      z * deriv (fun t => radialPot F t y z) x - x * deriv (fun s => radialPot F x y s) z = 0 ∧
+      x * deriv (fun s => radialPot F x s z) y - y * deriv (fun t => radialPot F t y z) x = 0 := by
+  refine ⟨?_, ?_, radial_torque_zero F hF x y z⟩
+  · have h := radial_torque_zero F hF y z x
+    have e1 : (fun s => radialPot F y s x) = fun s => radialPot F x y s :=
+      funext fun s => by unfold radialPot; congr 2; ring
+    have e2 : (fun t => radialPot F t z x) = fun t => radialPot F x t z :=
+      funext fun t => by unfold radialPot; congr 2; ring
+    rw [e1, e2] at h
+    exact h
+  · have h := radial_torque_zero F hF z x y
+    have e1 : (fun s => radialPot F z s y) = fun s => radialPot F s y z :=
+      funext fun s => by unfold radialPot; congr 2; ring
+    have e2 : (fun t => radialPot F t x y) = fun t => radialPot F x y t :=
+      funext fun t => by unfold radialPot; congr 2; ring
+    rw [e1, e2] at h
+    exact h
+
+end TorqueVector
+
 end Griffiths.Ch4
