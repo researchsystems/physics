@@ -687,4 +687,22 @@ theorem spin_parity_scalar (M : Matrix (Fin 2) (Fin 2) ℂ) (hU : Mᴴ * M = 1)
   ext i j
   fin_cases i <;> fin_cases j <;> simp [h01, h10, h00]
 
+/-! ## Statement-only claim (§6.4.1): parity is preserved in time -/
+
+/-- Griffiths §6.4.1 (statement only; the proof needs uniqueness for the Schrödinger
+initial-value problem, which Mathlib does not provide). For a continuous even potential `V` and a
+solution `Ψ` of the time-dependent Schrödinger equation (`C²` in `x`, differentiable in `t`,
+square-integrable at each time), an initial wave function that is even in `x` stays even for all
+`t`: "if the wave function of a particle in a harmonic oscillator potential is even at `t = 0` then
+it will be even at any later time" (Griffiths p. 244, Figure 6.7). -/
+def evenPreserved_statement : Prop :=
+  ∀ (ħ m : ℝ), 0 < ħ → 0 < m → ∀ V : ℝ → ℝ, Continuous V → (∀ x, V (-x) = V x) →
+    ∀ Ψ : ℝ → ℝ → ℂ,
+      (∀ t, ContDiff ℝ 2 (fun y => Ψ y t)) →
+      (∀ x, Differentiable ℝ (fun s => Ψ x s)) →
+      SchrodingerEq ħ m (fun x _ => V x) Ψ →
+      (∀ t, Integrable (fun x => ‖Ψ x t‖ ^ 2)) →
+      (∀ x, Ψ (-x) 0 = Ψ x 0) →
+      ∀ t x, Ψ (-x) t = Ψ x t
+
 end Griffiths.Ch6
