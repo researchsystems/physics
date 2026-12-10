@@ -269,4 +269,287 @@ theorem aMinus_aPlus_eq_50 {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 
   push_cast
   linear_combination (ψ x / 2) * hsq
 
+
+/-! ## Consequences of the factorisation (Eqs. 2.53–2.58) -/
+
+/-- Griffiths Eq. (2.53): `â₋â₊ = (1/ħω) Ĥ + ½`, pointwise on smooth `ψ`. -/
+theorem aMinus_aPlus_eq_53 {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω)
+    {ψ : ℝ → ℂ} (hψ : ContDiff ℝ ∞ ψ) (x : ℝ) :
+    aMinus ħ m ω (aPlus ħ m ω ψ) x
+      = (1 / ((ħ : ℂ) * ω)) * Quantum.hamiltonian ħ m (harmV m ω) ψ x + 1 / 2 * ψ x := by
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ.ne'
+  have hmc : (m : ℂ) ≠ 0 := by exact_mod_cast hm.ne'
+  have hωc : (ω : ℂ) ≠ 0 := by exact_mod_cast hω.ne'
+  have hsq := ladderC_sq' hħ hm hω
+  have hR : (1 / ((ħ : ℂ) * ω)) * (1 / (2 * (m : ℂ)) *
+      (-((ħ : ℂ) ^ 2) * deriv (deriv ψ) x + (((m * ω * x : ℝ) : ℂ)) ^ 2 * ψ x))
+      = (1 / (2 * (ħ : ℂ) * m * ω)) * (-((ħ : ℂ) ^ 2) * deriv (deriv ψ) x
+          + (((m * ω * x : ℝ) : ℂ)) ^ 2 * ψ x) := by
+    field_simp
+  have hinv : (1 / (2 * (ħ : ℂ) * m * ω)) = ladderC ħ m ω ^ 2 := by
+    have hne : (2 * (ħ : ℂ) * m * ω) ≠ 0 := by simp [hħc, hmc, hωc]
+    calc (1 / (2 * (ħ : ℂ) * m * ω)) = (ladderC ħ m ω ^ 2 * (2 * (ħ : ℂ) * m * ω))
+          / (2 * (ħ : ℂ) * m * ω) := by rw [hsq]
+      _ = ladderC ħ m ω ^ 2 := by field_simp
+  rw [aMinus_eq, deriv_aPlus ħ m ω hψ, aPlus_eq, hamiltonian_factored ħ m ω hm.ne' ψ x,
+    pOp_pOp, mul_add, hR, hinv]
+  push_cast
+  linear_combination (ψ x / 2) * hsq
+
+/-- Griffiths Eq. (2.55): `â₊â₋ = (1/ħω) Ĥ − ½`, pointwise on smooth `ψ`. -/
+theorem aPlus_aMinus_eq_55 {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω)
+    {ψ : ℝ → ℂ} (hψ : ContDiff ℝ ∞ ψ) (x : ℝ) :
+    aPlus ħ m ω (aMinus ħ m ω ψ) x
+      = (1 / ((ħ : ℂ) * ω)) * Quantum.hamiltonian ħ m (harmV m ω) ψ x - 1 / 2 * ψ x := by
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ.ne'
+  have hmc : (m : ℂ) ≠ 0 := by exact_mod_cast hm.ne'
+  have hωc : (ω : ℂ) ≠ 0 := by exact_mod_cast hω.ne'
+  have hsq := ladderC_sq' hħ hm hω
+  have hR : (1 / ((ħ : ℂ) * ω)) * (1 / (2 * (m : ℂ)) *
+      (-((ħ : ℂ) ^ 2) * deriv (deriv ψ) x + (((m * ω * x : ℝ) : ℂ)) ^ 2 * ψ x))
+      = (1 / (2 * (ħ : ℂ) * m * ω)) * (-((ħ : ℂ) ^ 2) * deriv (deriv ψ) x
+          + (((m * ω * x : ℝ) : ℂ)) ^ 2 * ψ x) := by
+    field_simp
+  have hinv : (1 / (2 * (ħ : ℂ) * m * ω)) = ladderC ħ m ω ^ 2 := by
+    have hne : (2 * (ħ : ℂ) * m * ω) ≠ 0 := by simp [hħc, hmc, hωc]
+    calc (1 / (2 * (ħ : ℂ) * m * ω)) = (ladderC ħ m ω ^ 2 * (2 * (ħ : ℂ) * m * ω))
+          / (2 * (ħ : ℂ) * m * ω) := by rw [hsq]
+      _ = ladderC ħ m ω ^ 2 := by field_simp
+  rw [aPlus_eq, deriv_aMinus ħ m ω hψ, aMinus_eq, hamiltonian_factored ħ m ω hm.ne' ψ x,
+    pOp_pOp, mul_add, hR, hinv]
+  push_cast
+  linear_combination (-(ψ x) / 2) * hsq
+
+/-- Griffiths Eq. (2.54): `Ĥ = ħω (â₋â₊ − ½)`, pointwise on smooth `ψ`. -/
+theorem hamiltonian_eq_54 {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω)
+    {ψ : ℝ → ℂ} (hψ : ContDiff ℝ ∞ ψ) (x : ℝ) :
+    Quantum.hamiltonian ħ m (harmV m ω) ψ x
+      = (ħ : ℂ) * ω * (aMinus ħ m ω (aPlus ħ m ω ψ) x - 1 / 2 * ψ x) := by
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ.ne'
+  have hωc : (ω : ℂ) ≠ 0 := by exact_mod_cast hω.ne'
+  rw [aMinus_aPlus_eq_53 hħ hm hω hψ x]
+  field_simp
+  try ring
+
+/-- Griffiths Eq. (2.57): `Ĥ = ħω (â₊â₋ + ½)`, pointwise on smooth `ψ`. -/
+theorem hamiltonian_eq_57 {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω)
+    {ψ : ℝ → ℂ} (hψ : ContDiff ℝ ∞ ψ) (x : ℝ) :
+    Quantum.hamiltonian ħ m (harmV m ω) ψ x
+      = (ħ : ℂ) * ω * (aPlus ħ m ω (aMinus ħ m ω ψ) x + 1 / 2 * ψ x) := by
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ.ne'
+  have hωc : (ω : ℂ) ≠ 0 := by exact_mod_cast hω.ne'
+  rw [aPlus_aMinus_eq_55 hħ hm hω hψ x]
+  field_simp
+  try ring
+
+/-- Griffiths Eq. (2.56): `[â₋, â₊] = 1`, pointwise on smooth `ψ`. -/
+theorem commutator_ladder_56 {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω)
+    {ψ : ℝ → ℂ} (hψ : ContDiff ℝ ∞ ψ) (x : ℝ) :
+    opComm (aMinus ħ m ω) (aPlus ħ m ω) ψ x = ψ x := by
+  show aMinus ħ m ω (aPlus ħ m ω ψ) x - aPlus ħ m ω (aMinus ħ m ω ψ) x = ψ x
+  rw [aMinus_aPlus_eq_53 hħ hm hω hψ x, aPlus_aMinus_eq_55 hħ hm hω hψ x]
+  ring
+
+/-- Griffiths Eq. (2.58), upper sign: `ħω (â₊â₋ + ½) ψ = E ψ` is equivalent to the
+time-independent Schrödinger equation with energy `E`. -/
+theorem eq_58_upper {ħ m ω E : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω)
+    {ψ : ℝ → ℂ} (hψ : ContDiff ℝ ∞ ψ) :
+    Quantum.TISE ħ m (harmV m ω) ψ E ↔
+      ∀ x, (ħ : ℂ) * ω * (aPlus ħ m ω (aMinus ħ m ω ψ) x + 1 / 2 * ψ x) = (E : ℂ) * ψ x := by
+  unfold Quantum.TISE
+  exact forall_congr' fun x => by rw [hamiltonian_eq_57 hħ hm hω hψ x]
+
+/-- Griffiths Eq. (2.58), lower sign: `ħω (â₋â₊ − ½) ψ = E ψ` is equivalent to the
+time-independent Schrödinger equation with energy `E`. -/
+theorem eq_58_lower {ħ m ω E : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω)
+    {ψ : ℝ → ℂ} (hψ : ContDiff ℝ ∞ ψ) :
+    Quantum.TISE ħ m (harmV m ω) ψ E ↔
+      ∀ x, (ħ : ℂ) * ω * (aMinus ħ m ω (aPlus ħ m ω ψ) x - 1 / 2 * ψ x) = (E : ℂ) * ψ x := by
+  unfold Quantum.TISE
+  exact forall_congr' fun x => by rw [hamiltonian_eq_54 hħ hm hω hψ x]
+
+/-! ## Raising and lowering the energy (boxed claims after Eq. 2.58) -/
+
+/-- Griffiths boxed claim after Eq. (2.58): if `ψ` solves the Schrödinger equation with
+energy `E`, then `â₊ψ` solves it with energy `E + ħω`. -/
+theorem raise_TISE {ħ m ω E : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω)
+    {ψ : ℝ → ℂ} (hψ : ContDiff ℝ ∞ ψ) (h : Quantum.TISE ħ m (harmV m ω) ψ E) :
+    Quantum.TISE ħ m (harmV m ω) (aPlus ħ m ω ψ) (E + ħ * ω) := by
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ.ne'
+  have hωc : (ω : ℂ) ≠ 0 := by exact_mod_cast hω.ne'
+  have hφ := aPlus_contDiff ħ m ω hψ
+  have hc : aMinus ħ m ω (aPlus ħ m ω ψ)
+      = fun y => ((E : ℂ) / ((ħ : ℂ) * ω) + 1 / 2) * ψ y := by
+    funext y
+    rw [aMinus_aPlus_eq_53 hħ hm hω hψ y, h y]
+    ring
+  intro x
+  rw [hamiltonian_eq_57 hħ hm hω hφ x, hc, aPlus_const_mul]
+  push_cast
+  field_simp
+  ring
+
+/-- Griffiths boxed claim after Eq. (2.58), the lowering case ("by the same token"):
+if `ψ` solves the Schrödinger equation with energy `E`, then `â₋ψ` solves it with energy
+`E − ħω`. -/
+theorem lower_TISE {ħ m ω E : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω)
+    {ψ : ℝ → ℂ} (hψ : ContDiff ℝ ∞ ψ) (h : Quantum.TISE ħ m (harmV m ω) ψ E) :
+    Quantum.TISE ħ m (harmV m ω) (aMinus ħ m ω ψ) (E - ħ * ω) := by
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ.ne'
+  have hωc : (ω : ℂ) ≠ 0 := by exact_mod_cast hω.ne'
+  have hφ := aMinus_contDiff ħ m ω hψ
+  have hc : aPlus ħ m ω (aMinus ħ m ω ψ)
+      = fun y => ((E : ℂ) / ((ħ : ℂ) * ω) - 1 / 2) * ψ y := by
+    funext y
+    rw [aPlus_aMinus_eq_55 hħ hm hω hψ y, h y]
+    ring
+  intro x
+  rw [hamiltonian_eq_54 hħ hm hω hφ x, hc, aMinus_const_mul]
+  push_cast
+  field_simp
+  ring
+
+/-! ## The ground state and the excited states (Eqs. 2.59–2.62) -/
+
+/-- The real profile `√√(mω/πħ) · e^{−mωx²/2ħ}` of the ground state (Griffiths Eq. 2.60);
+the fourth root is written `√√(·)` (see `psi0R_eq_rpow`). -/
+def psi0R (ħ m ω : ℝ) (x : ℝ) : ℝ :=
+  Real.sqrt (Real.sqrt (m * ω / (Real.pi * ħ))) * Real.exp (-(m * ω) / (2 * ħ) * x ^ 2)
+
+/-- The ground state `ψ₀(x) = (mω/πħ)^{1/4} e^{−mωx²/2ħ}` (Griffiths Eq. 2.60). -/
+def psi0 (ħ m ω : ℝ) : ℝ → ℂ := fun x => ((psi0R ħ m ω x : ℝ) : ℂ)
+
+/-- The fourth root in Eq. (2.60) is the exponent `1/4`: `√√a = a^{1/4}` for `a ≥ 0`. -/
+theorem psi0R_eq_rpow {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (x : ℝ) :
+    psi0R ħ m ω x = (m * ω / (Real.pi * ħ)) ^ ((1 : ℝ) / 4)
+      * Real.exp (-(m * ω) / (2 * ħ) * x ^ 2) := by
+  have h0 : 0 ≤ m * ω / (Real.pi * ħ) := by positivity
+  unfold psi0R
+  rw [Real.sqrt_eq_rpow, Real.sqrt_eq_rpow, ← Real.rpow_mul h0]
+  norm_num
+
+/-- Smoothness of `ψ₀`. -/
+theorem psi0_contDiff (ħ m ω : ℝ) : ContDiff ℝ ∞ (psi0 ħ m ω) := by
+  have hr : ContDiff ℝ ∞ (psi0R ħ m ω) := by
+    unfold psi0R
+    fun_prop
+  exact Complex.ofRealCLM.contDiff.comp hr
+
+/-- Derivative of the real profile of `ψ₀`. -/
+theorem psi0R_hasDerivAt {ħ m ω : ℝ} (hħ : ħ ≠ 0) (x : ℝ) :
+    HasDerivAt (psi0R ħ m ω) (psi0R ħ m ω x * (-(m * ω / ħ) * x)) x := by
+  have h1 : HasDerivAt (fun y : ℝ => -(m * ω) / (2 * ħ) * y ^ 2)
+      (-(m * ω) / (2 * ħ) * (2 * x)) x := by
+    have := (hasDerivAt_pow 2 x).const_mul (-(m * ω) / (2 * ħ))
+    convert this using 1
+    norm_num
+  have h2 := (h1.exp).const_mul (Real.sqrt (Real.sqrt (m * ω / (Real.pi * ħ))))
+  unfold psi0R
+  convert h2 using 1
+  ring
+
+/-- `ψ₀'(x) = −(mω/ħ) x ψ₀(x)` (used in Eq. 2.59). -/
+theorem deriv_psi0 {ħ m ω : ℝ} (hħ : ħ ≠ 0) (x : ℝ) :
+    deriv (psi0 ħ m ω) x = ((-(m * ω / ħ) * x : ℝ) : ℂ) * psi0 ħ m ω x := by
+  have h := (psi0R_hasDerivAt (m := m) (ω := ω) hħ x).ofReal_comp
+  have hf : psi0 ħ m ω = fun y : ℝ => ((psi0R ħ m ω y : ℝ) : ℂ) := rfl
+  rw [hf, h.deriv]
+  dsimp only [psi0]
+  push_cast
+  ring
+
+/-- Griffiths Eq. (2.59): `â₋ψ₀ = 0`. -/
+theorem aMinus_psi0 {ħ m ω : ℝ} (hħ : 0 < ħ) : aMinus ħ m ω (psi0 ħ m ω) = fun _ => 0 := by
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ.ne'
+  funext x
+  rw [aMinus_eq, deriv_psi0 hħ.ne' x]
+  push_cast
+  field_simp
+  try ring
+
+/-- `â₊` annihilates the zero function. -/
+theorem aPlus_zero (ħ m ω : ℝ) (x : ℝ) : aPlus ħ m ω (fun _ => (0 : ℂ)) x = 0 := by
+  simp [aPlus, Quantum.pOp]
+
+/-- Griffiths Eq. (2.61): `E₀ = ħω/2`, i.e. `Ĥψ₀ = (ħω/2) ψ₀`. -/
+theorem tise_psi0 {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    Quantum.TISE ħ m (harmV m ω) (psi0 ħ m ω) (ħ * ω / 2) := by
+  intro x
+  rw [hamiltonian_eq_57 hħ hm hω (psi0_contDiff ħ m ω) x, aMinus_psi0 hħ, aPlus_zero]
+  push_cast
+  ring
+
+/-- The `n`-th unnormalised state `(â₊)ⁿ ψ₀` (the bracket of Griffiths Eq. 2.62, before
+the normalisation `Aₙ`). -/
+def psiN (ħ m ω : ℝ) (n : ℕ) : ℝ → ℂ := (aPlus ħ m ω)^[n] (psi0 ħ m ω)
+
+theorem psiN_succ (ħ m ω : ℝ) (n : ℕ) : psiN ħ m ω (n + 1) = aPlus ħ m ω (psiN ħ m ω n) :=
+  Function.iterate_succ_apply' _ _ _
+
+theorem psiN_zero (ħ m ω : ℝ) : psiN ħ m ω 0 = psi0 ħ m ω := rfl
+
+theorem psiN_contDiff (ħ m ω : ℝ) (n : ℕ) : ContDiff ℝ ∞ (psiN ħ m ω n) := by
+  induction n with
+  | zero => exact psi0_contDiff ħ m ω
+  | succ k ih => rw [psiN_succ]; exact aPlus_contDiff ħ m ω ih
+
+/-- Griffiths Eq. (2.62): `(â₊)ⁿ ψ₀` solves the Schrödinger equation with
+`Eₙ = (n + ½) ħω`. The normalisation constant `Aₙ` is a nonzero constant factor, which
+does not affect the equation (`psiN_eigen_const`). -/
+theorem psiN_eigen {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    Quantum.TISE ħ m (harmV m ω) (psiN ħ m ω n) (((n : ℝ) + 1 / 2) * ħ * ω) := by
+  induction n with
+  | zero =>
+    have hE : (((0 : ℕ) : ℝ) + 1 / 2) * ħ * ω = ħ * ω / 2 := by push_cast; ring
+    rw [hE, psiN_zero]
+    exact tise_psi0 hħ hm hω
+  | succ k ih =>
+    have hE : (((k + 1 : ℕ) : ℝ) + 1 / 2) * ħ * ω = ((k : ℝ) + 1 / 2) * ħ * ω + ħ * ω := by
+      push_cast; ring
+    rw [hE, psiN_succ]
+    exact raise_TISE hħ hm hω (psiN_contDiff ħ m ω k) ih
+
+/-! ## Example 2.4: the first excited state (Eq. 2.63) -/
+
+/-- The first excited state (Griffiths Eq. 2.63, with `A₁ = 1`):
+`ψ₁(x) = (mω/πħ)^{1/4} √(2mω/ħ) x e^{−mωx²/2ħ}`. -/
+def psi1 (ħ m ω : ℝ) : ℝ → ℂ :=
+  fun x => ((psi0R ħ m ω x * (Real.sqrt (2 * m * ω / ħ) * x) : ℝ) : ℂ)
+
+/-- Real identity: `√(2mω/ħ) = (√(2ħmω))⁻¹ · 2mω`. -/
+theorem sqrt_identity_real {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    Real.sqrt (2 * m * ω / ħ) = (Real.sqrt (2 * ħ * m * ω))⁻¹ * (2 * m * ω) := by
+  have hpos : 0 < 2 * ħ * m * ω := by positivity
+  have hs : Real.sqrt (2 * ħ * m * ω) ≠ 0 := (Real.sqrt_pos.2 hpos).ne'
+  have h1 : Real.sqrt (2 * m * ω / ħ) * Real.sqrt (2 * ħ * m * ω) = 2 * m * ω := by
+    rw [← Real.sqrt_mul (by positivity)]
+    rw [show 2 * m * ω / ħ * (2 * ħ * m * ω) = (2 * m * ω) ^ 2 by field_simp]
+    exact Real.sqrt_sq (by positivity)
+  have h2 : (Real.sqrt (2 * ħ * m * ω))⁻¹ * (2 * m * ω)
+      = (Real.sqrt (2 * ħ * m * ω))⁻¹ * (Real.sqrt (2 * m * ω / ħ) * Real.sqrt (2 * ħ * m * ω)) := by
+    rw [h1]
+  rw [h2]
+  field_simp
+
+/-- The ladder constant identity `ladderC · 2mω = √(2mω/ħ)` as complex numbers. -/
+theorem ladderC_mul_two_m_omega {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    ladderC ħ m ω * (2 * (m : ℂ) * ω) = ((Real.sqrt (2 * m * ω / ħ) : ℝ) : ℂ) := by
+  have hr := sqrt_identity_real hħ hm hω
+  unfold ladderC
+  rw [hr]
+  push_cast
+  ring
+
+/-- Griffiths Eq. (2.63) (Example 2.4): `â₊ψ₀ = ψ₁` (with `A₁ = 1`). -/
+theorem aPlus_psi0_eq_psi1 {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    aPlus ħ m ω (psi0 ħ m ω) = psi1 ħ m ω := by
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ.ne'
+  have hL := ladderC_mul_two_m_omega hħ hm hω
+  have hk2 : (ħ : ℂ) * ((m : ℂ) * ω / ħ) = m * ω := by field_simp
+  funext x
+  rw [aPlus_eq, deriv_psi0 hħ.ne' x]
+  unfold psi1 psi0
+  push_cast
+  linear_combination (((psi0R ħ m ω x : ℝ) : ℂ) * (x : ℂ)) * hL
+    + (ladderC ħ m ω * ((psi0R ħ m ω x : ℝ) : ℂ) * (x : ℂ)) * hk2
 end Griffiths.Ch2
