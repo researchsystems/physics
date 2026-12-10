@@ -36,6 +36,26 @@ namespace Griffiths.Ch12
 /-- Three-dimensional real vectors (unit vectors `a`, `b`, `c` of Bell's theorem). -/
 abbrev Vec3 := EuclideanSpace ℝ (Fin 3)
 
+/-- Coordinates of the real inner product on `ℝ³`. -/
+lemma inner3 (u v : Vec3) : inner ℝ u v = u 0 * v 0 + u 1 * v 1 + u 2 * v 2 := by
+  simp [PiLp.inner_apply, Fin.sum_univ_three] <;> ring
+
+/-- Multiplicativity of the real sign function `Real.sign`. -/
+lemma rsign_mul (x y : ℝ) : Real.sign (x * y) = Real.sign x * Real.sign y := by
+  rcases lt_trichotomy x 0 with hx | hx | hx <;> rcases lt_trichotomy y 0 with hy | hy | hy <;>
+    simp [hx, hy, Real.sign_of_pos, Real.sign_of_neg, mul_pos_of_neg_of_neg,
+      mul_neg_of_neg_of_pos, mul_neg_of_pos_of_neg]
+
+/-- `Real.sign` is measurable. -/
+lemma measurable_rsign : Measurable Real.sign := by
+  have h : Real.sign = fun r : ℝ => if r < 0 then (-1 : ℝ) else if 0 < r then 1 else 0 := by
+    funext r
+    unfold Real.sign
+    split_ifs <;> rfl
+  rw [h]
+  exact Measurable.ite measurableSet_Iio measurable_const
+    (Measurable.ite measurableSet_Ioi measurable_const measurable_const)
+
 /-! ## Quantum prediction (Eqs. 12.2–12.4) -/
 
 /-- The operator `σ·a = a_x σ_x + a_y σ_y + a_z σ_z` on the spin-½ space `ℂ²`
@@ -214,6 +234,36 @@ theorem bell_inequality {Λ : Type*} [MeasurableSpace Λ] (μ : Measure Λ) {ρ 
     simp_rw [e]
     rw [integral_sub hρ (integrable_rho_mul_pmOne μ hρ0 hρ (hA b) (hA c) (hAm b) (hAm c)), hnorm]
     ring
+  linarith
+
+/-! ## Figure 12.3: a quantum violation of Bell's inequality (text of Section 12.2) -/
+
+/-- Unit vectors of Figure 12.3: `a = x̂`, `b = ŷ`, and `c` at `45°` to both (in their plane). -/
+def figA : Vec3 := WithLp.toLp 2 ![1, 0, 0]
+def figB : Vec3 := WithLp.toLp 2 ![0, 1, 0]
+def figC : Vec3 := WithLp.toLp 2 ![Real.sqrt 2 / 2, Real.sqrt 2 / 2, 0]
+
+/-- Griffiths Figure 12.3 and the text after Eq. (12.12): quantum mechanics gives
+`P(a,b) = 0`, `P(a,c) = P(b,c) = −0.707 (= −√2/2)`, and then
+`|P(a,b) − P(a,c)| > 1 + P(b,c)`, i.e. Bell's inequality is violated. -/
+theorem fig12_3_violation :
+    qmP figA figB = 0 ∧ qmP figA figC = -(Real.sqrt 2 / 2) ∧
+      qmP figB figC = -(Real.sqrt 2 / 2) ∧
+      1 + qmP figB figC < |qmP figA figB - qmP figA figC| := by
+  have h1 : qmP figA figB = 0 := by
+    unfold qmP; rw [inner3]; simp [figA, figB]
+  have h2 : qmP figA figC = -(Real.sqrt 2 / 2) := by
+    unfold qmP; rw [inner3]; simp [figA, figC]
+  have h3 : qmP figB figC = -(Real.sqrt 2 / 2) := by
+    unfold qmP; rw [inner3]; simp [figB, figC]
+  refine ⟨h1, h2, h3, ?_⟩
+  rw [h1, h2, h3]
+  have hs : 1 < Real.sqrt 2 := by
+    rw [show (1:ℝ) = Real.sqrt 1 by simp]
+    exact Real.sqrt_lt_sqrt (by norm_num) (by norm_num)
+  have habs : |(0:ℝ) - -(Real.sqrt 2 / 2)| = Real.sqrt 2 / 2 := by
+    rw [zero_sub, neg_neg, abs_of_pos (by positivity)]
+  rw [habs]
   linarith
 
 end Griffiths.Ch12
