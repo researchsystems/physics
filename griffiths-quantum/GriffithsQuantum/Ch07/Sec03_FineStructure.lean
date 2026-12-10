@@ -402,8 +402,8 @@ theorem coulombK_eq_bohr (e ε₀ ħ m : ℝ) (n : ℕ) (hħ : ħ ≠ 0) (hm : m
   unfold coulombK bohrEnergy bohrRadius
   field_simp
 
-/-- Griffiths Eq. (7.14a)/(4.70): the Bohr energies in terms of the fine structure constant
-and the rest energy, `E_n = −α² mc²/(2n²)`. (Problem 7.14(a).) -/
+/-- Griffiths Problem 7.14(a) / Eq. (4.70): the Bohr energies in terms of the fine structure
+constant and the rest energy, `E_n = −α² mc²/(2n²)`. -/
 theorem bohrEnergy_alpha (e ε₀ ħ m c : ℝ) (n : ℕ) (hħ : ħ ≠ 0) (hc : c ≠ 0)
     (hε : ε₀ ≠ 0) (hn : n ≠ 0) :
     bohrEnergy e ε₀ ħ m n
@@ -445,7 +445,7 @@ theorem relativistic_shift_758 (e ε₀ ħ m c : ℝ) (n ℓ : ℕ) (hħ : ħ �
 
 /-! ## Problem 7.16: the state `ψ_321` and the moments `⟨r^s⟩` -/
 
-/-- The radial wave function of `ψ_321` (Griffiths Table 4.? / Problem 4.52):
+/-- The radial wave function of `ψ_321` (the hydrogen radial functions of Chapter 4; Problem 4.52):
 `R_32(r) = (4/(81√30)) a^{−3/2} (r/a)² e^{−r/3a}`, with `a^{3/2}` written `a √a`. -/
 def R32 (a : ℝ) (r : ℝ) : ℝ :=
   4 / (81 * Real.sqrt 30) * (r / a) ^ 2 * Real.exp (-r / (3 * a)) / (a * Real.sqrt a)
@@ -670,7 +670,7 @@ theorem R21_inv_r3 {a : ℝ} (ha : 0 < a) :
   norm_num [Nat.factorial]
   field_simp
 
-/-- Radial function of `ψ_321`: `R_32(r) = (4/(81√30)) a^{−3/2} (r/a)² e^{−r/3a}`. -/
+/-- Squared radial function of `ψ_321`: `R_32(r)² = (4/(81√30)) a^{−3/2} (r/a)² e^{−r/3a}`. -/
 theorem R32_sq_eq {a : ℝ} (ha : 0 < a) (r : ℝ) :
     R32 a r ^ 2 = (16 / (6561 * 30 * a ^ 7)) * (r ^ 4 * Real.exp (-(2 / (3 * a)) * r)) := by
   have hs : Real.sqrt a ^ 2 = a := Real.sq_sqrt ha.le
@@ -749,7 +749,7 @@ theorem R32_inv_r3 {a : ℝ} (ha : 0 < a) :
 
 /-- A hydrogen radial function `R(r)` of quantum numbers `(n, ℓ)`: it is normalized,
 `∫₀^∞ R² r² dr = 1`, and solves the radial Schrödinger equation with
-`V = −k/r`, energy `E_n` and centrifugal term `ℓ(ℓ+1)ħ²/(2mr²)` (Griffiths Eq. 4.? with
+`V = −k/r`, energy `E_n` and centrifugal term `ℓ(ℓ+1)ħ²/(2mr²)` (the radial equation of Chapter 4, with
 `ψ = R(r) Y`). -/
 def IsHydrogenRadial (e ε₀ ħ m : ℝ) (n ℓ : ℕ) (R : ℝ → ℝ) : Prop :=
   radExp R (fun _ => 1) = 1 ∧
@@ -829,7 +829,6 @@ theorem spinOrbit_H_763 {e ε0 m c r : ℝ} (S L μ B : Fin 3 → ℝ) (hm : m �
     rw [hμ i, hB i]
     field_simp
   unfold dipoleEnergy dot3
-  unfold dot3 at hsum
   rw [hsum]
   ring
 
@@ -905,7 +904,7 @@ def Eso (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ j : ℝ) : ℝ :=
 /-- Griffiths Eq. (7.67): `E_so¹ = (E_n²/mc²) · n[j(j+1) − ℓ(ℓ+1) − 3/4] / (ℓ(ℓ+½)(ℓ+1))`,
 for `ℓ ≠ 0`. -/
 theorem Eso_767 (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ j : ℝ) (hħ : ħ ≠ 0) (hm : m ≠ 0) (he : e ≠ 0)
-    (hε : ε₀ ≠ 0) (hc : c ≠ 0) (hn : n ≠ 0) (hℓ : ℓ ≠ 0) (hℓ2 : ℓ + 1 / 2 ≠ 0)
+    (hε : ε₀ ≠ 0) (hc : c ≠ 0) (hn : n ≠ 0) (hℓ : ℓ ≠ 0) (_hℓ2 : ℓ + 1 / 2 ≠ 0)
     (hℓ1 : ℓ + 1 ≠ 0) :
     Eso e ε₀ ħ m c n ℓ j
       = (bohrEnergy e ε₀ ħ m n) ^ 2 / (m * c ^ 2)
@@ -921,8 +920,11 @@ with the Bohr energy: `E_r¹ = −(E_n²/2mc²)(4n/(ℓ+½) − 3)`. -/
 def Er (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ : ℝ) : ℝ :=
   -(bohrEnergy e ε₀ ħ m n ^ 2 / (2 * m * c ^ 2)) * (4 * (n : ℝ) / (ℓ + 1 / 2) - 3)
 
-/-- The spin–orbit shift for `j = ℓ + ½` written in simplified form, valid for every `ℓ`
-(the `ℓ = 0` case is the limit `ℓ → 0`, Griffiths footnote 18). -/
+/-- The spin–orbit shift for `j = ℓ + ½` written in simplified form, for every real `ℓ`.
+This is a formal device, not the physical spin–orbit energy: for `ℓ ≠ 0` it equals
+`Eso_767` at `j = ℓ + ½` (Eq. 7.67), while at `ℓ = 0` it is the limit `ℓ → 0` of that
+simplified expression (cf. Griffiths footnote 18), whereas the physical spin–orbit energy
+at `ℓ = 0` is zero (`L = 0`). It stands in for the Darwin-term compensation there. -/
 def esoPlus (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ : ℝ) : ℝ :=
   bohrEnergy e ε₀ ħ m n ^ 2 / (m * c ^ 2) * ((n : ℝ) / ((ℓ + 1 / 2) * (ℓ + 1)))
 
@@ -961,7 +963,8 @@ theorem fineStructure_minus_720 (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ : ℝ) (h�
   ring
 
 /-- Griffiths Eq. (7.68) for `j = ℓ + ½` with the simplified spin–orbit term `esoPlus`,
-valid for all `ℓ ≥ 0` (the case `ℓ = 0` is the one singled out in footnote 18). -/
+for all `ℓ ≥ 0`. For `ℓ = 0` the statement holds only by the definition of `esoPlus`
+(the formal `ℓ → 0` limit); the physical spin–orbit term vanishes there. -/
 theorem fineStructure_plus_all_768 (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ : ℝ) (hm : m ≠ 0) (hc : c ≠ 0)
     (hℓ : 0 ≤ ℓ) :
     Er e ε₀ ħ m c n ℓ + esoPlus e ε₀ ħ m c n ℓ
@@ -984,6 +987,21 @@ theorem fineStructure_768_depends_only_on_j (e ε₀ ħ m c : ℝ) (n : ℕ) (�
   have hh : (ℓ + 1 / 2) + 1 / 2 = ℓ + 1 := by ring
   rw [hh]
   exact h
+
+/-- Degeneracy in `j` (Griffiths Eq. 7.68, the content of the `j`-dependence): the level with
+`j = ℓ + ½` (orbital `ℓ`) and the level with `j = (ℓ+1) − ½ = ℓ + ½` (orbital `ℓ + 1`) have
+the same fine-structure energy, for every `ℓ ≥ 0`. The left side uses `esoPlus` (see its
+docstring for `ℓ = 0`); the right side uses the physical spin–orbit term `Eso` at `j = ℓ + ½`
+for orbital `ℓ + 1`. Both sides equal `(E_n²/2mc²)(3 − 4n/(ℓ+1))`. -/
+theorem fineStructure_same_j_degenerate (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ : ℝ) (hħ : ħ ≠ 0)
+    (hm : m ≠ 0) (he : e ≠ 0) (hε : ε₀ ≠ 0) (hc : c ≠ 0) (hn : n ≠ 0) (hℓ : 0 ≤ ℓ) :
+    Er e ε₀ ħ m c n ℓ + esoPlus e ε₀ ħ m c n ℓ
+      = Er e ε₀ ħ m c n (ℓ + 1) + Eso e ε₀ ħ m c n (ℓ + 1) (ℓ + 1 / 2) := by
+  have h1 := fineStructure_plus_all_768 e ε₀ ħ m c n ℓ hm hc hℓ
+  have h2 := fineStructure_minus_720 e ε₀ ħ m c n (ℓ + 1) hħ hm he hε hc hn (by linarith)
+  have hj : ℓ + 1 - 1 / 2 = ℓ + 1 / 2 := by ring
+  rw [hj] at h2
+  linarith
 
 /-- Griffiths Eq. (7.69): the energy levels of hydrogen including fine structure,
 `E_nj = E_n [1 + (α²/n²)(n/(j+½) − 3/4)]` with `E_n = −α²mc²/(2n²)`, written in terms of
@@ -1139,7 +1157,7 @@ theorem R10_R20_boundary_zero {a : ℝ} :
   exact radial_boundary_zero h10 h20
 
 /-- Griffiths Problem 7.18 (hermiticity of `p̂²` on radial functions, finite interval):
-with the `4πr²` measure of Eq. (4.? ) for `ℓ = 0` states,
+with the `4πr²` measure of the `ℓ = 0` radial integrals of Chapter 4,
 `∫ 4πr² f (p̂²g) − ∫ 4πr² (p̂²f) g = −4πħ² [r²(fg' − gf')]_a^b` for `0 < a ≤ b`. -/
 theorem radial_p2_hermitian_718 (ħ : ℝ) {f g : ℝ → ℝ} (hf : ContDiff ℝ 2 f)
     (hg : ContDiff ℝ 2 g) {a b : ℝ} (ha : 0 < a) (hab : a ≤ b) :
