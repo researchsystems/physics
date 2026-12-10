@@ -1,5 +1,6 @@
 import Mathlib
 import GriffithsQuantum.Core.Basic
+import GriffithsQuantum.Core.Constants
 
 /-!
 # Section 1.1–1.2 — The Schrödinger equation; the statistical interpretation
@@ -35,7 +36,10 @@ namespace Griffiths.Ch1
 
 /-- Griffiths Eq. (1.1): the time-dependent Schrödinger equation
 `iħ ∂Ψ/∂t = −(ħ²/2m) ∂²Ψ/∂x² + V Ψ` for a potential `V(x)` that does not
-depend on time. (This is `Quantum.SchrodingerEq` with `V(x,t) = V(x)`.) -/
+depend on time. (This is `Quantum.SchrodingerEq` with `V(x,t) = V(x)`.)
+The parameters `ħ` and `m` are not assumed positive in this predicate; the
+physical positivity hypotheses `0 < ħ`, `0 < m` should be added by any downstream
+result that uses the physical constants. -/
 def TDSE (ħ m : ℝ) (V : ℝ → ℝ) (Ψ : ℝ → ℝ → ℂ) : Prop :=
   SchrodingerEq ħ m (fun x _ => V x) Ψ
 
@@ -117,9 +121,9 @@ theorem reducedPlanck_mul_two_pi (h : ℝ) : reducedPlanck h * (2 * Real.pi) = h
   exact div_mul_cancel₀ h (by positivity)
 
 /-- Griffiths Eq. (1.2), numerical value. With the SI value `h = 6.62607015 × 10⁻³⁴ J s`,
-`h/2π` agrees with the printed `ħ = 1.054573 × 10⁻³⁴ J s` to within `2 × 10⁻⁴⁰ J s`.
-(The printed value is off in its seventh significant figure: `h/2π` rounds to
-`1.054572`. ERRATUM CANDIDATE, minor: see the report.) -/
+`h/2π` agrees with the printed `ħ = 1.054573 × 10⁻³⁴ J s` to within `2 × 10⁻⁴⁰ J s`
+(a relative difference of about `1.7 × 10⁻⁷`, i.e. the seventh significant figure;
+the printed value appears to be a stale CODATA figure). -/
 theorem reducedPlanck_numerical :
     |reducedPlanck 6.62607015e-34 - 1.054573e-34| < 2e-40 := by
   have hpos : (0 : ℝ) < 2 * Real.pi := by positivity
@@ -132,6 +136,13 @@ theorem reducedPlanck_numerical :
   unfold reducedPlanck
   rw [abs_sub_lt_iff]
   constructor <;> linarith
+
+/-- Griffiths Eq. (1.2), tied to the Core constant: the Core value `Quantum.Constants.hbar`
+(`1.054573 × 10⁻³⁴ J s`) is within `2 × 10⁻⁴⁰ J s` of `h/2π` for the SI Planck constant. -/
+theorem reducedPlanck_close_core_hbar :
+    |reducedPlanck 6.62607015e-34 - Quantum.Constants.hbar| < 2e-40 := by
+  unfold Quantum.Constants.hbar
+  exact reducedPlanck_numerical
 
 /-- Griffiths §1.1: a force `F(x,t)` is conservative when it is the negative
 gradient of a potential, `F = −∂V/∂x` (independent of `t`). -/
