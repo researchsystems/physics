@@ -86,7 +86,7 @@ theorem inHilbert_smul {a b : ℝ} (c : ℂ) {f : ℝ → ℂ} (hf : InHilbert a
   obtain ⟨hfm, hfi⟩ := hf
   refine ⟨hfm.const_smul c, ?_⟩
   refine (hfi.const_mul (‖c‖ ^ 2)).congr (Eventually.of_forall fun x => ?_)
-  simp [norm_smul, mul_pow]
+  simp [mul_pow]
 
 /-- The zero function is square-integrable. -/
 theorem inHilbert_zero (a b : ℝ) : InHilbert a b 0 :=
@@ -117,11 +117,22 @@ theorem inHilbert_finset_sum {a b : ℝ} {f : ℕ → ℝ → ℂ} (c : ℕ → 
   rw [e]
   exact h
 
-/-- Griffiths Eq. (3.5) (wave functions live in Hilbert space): a normalised wave function is an
-element of `L²(a, b)`. -/
-theorem normalised_mem_hilbertSubmodule {a b : ℝ} {f : ℝ → ℂ} (h : InHilbert a b f ∧ ∫ x in a..b, ‖f x‖ ^ 2 = 1) :
-    f ∈ hilbertSubmodule a b :=
-  h.1
+/-- Griffiths Eq. (3.5) (wave functions live in Hilbert space): a measurable function on `(a, b]`
+whose square modulus integrates to `1` (normalised, as a wave function must be) is square-integrable,
+so it lies in `L²(a, b)`. The hypothesis `InHilbert a b f` is *not* assumed: it is derived. If
+`|f|²` were not integrable, the Lebesgue integral would be `0 ≠ 1`. -/
+theorem normalised_mem_hilbertSubmodule {a b : ℝ} (hab : a ≤ b) {f : ℝ → ℂ}
+    (hm : AEStronglyMeasurable f (volume.restrict (Ioc a b)))
+    (hn : ∫ x in a..b, ‖f x‖ ^ 2 = 1) :
+    f ∈ hilbertSubmodule a b := by
+  show InHilbert a b f
+  refine ⟨hm, ?_⟩
+  by_contra hi
+  have h0 : ∫ x in a..b, ‖f x‖ ^ 2 = 0 := by
+    rw [intervalIntegral.integral_of_le hab]
+    exact integral_undef hi
+  rw [hn] at h0
+  norm_num at h0
 
 /-- Griffiths Problem 3.1(a) (second part): the normalised functions do *not* form a vector space
 for `a < b`. The zero function is not normalised, and the sum of a normalised function with
@@ -158,7 +169,8 @@ theorem normalised_not_vector_space {a b : ℝ} (hab : a < b) :
       norm_num
     rw [hconst, h2, mul_pow, hk] at h'
     have e4 : (b - a) * ((2 : ℝ) ^ 2 * (1 / (b - a))) = 4 := by
-      field_simp <;> norm_num
+      field_simp
+      norm_num
     linarith
 
 /-! ### The inner product (Eqs. (3.6), (3.8), (3.9); Problem 3.1(b)) -/
@@ -243,10 +255,11 @@ theorem ip_self_eq_ofReal {a b : ℝ} (f : ℝ → ℂ) :
   intro x _
   simp [Complex.conj_mul']
 
-/-- Griffiths Eq. (3.9): `⟨f|f⟩` is real and non-negative (for `a ≤ b`). -/
+/-- Griffiths Eq. (3.9): the integral `∫ₐᵇ |f|² dx` that equals `⟨f|f⟩` is non-negative (for `a ≤ b`).
+Realness of `⟨f|f⟩` is `ip_self_eq_ofReal`. -/
 theorem ip_self_nonneg {a b : ℝ} (hab : a ≤ b) (f : ℝ → ℂ) :
     0 ≤ ∫ x in a..b, ‖f x‖ ^ 2 :=
-  intervalIntegral.integral_nonneg hab (fun x _ => sq_nonneg _)
+  intervalIntegral.integral_nonneg hab (fun _ _ => sq_nonneg _)
 
 /-- Griffiths Eq. (3.9): `⟨f|f⟩ = 0` only when `f = 0` (as an element of Hilbert space, i.e.
 almost everywhere on `(a, b]`; see the footnote 6 of the book). -/
@@ -283,7 +296,7 @@ theorem ip_inner_product_axioms {a b : ℝ} (hab : a ≤ b) :
    fun c f g => ip_smul_left a b c f g,
    fun f g => ip_conj_symm hab f g,
    fun f _ => ⟨_, ip_self_eq_ofReal f, ip_self_nonneg hab f⟩,
-   fun f hf => ip_self_eq_zero_iff hab hf⟩
+   fun _ hf => ip_self_eq_zero_iff hab hf⟩
 
 /-! ### Schwarz inequality (Eq. (3.7)) -/
 
@@ -310,7 +323,7 @@ theorem schwarz {a b : ℝ} (hab : a ≤ b) {f g : ℝ → ℂ} (hf : InHilbert 
     refine (MeasureTheory.norm_integral_le_integral_norm _).trans (le_of_eq ?_)
     have e : (fun x => ‖conj (f x) * g x‖) = fun x => ‖f x‖ * ‖g x‖ := by
       funext x
-      simp [norm_mul]
+      simp
     rw [e]
   rw [intervalIntegral.integral_of_le hab, intervalIntegral.integral_of_le hab]
   exact hnorm.trans hH
@@ -383,8 +396,10 @@ theorem fourier_trick {a b : ℝ} (hab : a ≤ b) {f : ℕ → ℝ → ℂ} (hor
     unfold partialSum
     rw [ip_finset_sum hab c f _ hfm (fun n hn => horth.1 n (Finset.mem_Icc.1 hn).1)]
     rw [Finset.sum_eq_single_of_mem m hmem (fun n hn hne => by
-      rw [horth.2 m n hm (Finset.mem_Icc.1 hn).1, if_neg (Ne.symm hne), mul_zero])]
-    rw [horth.2 m m hm hm, if_pos rfl, mul_one]
+      rw [horth.2 m n hm (Finset.mem_Icc.1 hn).1]
+      simp [Ne.symm hne])]
+    rw [horth.2 m m hm hm]
+    simp
   have hT : ∀ N, InHilbert a b (g - partialSum f c N) :=
     fun N => inHilbert_sub hg (inHilbert_partialSum (fun n hn => horth.1 n hn) c N)
   -- Schwarz inequality bounds `⟨f_m|g − S_N⟩`, and the mean-square error tends to zero
@@ -408,6 +423,27 @@ theorem fourier_trick {a b : ℝ} (hab : a ≤ b) {f : ℕ → ℝ → ℂ} (hor
       hS_ip N hN]
   have hD := tendsto_nhds_unique tendsto_const_nhds hconst
   exact (sub_eq_zero.1 hD).symm
+
+/-- Griffiths Eqs. (3.11)–(3.12) (Fourier's trick for a complete set): if the orthonormal set
+`{f_n}` is complete (Eq. (3.11)), every `g` in Hilbert space is expanded as `g = ∑ c_n f_n` for
+some coefficients `c_n`, and these coefficients are the inner products `c_n = ⟨f_n|g⟩` for all
+`n ≥ 1`. This connects `IsComplete` with the explicit formula (3.12). -/
+theorem fourier_trick_of_complete {a b : ℝ} (hab : a ≤ b) {f : ℕ → ℝ → ℂ}
+    (horth : IsOrthonormal a b f) (hcomp : IsComplete a b f) {g : ℝ → ℂ} (hg : InHilbert a b g) :
+    ∃ c : ℕ → ℂ, (∀ m : ℕ, 1 ≤ m → c m = ip a b (f m) g) ∧
+      Tendsto (fun N : ℕ => ∫ x in a..b, ‖g x - partialSum f c N x‖ ^ 2) atTop (𝓝 0) := by
+  obtain ⟨c, hc⟩ := hcomp g hg
+  exact ⟨c, fun m hm => fourier_trick hab horth hg hc hm, hc⟩
+
+/-- Griffiths Eq. (3.12) (uniqueness of the expansion): two coefficient sequences whose partial
+sums converge to the same `g` in the mean square agree for every `m ≥ 1`; both equal `⟨f_m|g⟩`. -/
+theorem fourier_coeff_unique {a b : ℝ} (hab : a ≤ b) {f : ℕ → ℝ → ℂ}
+    (horth : IsOrthonormal a b f) {g : ℝ → ℂ} (hg : InHilbert a b g) {c c' : ℕ → ℂ}
+    (hc : Tendsto (fun N : ℕ => ∫ x in a..b, ‖g x - partialSum f c N x‖ ^ 2) atTop (𝓝 0))
+    (hc' : Tendsto (fun N : ℕ => ∫ x in a..b, ‖g x - partialSum f c' N x‖ ^ 2) atTop (𝓝 0))
+    {m : ℕ} (hm : 1 ≤ m) :
+    c m = c' m :=
+  (fourier_trick hab horth hg hc hm).trans (fourier_trick hab horth hg hc' hm).symm
 
 /-! ### Problem 3.2 -/
 
@@ -467,12 +503,21 @@ theorem problem32b_xf_mem : InHilbert 0 1 (fun x : ℝ => (x : ℂ) * ((x ^ (1 /
   show ((x ^ (3 / 2 : ℝ) : ℝ) : ℂ) = (x : ℂ) * ((x ^ (1 / 2 : ℝ) : ℝ) : ℂ)
   rw [hx', Complex.ofReal_mul]
 
-/-- Griffiths Problem 3.2(b): the derivative `(d/dx) x^{1/2} = (1/2) x^{-1/2}` on `(0,1)`. -/
-theorem problem32b_deriv (x : ℝ) (hx : x ∈ Ioo (0 : ℝ) 1) :
+/-- Griffiths Problem 3.2(b): the derivative `(d/dx) x^{1/2} = (1/2) x^{-1/2}` for `x > 0`
+(in particular on `(0,1)`). -/
+theorem problem32b_deriv (x : ℝ) (hx : 0 < x) :
     HasDerivAt (fun y : ℝ => ((y ^ (1 / 2 : ℝ) : ℝ) : ℂ))
       (((1 / 2 * x ^ (-1 / 2 : ℝ) : ℝ) : ℂ)) x := by
-  have h := (Real.hasDerivAt_rpow_const (p := (1 / 2 : ℝ)) (Or.inl hx.1.ne')).ofReal_comp
-  convert h using 2 <;> norm_num
+  have h := (Real.hasDerivAt_rpow_const (p := (1 / 2 : ℝ)) (Or.inl hx.ne')).ofReal_comp
+  convert h using 2
+  norm_num
+
+/-- Griffiths Problem 3.2(b): the derivative function `(d/dx) f` of `f(x) = x^{1/2}`, computed with
+Mathlib's `deriv`, equals `(1/2) x^{-1/2}` at every `x > 0`. -/
+theorem problem32b_deriv_eq (x : ℝ) (hx : 0 < x) :
+    deriv (fun y : ℝ => ((y ^ (1 / 2 : ℝ) : ℝ) : ℂ)) x =
+      ((1 / 2 * x ^ (-1 / 2 : ℝ) : ℝ) : ℂ) :=
+  (problem32b_deriv x hx).deriv
 
 /-- Griffiths Problem 3.2(b): the derivative `(d/dx) x^{1/2} = (1/2) x^{-1/2}` is *not* in
 Hilbert space `L²(0,1)`: `|(d/dx) f|² = (1/4) x^{-1}` is not integrable on `(0,1)`. -/
@@ -502,12 +547,20 @@ theorem problem32b_deriv_not_mem :
   have h3 := (intervalIntegral.integrableOn_Ioo_rpow_iff (s := -1) one_pos).1 h2
   norm_num at h3
 
+/-- Griffiths Problem 3.2(b): the derivative `(d/dx) f`, taken with Mathlib's `deriv` on the whole
+line, is not in `L²(0,1)`. It agrees with `(1/2) x^{-1/2}` on `(0,1]`, and membership depends only
+on values on `(0,1]` (`inHilbert_congr_Ioc`). -/
+theorem problem32b_deriv_deriv_not_mem :
+    ¬ InHilbert 0 1 (fun x : ℝ => deriv (fun y : ℝ => ((y ^ (1 / 2 : ℝ) : ℝ) : ℂ)) x) := by
+  intro h
+  exact problem32b_deriv_not_mem (inHilbert_congr_Ioc (fun x hx => problem32b_deriv_eq x hx.1) h)
+
 /-- Griffiths Problem 3.2(b) (summary): for `ν = 1/2`, `f ∈ L²(0,1)` and `x f(x) ∈ L²(0,1)`, but
 `(d/dx) f` is not in `L²(0,1)`. -/
 theorem problem32b :
     InHilbert 0 1 (fun x : ℝ => ((x ^ (1 / 2 : ℝ) : ℝ) : ℂ)) ∧
       InHilbert 0 1 (fun x : ℝ => (x : ℂ) * ((x ^ (1 / 2 : ℝ) : ℝ) : ℂ)) ∧
-      ¬ InHilbert 0 1 (fun x : ℝ => ((1 / 2 * x ^ (-1 / 2 : ℝ) : ℝ) : ℂ)) :=
-  ⟨problem32b_f_mem, problem32b_xf_mem, problem32b_deriv_not_mem⟩
+      ¬ InHilbert 0 1 (fun x : ℝ => deriv (fun y : ℝ => ((y ^ (1 / 2 : ℝ) : ℝ) : ℂ)) x) :=
+  ⟨problem32b_f_mem, problem32b_xf_mem, problem32b_deriv_deriv_not_mem⟩
 
 end Griffiths.Ch3
