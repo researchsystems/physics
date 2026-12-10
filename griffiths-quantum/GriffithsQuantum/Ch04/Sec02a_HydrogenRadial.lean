@@ -951,4 +951,166 @@ theorem problem418b_expectV (me e ε0 ħ : ℝ) (hme : 0 < me) (he : e ≠ 0) (h
   field_simp
   ring
 
+
+/-! ## Energies (Eqs. 4.77, 4.81), the full radial functions (Eq. 4.89) and orthogonality (Eq. 4.90) -/
+
+/-- Griffiths Eq. (4.78) (ingredient): `Y₀₀ = 1/√(4π)`. -/
+lemma Y00_eq : Y00 = 1 / Real.sqrt (4 * π) := by
+  have h4 : Real.sqrt (4 * π) = 2 * Real.sqrt π := by
+    rw [Real.sqrt_mul (by norm_num), show (4 : ℝ) = 2 ^ 2 by norm_num,
+      Real.sqrt_sq (by norm_num)]
+  rw [h4]
+  unfold Y00
+  ring
+
+/-- Griffiths Eq. (4.78): the ground state `ψ₁₀₀ = R₁₀ Y₀₀`, which equals `e^{−r/a}/√(πa³)`
+(Eq. 4.80). -/
+def psi100 (a r : ℝ) : ℝ := R10 a r * Y00
+
+/-- Griffiths Eq. (4.80): `ψ₁₀₀(r) = (1/√(π a³)) e^{−r/a}`. -/
+theorem psi100_eq (a r : ℝ) (ha : 0 < a) :
+    psi100 a r = 1 / Real.sqrt (π * a ^ 3) * Real.exp (-(r / a)) := by
+  unfold psi100
+  rw [Y00_eq]
+  exact psi100_radial_eq a r ha
+
+/-- Griffiths Eq. (4.77) (closed form): `E₁ = −(m_e/2ħ²)(e²/4πε₀)² = −m_e e⁴/(32π²ε₀²ħ²)`. -/
+lemma bohrEnergy_one_closed (me e ε0 ħ : ℝ) (hε : ε0 ≠ 0) (hħ : ħ ≠ 0) :
+    bohrEnergy me e ε0 ħ 1 = -(me * e ^ 4) / (32 * π ^ 2 * ε0 ^ 2 * ħ ^ 2) := by
+  have hπ : π ≠ 0 := Real.pi_ne_zero
+  unfold bohrEnergy
+  field_simp
+  ring
+
+/-- Griffiths Eq. (4.81): `E₂ = E₁/4` (from Eq. 4.70 with `n = 2`). -/
+lemma bohrEnergy_two_eq (me e ε0 ħ : ℝ) :
+    bohrEnergy me e ε0 ħ 2 = bohrEnergy me e ε0 ħ 1 / 4 := by
+  unfold bohrEnergy
+  norm_num
+  ring
+
+/-- Griffiths Eq. (4.77) (numerical value): `E₁ ≈ −13.6 eV`, with `1 eV = 1.602×10⁻¹⁹ J`
+and the SI constants of Griffiths: `−13.61 < E₁/eV < −13.59`. -/
+theorem E1_numeric :
+    (-13.61 : ℝ) < bohrEnergy 9.109e-31 1.602e-19 8.854e-12 1.054573e-34 1 / 1.602e-19
+    ∧ bohrEnergy 9.109e-31 1.602e-19 8.854e-12 1.054573e-34 1 / 1.602e-19 < -13.59 := by
+  rw [bohrEnergy_one_closed _ _ _ _ (by norm_num) (by norm_num)]
+  have hX1 : (9.8696 : ℝ) < π ^ 2 := by nlinarith [Real.pi_gt_d6]
+  have hX2 : π ^ 2 < 9.8697 := by
+    nlinarith [mul_lt_mul'' Real.pi_lt_d6 Real.pi_lt_d6 Real.pi_pos.le Real.pi_pos.le]
+  constructor
+  · rw [div_div, lt_div_iff₀ (by positivity)]
+    norm_num
+    nlinarith
+  · rw [div_div, div_lt_iff₀ (by positivity)]
+    norm_num
+    nlinarith
+
+/-- Griffiths Eq. (4.81) (numerical value): `E₂ ≈ −3.40 eV`. -/
+theorem E2_numeric :
+    (-3.41 : ℝ) < bohrEnergy 9.109e-31 1.602e-19 8.854e-12 1.054573e-34 2 / 1.602e-19
+    ∧ bohrEnergy 9.109e-31 1.602e-19 8.854e-12 1.054573e-34 2 / 1.602e-19 < -3.39 := by
+  rw [bohrEnergy_two_eq, div_right_comm]
+  have h := E1_numeric
+  constructor <;> linarith [h.1, h.2]
+
+/-- Griffiths Eq. (4.89): the normalisation constant
+`√((2/na)³ (n−ℓ−1)!/(2n(n+ℓ)!))` of the general hydrogen radial function. -/
+def norm89 (n ℓ : ℕ) (a : ℝ) : ℝ :=
+  Real.sqrt ((2 / ((n : ℝ) * a)) ^ 3 * ((n - ℓ - 1).factorial : ℝ)
+    / (2 * (n : ℝ) * ((n + ℓ).factorial : ℝ)))
+
+/-- Griffiths Eq. (4.89): the radial part of `ψ_{nℓm}`,
+`√((2/na)³ (n−ℓ−1)!/(2n(n+ℓ)!)) e^{−r/na} (2r/na)^ℓ L^{2ℓ+1}_{n−ℓ−1}(2r/na)`. -/
+def radial89 (n ℓ : ℕ) (a r : ℝ) : ℝ :=
+  norm89 n ℓ a * Real.exp (-(r / ((n : ℝ) * a))) * (2 * r / ((n : ℝ) * a)) ^ ℓ
+    * assocLaguerre (2 * ℓ + 1) (n - ℓ - 1) (2 * r / ((n : ℝ) * a))
+
+/-- `√X = Y` when `X = Y²` and `Y ≥ 0` (used to identify the constants of Eq. 4.89). -/
+lemma norm89_eq (n ℓ : ℕ) (a Y : ℝ) (hY : 0 ≤ Y)
+    (h : (2 / ((n : ℝ) * a)) ^ 3 * ((n - ℓ - 1).factorial : ℝ)
+      / (2 * (n : ℝ) * ((n + ℓ).factorial : ℝ)) = Y ^ 2) :
+    norm89 n ℓ a = Y := by
+  unfold norm89
+  rw [h]
+  exact Real.sqrt_sq hY
+
+/-- Griffiths Eq. (4.89) for `(n,ℓ) = (1,0)` reproduces the ground state `R₁₀`. -/
+theorem radial89_1_0 (a r : ℝ) (ha : 0 < a) : radial89 1 0 a r = R10 a r := by
+  have hn : norm89 1 0 a = 2 / Real.sqrt a / a := by
+    apply norm89_eq 1 0 a _ (by positivity)
+    have h2 : Real.sqrt a ^ 2 = a := Real.sq_sqrt ha.le
+    have hs : Real.sqrt a ≠ 0 := (Real.sqrt_pos.mpr ha).ne'
+    norm_num [Nat.factorial, div_pow, h2]
+    field_simp
+    ring
+  unfold radial89 R10
+  rw [hn]
+  norm_num [assocLaguerre, Finset.sum_range_succ, Nat.choose]
+
+/-- Griffiths Eq. (4.89) for `(n,ℓ) = (2,0)` reproduces `R₂₀` (Table 4.7). -/
+theorem radial89_2_0 (a r : ℝ) (ha : 0 < a) : radial89 2 0 a r = R20 a r := by
+  have hn : norm89 2 0 a = 1 / (2 * Real.sqrt 2 * (a * Real.sqrt a)) := by
+    apply norm89_eq 2 0 a _ (by positivity)
+    have h2 : Real.sqrt 2 ^ 2 = 2 := Real.sq_sqrt (by norm_num)
+    have h2a : Real.sqrt a ^ 2 = a := Real.sq_sqrt ha.le
+    norm_num [Nat.factorial, div_pow, mul_pow, h2, h2a]
+    field_simp
+    try ring
+  unfold radial89 R20
+  rw [hn]
+  have hL : assocLaguerre 1 1 (2 * r / (((2 : ℕ) : ℝ) * a)) = 2 - r / a := by
+    rw [(assoc_table_456 _).1]
+    congr 1
+    field_simp
+    ring
+  rw [hL]
+  norm_num
+  field_simp
+  try ring
+
+/-- Griffiths Eq. (4.89) for `(n,ℓ) = (2,1)` reproduces `R₂₁` (Table 4.7). -/
+theorem radial89_2_1 (a r : ℝ) (ha : 0 < a) : radial89 2 1 a r = R21 a r := by
+  have hn : norm89 2 1 a = 1 / (2 * Real.sqrt 6 * (a * Real.sqrt a)) := by
+    apply norm89_eq 2 1 a _ (by positivity)
+    have h6 : Real.sqrt 6 ^ 2 = 6 := Real.sq_sqrt (by norm_num)
+    have h2a : Real.sqrt a ^ 2 = a := Real.sq_sqrt ha.le
+    norm_num [Nat.factorial, div_pow, mul_pow, h6, h2a]
+    field_simp
+    try ring
+  unfold radial89 R21
+  rw [hn]
+  norm_num [assocLaguerre, Finset.sum_range_succ, Nat.choose]
+  field_simp
+  try ring
+
+/-- Griffiths Eq. (4.90) (radial part, special case): `∫₀^∞ R₁₀ R₂₀ r² dr = 0`, the
+orthogonality of the `n = 1` and `n = 2` (`ℓ = 0`) radial functions. -/
+theorem orth_R10_R20 (a : ℝ) (ha : 0 < a) :
+    ∫ r in Ioi (0 : ℝ), R10 a r * R20 a r * r ^ 2 = 0 := by
+  have hfun : (fun r : ℝ => R10 a r * R20 a r * r ^ 2)
+      = fun r => (0 + 0 * r + (2 / Real.sqrt a / a * (1 / (Real.sqrt 2 * (a * Real.sqrt a))))
+          * r ^ 2 + (2 / Real.sqrt a / a * (1 / (Real.sqrt 2 * (a * Real.sqrt a)))
+          * (-(1 / (2 * a)))) * r ^ 3 + 0 * r ^ 4) * Real.exp (-((3 / (2 * a)) * r)) := by
+    funext r
+    have h : Real.exp (-(r / a)) * Real.exp (-(r / (2 * a)))
+        = Real.exp (-((3 / (2 * a)) * r)) := by
+      rw [← Real.exp_add]
+      congr 1
+      ring
+    unfold R10 R20
+    linear_combination (2 / Real.sqrt a / a * (1 / (Real.sqrt 2 * (a * Real.sqrt a)))
+      * (1 - r / (2 * a)) * r ^ 2) * h
+  rw [hfun, integral_poly_mul_exp (by positivity)]
+  field_simp
+  ring
+
+/-- Griffiths Eq. (4.90) (general statement, not formalised): the radial functions of Eq. (4.89)
+satisfy `∫₀^∞ R_{nℓ} R_{n'ℓ} r² dr = δ_{nn'}` for `ℓ < n, n'`; the full orthogonality of Eq. (4.90)
+also needs the orthogonality of the spherical harmonics `Y_ℓ^m`, which is not formalised here. -/
+def eq490_radial_statement : Prop :=
+  ∀ n n' ℓ : ℕ, ℓ < n → ℓ < n' → ∀ a : ℝ, 0 < a →
+    ∫ r in Ioi (0 : ℝ), radial89 n ℓ a r * radial89 n' ℓ a r * r ^ 2
+      = if n = n' then 1 else 0
+
 end Griffiths.Ch4
