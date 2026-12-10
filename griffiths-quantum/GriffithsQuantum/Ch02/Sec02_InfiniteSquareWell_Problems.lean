@@ -1,0 +1,640 @@
+import Mathlib
+import GriffithsQuantum.Core.Basic
+
+/-!
+# Griffiths §2.2 — Problems 2.5, 2.6, 2.7 (infinite square well)
+
+Companion file to `GriffithsQuantum/Ch02/Sec02_InfiniteSquareWell.lean`. It is
+self-contained: the helper facts it needs (the real-valued well states, sine and
+cosine integrals over the well, a superposition formula for `|·|²`) are stated in
+`Griffiths.Ch2.Aux22`, so the file compiles without the main file being built.
+
+Notation: `ψₙ(x) = √(2/a) sin(nπx/a)` (Griffiths Eq. 2.31), `Eₙ = n²π²ħ²/(2ma²)`
+(Eq. 2.30), and `ω ≡ π²ħ/(2ma²)` (Problem 2.5), so `E₁ = ħω` and `Eₙ = n²ħω`.
+Time dependence is `Ψ(x,t) = ψ(x) e^{−iEt/ħ}` (Eq. 2.7), via `Quantum.stationaryState`.
+-/
+
+noncomputable section
+
+open Complex Real Set MeasureTheory intervalIntegral
+open scoped ComplexConjugate
+
+namespace Griffiths.Ch2.Aux22
+
+/-! ## Stationary states and their derivatives -/
+
+/-- The real-valued normalized stationary state `sₙ(x) = √(2/a) sin(nπx/a)` (Griffiths Eq. 2.31). -/
+def sn (a : ℝ) (n : ℕ) (x : ℝ) : ℝ := Real.sqrt (2 / a) * Real.sin (n * π * x / a)
+
+/-- Its derivative `sₙ'(x) = √(2/a) (nπ/a) cos(nπx/a)`. -/
+def dsn (a : ℝ) (n : ℕ) (x : ℝ) : ℝ :=
+  Real.sqrt (2 / a) * ((n * π / a) * Real.cos (n * π * x / a))
+
+/-- Griffiths Eq. (2.31) as a complex-valued function, `ψₙ = ↑sₙ`. -/
+def wellState (a : ℝ) (n : ℕ) (x : ℝ) : ℂ := ((sn a n x : ℝ) : ℂ)
+
+/-- Griffiths Eq. (2.30): `Eₙ = n²π²ħ²/(2ma²)`. -/
+def energyLevel (ħ m a : ℝ) (n : ℕ) : ℝ := (n : ℝ) ^ 2 * π ^ 2 * ħ ^ 2 / (2 * m * a ^ 2)
+
+theorem wellState_eq (a : ℝ) (n : ℕ) (x : ℝ) : wellState a n x = ((sn a n x : ℝ) : ℂ) := rfl
+
+theorem sn_sq (a : ℝ) (ha : 0 < a) (n : ℕ) (x : ℝ) :
+    sn a n x ^ 2 = (2 / a) * Real.sin (n * π * x / a) ^ 2 := by
+  unfold sn
+  rw [mul_pow, Real.sq_sqrt (by positivity)]
+
+theorem sn_one (a x : ℝ) : sn a 1 x = Real.sqrt (2 / a) * Real.sin (π * x / a) := by
+  unfold sn; norm_num
+
+theorem sn_two (a x : ℝ) : sn a 2 x = Real.sqrt (2 / a) * Real.sin (2 * (π * x / a)) := by
+  unfold sn
+  congr 2
+  push_cast
+  ring
+
+theorem dsn_one (a x : ℝ) :
+    dsn a 1 x = Real.sqrt (2 / a) * ((π / a) * Real.cos (π * x / a)) := by
+  unfold dsn; norm_num
+
+theorem dsn_two (a x : ℝ) :
+    dsn a 2 x = Real.sqrt (2 / a) * ((2 * π / a) * Real.cos (2 * (π * x / a))) := by
+  unfold dsn
+  push_cast
+  rw [show (2 : ℝ) * π * x / a = 2 * (π * x / a) by ring]
+
+/-- Derivative of the real well state: `(sₙ)'(x) = dsn a n x`. -/
+theorem hasDerivAt_sn (a : ℝ) (n : ℕ) (x : ℝ) :
+    HasDerivAt (fun y => sn a n y) (dsn a n x) x := by
+  have hfun : (fun y => sn a n y) = fun y => Real.sqrt (2 / a) * Real.sin ((n * π / a) * y) := by
+    funext y
+    unfold sn
+    rw [show (n : ℝ) * π * y / a = (n * π / a) * y by ring]
+  have hs : HasDerivAt (fun y : ℝ => Real.sin ((n * π / a) * y))
+      (Real.cos ((n * π / a) * x) * (n * π / a)) x := by
+    exact (((hasDerivAt_id' x).const_mul (n * π / a)).sin).congr_deriv (by ring)
+  rw [hfun]
+  refine (hs.const_mul (Real.sqrt (2 / a))).congr_deriv ?_
+  unfold dsn
+  rw [show (n : ℝ) * π * x / a = (n * π / a) * x by ring]
+  ring
+
+/-- Griffiths Eq. (2.7): the stationary-state phase `ψ(x) e^{−iEt/ħ}` with real exponent. -/
+theorem stationaryState_eq_exp (ħ E : ℝ) (ψ : ℝ → ℂ) (x t : ℝ) :
+    Quantum.stationaryState ħ E ψ x t = ψ x * Complex.exp (((-(E * t / ħ)) : ℝ) * I) := by
+  unfold Quantum.stationaryState
+  congr 2
+  push_cast
+  ring
+
+/-! ## Superposition formula for `|·|²` -/
+
+/-- `|s₁ e^{iu} + s₂ e^{iv}|² = s₁² + s₂² + 2 s₁ s₂ cos(v − u)` for real `s₁, s₂, u, v`. -/
+theorem normSq_two_phase (s1 s2 u v : ℝ) :
+    Complex.normSq ((s1 : ℂ) * Complex.exp ((u : ℂ) * I) + (s2 : ℂ) * Complex.exp ((v : ℂ) * I))
+      = s1 ^ 2 + s2 ^ 2 + 2 * s1 * s2 * Real.cos (v - u) := by
+  rw [Complex.normSq_apply, Real.cos_sub]
+  simp only [Complex.add_re, Complex.add_im, Complex.mul_re, Complex.mul_im, Complex.ofReal_re,
+    Complex.ofReal_im, Complex.exp_ofReal_mul_I_re, Complex.exp_ofReal_mul_I_im, zero_mul,
+    sub_zero, add_zero]
+  linear_combination (s1 ^ 2) * Real.sin_sq_add_cos_sq u + (s2 ^ 2) * Real.sin_sq_add_cos_sq v
+
+/-- `|c (s₁ e^{iu} + s₂ e^{iv})|² = c² (s₁² + s₂² + 2 s₁ s₂ cos(v − u))` for real `c`. -/
+theorem normSq_mul_two_phase (c s1 s2 u v : ℝ) :
+    Complex.normSq ((c : ℂ) * ((s1 : ℂ) * Complex.exp ((u : ℂ) * I)
+        + (s2 : ℂ) * Complex.exp ((v : ℂ) * I)))
+      = c ^ 2 * (s1 ^ 2 + s2 ^ 2 + 2 * s1 * s2 * Real.cos (v - u)) := by
+  rw [Complex.normSq_mul, Complex.normSq_ofReal, normSq_two_phase]
+  ring
+
+/-! ## Trigonometric identities used for the well integrals -/
+
+theorem sin_mul_sin_two (y : ℝ) :
+    Real.sin y * Real.sin (2 * y) = (Real.cos y - Real.cos (3 * y)) / 2 := by
+  rw [Real.sin_two_mul, Real.cos_three_mul]
+  linear_combination (2 * Real.cos y) * Real.sin_sq_add_cos_sq y
+
+theorem sin_mul_cos_two (y : ℝ) :
+    Real.sin y * Real.cos (2 * y) = (Real.sin (3 * y) - Real.sin y) / 2 := by
+  rw [Real.cos_two_mul, Real.sin_three_mul]
+  linear_combination (2 * Real.sin y) * Real.sin_sq_add_cos_sq y
+
+theorem sin_two_mul_cos (y : ℝ) :
+    Real.sin (2 * y) * Real.cos y = (Real.sin (3 * y) + Real.sin y) / 2 := by
+  rw [Real.sin_two_mul, Real.sin_three_mul]
+  linear_combination (2 * Real.sin y) * Real.sin_sq_add_cos_sq y
+
+/-! ## Integrals over the well -/
+
+/-- `∫₀^b sin(c x) dx = (1 − cos(c b))/c` for `c ≠ 0`. -/
+theorem integral_sin_scaled {c : ℝ} (hc : c ≠ 0) (b : ℝ) :
+    ∫ x in (0 : ℝ)..b, Real.sin (c * x) = (1 - Real.cos (c * b)) / c := by
+  rw [intervalIntegral.integral_comp_mul_left Real.sin hc, integral_sin]
+  simp only [mul_zero, Real.cos_zero, smul_eq_mul]
+  ring
+
+/-- `∫₀ᵃ sin(j (πx/a)) dx = (1 − (−1)ʲ) a/(jπ)` for a natural `j ≥ 1`. -/
+theorem integral_sin_pi_mode {a : ℝ} (ha : 0 < a) {j : ℕ} (hj : 0 < j) :
+    ∫ x in (0 : ℝ)..a, Real.sin (j * (π * x / a)) = (1 - (-1) ^ j) * a / (j * π) := by
+  have hj0 : (j : ℝ) ≠ 0 := by exact_mod_cast hj.ne'
+  have hk : (j : ℝ) * π / a ≠ 0 := div_ne_zero (mul_ne_zero hj0 Real.pi_ne_zero) ha.ne'
+  have hf : (fun x : ℝ => Real.sin (j * (π * x / a)))
+      = fun x => Real.sin (((j : ℝ) * π / a) * x) := by
+    funext x
+    congr 1
+    ring
+  rw [hf, integral_sin_scaled hk]
+  have hka : ((j : ℝ) * π / a) * a = (j : ℝ) * π := by field_simp
+  rw [hka, Real.cos_nat_mul_pi]
+  have hjπ : (j : ℝ) * π ≠ 0 := mul_ne_zero hj0 Real.pi_ne_zero
+  field_simp
+
+/-- `∫₀ᵃ x cos(kx) dx = (cos(ka) − 1)/k² + a sin(ka)/k` for `k ≠ 0`. -/
+theorem integral_x_cos {a k : ℝ} (hk : k ≠ 0) :
+    ∫ x in (0 : ℝ)..a, x * Real.cos (k * x)
+      = (Real.cos (k * a) - 1) / k ^ 2 + a * Real.sin (k * a) / k := by
+  have hderiv : ∀ x ∈ uIcc (0 : ℝ) a,
+      HasDerivAt (fun y : ℝ => y * Real.sin (k * y) / k + Real.cos (k * y) / k ^ 2)
+        (x * Real.cos (k * x)) x := by
+    intro x _
+    have hs : HasDerivAt (fun y : ℝ => Real.sin (k * y)) (Real.cos (k * x) * k) x := by
+      exact (((hasDerivAt_id' x).const_mul k).sin).congr_deriv (by ring)
+    have hc : HasDerivAt (fun y : ℝ => Real.cos (k * y)) (-Real.sin (k * x) * k) x := by
+      exact (((hasDerivAt_id' x).const_mul k).cos).congr_deriv (by ring)
+    have T := (((hasDerivAt_id' x).mul hs).div_const k).add (hc.div_const (k ^ 2))
+    convert T using 1
+    field_simp
+    ring
+  have hint : IntervalIntegrable (fun x : ℝ => x * Real.cos (k * x)) volume 0 a := by
+    apply Continuous.intervalIntegrable
+    fun_prop
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hderiv hint]
+  simp only [mul_zero, zero_mul, Real.sin_zero, zero_div, zero_add, Real.cos_zero]
+  ring
+
+/-- `∫₀ᵃ x sin²(kx) dx = a²/4` when `k a = nπ` for a natural `n` and `k ≠ 0`. -/
+theorem integral_x_sin_sq {a k : ℝ} (hk : k ≠ 0) {n : ℕ} (hka : k * a = n * π) :
+    ∫ x in (0 : ℝ)..a, x * Real.sin (k * x) ^ 2 = a ^ 2 / 4 := by
+  have hderiv : ∀ x ∈ uIcc (0 : ℝ) a,
+      HasDerivAt (fun y : ℝ => y * y / 4 - y * Real.sin (2 * (k * y)) / (4 * k)
+          - Real.cos (2 * (k * y)) / (8 * k ^ 2))
+        (x * Real.sin (k * x) ^ 2) x := by
+    intro x _
+    have hA : HasDerivAt (fun y : ℝ => Real.sin (2 * (k * y)))
+        (Real.cos (2 * (k * x)) * (2 * k)) x :=
+      ((((hasDerivAt_id' x).const_mul k).const_mul 2).sin).congr_deriv (by ring)
+    have hB : HasDerivAt (fun y : ℝ => Real.cos (2 * (k * y)))
+        (-Real.sin (2 * (k * x)) * (2 * k)) x :=
+      ((((hasDerivAt_id' x).const_mul k).const_mul 2).cos).congr_deriv (by ring)
+    have T := ((((hasDerivAt_id' x).mul (hasDerivAt_id' x)).div_const 4).sub
+      (((hasDerivAt_id' x).mul hA).div_const (4 * k))).sub (hB.div_const (8 * k ^ 2))
+    refine T.congr_deriv ?_
+    rw [Real.sin_sq_eq_half_sub]
+    field_simp
+    ring
+  have hint : IntervalIntegrable (fun x : ℝ => x * Real.sin (k * x) ^ 2) volume 0 a := by
+    apply Continuous.intervalIntegrable
+    fun_prop
+  have hs : Real.sin (2 * (k * a)) = 0 := by
+    rw [show 2 * (k * a) = ((2 * n : ℕ) : ℝ) * π by rw [hka]; push_cast; ring]
+    exact Real.sin_nat_mul_pi _
+  have hc : Real.cos (2 * (k * a)) = 1 := by
+    rw [show 2 * (k * a) = ((2 * n : ℕ) : ℝ) * π by rw [hka]; push_cast; ring,
+      Real.cos_nat_mul_pi, pow_mul]
+    norm_num
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hderiv hint]
+  simp only [mul_zero, zero_mul, Real.sin_zero, zero_div, Real.cos_zero, sub_zero, zero_sub]
+  rw [hs, hc]
+  ring
+
+/-- `∫₀ᵃ cos(j π x/a) dx = 0` for a nonzero integer `j`. -/
+theorem integral_cos_mode {a : ℝ} (ha : a ≠ 0) {j : ℤ} (hj : j ≠ 0) :
+    ∫ x in (0 : ℝ)..a, Real.cos (j * π * x / a) = 0 := by
+  have hc : (j : ℝ) * π / a ≠ 0 :=
+    div_ne_zero (mul_ne_zero (Int.cast_ne_zero.mpr hj) Real.pi_ne_zero) ha
+  have hf : (fun x : ℝ => Real.cos (j * π * x / a)) = fun x => Real.cos ((j * π / a) * x) :=
+    funext fun x => by congr 1; ring
+  rw [hf, intervalIntegral.integral_comp_mul_left (fun x => Real.cos x) hc, integral_cos]
+  have hsin : Real.sin ((j * π / a) * a) = 0 := by
+    have : (j * π / a) * a = (j : ℝ) * π := by field_simp
+    rw [this, Real.sin_int_mul_pi]
+  simp [hsin]
+
+/-- `∫₀ᵃ sin(mπx/a) sin(nπx/a) dx = (a/2) δₘₙ` for `m, n ≥ 1` (Griffiths Eqs. 2.32–2.33). -/
+theorem integral_sin_mul_sin_mode {a : ℝ} (ha : 0 < a) {m n : ℕ} (hm : 0 < m) (hn : 0 < n) :
+    ∫ x in (0 : ℝ)..a, Real.sin (m * π * x / a) * Real.sin (n * π * x / a)
+      = if m = n then a / 2 else 0 := by
+  have hf : (fun x : ℝ => Real.sin (m * π * x / a) * Real.sin (n * π * x / a)) =
+      fun x => (Real.cos (((m : ℤ) - (n : ℤ) : ℤ) * π * x / a)
+        - Real.cos (((m : ℤ) + (n : ℤ) : ℤ) * π * x / a)) / 2 := by
+    funext x
+    have e1 : (m : ℝ) * π * x / a - (n : ℝ) * π * x / a
+        = (((m : ℤ) - (n : ℤ) : ℤ) : ℝ) * π * x / a := by push_cast; ring
+    have e2 : (m : ℝ) * π * x / a + (n : ℝ) * π * x / a
+        = (((m : ℤ) + (n : ℤ) : ℤ) : ℝ) * π * x / a := by push_cast; ring
+    have hs : Real.sin (m * π * x / a) * Real.sin (n * π * x / a)
+        = (Real.cos ((m * π * x / a) - (n * π * x / a))
+          - Real.cos ((m * π * x / a) + (n * π * x / a))) / 2 := by
+      rw [Real.cos_sub, Real.cos_add]
+      ring
+    rw [hs, e1, e2]
+  rw [hf, intervalIntegral.integral_div]
+  have hcont1 : Continuous (fun x : ℝ => Real.cos (((m : ℤ) - (n : ℤ) : ℤ) * π * x / a)) := by
+    fun_prop
+  have hcont2 : Continuous (fun x : ℝ => Real.cos (((m : ℤ) + (n : ℤ) : ℤ) * π * x / a)) := by
+    fun_prop
+  rw [intervalIntegral.integral_sub (hcont1.intervalIntegrable _ _) (hcont2.intervalIntegrable _ _)]
+  have hmpos : ((m : ℤ) + (n : ℤ) : ℤ) ≠ 0 := by omega
+  rw [integral_cos_mode ha.ne' hmpos]
+  by_cases hmn : m = n
+  · subst hmn
+    simp
+  · have hne : ((m : ℤ) - (n : ℤ) : ℤ) ≠ 0 := by omega
+    rw [integral_cos_mode ha.ne' hne]
+    simp [hmn]
+
+/-- Griffiths Eq. (2.32)–(2.33) for the real states: `∫₀ᵃ sₘ sₙ dx = δₘₙ` for `m, n ≥ 1`. -/
+theorem integral_sn_mul_sn {a : ℝ} (ha : 0 < a) {m n : ℕ} (hm : 0 < m) (hn : 0 < n) :
+    ∫ x in (0 : ℝ)..a, sn a m x * sn a n x = if m = n then 1 else 0 := by
+  have hsq : Real.sqrt (2 / a) * Real.sqrt (2 / a) = 2 / a := Real.mul_self_sqrt (by positivity)
+  have hf : (fun x : ℝ => sn a m x * sn a n x)
+      = fun x => (2 / a) * (Real.sin (m * π * x / a) * Real.sin (n * π * x / a)) := by
+    funext x
+    unfold sn
+    linear_combination (Real.sin (m * π * x / a) * Real.sin (n * π * x / a)) * hsq
+  rw [hf, intervalIntegral.integral_const_mul, integral_sin_mul_sin_mode ha hm hn]
+  split_ifs with h
+  · field_simp
+  · simp
+
+/-! ## Derivatives and mode integrals used in Problems 2.5–2.7 -/
+
+/-- `∫₀ᵃ sin(j (πx/a)) dx = (1 − cos(jπ)) a/(jπ)` for real `j ≠ 0`. -/
+theorem integral_sin_y {a : ℝ} (ha : 0 < a) {j : ℝ} (hj : j ≠ 0) :
+    ∫ x in (0 : ℝ)..a, Real.sin (j * (π * x / a))
+      = (1 - Real.cos (j * π)) * a / (j * π) := by
+  have hk : j * π / a ≠ 0 := div_ne_zero (mul_ne_zero hj Real.pi_ne_zero) ha.ne'
+  have hf : (fun x : ℝ => Real.sin (j * (π * x / a)))
+      = fun x => Real.sin ((j * π / a) * x) := by
+    funext x
+    congr 1
+    ring
+  rw [hf, integral_sin_scaled hk]
+  have hka : (j * π / a) * a = j * π := by field_simp
+  rw [hka]
+  have hjπ : j * π ≠ 0 := mul_ne_zero hj Real.pi_ne_zero
+  field_simp
+
+/-- `∫₀ᵃ x cos(j (πx/a)) dx = (cos(jπ) − 1) a²/(jπ)²` for a natural `j ≥ 1`. -/
+theorem integral_x_cos_y {a : ℝ} (ha : 0 < a) {j : ℕ} (hj : 0 < j) :
+    ∫ x in (0 : ℝ)..a, x * Real.cos (j * (π * x / a))
+      = (Real.cos (j * π) - 1) * a ^ 2 / (j * π) ^ 2 := by
+  have hj0 : (j : ℝ) ≠ 0 := by exact_mod_cast hj.ne'
+  have hk : (j : ℝ) * π / a ≠ 0 := div_ne_zero (mul_ne_zero hj0 Real.pi_ne_zero) ha.ne'
+  have hf : (fun x : ℝ => x * Real.cos (j * (π * x / a)))
+      = fun x => x * Real.cos (((j : ℝ) * π / a) * x) := by
+    funext x
+    rw [show (j : ℝ) * (π * x / a) = ((j : ℝ) * π / a) * x by ring]
+  rw [hf, integral_x_cos hk]
+  have hka : ((j : ℝ) * π / a) * a = (j : ℝ) * π := by field_simp
+  rw [hka, Real.sin_nat_mul_pi]
+  have hjπ : (j : ℝ) * π ≠ 0 := mul_ne_zero hj0 Real.pi_ne_zero
+  field_simp
+  ring
+
+theorem hS2 (a : ℝ) (ha : 0 < a) : Real.sqrt (2 / a) ^ 2 = 2 / a := Real.sq_sqrt (by positivity)
+
+/-- `∫₀ᵃ x sin²(πx/a) dx = a²/4` (Problem 2.4 input). -/
+theorem int_x_sin_sq_one {a : ℝ} (ha : 0 < a) :
+    ∫ x in (0 : ℝ)..a, x * Real.sin (π * x / a) ^ 2 = a ^ 2 / 4 := by
+  have hk : π / a ≠ 0 := div_ne_zero Real.pi_ne_zero ha.ne'
+  have hka : π / a * a = ((1 : ℕ) : ℝ) * π := by rw [div_mul_cancel₀ _ ha.ne']; simp
+  have h := integral_x_sin_sq hk hka
+  have hf : (fun x : ℝ => x * Real.sin (π * x / a) ^ 2)
+      = fun x => x * Real.sin ((π / a) * x) ^ 2 := by
+    funext x
+    rw [show π * x / a = (π / a) * x by ring]
+  rw [hf]
+  exact h
+
+/-- `∫₀ᵃ x sin²(2πx/a) dx = a²/4`. -/
+theorem int_x_sin_sq_two {a : ℝ} (ha : 0 < a) :
+    ∫ x in (0 : ℝ)..a, x * Real.sin (2 * (π * x / a)) ^ 2 = a ^ 2 / 4 := by
+  have hk : 2 * π / a ≠ 0 := div_ne_zero (mul_ne_zero two_ne_zero Real.pi_ne_zero) ha.ne'
+  have hka : 2 * π / a * a = ((2 : ℕ) : ℝ) * π := by rw [div_mul_cancel₀ _ ha.ne']; norm_num
+  have h := integral_x_sin_sq hk hka
+  have hf : (fun x : ℝ => x * Real.sin (2 * (π * x / a)) ^ 2)
+      = fun x => x * Real.sin ((2 * π / a) * x) ^ 2 := by
+    funext x
+    rw [show 2 * (π * x / a) = (2 * π / a) * x by ring]
+  rw [hf]
+  exact h
+
+/-- `∫₀ᵃ x sin(πx/a) sin(2πx/a) dx = −8a²/(9π²)`. -/
+theorem int_x_sin_sin {a : ℝ} (ha : 0 < a) :
+    ∫ x in (0 : ℝ)..a, x * (Real.sin (π * x / a) * Real.sin (2 * (π * x / a)))
+      = -8 * a ^ 2 / (9 * π ^ 2) := by
+  have hf : ∀ x : ℝ, x * (Real.sin (π * x / a) * Real.sin (2 * (π * x / a)))
+      = (x * Real.cos (((1 : ℕ) : ℝ) * (π * x / a)) - x * Real.cos (((3 : ℕ) : ℝ) * (π * x / a))) / 2 := by
+    intro x
+    rw [sin_mul_sin_two]
+    simp only [Nat.cast_one, one_mul, Nat.cast_ofNat]
+    ring
+  rw [intervalIntegral.integral_congr (fun x _ => hf x)]
+  have i1 : IntervalIntegrable (fun x : ℝ => x * Real.cos (((1 : ℕ) : ℝ) * (π * x / a))) volume 0 a := by
+    apply Continuous.intervalIntegrable; fun_prop
+  have i3 : IntervalIntegrable (fun x : ℝ => x * Real.cos (((3 : ℕ) : ℝ) * (π * x / a))) volume 0 a := by
+    apply Continuous.intervalIntegrable; fun_prop
+  rw [intervalIntegral.integral_div, intervalIntegral.integral_sub i1 i3,
+    integral_x_cos_y ha (j := 1) one_pos, integral_x_cos_y ha (j := 3) (by norm_num)]
+  have c1 : Real.cos (((1 : ℕ) : ℝ) * π) = -1 := by simp
+  have c3 : Real.cos (((3 : ℕ) : ℝ) * π) = -1 := by
+    rw [Nat.cast_ofNat, Real.cos_three_mul, Real.cos_pi]; norm_num
+  rw [c1, c3]
+  norm_num
+  field_simp
+  ring
+
+/-- `∫₀ᵃ sin(πx/a) cos(2πx/a) dx = −2a/(3π)`. -/
+theorem int_sin_cos2 {a : ℝ} (ha : 0 < a) :
+    ∫ x in (0 : ℝ)..a, Real.sin (π * x / a) * Real.cos (2 * (π * x / a)) = -2 * a / (3 * π) := by
+  rw [intervalIntegral.integral_congr (fun x _ => sin_mul_cos_two (π * x / a))]
+  have i3 : IntervalIntegrable (fun x : ℝ => Real.sin (3 * (π * x / a))) volume 0 a := by
+    apply Continuous.intervalIntegrable; fun_prop
+  have i1 : IntervalIntegrable (fun x : ℝ => Real.sin (π * x / a)) volume 0 a := by
+    apply Continuous.intervalIntegrable; fun_prop
+  have e1 : ∫ x in (0 : ℝ)..a, Real.sin (π * x / a) = (1 - Real.cos π) * a / π := by
+    have h := integral_sin_y ha (j := 1) one_ne_zero
+    simp only [one_mul] at h
+    exact h
+  have e3 := integral_sin_y ha (j := 3) (by norm_num)
+  have c3 : Real.cos (3 * π) = -1 := by rw [Real.cos_three_mul, Real.cos_pi]; norm_num
+  rw [intervalIntegral.integral_div, intervalIntegral.integral_sub i3 i1, e3, e1, c3, Real.cos_pi]
+  field_simp
+  ring
+
+/-- `∫₀ᵃ sin(2πx/a) cos(πx/a) dx = 4a/(3π)`. -/
+theorem int_sin2_cos1 {a : ℝ} (ha : 0 < a) :
+    ∫ x in (0 : ℝ)..a, Real.sin (2 * (π * x / a)) * Real.cos (π * x / a) = 4 * a / (3 * π) := by
+  rw [intervalIntegral.integral_congr (fun x _ => sin_two_mul_cos (π * x / a))]
+  have i3 : IntervalIntegrable (fun x : ℝ => Real.sin (3 * (π * x / a))) volume 0 a := by
+    apply Continuous.intervalIntegrable; fun_prop
+  have i1 : IntervalIntegrable (fun x : ℝ => Real.sin (π * x / a)) volume 0 a := by
+    apply Continuous.intervalIntegrable; fun_prop
+  have e1 : ∫ x in (0 : ℝ)..a, Real.sin (π * x / a) = (1 - Real.cos π) * a / π := by
+    have h := integral_sin_y ha (j := 1) one_ne_zero
+    simp only [one_mul] at h
+    exact h
+  have e3 := integral_sin_y ha (j := 3) (by norm_num)
+  have c3 : Real.cos (3 * π) = -1 := by rw [Real.cos_three_mul, Real.cos_pi]; norm_num
+  rw [intervalIntegral.integral_div, intervalIntegral.integral_add i3 i1, e3, e1, c3, Real.cos_pi]
+  field_simp
+  ring
+
+/-- `s₁ ∂s₁ = 0` integrates to zero: `∫₀ᵃ sₙ sₙ' dx = 0` for the first mode. -/
+theorem int_sn1_dsn1 {a : ℝ} (ha : 0 < a) :
+    ∫ x in (0 : ℝ)..a, sn a 1 x * dsn a 1 x = 0 := by
+  have hf : ∀ x : ℝ, sn a 1 x * dsn a 1 x = (π / a ^ 2) * Real.sin (2 * (π * x / a)) := by
+    intro x
+    rw [sn_one, dsn_one, Real.sin_two_mul (π * x / a)]
+    linear_combination ((π / a) * Real.sin (π * x / a) * Real.cos (π * x / a)) * hS2 a ha
+  rw [intervalIntegral.integral_congr (fun x _ => hf x), intervalIntegral.integral_const_mul,
+    integral_sin_y ha (j := 2) two_ne_zero, Real.cos_two_pi]
+  simp
+
+/-- `∫₀ᵃ s₂ s₂' dx = 0`. -/
+theorem int_sn2_dsn2 {a : ℝ} (ha : 0 < a) :
+    ∫ x in (0 : ℝ)..a, sn a 2 x * dsn a 2 x = 0 := by
+  have hf : ∀ x : ℝ, sn a 2 x * dsn a 2 x = (2 * π / a ^ 2) * Real.sin (4 * (π * x / a)) := by
+    intro x
+    rw [sn_two, dsn_two, show 4 * (π * x / a) = 2 * (2 * (π * x / a)) by ring,
+      Real.sin_two_mul (2 * (π * x / a))]
+    linear_combination ((2 * π / a) * Real.sin (2 * (π * x / a)) * Real.cos (2 * (π * x / a)))
+      * hS2 a ha
+  rw [intervalIntegral.integral_congr (fun x _ => hf x), intervalIntegral.integral_const_mul,
+    integral_sin_y ha (j := 4) (by norm_num)]
+  have c4 : Real.cos (4 * π) = 1 := by
+    rw [show (4 : ℝ) * π = 2 * (2 * π) by ring, Real.cos_two_mul, Real.cos_two_pi]; norm_num
+  rw [c4]
+  simp
+
+/-- `∫₀ᵃ s₁ s₂' dx = −8/(3a)`. -/
+theorem int_sn1_dsn2 {a : ℝ} (ha : 0 < a) :
+    ∫ x in (0 : ℝ)..a, sn a 1 x * dsn a 2 x = -8 / (3 * a) := by
+  have hf : ∀ x : ℝ, sn a 1 x * dsn a 2 x
+      = (4 * π / a ^ 2) * (Real.sin (π * x / a) * Real.cos (2 * (π * x / a))) := by
+    intro x
+    rw [sn_one, dsn_two]
+    linear_combination ((2 * π / a) * Real.sin (π * x / a) * Real.cos (2 * (π * x / a))) * hS2 a ha
+  rw [intervalIntegral.integral_congr (fun x _ => hf x), intervalIntegral.integral_const_mul,
+    int_sin_cos2 ha]
+  field_simp
+  ring
+
+/-- `∫₀ᵃ s₂ s₁' dx = 8/(3a)`. -/
+theorem int_sn2_dsn1 {a : ℝ} (ha : 0 < a) :
+    ∫ x in (0 : ℝ)..a, sn a 2 x * dsn a 1 x = 8 / (3 * a) := by
+  have hf : ∀ x : ℝ, sn a 2 x * dsn a 1 x
+      = (2 * π / a ^ 2) * (Real.sin (2 * (π * x / a)) * Real.cos (π * x / a)) := by
+    intro x
+    rw [sn_two, dsn_one]
+    linear_combination ((π / a) * Real.sin (2 * (π * x / a)) * Real.cos (π * x / a)) * hS2 a ha
+  rw [intervalIntegral.integral_congr (fun x _ => hf x), intervalIntegral.integral_const_mul,
+    int_sin2_cos1 ha]
+  field_simp
+  ring
+
+/-- Derivative of the two-state superposition `α ψ₁ + β ψ₂`. -/
+theorem hasDerivAt_twoState (a : ℝ) (α β : ℂ) (x : ℝ) :
+    HasDerivAt (fun y => α * wellState a 1 y + β * wellState a 2 y)
+      (α * ((dsn a 1 x : ℝ) : ℂ) + β * ((dsn a 2 x : ℝ) : ℂ)) x := by
+  have h1 : HasDerivAt (fun y => wellState a 1 y) ((dsn a 1 x : ℝ) : ℂ) x :=
+    (hasDerivAt_sn a 1 x).ofReal_comp
+  have h2 : HasDerivAt (fun y => wellState a 2 y) ((dsn a 2 x : ℝ) : ℂ) x :=
+    (hasDerivAt_sn a 2 x).ofReal_comp
+  exact (h1.const_mul α).add (h2.const_mul β)
+
+/-- The momentum operator on a two-state superposition (Griffiths Eq. 1.38). -/
+theorem pOp_twoState (ħ a : ℝ) (α β : ℂ) (x : ℝ) :
+    Quantum.pOp ħ (fun y => α * wellState a 1 y + β * wellState a 2 y) x
+      = (-I * ħ) * (α * ((dsn a 1 x : ℝ) : ℂ) + β * ((dsn a 2 x : ℝ) : ℂ)) := by
+  unfold Quantum.pOp
+  rw [(hasDerivAt_twoState a α β x).deriv]
+
+/-- `∫₀ᵃ Ψ* p̂ Ψ dx` for `Ψ = α ψ₁ + β ψ₂` (the integral behind Problem 2.5(d)). -/
+theorem integral_conj_pOp_twoState {ħ a : ℝ} (ha : 0 < a) (α β : ℂ) :
+    ∫ x in (0 : ℝ)..a, conj (α * wellState a 1 x + β * wellState a 2 x)
+        * Quantum.pOp ħ (fun y => α * wellState a 1 y + β * wellState a 2 y) x
+      = (-I * ħ) * ((conj β * α) * ((8 / (3 * a) : ℝ) : ℂ)
+          + (conj α * β) * ((-8 / (3 * a) : ℝ) : ℂ)) := by
+  have hint : ∀ x : ℝ, conj (α * wellState a 1 x + β * wellState a 2 x)
+        * Quantum.pOp ħ (fun y => α * wellState a 1 y + β * wellState a 2 y) x
+      = (-I * ħ) * ((conj α * α) * ((sn a 1 x * dsn a 1 x : ℝ) : ℂ)
+          + (conj α * β) * ((sn a 1 x * dsn a 2 x : ℝ) : ℂ)
+          + (conj β * α) * ((sn a 2 x * dsn a 1 x : ℝ) : ℂ)
+          + (conj β * β) * ((sn a 2 x * dsn a 2 x : ℝ) : ℂ)) := by
+    intro x
+    rw [pOp_twoState]
+    simp only [wellState, map_add, map_mul, Complex.conj_ofReal]
+    push_cast
+    ring
+  rw [intervalIntegral.integral_congr (fun x _ => hint x), intervalIntegral.integral_const_mul]
+  have cont : ∀ f : ℝ → ℝ, Continuous f → ∀ c : ℂ,
+      IntervalIntegrable (fun x => c * ((f x : ℝ) : ℂ)) volume 0 a := by
+    intro f hf c
+    exact (continuous_const.mul (Complex.continuous_ofReal.comp hf)).intervalIntegrable _ _
+  have g1 : Continuous fun x => sn a 1 x * dsn a 1 x := by unfold sn dsn; fun_prop
+  have g2 : Continuous fun x => sn a 1 x * dsn a 2 x := by unfold sn dsn; fun_prop
+  have g3 : Continuous fun x => sn a 2 x * dsn a 1 x := by unfold sn dsn; fun_prop
+  have g4 : Continuous fun x => sn a 2 x * dsn a 2 x := by unfold sn dsn; fun_prop
+  rw [intervalIntegral.integral_add (((cont _ g1 (conj α * α)).add (cont _ g2 (conj α * β))).add
+      (cont _ g3 (conj β * α))) (cont _ g4 (conj β * β)),
+    intervalIntegral.integral_add ((cont _ g1 (conj α * α)).add (cont _ g2 (conj α * β)))
+      (cont _ g3 (conj β * α)),
+    intervalIntegral.integral_add (cont _ g1 (conj α * α)) (cont _ g2 (conj α * β))]
+  simp only [intervalIntegral.integral_const_mul, intervalIntegral.integral_ofReal]
+  rw [int_sn1_dsn1 ha, int_sn1_dsn2 ha, int_sn2_dsn1 ha, int_sn2_dsn2 ha]
+  simp only [Complex.ofReal_zero, mul_zero, zero_add, add_zero]
+  push_cast
+  ring
+
+end Griffiths.Ch2.Aux22
+
+/-! ## Problem 2.5 -/
+
+namespace Griffiths.Ch2.Problem2_5
+
+open Griffiths.Ch2.Aux22
+
+/-- Griffiths Problem 2.5: the frequency `ω ≡ π²ħ/(2ma²)`. -/
+def omega (ħ m a : ℝ) : ℝ := π ^ 2 * ħ / (2 * m * a ^ 2)
+
+/-- `E₁ = ħω` (Problem 2.5). -/
+theorem energyLevel_one (ħ m a : ℝ) : energyLevel ħ m a 1 = ħ * omega ħ m a := by
+  unfold energyLevel omega
+  push_cast
+  ring
+
+/-- `E₂ = 4ħω` (Problem 2.5). -/
+theorem energyLevel_two (ħ m a : ℝ) : energyLevel ħ m a 2 = 4 * (ħ * omega ħ m a) := by
+  unfold energyLevel omega
+  push_cast
+  ring
+
+/-- Griffiths Problem 2.5(a): the initial wave function `Ψ(x,0) = A[ψ₁(x) + ψ₂(x)]`. -/
+def psi0 (A : ℂ) (a x : ℝ) : ℂ := A * (wellState a 1 x + wellState a 2 x)
+
+/-- Problem 2.5(a): `∫₀ᵃ |Ψ(x,0)|² dx = 2|A|²`. -/
+theorem integral_normSq_psi0 {a : ℝ} (ha : 0 < a) (A : ℂ) :
+    ∫ x in (0 : ℝ)..a, Complex.normSq (psi0 A a x) = 2 * Complex.normSq A := by
+  have hf : ∀ x : ℝ, Complex.normSq (psi0 A a x)
+      = Complex.normSq A * (sn a 1 x * sn a 1 x + sn a 2 x * sn a 2 x
+          + 2 * (sn a 1 x * sn a 2 x)) := by
+    intro x
+    unfold psi0 wellState
+    rw [Complex.normSq_mul, ← Complex.ofReal_add, Complex.normSq_ofReal]
+    ring
+  rw [intervalIntegral.integral_congr (fun x _ => hf x), intervalIntegral.integral_const_mul]
+  have c11 : Continuous fun x => sn a 1 x * sn a 1 x := by unfold sn; fun_prop
+  have c22 : Continuous fun x => sn a 2 x * sn a 2 x := by unfold sn; fun_prop
+  have c12 : Continuous fun x => sn a 1 x * sn a 2 x := by unfold sn; fun_prop
+  have i11 := c11.intervalIntegrable (μ := volume) 0 a
+  have i22 := c22.intervalIntegrable (μ := volume) 0 a
+  have i12 := c12.intervalIntegrable (μ := volume) 0 a
+  rw [intervalIntegral.integral_add (i11.add i22) (i12.const_mul 2),
+    intervalIntegral.integral_add i11 i22, intervalIntegral.integral_const_mul,
+    integral_sn_mul_sn ha one_pos one_pos, integral_sn_mul_sn ha two_pos two_pos,
+    integral_sn_mul_sn ha one_pos two_pos]
+  norm_num
+  ring
+
+/-- Problem 2.5(a): the state is normalized iff `|A|² = 1/2`. -/
+theorem normalized_iff {a : ℝ} (ha : 0 < a) (A : ℂ) :
+    (∫ x in (0 : ℝ)..a, Complex.normSq (psi0 A a x) = 1) ↔ Complex.normSq A = 1 / 2 := by
+  rw [integral_normSq_psi0 ha]
+  constructor <;> intro h <;> linarith
+
+/-- The positive real root `A = 1/√2` of Problem 2.5(a), as a complex number. -/
+theorem normSq_sqrt_two_inv : Complex.normSq (((Real.sqrt 2)⁻¹ : ℝ) : ℂ) = 1 / 2 := by
+  rw [Complex.normSq_ofReal, ← mul_inv, Real.mul_self_sqrt (by norm_num)]
+  norm_num
+
+/-- Griffiths Problem 2.5(b): the time-dependent state `Ψ(x,t) = (1/√2)[ψ₁ e^{−iE₁t/ħ} + ψ₂ e^{−iE₂t/ħ}]`
+(Eq. 2.7 applied to each stationary state). -/
+def psi25 (ħ m a : ℝ) (x t : ℝ) : ℂ :=
+  (((Real.sqrt 2)⁻¹ : ℝ) : ℂ) * (Quantum.stationaryState ħ (energyLevel ħ m a 1) (wellState a 1) x t
+    + Quantum.stationaryState ħ (energyLevel ħ m a 2) (wellState a 2) x t)
+
+/-- The coefficient of `ψ₁` in `Ψ(x,t)`. -/
+def alphaCoef (ħ m a t : ℝ) : ℂ :=
+  (((Real.sqrt 2)⁻¹ : ℝ) : ℂ) * Complex.exp (((-(energyLevel ħ m a 1 * t / ħ)) : ℝ) * I)
+
+/-- The coefficient of `ψ₂` in `Ψ(x,t)`. -/
+def betaCoef (ħ m a t : ℝ) : ℂ :=
+  (((Real.sqrt 2)⁻¹ : ℝ) : ℂ) * Complex.exp (((-(energyLevel ħ m a 2 * t / ħ)) : ℝ) * I)
+
+theorem psi25_eq_coef (ħ m a x t : ℝ) :
+    psi25 ħ m a x t = alphaCoef ħ m a t * wellState a 1 x + betaCoef ħ m a t * wellState a 2 x := by
+  unfold psi25 alphaCoef betaCoef
+  rw [stationaryState_eq_exp, stationaryState_eq_exp]
+  ring
+
+/-- The phase difference `v − u` for `Ψ(x,t)`: `−(E₂ − E₁)t/ħ = −3ωt`. -/
+theorem phase_diff {ħ m a : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (ha : 0 < a) (t : ℝ) :
+    -(energyLevel ħ m a 2 * t / ħ) - -(energyLevel ħ m a 1 * t / ħ)
+      = -(3 * omega ħ m a * t) := by
+  have ha' : a ≠ 0 := ha.ne'
+  unfold energyLevel omega
+  field_simp
+  ring
+
+/-- `|Ψ(x,t)|²` as a sum over the two stationary states (Problem 2.5(b)). -/
+theorem normSq_psi25_sn {ħ m a : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (ha : 0 < a) (x t : ℝ) :
+    Complex.normSq (psi25 ħ m a x t)
+      = (1 / 2) * (sn a 1 x * sn a 1 x + sn a 2 x * sn a 2 x
+          + 2 * (sn a 1 x * sn a 2 x) * Real.cos (3 * omega ħ m a * t)) := by
+  unfold psi25
+  rw [stationaryState_eq_exp, stationaryState_eq_exp]
+  simp only [wellState]
+  have hc : ((Real.sqrt 2)⁻¹) ^ 2 = 1 / 2 := by
+    rw [inv_pow, Real.sq_sqrt (by norm_num)]
+    norm_num
+  have hcos : Real.cos (-(energyLevel ħ m a 2 * t / ħ) - -(energyLevel ħ m a 1 * t / ħ))
+      = Real.cos (3 * omega ħ m a * t) := by
+    rw [phase_diff hħ hm ha t, Real.cos_neg]
+  rw [normSq_mul_two_phase, hcos, hc]
+  ring
+
+/-- Problem 2.5(b): `|Ψ(x,t)|² = (1/a)[sin²(πx/a) + sin²(2πx/a)] + (2/a) sin(πx/a) sin(2πx/a) cos(3ωt)`. -/
+theorem normSq_psi25 {ħ m a : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (ha : 0 < a) (x t : ℝ) :
+    Complex.normSq (psi25 ħ m a x t)
+      = (1 / a) * (Real.sin (π * x / a) ^ 2 + Real.sin (2 * (π * x / a)) ^ 2)
+        + (2 / a) * Real.sin (π * x / a) * Real.sin (2 * (π * x / a))
+          * Real.cos (3 * omega ħ m a * t) := by
+  rw [normSq_psi25_sn hħ hm ha, sn_one, sn_two]
+  have hs : Real.sqrt (2 / a) ^ 2 = 2 / a := Real.sq_sqrt (by positivity)
+  linear_combination (1 / 2 : ℝ) * (Real.sin (π * x / a) ^ 2 + Real.sin (2 * (π * x / a)) ^ 2
+    + 2 * Real.sin (π * x / a) * Real.sin (2 * (π * x / a)) * Real.cos (3 * omega ħ m a * t)) * hs
+
+/-- Problem 2.5(b), normalization check: `∫₀ᵃ |Ψ(x,t)|² dx = 1` for every `t`. -/
+theorem integral_normSq_psi25 {ħ m a : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (ha : 0 < a) (t : ℝ) :
+    ∫ x in (0 : ℝ)..a, Complex.normSq (psi25 ħ m a x t) = 1 := by
+  rw [intervalIntegral.integral_congr (fun x _ => normSq_psi25_sn hħ hm ha x t)]
+  have c11 : Continuous fun x => sn a 1 x * sn a 1 x := by unfold sn; fun_prop
+  have c22 : Continuous fun x => sn a 2 x * sn a 2 x := by unfold sn; fun_prop
+  have c12 : Continuous fun x => sn a 1 x * sn a 2 x := by unfold sn; fun_prop
+  have i11 := c11.intervalIntegrable (μ := volume) 0 a
+  have i22 := c22.intervalIntegrable (μ := volume) 0 a
+  have i12 := c12.intervalIntegrable (μ := volume) 0 a
+  rw [intervalIntegral.integral_congr (g := fun x => (1 / 2) * (sn a 1 x * sn a 1 x)
+      + (1 / 2) * (sn a 2 x * sn a 2 x) + Real.cos (3 * omega ħ m a * t) * (sn a 1 x * sn a 2 x))
+    (fun x _ => by ring)]
+  rw [intervalIntegral.integral_add (((i11.const_mul _)).add (i22.const_mul _))
+      ((i12.const_mul _)),
+    intervalIntegral.integral_add (i11.const_mul _) (i22.const_mul _),
+    intervalIntegral.integral_const_mul, intervalIntegral.integral_const_mul,
+    intervalIntegral.integral_const_mul,
+    integral_sn_mul_sn ha one_pos one_pos, integral_sn_mul_sn ha two_pos two_pos,
+    integral_sn_mul_sn ha one_pos two_pos]
+  norm_num
+
+end Griffiths.Ch2.Problem2_5
