@@ -47,6 +47,26 @@ theorem finInner_eq_star_dotProduct {N : ℕ} (a b : Fin N → ℂ) :
     finInner a b = dotProduct (star a) b := by
   simp [finInner, dotProduct]
 
+/-- Griffiths Eq. (3.2) with `β = α`: `⟨α|α⟩ = ∑ₙ |aₙ|²`, a non-negative real number. -/
+theorem finInner_self_eq_sum {N : ℕ} (a : Fin N → ℂ) :
+    finInner a a = ((∑ n, ‖a n‖ ^ 2 : ℝ) : ℂ) := by
+  unfold finInner
+  rw [Complex.ofReal_sum]
+  refine Finset.sum_congr rfl (fun n _ => ?_)
+  rw [Complex.conj_mul', Complex.ofReal_pow]
+
+/-- Griffiths Eq. (3.2): `⟨α|α⟩ = 0` only when `α = 0` (finite-dimensional positivity). -/
+theorem finInner_self_eq_zero_iff {N : ℕ} (a : Fin N → ℂ) : finInner a a = 0 ↔ a = 0 := by
+  rw [finInner_self_eq_sum, Complex.ofReal_eq_zero,
+    Finset.sum_eq_zero_iff_of_nonneg (fun n _ => by positivity)]
+  constructor
+  · intro h
+    funext n
+    have := h n (Finset.mem_univ n)
+    simpa using this
+  · rintro rfl
+    simp
+
 /-- Griffiths Eq. (3.3): the components of `T̂|α⟩ = T a` are `(T a)ᵢ = ∑ⱼ tᵢⱼ aⱼ`, the
 ordinary rules of matrix multiplication. -/
 theorem matVec_apply_eq_sum {N : ℕ} (T : Matrix (Fin N) (Fin N) ℂ) (a : Fin N → ℂ) (i : Fin N) :
@@ -444,6 +464,99 @@ theorem fourier_coeff_unique {a b : ℝ} (hab : a ≤ b) {f : ℕ → ℝ → �
     {m : ℕ} (hm : 1 ≤ m) :
     c m = c' m :=
   (fourier_trick hab horth hg hc hm).trans (fourier_trick hab horth hg hc' hm).symm
+
+/-! ### Hilbert space as Mathlib's `L²` (footnote 3: completeness; Eq. (3.6) as an inner product) -/
+
+/-- Eq. (3.4) in Mathlib's language: `f` is square-integrable on `(a, b]` iff `f ∈ L²((a,b], dx)`. -/
+theorem inHilbert_iff_memLp {a b : ℝ} {f : ℝ → ℂ} :
+    InHilbert a b f ↔ MemLp f 2 (volume.restrict (Ioc a b)) := by
+  constructor
+  · rintro ⟨hm, hi⟩
+    exact (memLp_two_iff_integrable_sq_norm hm).2 hi
+  · intro h
+    exact ⟨h.aestronglyMeasurable, (memLp_two_iff_integrable_sq_norm h.aestronglyMeasurable).1 h⟩
+
+/-- The element of Mathlib's `L²((a,b], dx)` determined by a function in Hilbert space. -/
+def hilbertToL2 {a b : ℝ} (f : ℝ → ℂ) (hf : InHilbert a b f) :
+    Lp ℂ 2 (volume.restrict (Ioc a b)) :=
+  ((memLp_two_iff_integrable_sq_norm hf.1).2 hf.2).toLp f
+
+/-- Footnote 3: the Hilbert space `L²(a, b)` is a complete space (Mathlib's `Lp` is complete). -/
+theorem hilbert_space_complete (a b : ℝ) :
+    CompleteSpace (Lp ℂ 2 (volume.restrict (Ioc a b))) :=
+  inferInstance
+
+/-- The class of `f` in Mathlib's `L²` agrees with `f` almost everywhere on `(a, b]`. -/
+theorem coeFn_hilbertToL2 {a b : ℝ} {f : ℝ → ℂ} (hf : InHilbert a b f) :
+    hilbertToL2 f hf =ᵐ[volume.restrict (Ioc a b)] f := by
+  unfold hilbertToL2
+  exact MemLp.coeFn_toLp _
+
+/-- Griffiths Eq. (3.6) is Mathlib's `L²` inner product: `⟨f|g⟩ = ∫ₐᵇ f* g dx`
+(conjugate-linear in the first slot). -/
+theorem toL2_inner {a b : ℝ} (hab : a ≤ b) {f g : ℝ → ℂ} (hf : InHilbert a b f)
+    (hg : InHilbert a b g) :
+    inner ℂ (hilbertToL2 f hf) (hilbertToL2 g hg) = ip a b f g := by
+  rw [MeasureTheory.L2.inner_def]
+  unfold ip
+  rw [intervalIntegral.integral_of_le hab]
+  refine integral_congr_ae ?_
+  filter_upwards [coeFn_hilbertToL2 hf, coeFn_hilbertToL2 hg] with x hx1 hx2
+  rw [hx1, hx2]
+  simp [mul_comm]
+
+/-- `‖f‖² = ∫ₐᵇ |f|² dx` for `f` in Hilbert space, in Mathlib's `L²` norm. -/
+theorem norm_sq_hilbertToL2 {a b : ℝ} (hab : a ≤ b) {f : ℝ → ℂ} (hf : InHilbert a b f) :
+    ‖hilbertToL2 f hf‖ ^ 2 = ∫ x in a..b, ‖f x‖ ^ 2 := by
+  have h1 : inner ℂ (hilbertToL2 f hf) (hilbertToL2 f hf) = ip a b f f := toL2_inner hab hf hf
+  rw [ip_self_eq_ofReal, inner_self_eq_norm_sq_to_K] at h1
+  apply Complex.ofReal_injective
+  rw [Complex.ofReal_pow]
+  exact h1
+
+/-- Linearity of the `L²` representative: `[f] - [g] = [f - g]`. -/
+theorem hilbertToL2_sub {a b : ℝ} {f g : ℝ → ℂ} (hf : InHilbert a b f) (hg : InHilbert a b g) :
+    hilbertToL2 f hf - hilbertToL2 g hg = hilbertToL2 (fun x => f x - g x) (inHilbert_sub hf hg) := by
+  unfold hilbertToL2
+  exact (MemLp.toLp_sub _ _).symm
+
+/-- Footnote 3 (completeness of Hilbert space): a sequence of square-integrable functions on
+`(a, b]` that is Cauchy in the mean square, `∫ₐᵇ |f_m − f_n|² dx → 0`, converges in the mean square
+to a function `g` that is again in Hilbert space. Proof: transfer to the complete space `L²` by
+`hilbertToL2`, take the limit there, and use `‖[f] − [g]‖² = ∫|f − g|²`. -/
+theorem hilbert_complete {a b : ℝ} (hab : a ≤ b) (f : ℕ → ℝ → ℂ) (hf : ∀ n, InHilbert a b (f n))
+    (hC : ∀ ε : ℝ, 0 < ε → ∃ N : ℕ, ∀ m, N ≤ m → ∀ n, N ≤ n →
+      ∫ x in a..b, ‖f m x - f n x‖ ^ 2 < ε) :
+    ∃ g : ℝ → ℂ, InHilbert a b g ∧
+      Tendsto (fun n : ℕ => ∫ x in a..b, ‖f n x - g x‖ ^ 2) atTop (𝓝 0) := by
+  have hcauchy : CauchySeq (fun n => hilbertToL2 (f n) (hf n)) := by
+    rw [Metric.cauchySeq_iff]
+    intro ε hε
+    obtain ⟨N, hN⟩ := hC (ε ^ 2) (by positivity)
+    refine ⟨N, fun m hm n hn => ?_⟩
+    rw [dist_eq_norm, hilbertToL2_sub]
+    have h2 : ‖hilbertToL2 (fun x => f m x - f n x) (inHilbert_sub (hf m) (hf n))‖ ^ 2
+        = ∫ x in a..b, ‖f m x - f n x‖ ^ 2 :=
+      norm_sq_hilbertToL2 hab _
+    have h3 := hN m hm n hn
+    nlinarith [norm_nonneg (hilbertToL2 (fun x => f m x - f n x) (inHilbert_sub (hf m) (hf n)))]
+  obtain ⟨G, hG⟩ := cauchySeq_tendsto_of_complete hcauchy
+  have hGmem : InHilbert a b (⇑G) := inHilbert_iff_memLp.2 (Lp.memLp G)
+  have hGt : hilbertToL2 (⇑G) hGmem = G := by
+    unfold hilbertToL2
+    exact Lp.toLp_coeFn G _
+  have key : ∀ n, hilbertToL2 (f n) (hf n) - G
+      = hilbertToL2 (fun x => f n x - G x) (inHilbert_sub (hf n) hGmem) := by
+    intro n
+    have h := hilbertToL2_sub (hf n) hGmem
+    rw [hGt] at h
+    exact h
+  refine ⟨⇑G, hGmem, ?_⟩
+  have h1 := (tendsto_iff_norm_sub_tendsto_zero.1 hG).pow 2
+  rw [show ((0 : ℝ)) ^ 2 = 0 by norm_num] at h1
+  refine h1.congr (fun n => ?_)
+  show ‖hilbertToL2 (f n) (hf n) - G‖ ^ 2 = ∫ x in a..b, ‖f n x - G x‖ ^ 2
+  rw [key n, norm_sq_hilbertToL2 hab]
 
 /-! ### Problem 3.2 -/
 
