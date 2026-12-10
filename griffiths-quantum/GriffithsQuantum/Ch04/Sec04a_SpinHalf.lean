@@ -509,7 +509,75 @@ theorem example42_expect_Sx (ħ : ℝ) : spinExpect (spinX ħ) example42Chi = ((
   have hc2 : conj (2 : ℂ) = 2 := map_ofNat _ 2
   simp [spinInner, spinX, Matrix.mulVec, dotProduct, spinor, Fin.sum_univ_two, hconj, hc2,
     div_eq_mul_inv]
-  push_cast
   linear_combination (2 * (ħ : ℂ)) * hinv
+
+/-! ## General spin-½ expectation values (Problem 4.31) -/
+
+/-- The expectation value of a scalar multiple of the identity: `⟨c·1⟩_χ = c ⟨χ|χ⟩`. -/
+theorem spinExpect_smul_one (c : ℂ) (χ : SpinVec) :
+    spinExpect (c • (1 : SpinMat)) χ = c * spinInner χ χ := by
+  simp [spinExpect, spinInner, Matrix.mulVec, dotProduct, Fin.sum_univ_two, Matrix.one_apply]
+  ring
+
+/-- Problem 4.31: `⟨S_x⟩ = ħ ∑ ... = (ħ/2)(a* b + b* a)` for `χ = (a, b)ᵀ`. -/
+theorem spinExpect_spinX (ħ : ℝ) (a b : ℂ) :
+    spinExpect (spinX ħ) (spinor a b) = (ħ : ℂ) * ((conj a * b + conj b * a) / 2) := by
+  simp [spinExpect, spinInner, spinX, Matrix.mulVec, dotProduct, spinor, Fin.sum_univ_two]
+  ring
+
+/-- Problem 4.31: `⟨S_y⟩ = (−iħ/2)(a* b − b* a)` for `χ = (a, b)ᵀ`. -/
+theorem spinExpect_spinY (ħ : ℝ) (a b : ℂ) :
+    spinExpect (spinY ħ) (spinor a b) = (ħ : ℂ) * (-I * (conj a * b - conj b * a) / 2) := by
+  simp [spinExpect, spinInner, spinY, Matrix.mulVec, dotProduct, spinor, Fin.sum_univ_two] <;>
+    (try ring_nf) <;> (try simp only [Complex.I_sq]) <;> (try ring_nf)
+
+/-- Problem 4.31: `⟨S_z⟩ = (ħ/2)(a* a − b* b)` for `χ = (a, b)ᵀ`. -/
+theorem spinExpect_spinZ (ħ : ℝ) (a b : ℂ) :
+    spinExpect (spinZ ħ) (spinor a b) = (ħ : ℂ) * ((conj a * a - conj b * b) / 2) := by
+  simp [spinExpect, spinInner, spinZ, Matrix.mulVec, dotProduct, spinor, Fin.sum_univ_two]
+  ring
+
+/-- Problem 4.31, real form: `⟨S_x⟩ = ħ Re(a* b) = ħ (Re a Re b + Im a Im b)`. -/
+theorem spinExpect_spinX_re (ħ : ℝ) (a b : ℂ) :
+    spinExpect (spinX ħ) (spinor a b) = ((ħ * (conj a * b).re : ℝ) : ℂ) := by
+  have key : conj b * a = conj (conj a * b) := by
+    rw [map_mul, Complex.conj_conj]; ring
+  rw [spinExpect_spinX, key, Complex.add_conj]
+  push_cast
+  ring
+
+/-- Problem 4.31, real form: `⟨S_y⟩ = ħ Im(a* b)`. -/
+theorem spinExpect_spinY_im (ħ : ℝ) (a b : ℂ) :
+    spinExpect (spinY ħ) (spinor a b) = ((ħ * (conj a * b).im : ℝ) : ℂ) := by
+  have key : conj b * a = conj (conj a * b) := by
+    rw [map_mul, Complex.conj_conj]; ring
+  rw [spinExpect_spinY, key, Complex.sub_conj]
+  push_cast
+  ring_nf
+  simp only [Complex.I_sq]
+  ring
+
+/-- Problem 4.31, real form: `⟨S_z⟩ = (ħ/2)(|a|² − |b|²)`. -/
+theorem spinExpect_spinZ_re (ħ : ℝ) (a b : ℂ) :
+    spinExpect (spinZ ħ) (spinor a b) =
+      ((ħ / 2 * (Complex.normSq a - Complex.normSq b) : ℝ) : ℂ) := by
+  rw [spinExpect_spinZ, ← Complex.normSq_eq_conj_mul_self, ← Complex.normSq_eq_conj_mul_self]
+  push_cast
+  ring
+
+/-- Problem 4.31: `⟨S_x²⟩ = ħ²/4` in a normalised spinor. -/
+theorem spinExpect_spinX_sq (ħ : ℝ) (a b : ℂ) (hχ : spinInner (spinor a b) (spinor a b) = 1) :
+    spinExpect (spinX ħ * spinX ħ) (spinor a b) = (ħ : ℂ) ^ 2 / 4 := by
+  rw [spinX_mul_self, spinExpect_smul_one, hχ, mul_one]
+
+/-- Problem 4.31: `⟨S_y²⟩ = ħ²/4` in a normalised spinor. -/
+theorem spinExpect_spinY_sq (ħ : ℝ) (a b : ℂ) (hχ : spinInner (spinor a b) (spinor a b) = 1) :
+    spinExpect (spinY ħ * spinY ħ) (spinor a b) = (ħ : ℂ) ^ 2 / 4 := by
+  rw [spinY_mul_self, spinExpect_smul_one, hχ, mul_one]
+
+/-- Problem 4.31: `⟨S_z²⟩ = ħ²/4` in a normalised spinor. -/
+theorem spinExpect_spinZ_sq (ħ : ℝ) (a b : ℂ) (hχ : spinInner (spinor a b) (spinor a b) = 1) :
+    spinExpect (spinZ ħ * spinZ ħ) (spinor a b) = (ħ : ℂ) ^ 2 / 4 := by
+  rw [spinZ_mul_self, spinExpect_smul_one, hχ, mul_one]
 
 end Griffiths.Ch4
