@@ -1743,4 +1743,669 @@ theorem problem2_13_coeffs {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 
   · push_cast
     ring
 
+/-! ## Problems 2.10–2.13 (book pp. 47–48) -/
+
+/-- Griffiths Problem 2.10(c) (orthogonality; part (a) is `stdState_two`). The book suggests
+explicit integration; the claims `∫ψₘ*ψₙ dx = 0` (`m ≠ n`) are obtained from the general
+ladder result `stdState_orth`. -/
+theorem problem2_10c {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    Quantum.l2inner (stdState ħ m ω 0) (stdState ħ m ω 2) = 0 ∧
+    Quantum.l2inner (stdState ħ m ω 1) (stdState ħ m ω 2) = 0 ∧
+    Quantum.l2inner (stdState ħ m ω 0) (stdState ħ m ω 1) = 0 := by
+  refine ⟨?_, ?_, ?_⟩ <;> rw [stdState_orth hħ hm hω] <;> norm_num
+
+/-- The Gaussian prefactor `ψ₀(x)/e^{−mωx²/2ħ}` is positive (used in Problem 2.10(b)). -/
+theorem psi0R_pos {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (x : ℝ) :
+    0 < psi0R ħ m ω x := by
+  unfold psi0R
+  apply mul_pos
+  · apply Real.sqrt_pos.mpr
+    positivity
+  · exact Real.exp_pos _
+
+/-- Griffiths Problem 2.10(b) (the sketches, formalised by their qualitative content; PARTIAL,
+the drawings themselves are not formalised): (i) `ψ₀ > 0` everywhere; (ii) `ψ₁` is odd;
+(iii) `ψ₂` vanishes exactly at the two nodes `x² = ħ/2mω`. -/
+theorem problem2_10b {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    (∀ x : ℝ, 0 < psi0R ħ m ω x) ∧
+    (∀ x : ℝ, psi1 ħ m ω (-x) = -psi1 ħ m ω x) ∧
+    (∀ x : ℝ, stdState ħ m ω 2 x = 0 ↔ x ^ 2 = ħ / (2 * m * ω)) := by
+  refine ⟨fun x => psi0R_pos hħ hm hω x, ?_, ?_⟩
+  · intro x
+    simp [psi1, psi0R, neg_sq, mul_neg]
+  · intro x
+    rw [stdState_two hħ hm hω x]
+    have hp : ((psi0R ħ m ω x : ℝ) : ℂ) ≠ 0 := by
+      exact_mod_cast (psi0R_pos hħ hm hω x).ne'
+    have hc : ((1 / Real.sqrt 2 : ℝ) : ℂ) ≠ 0 := by
+      have : (1 / Real.sqrt 2 : ℝ) ≠ 0 := by positivity
+      exact_mod_cast this
+    have hħ' : ħ ≠ 0 := hħ.ne'
+    have hm' : m ≠ 0 := hm.ne'
+    have hω' : ω ≠ 0 := hω.ne'
+    have key : ħ / (2 * m * ω) * (2 * m * ω / ħ) = 1 := by field_simp
+    constructor
+    · intro h
+      have h2 : ((2 * m * ω / ħ * x ^ 2 - 1 : ℝ) : ℂ) = 0 := by
+        rcases mul_eq_zero.mp h with h' | h'
+        · rcases mul_eq_zero.mp h' with h'' | h''
+          · exact absurd h'' hc
+          · exact h''
+        · exact absurd h' hp
+      have h3 : 2 * m * ω / ħ * x ^ 2 - 1 = 0 := by exact_mod_cast h2
+      have hx : 2 * m * ω / ħ * x ^ 2 = 1 := by linarith
+      calc x ^ 2 = ħ / (2 * m * ω) * (2 * m * ω / ħ * x ^ 2) := by rw [← mul_assoc, key, one_mul]
+        _ = ħ / (2 * m * ω) := by rw [hx, mul_one]
+    · intro h
+      have h3 : 2 * m * ω / ħ * x ^ 2 - 1 = 0 := by
+        rw [h]
+        linarith
+      have h4 : ((2 * m * ω / ħ * x ^ 2 - 1 : ℝ) : ℂ) = 0 := by exact_mod_cast h3
+      rw [h4]
+      simp
+
+/-- Griffiths Problem 2.11(a) (and the `ψ₀, ψ₁` values for Problem 2.12): the expectation values
+in `ψ₀` and `ψ₁`: `⟨x⟩ = ⟨p⟩ = 0`, `⟨x²⟩ = ħ/2mω`, `⟨p²⟩ = ħmω/2` for `ψ₀` and
+`⟨x²⟩ = 3ħ/2mω`, `⟨p²⟩ = 3ħmω/2` for `ψ₁`. -/
+theorem problem2_11a {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    Quantum.l2inner (psi0 ħ m ω) (fun x => ((x : ℝ) : ℂ) * psi0 ħ m ω x) = 0 ∧
+    Quantum.l2inner (psi0 ħ m ω) (fun x => ((x : ℝ) : ℂ) ^ 2 * psi0 ħ m ω x)
+      = ((ħ / (2 * m * ω) : ℝ) : ℂ) ∧
+    Quantum.l2inner (psi0 ħ m ω) (fun x => Quantum.pOp ħ (psi0 ħ m ω) x) = 0 ∧
+    Quantum.l2inner (psi0 ħ m ω) (fun x => Quantum.pOp ħ (Quantum.pOp ħ (psi0 ħ m ω)) x)
+      = ((ħ * m * ω / 2 : ℝ) : ℂ) ∧
+    Quantum.l2inner (psi1 ħ m ω) (fun x => ((x : ℝ) : ℂ) * psi1 ħ m ω x) = 0 ∧
+    Quantum.l2inner (psi1 ħ m ω) (fun x => ((x : ℝ) : ℂ) ^ 2 * psi1 ħ m ω x)
+      = ((3 * ħ / (2 * m * ω) : ℝ) : ℂ) ∧
+    Quantum.l2inner (psi1 ħ m ω) (fun x => Quantum.pOp ħ (psi1 ħ m ω) x) = 0 ∧
+    Quantum.l2inner (psi1 ħ m ω) (fun x => Quantum.pOp ħ (Quantum.pOp ħ (psi1 ħ m ω)) x)
+      = ((3 * (ħ * m * ω / 2) : ℝ) : ℂ) := by
+  rw [← stdState_zero_eq ħ m ω, ← stdState_one_eq hħ hm hω]
+  refine ⟨stdState_expect_x hħ hm hω 0, ?_, stdState_expect_p hħ hm hω 0, ?_,
+    stdState_expect_x hħ hm hω 1, ?_, stdState_expect_p hħ hm hω 1, ?_⟩
+  · rw [stdState_expect_x2 hħ hm hω 0]; norm_num
+  · rw [stdState_expect_p2 hħ hm hω 0]; norm_num
+  · rw [stdState_expect_x2 hħ hm hω 1]; push_cast; ring
+  · rw [stdState_expect_p2 hħ hm hω 1]; push_cast; ring
+
+/-- Standard deviation of position in the `n`-th stationary state, `σₓ = √(⟨x²⟩ − ⟨x⟩²)`
+(real parts of the expectation values). -/
+def stdDevX (ħ m ω : ℝ) (n : ℕ) : ℝ :=
+  Real.sqrt ((Quantum.l2inner (stdState ħ m ω n)
+      (fun x => ((x : ℝ) : ℂ) ^ 2 * stdState ħ m ω n x)).re
+    - ((Quantum.l2inner (stdState ħ m ω n) (fun x => ((x : ℝ) : ℂ) * stdState ħ m ω n x)).re) ^ 2)
+
+/-- Standard deviation of momentum in the `n`-th stationary state, `σₚ = √(⟨p²⟩ − ⟨p⟩²)`. -/
+def stdDevP (ħ m ω : ℝ) (n : ℕ) : ℝ :=
+  Real.sqrt ((Quantum.l2inner (stdState ħ m ω n)
+      (fun x => Quantum.pOp ħ (Quantum.pOp ħ (stdState ħ m ω n)) x)).re
+    - ((Quantum.l2inner (stdState ħ m ω n) (fun x => Quantum.pOp ħ (stdState ħ m ω n) x)).re) ^ 2)
+
+/-- Griffiths Problems 2.11(b) and 2.12 (uncertainty check): in the `n`-th stationary state
+`σₓ σₚ = (n + ½)ħ ≥ ħ/2`. -/
+theorem problem2_12_uncertainty {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    stdDevX ħ m ω n * stdDevP ħ m ω n = ((n : ℝ) + 1 / 2) * ħ ∧
+    ħ / 2 ≤ stdDevX ħ m ω n * stdDevP ħ m ω n := by
+  have hre1 : (((ħ / (2 * m * ω) : ℝ) : ℂ) * (2 * (n : ℂ) + 1)).re
+      = ħ / (2 * m * ω) * (2 * n + 1) := by
+    rw [show (2 * (n : ℂ) + 1) = (((2 * n + 1 : ℝ)) : ℂ) by push_cast; ring,
+      ← Complex.ofReal_mul, Complex.ofReal_re]
+  have hre2 : (((ħ * m * ω / 2 : ℝ) : ℂ) * (2 * (n : ℂ) + 1)).re
+      = ħ * m * ω / 2 * (2 * n + 1) := by
+    rw [show (2 * (n : ℂ) + 1) = (((2 * n + 1 : ℝ)) : ℂ) by push_cast; ring,
+      ← Complex.ofReal_mul, Complex.ofReal_re]
+  have hX : stdDevX ħ m ω n = Real.sqrt (ħ / (2 * m * ω) * (2 * n + 1)) := by
+    unfold stdDevX
+    rw [stdState_expect_x2 hħ hm hω n, stdState_expect_x hħ hm hω n, hre1, Complex.zero_re] <;>
+      norm_num
+  have hP : stdDevP ħ m ω n = Real.sqrt (ħ * m * ω / 2 * (2 * n + 1)) := by
+    unfold stdDevP
+    rw [stdState_expect_p2 hħ hm hω n, stdState_expect_p hħ hm hω n, hre2, Complex.zero_re] <;>
+      norm_num
+  have hprod : ħ / (2 * m * ω) * (2 * n + 1) * (ħ * m * ω / 2 * (2 * n + 1))
+      = (((n : ℝ) + 1 / 2) * ħ) ^ 2 := by
+    field_simp
+  have key : stdDevX ħ m ω n * stdDevP ħ m ω n = ((n : ℝ) + 1 / 2) * ħ := by
+    rw [hX, hP, ← Real.sqrt_mul (by positivity), hprod, Real.sqrt_sq (by positivity)]
+  refine ⟨key, ?_⟩
+  rw [key]
+  have hn : (0 : ℝ) ≤ n := Nat.cast_nonneg n
+  nlinarith
+
+/-- Griffiths Problem 2.11(c): `⟨T⟩ + ⟨V⟩ = (n + ½)ħω = Eₙ` in the `n`-th stationary state
+(Eq. 2.62); for `ψ₀, ψ₁` this gives `ħω/2` and `3ħω/2`. -/
+theorem problem2_11c {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    Quantum.l2inner (stdState ħ m ω n)
+        (fun x => ((1 / (2 * m) : ℝ) : ℂ) * Quantum.pOp ħ (Quantum.pOp ħ (stdState ħ m ω n)) x)
+      + Quantum.l2inner (stdState ħ m ω n) (fun x => ((harmV m ω x : ℝ) : ℂ) * stdState ħ m ω n x)
+    = (((((n : ℝ) + 1 / 2) * ħ * ω) : ℝ) : ℂ) := by
+  rw [stdState_expect_T hħ hm hω n, example_2_5 hħ hm hω n]
+  push_cast
+  ring
+
+/-- Griffiths Problem 2.10(b)/(c) and Problem 2.13 use the superposition `Ψ(x,0) = A[3ψ₀ + 4ψ₁]`.
+For real `A` its norm is `25A²` (Problem 2.13(a)). -/
+def superposA (ħ m ω A : ℝ) (x : ℝ) : ℂ :=
+  ((A : ℝ) : ℂ) * (((3 : ℝ) : ℂ) * psi0 ħ m ω x + ((4 : ℝ) : ℂ) * psi1 ħ m ω x)
+
+/-- Griffiths Problem 2.13(a): `∫|Ψ(x,0)|² dx = 25A²` for `Ψ(x,0) = A[3ψ₀ + 4ψ₁]`. -/
+theorem problem2_13_norm_A {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (A : ℝ) :
+    Quantum.l2inner (superposA ħ m ω A) (superposA ħ m ω A) = ((25 * A ^ 2 : ℝ) : ℂ) := by
+  have hc : 0 < m * ω / (2 * ħ) := by positivity
+  have g0 : GaussPoly (m * ω / (2 * ħ)) (psi0 ħ m ω) := psi0_gaussPoly ħ m ω
+  have g1 : GaussPoly (m * ω / (2 * ħ)) (psi1 ħ m ω) := by
+    rw [← stdState_one_eq hħ hm hω]
+    exact stdState_gauss hħ hm hω 1
+  obtain ⟨o00, o11, o01, o10⟩ := psi01_orth hħ hm hω
+  unfold superposA
+  rw [l2inner_const_mul_left, l2inner_const_mul_right, l2inner_lin2 hc g0 g1 g0 g1,
+    o00, o11, o01, o10]
+  simp only [Complex.conj_ofReal]
+  push_cast
+  ring
+
+/-- Griffiths Problem 2.13(a): with `A > 0`, `Ψ(x,0) = A[3ψ₀ + 4ψ₁]` is normalised iff `A = 1/5`. -/
+theorem problem2_13_normalised_iff {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω)
+    {A : ℝ} (hA : 0 < A) :
+    Quantum.l2inner (superposA ħ m ω A) (superposA ħ m ω A) = 1 ↔ A = 1 / 5 := by
+  rw [problem2_13_norm_A hħ hm hω A]
+  constructor
+  · intro h
+    have h' : 25 * A ^ 2 = 1 := by exact_mod_cast h
+    have h2 : (5 * A - 1) * (5 * A + 1) = 0 := by linear_combination h'
+    rcases mul_eq_zero.mp h2 with h3 | h3
+    · linarith
+    · linarith
+  · intro h
+    subst h
+    norm_num
+
+/-- Griffiths Problem 2.13(d): the probabilities of energies `ħω/2` and `3ħω/2` are `9/25` and
+`16/25` (the coefficients are `3/5` and `4/5`, and the energies are `E₀ = ħω/2`, `E₁ = 3ħω/2`
+by Eq. 2.62). -/
+theorem problem2_13_probabilities {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    Complex.normSq (Quantum.l2inner (psi0 ħ m ω) (superpos0 ħ m ω)) = 9 / 25 ∧
+    Complex.normSq (Quantum.l2inner (psi1 ħ m ω) (superpos0 ħ m ω)) = 16 / 25 := by
+  obtain ⟨h0, h1⟩ := problem2_13_coeffs hħ hm hω
+  rw [h0, h1, Complex.normSq_ofReal, Complex.normSq_ofReal]
+  norm_num
+
+/-- Griffiths §2.3.1, the parabolic approximation (Figure 2.4 and the Taylor-series paragraph):
+STATEMENT ONLY. Near a minimum `x₀` with `V'(x₀) = 0`, the Taylor remainder of
+`V(x) − V(x₀) − ½V''(x₀)(x − x₀)²` is `o((x − x₀)²)`, which is the exact content of the
+claim `V(x) ≈ ½V''(x₀)(x − x₀)²`. Proof left open (Taylor remainder for `C²` functions). -/
+def parabolicApprox_statement : Prop :=
+  ∀ (V : ℝ → ℝ) (x0 : ℝ), ContDiff ℝ 2 V → deriv V x0 = 0 →
+    Filter.Tendsto
+      (fun x => (V x - V x0 - (1 / 2) * deriv (deriv V) x0 * (x - x0) ^ 2) / (x - x0) ^ 2)
+      (nhds x0) (nhds 0)
+
+/-! ### Time dependence of the Problem 2.13 superposition -/
+
+/-- The phase factor `e^{−iEt/ħ}` of a stationary state of energy `E` (Griffiths Eq. 2.16). -/
+def energyPhase (E ħ t : ℝ) : ℂ :=
+  Complex.exp (-(Complex.I * (E : ℂ) * (t : ℂ)) / (ħ : ℂ))
+
+theorem energyPhase_conj_self (E ħ t : ℝ) :
+    (starRingEnd ℂ) (energyPhase E ħ t) * energyPhase E ħ t = 1 := by
+  unfold energyPhase
+  rw [← Complex.exp_conj, ← Complex.exp_add]
+  have h0 : (starRingEnd ℂ) (-(Complex.I * (E : ℂ) * (t : ℂ)) / (ħ : ℂ))
+      + -(Complex.I * (E : ℂ) * (t : ℂ)) / (ħ : ℂ) = 0 := by
+    simp only [map_div₀, map_neg, map_mul, Complex.conj_I, Complex.conj_ofReal]
+    ring
+  rw [h0, Complex.exp_zero]
+
+theorem energyPhase_conj_mul (E E' ħ t : ℝ) :
+    (starRingEnd ℂ) (energyPhase E ħ t) * energyPhase E' ħ t
+      = Complex.exp (-(Complex.I * ((E' - E : ℝ) : ℂ) * (t : ℂ)) / (ħ : ℂ)) := by
+  unfold energyPhase
+  rw [← Complex.exp_conj, ← Complex.exp_add]
+  congr 1
+  simp only [map_div₀, map_neg, map_mul, Complex.conj_I, Complex.conj_ofReal]
+  push_cast
+  ring
+
+/-- `e^{−i(E₁−E₀)t/ħ}`-type phase with `E₁ − E₀ = ħω`: `e^{−iE₀t/ħ}* e^{−iE₁t/ħ}`-conjugate. -/
+theorem energyPhase_omega_A {ħ : ℝ} (hħ : 0 < ħ) (ω t : ℝ) :
+    (starRingEnd ℂ) (energyPhase (ħ * ω / 2) ħ t) * energyPhase (3 * ħ * ω / 2) ħ t
+      = Complex.exp (-(Complex.I * (ω : ℂ) * (t : ℂ))) := by
+  rw [energyPhase_conj_mul]
+  congr 1
+  have hne : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ.ne'
+  have hd : ((3 * ħ * ω / 2 - ħ * ω / 2 : ℝ) : ℂ) = (ħ : ℂ) * (ω : ℂ) := by
+    push_cast
+    ring
+  rw [hd, div_eq_iff hne]
+  ring
+
+theorem energyPhase_omega_B {ħ : ℝ} (hħ : 0 < ħ) (ω t : ℝ) :
+    (starRingEnd ℂ) (energyPhase (3 * ħ * ω / 2) ħ t) * energyPhase (ħ * ω / 2) ħ t
+      = Complex.exp (Complex.I * (ω : ℂ) * (t : ℂ)) := by
+  rw [energyPhase_conj_mul]
+  congr 1
+  have hne : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ.ne'
+  have hd : ((ħ * ω / 2 - 3 * ħ * ω / 2 : ℝ) : ℂ) = -((ħ : ℂ) * (ω : ℂ)) := by
+    push_cast
+    ring
+  rw [hd, div_eq_iff hne]
+  ring
+
+theorem exp_sum_cos_real (ω t : ℝ) :
+    Complex.exp (Complex.I * (ω : ℂ) * (t : ℂ)) + Complex.exp (-(Complex.I * (ω : ℂ) * (t : ℂ)))
+      = 2 * ((Real.cos (ω * t) : ℝ) : ℂ) := by
+  rw [Complex.ofReal_cos, Complex.ofReal_mul, Complex.two_cos]
+  congr 1 <;> congr 1 <;> ring
+
+theorem exp_sub_eq_sin (ω t : ℝ) :
+    Complex.exp (Complex.I * (ω : ℂ) * (t : ℂ)) - Complex.exp (-(Complex.I * (ω : ℂ) * (t : ℂ)))
+      = 2 * Complex.I * Complex.sin ((ω : ℂ) * (t : ℂ)) := by
+  have h2 : -(Complex.I * (ω : ℂ) * (t : ℂ)) = -((ω : ℂ) * (t : ℂ)) * Complex.I := by ring
+  have h1 : Complex.I * (ω : ℂ) * (t : ℂ) = ((ω : ℂ) * (t : ℂ)) * Complex.I := by ring
+  rw [h2, h1, Complex.sin]
+  linear_combination (Complex.exp (((ω : ℂ) * (t : ℂ)) * Complex.I)
+    - Complex.exp (-((ω : ℂ) * (t : ℂ)) * Complex.I)) * Complex.I_sq
+
+theorem exp_sub_eq_sin_real (ω t : ℝ) :
+    Complex.exp (Complex.I * (ω : ℂ) * (t : ℂ)) - Complex.exp (-(Complex.I * (ω : ℂ) * (t : ℂ)))
+      = 2 * Complex.I * ((Real.sin (ω * t) : ℝ) : ℂ) := by
+  rw [Complex.ofReal_sin, Complex.ofReal_mul]
+  exact exp_sub_eq_sin ω t
+
+/-- The `x`-dependent factor `ψ₁(x) = ψ₀(x)·√(2mω/ħ)·x` (Eq. 2.63) as a real function. -/
+def psi1R (ħ m ω x : ℝ) : ℝ := psi0R ħ m ω x * (Real.sqrt (2 * m * ω / ħ) * x)
+
+theorem psi1_eq_psi1R (ħ m ω x : ℝ) : psi1 ħ m ω x = ((psi1R ħ m ω x : ℝ) : ℂ) := rfl
+
+theorem psi0_eq_psi0R (ħ m ω x : ℝ) : psi0 ħ m ω x = ((psi0R ħ m ω x : ℝ) : ℂ) := rfl
+
+/-- Griffiths Problem 2.13(b), with `A = 1/5`: `Ψ(x,t) = (1/5)[3ψ₀(x)e^{−iE₀t/ħ} + 4ψ₁(x)e^{−iE₁t/ħ}]`,
+`E₀ = ħω/2`, `E₁ = 3ħω/2` (the superposition of Eq. 2.16). -/
+def Psi2 (ħ m ω x t : ℝ) : ℂ :=
+  ((1 / 5 : ℝ) : ℂ) * (((3 : ℝ) : ℂ) * psi0 ħ m ω x * energyPhase (ħ * ω / 2) ħ t
+    + ((4 : ℝ) : ℂ) * psi1 ħ m ω x * energyPhase (3 * ħ * ω / 2) ħ t)
+
+/-- Griffiths Problem 2.13(b): `|Ψ(x,t)|² = (1/25)[9ψ₀² + 16ψ₁² + 24 cos(ωt) ψ₀ψ₁]`; the
+probability density oscillates at the classical frequency `ω`. -/
+theorem problem2_13_density {ħ m ω : ℝ} (hħ : 0 < ħ) (x t : ℝ) :
+    Complex.normSq (Psi2 ħ m ω x t) = 1 / 25 * (9 * psi0R ħ m ω x ^ 2
+      + 16 * psi1R ħ m ω x ^ 2 + 24 * Real.cos (ω * t) * psi0R ħ m ω x * psi1R ħ m ω x) := by
+  apply Complex.ofReal_injective
+  rw [← Complex.mul_conj]
+  simp only [Psi2, psi0_eq_psi0R, psi1_eq_psi1R, map_mul, map_add, Complex.conj_ofReal,
+    map_div₀, map_one, map_ofNat, Complex.ofReal_div, Complex.ofReal_one, Complex.ofReal_ofNat,
+    Complex.ofReal_mul, Complex.ofReal_add, Complex.ofReal_pow]
+  have h00 := energyPhase_conj_self (ħ * ω / 2) ħ t
+  have h11 := energyPhase_conj_self (3 * ħ * ω / 2) ħ t
+  have h01 := energyPhase_omega_A hħ ω t
+  have h10 := energyPhase_omega_B hħ ω t
+  have hc := exp_sum_cos_real ω t
+  linear_combination (9 / 25 * ((psi0R ħ m ω x : ℝ) : ℂ) ^ 2) * h00
+    + (16 / 25 * ((psi1R ħ m ω x : ℝ) : ℂ) ^ 2) * h11
+    + (12 / 25 * ((psi0R ħ m ω x : ℝ) : ℂ) * ((psi1R ħ m ω x : ℝ) : ℂ)) * (h01 + h10 + hc)
+
+/-- Griffiths Problem 2.13(b),(c): the coefficient `ampA` of `ψ₀` in `Ψ(x,t)`. -/
+def ampA (ħ ω t : ℝ) : ℂ := ((1 / 5 : ℝ) : ℂ) * ((3 : ℝ) : ℂ) * energyPhase (ħ * ω / 2) ħ t
+
+/-- Griffiths Problem 2.13(b),(c): the coefficient `ampB` of `ψ₁` in `Ψ(x,t)`. -/
+def ampB (ħ ω t : ℝ) : ℂ := ((1 / 5 : ℝ) : ℂ) * ((4 : ℝ) : ℂ) * energyPhase (3 * ħ * ω / 2) ħ t
+
+theorem psi2_eq {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (x t : ℝ) :
+    Psi2 ħ m ω x t = ampA ħ ω t * stdState ħ m ω 0 x + ampB ħ ω t * stdState ħ m ω 1 x := by
+  unfold Psi2 ampA ampB
+  rw [← stdState_zero_eq ħ m ω, ← stdState_one_eq hħ hm hω]
+  ring
+
+/-- Griffiths Eq. (2.16)-type bilinear identity: `⟨Ψ|Ψ⟩`-type expansion with complex coefficients
+(integrability of the four cross terms is supplied). -/
+theorem l2inner_bilin {f g h k : ℝ → ℂ} (a b e d : ℂ)
+    (i1 : MeasureTheory.Integrable (fun x => (starRingEnd ℂ) (f x) * h x))
+    (i2 : MeasureTheory.Integrable (fun x => (starRingEnd ℂ) (f x) * k x))
+    (i3 : MeasureTheory.Integrable (fun x => (starRingEnd ℂ) (g x) * h x))
+    (i4 : MeasureTheory.Integrable (fun x => (starRingEnd ℂ) (g x) * k x)) :
+    Quantum.l2inner (fun x => a * f x + b * g x) (fun x => e * h x + d * k x)
+      = (starRingEnd ℂ) a * e * Quantum.l2inner f h + (starRingEnd ℂ) a * d * Quantum.l2inner f k
+        + (starRingEnd ℂ) b * e * Quantum.l2inner g h + (starRingEnd ℂ) b * d * Quantum.l2inner g k := by
+  unfold Quantum.l2inner
+  have key : ∀ x, (starRingEnd ℂ) (a * f x + b * g x) * (e * h x + d * k x)
+      = (starRingEnd ℂ) a * e * ((starRingEnd ℂ) (f x) * h x)
+        + (starRingEnd ℂ) a * d * ((starRingEnd ℂ) (f x) * k x)
+        + (starRingEnd ℂ) b * e * ((starRingEnd ℂ) (g x) * h x)
+        + (starRingEnd ℂ) b * d * ((starRingEnd ℂ) (g x) * k x) := by
+    intro x
+    simp only [map_add, map_mul]
+    ring
+  simp_rw [key]
+  have j1 : MeasureTheory.Integrable
+      (fun x => (starRingEnd ℂ) a * e * ((starRingEnd ℂ) (f x) * h x)) :=
+    i1.const_mul _
+  have j2 : MeasureTheory.Integrable
+      (fun x => (starRingEnd ℂ) a * d * ((starRingEnd ℂ) (f x) * k x)) :=
+    i2.const_mul _
+  have j3 : MeasureTheory.Integrable
+      (fun x => (starRingEnd ℂ) b * e * ((starRingEnd ℂ) (g x) * h x)) :=
+    i3.const_mul _
+  have j4 : MeasureTheory.Integrable
+      (fun x => (starRingEnd ℂ) b * d * ((starRingEnd ℂ) (g x) * k x)) :=
+    i4.const_mul _
+  have j12 : MeasureTheory.Integrable (fun x => (starRingEnd ℂ) a * e * ((starRingEnd ℂ) (f x) * h x)
+      + (starRingEnd ℂ) a * d * ((starRingEnd ℂ) (f x) * k x)) := j1.add j2
+  have j123 : MeasureTheory.Integrable (fun x => (starRingEnd ℂ) a * e * ((starRingEnd ℂ) (f x) * h x)
+      + (starRingEnd ℂ) a * d * ((starRingEnd ℂ) (f x) * k x)
+      + (starRingEnd ℂ) b * e * ((starRingEnd ℂ) (g x) * h x)) := j12.add j3
+  rw [MeasureTheory.integral_add j123 j4,
+    MeasureTheory.integral_add j12 j3, MeasureTheory.integral_add j1 j2,
+    MeasureTheory.integral_const_mul, MeasureTheory.integral_const_mul,
+    MeasureTheory.integral_const_mul, MeasureTheory.integral_const_mul]
+
+/-- Integrability of `conj(f) g` for Gaussian-polynomial `f, g`. -/
+theorem integrable_conj_mul {c : ℝ} (hc : 0 < c) {f g : ℝ → ℂ} (hf : GaussPoly c f)
+    (hg : GaussPoly c g) :
+    MeasureTheory.Integrable (fun x => (starRingEnd ℂ) (f x) * g x) := by
+  have h := integrable_gauss_pair hc hf hg (1 : Polynomial ℝ)
+  refine h.congr (Filter.Eventually.of_forall fun x => ?_)
+  show ((Polynomial.eval x (1 : Polynomial ℝ) : ℝ) : ℂ) * ((starRingEnd ℂ) (f x) * g x)
+    = (starRingEnd ℂ) (f x) * g x
+  rw [Polynomial.eval_one]
+  simp
+
+/-- Integrability of `conj(f) · (x g)` for Gaussian-polynomial `f, g`. -/
+theorem integrable_conj_mul_X {c : ℝ} (hc : 0 < c) {f g : ℝ → ℂ} (hf : GaussPoly c f)
+    (hg : GaussPoly c g) :
+    MeasureTheory.Integrable (fun x => (starRingEnd ℂ) (f x) * (((x : ℝ) : ℂ) * g x)) := by
+  have h := integrable_gauss_pair hc hf hg (Polynomial.X : Polynomial ℝ)
+  refine h.congr (Filter.Eventually.of_forall fun x => ?_)
+  show ((Polynomial.eval x (Polynomial.X : Polynomial ℝ) : ℝ) : ℂ) * ((starRingEnd ℂ) (f x) * g x)
+    = (starRingEnd ℂ) (f x) * (((x : ℝ) : ℂ) * g x)
+  rw [Polynomial.eval_X]
+  ring
+
+/-- Integrability of `conj(f) · (κ g)` for a complex constant `κ`. -/
+theorem integrable_conj_mul_const {c : ℝ} (hc : 0 < c) {f g : ℝ → ℂ} (hf : GaussPoly c f)
+    (hg : GaussPoly c g) (κ : ℂ) :
+    MeasureTheory.Integrable (fun x => (starRingEnd ℂ) (f x) * (κ * g x)) := by
+  have h := (integrable_conj_mul hc hf hg).const_mul κ
+  refine h.congr (Filter.Eventually.of_forall fun x => ?_)
+  show κ * ((starRingEnd ℂ) (f x) * g x) = (starRingEnd ℂ) (f x) * (κ * g x)
+  ring
+
+/-- Integrability of `conj(f) · (α g + β k)` for complex constants `α, β`. -/
+theorem integrable_conj_mul_lin {c : ℝ} (hc : 0 < c) {f g k : ℝ → ℂ} (hf : GaussPoly c f)
+    (hg : GaussPoly c g) (hk : GaussPoly c k) (α β : ℂ) :
+    MeasureTheory.Integrable (fun x => (starRingEnd ℂ) (f x) * (α * g x + β * k x)) := by
+  have h := ((integrable_conj_mul hc hf hg).const_mul α).add
+    ((integrable_conj_mul hc hf hk).const_mul β)
+  refine h.congr (Filter.Eventually.of_forall fun x => ?_)
+  show α * ((starRingEnd ℂ) (f x) * g x) + β * ((starRingEnd ℂ) (f x) * k x)
+    = (starRingEnd ℂ) (f x) * (α * g x + β * k x)
+  ring
+
+/-- Right-linearity of the inner product for Gaussian-polynomial functions with complex
+coefficients: `⟨f| α g + β h⟩ = α⟨f|g⟩ + β⟨f|h⟩`. -/
+theorem l2inner_lin_right {c : ℝ} (hc : 0 < c) {f g h : ℝ → ℂ} (hf : GaussPoly c f)
+    (hg : GaussPoly c g) (hh : GaussPoly c h) (α β : ℂ) :
+    Quantum.l2inner f (fun x => α * g x + β * h x)
+      = α * Quantum.l2inner f g + β * Quantum.l2inner f h := by
+  unfold Quantum.l2inner
+  have j1 : MeasureTheory.Integrable (fun x => α * ((starRingEnd ℂ) (f x) * g x)) :=
+    (integrable_conj_mul hc hf hg).const_mul α
+  have j2 : MeasureTheory.Integrable (fun x => β * ((starRingEnd ℂ) (f x) * h x)) :=
+    (integrable_conj_mul hc hf hh).const_mul β
+  rw [← MeasureTheory.integral_const_mul, ← MeasureTheory.integral_const_mul,
+    ← MeasureTheory.integral_add j1 j2]
+  congr 1
+  funext x
+  ring
+
+theorem aPlus_stdState_zero' {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    aPlus ħ m ω (stdState ħ m ω 0) = stdState ħ m ω 1 := by
+  rw [stdState_aPlus hħ hm hω 0]
+  funext x
+  simp
+
+theorem aPlus_stdState_one' {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    aPlus ħ m ω (stdState ħ m ω 1) = fun x => ((Real.sqrt 2 : ℝ) : ℂ) * stdState ħ m ω 2 x := by
+  rw [stdState_aPlus hħ hm hω 1]
+  funext x
+  norm_num
+
+theorem aMinus_stdState_one' {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    aMinus ħ m ω (stdState ħ m ω 1) = stdState ħ m ω 0 := by
+  have h := stdState_aMinus hħ hm hω 0
+  funext x
+  have hx := congrFun h x
+  simp only [zero_add, Nat.cast_zero, Real.sqrt_one, Complex.ofReal_one, one_mul] at hx
+  exact hx
+
+/-- Position matrix elements between stationary states (Eq. 2.70 applied to `ψₖ`). -/
+theorem l2inner_x_stdState {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (j k : ℕ) :
+    Quantum.l2inner (stdState ħ m ω j) (fun x => ((x : ℝ) : ℂ) * stdState ħ m ω k x)
+      = ((Real.sqrt (ħ / (2 * m * ω)) : ℝ) : ℂ) *
+        (Quantum.l2inner (stdState ħ m ω j) (aPlus ħ m ω (stdState ħ m ω k))
+          + Quantum.l2inner (stdState ħ m ω j) (aMinus ħ m ω (stdState ħ m ω k))) := by
+  have hc : 0 < m * ω / (2 * ħ) := by positivity
+  have hfun : (fun x => ((x : ℝ) : ℂ) * stdState ħ m ω k x)
+      = fun x => ((Real.sqrt (ħ / (2 * m * ω)) : ℝ) : ℂ) *
+          (aPlus ħ m ω (stdState ħ m ω k) x + aMinus ħ m ω (stdState ħ m ω k) x) :=
+    funext fun x => position_ladder hħ hm hω (ψ := stdState ħ m ω k) x
+  rw [hfun, l2inner_const_mul_right]
+  congr 1
+  exact l2inner_add_right' hc (stdState_gauss hħ hm hω j)
+    (gaussPoly_aPlus hħ hm hω (stdState_gauss hħ hm hω k))
+    (gaussPoly_aMinus hħ hm hω (stdState_gauss hħ hm hω k))
+
+theorem me_x00 {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    Quantum.l2inner (stdState ħ m ω 0) (fun x => ((x : ℝ) : ℂ) * stdState ħ m ω 0 x) = 0 := by
+  have hz : Quantum.l2inner (stdState ħ m ω 0) (fun _ => (0 : ℂ)) = 0 := by
+    simp [Quantum.l2inner]
+  rw [l2inner_x_stdState hħ hm hω 0 0, aPlus_stdState_zero' hħ hm hω, aMinus_stdState_zero hħ, hz,
+    stdState_orth hħ hm hω 0 1]
+  norm_num
+
+theorem me_x01 {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    Quantum.l2inner (stdState ħ m ω 0) (fun x => ((x : ℝ) : ℂ) * stdState ħ m ω 1 x)
+      = ((Real.sqrt (ħ / (2 * m * ω)) : ℝ) : ℂ) := by
+  rw [l2inner_x_stdState hħ hm hω 0 1, aPlus_stdState_one' hħ hm hω, aMinus_stdState_one' hħ hm hω,
+    l2inner_const_mul_right, stdState_orth hħ hm hω 0 2, stdState_orth hħ hm hω 0 0]
+  norm_num
+
+theorem me_x10 {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    Quantum.l2inner (stdState ħ m ω 1) (fun x => ((x : ℝ) : ℂ) * stdState ħ m ω 0 x)
+      = ((Real.sqrt (ħ / (2 * m * ω)) : ℝ) : ℂ) := by
+  have hz : Quantum.l2inner (stdState ħ m ω 1) (fun _ => (0 : ℂ)) = 0 := by
+    simp [Quantum.l2inner]
+  rw [l2inner_x_stdState hħ hm hω 1 0, aPlus_stdState_zero' hħ hm hω, aMinus_stdState_zero hħ, hz,
+    stdState_orth hħ hm hω 1 1]
+  norm_num
+
+theorem me_x11 {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    Quantum.l2inner (stdState ħ m ω 1) (fun x => ((x : ℝ) : ℂ) * stdState ħ m ω 1 x) = 0 := by
+  rw [l2inner_x_stdState hħ hm hω 1 1, aPlus_stdState_one' hħ hm hω, aMinus_stdState_one' hħ hm hω,
+    l2inner_const_mul_right, stdState_orth hħ hm hω 1 2, stdState_orth hħ hm hω 1 0]
+  norm_num
+
+/-- `p̂` is linear: `p̂(a f + b g) = a p̂f + b p̂g` for differentiable `f, g`. -/
+theorem pOp_lin {ħ : ℝ} {f g : ℝ → ℂ} (a b : ℂ) (hf : Differentiable ℝ f)
+    (hg : Differentiable ℝ g) :
+    Quantum.pOp ħ (fun x => a * f x + b * g x)
+      = fun x => a * Quantum.pOp ħ f x + b * Quantum.pOp ħ g x := by
+  funext x
+  unfold Quantum.pOp
+  have h1 : DifferentiableAt ℝ (fun y => a * f y) x := (hf x).const_mul a
+  have h2 : DifferentiableAt ℝ (fun y => b * g y) x := (hg x).const_mul b
+  have hsum : deriv (fun y => a * f y + b * g y) x
+      = deriv (fun y => a * f y) x + deriv (fun y => b * g y) x := deriv_add h1 h2
+  rw [hsum, deriv_const_mul _ (hf x), deriv_const_mul _ (hg x)]
+  ring
+
+theorem pOp_stdState_zero {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    Quantum.pOp ħ (stdState ħ m ω 0)
+      = fun x => (Complex.I * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ)) * stdState ħ m ω 1 x := by
+  funext x
+  rw [momentum_ladder hħ hm hω]
+  simp only [aPlus_stdState_zero' hħ hm hω, aMinus_stdState_zero hħ]
+  ring
+
+theorem pOp_stdState_one {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    Quantum.pOp ħ (stdState ħ m ω 1)
+      = fun x => (Complex.I * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ) * ((Real.sqrt 2 : ℝ) : ℂ))
+          * stdState ħ m ω 2 x
+        + (-(Complex.I * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ))) * stdState ħ m ω 0 x := by
+  funext x
+  rw [momentum_ladder hħ hm hω]
+  simp only [aPlus_stdState_one' hħ hm hω, aMinus_stdState_one' hħ hm hω]
+  ring
+
+theorem me_p00 {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    Quantum.l2inner (stdState ħ m ω 0)
+      (fun x => (Complex.I * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ)) * stdState ħ m ω 1 x) = 0 := by
+  rw [l2inner_const_mul_right, stdState_orth hħ hm hω 0 1]
+  norm_num
+
+theorem me_p10 {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    Quantum.l2inner (stdState ħ m ω 1)
+      (fun x => (Complex.I * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ)) * stdState ħ m ω 1 x)
+      = Complex.I * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ) := by
+  rw [l2inner_const_mul_right, stdState_orth hħ hm hω 1 1]
+  norm_num
+
+theorem me_p01 {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    Quantum.l2inner (stdState ħ m ω 0)
+      (fun x => (Complex.I * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ) * ((Real.sqrt 2 : ℝ) : ℂ))
+          * stdState ħ m ω 2 x
+        + (-(Complex.I * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ))) * stdState ħ m ω 0 x)
+      = -(Complex.I * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ)) := by
+  have hc : 0 < m * ω / (2 * ħ) := by positivity
+  rw [l2inner_lin_right hc (stdState_gauss hħ hm hω 0) (stdState_gauss hħ hm hω 2)
+    (stdState_gauss hħ hm hω 0), stdState_orth hħ hm hω 0 2, stdState_orth hħ hm hω 0 0]
+  norm_num
+
+theorem me_p11 {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    Quantum.l2inner (stdState ħ m ω 1)
+      (fun x => (Complex.I * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ) * ((Real.sqrt 2 : ℝ) : ℂ))
+          * stdState ħ m ω 2 x
+        + (-(Complex.I * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ))) * stdState ħ m ω 0 x) = 0 := by
+  have hc : 0 < m * ω / (2 * ħ) := by positivity
+  rw [l2inner_lin_right hc (stdState_gauss hħ hm hω 1) (stdState_gauss hħ hm hω 2)
+    (stdState_gauss hħ hm hω 0), stdState_orth hħ hm hω 1 2, stdState_orth hħ hm hω 1 0]
+  norm_num
+
+/-- Griffiths Problem 2.13(b),(c): the cross term `e^{∓iωt}` combination for position. -/
+theorem cross_x {ħ : ℝ} (hħ : 0 < ħ) (ω t : ℝ) :
+    (starRingEnd ℂ) (ampA ħ ω t) * ampB ħ ω t + (starRingEnd ℂ) (ampB ħ ω t) * ampA ħ ω t
+      = 24 / 25 * ((Real.cos (ω * t) : ℝ) : ℂ) := by
+  have hA := energyPhase_omega_A hħ ω t
+  have hB := energyPhase_omega_B hħ ω t
+  have hC := exp_sum_cos_real ω t
+  simp only [ampA, ampB, map_mul, Complex.conj_ofReal, map_div₀, map_one, map_ofNat,
+    Complex.ofReal_div, Complex.ofReal_one, Complex.ofReal_ofNat]
+  linear_combination (12 / 25 : ℂ) * (hA + hB + hC)
+
+/-- Griffiths Problem 2.13(b),(c): the cross term for momentum. -/
+theorem cross_p {ħ : ℝ} (hħ : 0 < ħ) (ω t : ℝ) :
+    (starRingEnd ℂ) (ampB ħ ω t) * ampA ħ ω t - (starRingEnd ℂ) (ampA ħ ω t) * ampB ħ ω t
+      = 24 / 25 * Complex.I * ((Real.sin (ω * t) : ℝ) : ℂ) := by
+  have hA := energyPhase_omega_A hħ ω t
+  have hB := energyPhase_omega_B hħ ω t
+  have hS := exp_sub_eq_sin_real ω t
+  simp only [ampA, ampB, map_mul, Complex.conj_ofReal, map_div₀, map_one, map_ofNat,
+    Complex.ofReal_div, Complex.ofReal_one, Complex.ofReal_ofNat]
+  linear_combination (12 / 25 : ℂ) * (hB - hA) + (12 / 25 : ℂ) * hS
+
+/-- The position expectation value `⟨x⟩_t` of Problem 2.13(c), as the explicit function
+`(24/25)√(ħ/2mω) cos ωt`. -/
+def xExpect (ħ m ω t : ℝ) : ℝ := 24 / 25 * Real.sqrt (ħ / (2 * m * ω)) * Real.cos (ω * t)
+
+/-- The momentum expectation value `⟨p⟩_t` of Problem 2.13(c): `−(24/25)√(ħmω/2) sin ωt`. -/
+def pExpect (ħ m ω t : ℝ) : ℝ := -(24 / 25) * Real.sqrt (ħ * m * ω / 2) * Real.sin (ω * t)
+
+/-- Griffiths Problem 2.13(c): `⟨x⟩` in the superposition at time `t`. -/
+theorem problem2_13_expect_x {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (t : ℝ) :
+    Quantum.l2inner (fun x => Psi2 ħ m ω x t) (fun x => ((x : ℝ) : ℂ) * Psi2 ħ m ω x t)
+      = ((xExpect ħ m ω t : ℝ) : ℂ) := by
+  have hc : 0 < m * ω / (2 * ħ) := by positivity
+  have s0 := stdState_gauss hħ hm hω 0
+  have s1 := stdState_gauss hħ hm hω 1
+  have hfun1 : (fun x => Psi2 ħ m ω x t)
+      = fun x => ampA ħ ω t * stdState ħ m ω 0 x + ampB ħ ω t * stdState ħ m ω 1 x :=
+    funext fun x => psi2_eq hħ hm hω x t
+  have hfun2 : (fun x => ((x : ℝ) : ℂ) * Psi2 ħ m ω x t)
+      = fun x => ampA ħ ω t * (((x : ℝ) : ℂ) * stdState ħ m ω 0 x)
+        + ampB ħ ω t * (((x : ℝ) : ℂ) * stdState ħ m ω 1 x) :=
+    funext fun x => by
+      rw [psi2_eq hħ hm hω x t]
+      ring
+  rw [hfun1, hfun2, l2inner_bilin _ _ _ _ (integrable_conj_mul_X hc s0 s0)
+    (integrable_conj_mul_X hc s0 s1) (integrable_conj_mul_X hc s1 s0)
+    (integrable_conj_mul_X hc s1 s1), me_x00 hħ hm hω, me_x01 hħ hm hω, me_x10 hħ hm hω,
+    me_x11 hħ hm hω]
+  unfold xExpect
+  simp only [Complex.ofReal_mul, Complex.ofReal_div, Complex.ofReal_ofNat, Complex.ofReal_one]
+  linear_combination ((Real.sqrt (ħ / (2 * m * ω)) : ℝ) : ℂ) * cross_x hħ ω t
+
+/-- Griffiths Problem 2.13(c): `⟨p⟩` in the superposition at time `t`. -/
+theorem problem2_13_expect_p {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (t : ℝ) :
+    Quantum.l2inner (fun x => Psi2 ħ m ω x t)
+        (fun x => Quantum.pOp ħ (fun y => Psi2 ħ m ω y t) x)
+      = ((pExpect ħ m ω t : ℝ) : ℂ) := by
+  have hc : 0 < m * ω / (2 * ħ) := by positivity
+  have s0 := stdState_gauss hħ hm hω 0
+  have s1 := stdState_gauss hħ hm hω 1
+  have s2 := stdState_gauss hħ hm hω 2
+  have diff0 : Differentiable ℝ (stdState ħ m ω 0) :=
+    (stdState_contDiff ħ m ω 0).differentiable (by simp)
+  have diff1 : Differentiable ℝ (stdState ħ m ω 1) :=
+    (stdState_contDiff ħ m ω 1).differentiable (by simp)
+  have hfun1 : (fun x => Psi2 ħ m ω x t)
+      = fun x => ampA ħ ω t * stdState ħ m ω 0 x + ampB ħ ω t * stdState ħ m ω 1 x :=
+    funext fun x => psi2_eq hħ hm hω x t
+  have hP : (fun x => Quantum.pOp ħ (fun y => Psi2 ħ m ω y t) x)
+      = fun x => ampA ħ ω t * ((Complex.I * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ))
+            * stdState ħ m ω 1 x)
+        + ampB ħ ω t * ((Complex.I * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ)
+            * ((Real.sqrt 2 : ℝ) : ℂ)) * stdState ħ m ω 2 x
+          + (-(Complex.I * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ))) * stdState ħ m ω 0 x) := by
+    rw [hfun1, pOp_lin _ _ diff0 diff1, pOp_stdState_zero hħ hm hω, pOp_stdState_one hħ hm hω]
+  have i1 := integrable_conj_mul_const hc s0 s1 (Complex.I * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ))
+  have i2 := integrable_conj_mul_lin hc s0 s2 s0 (Complex.I * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ)
+    * ((Real.sqrt 2 : ℝ) : ℂ)) (-(Complex.I * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ)))
+  have i3 := integrable_conj_mul_const hc s1 s1 (Complex.I * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ))
+  have i4 := integrable_conj_mul_lin hc s1 s2 s0 (Complex.I * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ)
+    * ((Real.sqrt 2 : ℝ) : ℂ)) (-(Complex.I * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ)))
+  rw [hP, hfun1, l2inner_bilin _ _ _ _ i1 i2 i3 i4, me_p00 hħ hm hω, me_p01 hħ hm hω,
+    me_p10 hħ hm hω, me_p11 hħ hm hω]
+  unfold pExpect
+  simp only [Complex.ofReal_neg, Complex.ofReal_mul, Complex.ofReal_div, Complex.ofReal_ofNat,
+    Complex.ofReal_one]
+  linear_combination (Complex.I * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ)) * cross_p hħ ω t
+    + (24 / 25 * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ) * ((Real.sin (ω * t) : ℝ) : ℂ))
+      * Complex.I_sq
+
+theorem sqrt_momentum_eq {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    Real.sqrt (ħ * m * ω / 2) = m * ω * Real.sqrt (ħ / (2 * m * ω)) := by
+  have h : ħ * m * ω / 2 = (m * ω) ^ 2 * (ħ / (2 * m * ω)) := by
+    field_simp
+  rw [h, Real.sqrt_mul (by positivity), Real.sqrt_sq (by positivity)]
+
+/-- Griffiths Problem 2.13(c): Ehrenfest's theorem (Eq. 1.38) for the superposition: with
+`⟨x⟩_t = xExpect` and `⟨p⟩_t = pExpect`, `d⟨x⟩/dt = ⟨p⟩/m` and `d⟨p⟩/dt = −mω²⟨x⟩`. -/
+theorem problem2_13_ehrenfest {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (t : ℝ) :
+    HasDerivAt (fun s => xExpect ħ m ω s) (pExpect ħ m ω t / m) t ∧
+    HasDerivAt (fun s => pExpect ħ m ω s) (-(m * ω ^ 2) * xExpect ħ m ω t) t := by
+  have hsq := sqrt_momentum_eq hħ hm hω
+  have hm' : m ≠ 0 := hm.ne'
+  constructor
+  · have h := (((hasDerivAt_id' t).const_mul ω).cos).const_mul
+      (24 / 25 * Real.sqrt (ħ / (2 * m * ω)))
+    unfold xExpect pExpect
+    refine h.congr_deriv ?_
+    rw [hsq]
+    field_simp
+  · have h := (((hasDerivAt_id' t).const_mul ω).sin).const_mul
+      (-(24 / 25) * Real.sqrt (ħ * m * ω / 2))
+    unfold xExpect pExpect
+    refine h.congr_deriv ?_
+    rw [hsq]
+    ring
+
 end Griffiths.Ch2
