@@ -249,8 +249,8 @@ def gravBohrRadius (ħ G M mE : ℝ) : ℝ := ħ ^ 2 / (G * M * mE ^ 2)
 /-- Problem 4.20(b): numerical value `a_g ≈ 2.35 × 10⁻¹³⁸ m` with `ħ = 1.054573 × 10⁻³⁴`,
 `G = 6.674 × 10⁻¹¹ N m²/kg²`, `M = 1.989 × 10³⁰ kg`, `m_E = 5.972 × 10²⁴ kg`. -/
 theorem gravBohrRadius_numerical_value :
-    2.34e-138 < gravBohrRadius Quantum.Constants.hbar 6.674e-11 1.989e30 5.972e24 ∧
-    gravBohrRadius Quantum.Constants.hbar 6.674e-11 1.989e30 5.972e24 < 2.36e-138 := by
+    2.348e-138 < gravBohrRadius Quantum.Constants.hbar 6.674e-11 1.989e30 5.972e24 ∧
+    gravBohrRadius Quantum.Constants.hbar 6.674e-11 1.989e30 5.972e24 < 2.350e-138 := by
   unfold gravBohrRadius Quantum.Constants.hbar
   constructor <;> norm_num
 
@@ -292,6 +292,194 @@ theorem quantum_number_of_orbit (ħ G M mE r : ℝ) (n : ℝ) (hħ : ħ ≠ 0) (
     rw [div_div_eq_mul_div, eq_div_iff hħ2]
     linear_combination h3
   rw [← hn2, Real.sqrt_sq hn.le]
+
+/-- Problem 4.20(c): the estimate of the quantum number of the earth, with the orbital radius
+`r_o = 1.496 × 10¹¹ m` (one astronomical unit): `n = √(r_o/a_g)` lies between
+`2.52 × 10⁷⁴` and `2.53 × 10⁷⁴`. -/
+theorem earth_quantum_number :
+    2.52e74 < Real.sqrt (1.496e11 / gravBohrRadius Quantum.Constants.hbar 6.674e-11 1.989e30 5.972e24) ∧
+    Real.sqrt (1.496e11 / gravBohrRadius Quantum.Constants.hbar 6.674e-11 1.989e30 5.972e24)
+      < 2.53e74 := by
+  obtain ⟨ha1, ha2⟩ := gravBohrRadius_numerical_value
+  have hapos : 0 < gravBohrRadius Quantum.Constants.hbar 6.674e-11 1.989e30 5.972e24 := by
+    linarith
+  constructor
+  · rw [Real.lt_sqrt (by norm_num), lt_div_iff₀ hapos]
+    norm_num
+    linarith
+  · rw [Real.sqrt_lt' (by norm_num), div_lt_iff₀ hapos]
+    norm_num
+    linarith
+
+/-- Problem 4.20(d): the energy released in the transition `n → n − 1`,
+`E_n − E_{n−1}` with `E_n = −m_E (G M m_E)²/(2ħ²n²)` (Problem 4.20(c)). -/
+def releasedEnergy (ħ G M mE n : ℝ) : ℝ :=
+  (-(mE * (G * M * mE) ^ 2) / (2 * ħ ^ 2 * n ^ 2))
+    - (-(mE * (G * M * mE) ^ 2) / (2 * ħ ^ 2 * (n - 1) ^ 2))
+
+/-- Problem 4.20(d), exact form: with `K = m_E (G M m_E)²/(2ħ²)`,
+`E_n − E_{n−1} = K (2n − 1)/(n² (n − 1)²)`. -/
+theorem releasedEnergy_eq (ħ G M mE n : ℝ) (hħ : ħ ≠ 0) (hn : n ≠ 0) (hn1 : n - 1 ≠ 0) :
+    releasedEnergy ħ G M mE n
+      = (mE * (G * M * mE) ^ 2 / (2 * ħ ^ 2)) * (2 * n - 1) / (n ^ 2 * (n - 1) ^ 2) := by
+  unfold releasedEnergy
+  field_simp
+  ring
+
+/-- Problem 4.20(d), large-`n` form: for `K > 0` and `n ≥ 2`,
+`2K/n³ ≤ K(2n−1)/(n²(n−1)²) ≤ (2K/n³)(1 + 6/n)`. In particular the released energy is
+`≈ 2K/n³ = G² M² m_E³/(ħ² n³)` for large `n`, with relative error at most `6/n`. -/
+theorem releasedEnergy_bounds (K n : ℝ) (hK : 0 < K) (hn : 2 ≤ n) :
+    2 * K / n ^ 3 ≤ K * (2 * n - 1) / (n ^ 2 * (n - 1) ^ 2) ∧
+    K * (2 * n - 1) / (n ^ 2 * (n - 1) ^ 2) ≤ 2 * K / n ^ 3 * ((n + 6) / n) := by
+  have hn0 : 0 < n := by linarith
+  have hn1 : 0 < n - 1 := by linarith
+  have hn3 : 0 < n ^ 3 := pow_pos hn0 3
+  have key : K * (2 * n - 1) / (n ^ 2 * (n - 1) ^ 2)
+      = 2 * K / n ^ 3 * (n * (2 * n - 1) / (2 * (n - 1) ^ 2)) := by
+    field_simp
+  have hpos : 0 ≤ 2 * K / n ^ 3 := by positivity
+  rw [key]
+  constructor
+  · apply le_mul_of_one_le_right hpos
+    rw [le_div_iff₀ (by positivity)]
+    nlinarith
+  · apply mul_le_mul_of_nonneg_left _ hpos
+    rw [div_le_div_iff₀ (by positivity) hn0]
+    nlinarith
+
+/-- Problem 4.20(d): the wavelength of the emitted photon (graviton), `λ = hc/ΔE` with
+`h = 2πħ` and `ΔE = E_n − E_{n−1}`. -/
+def photonWavelength (ħ G M mE c n : ℝ) : ℝ :=
+  Real.pi * 2 * ħ * c / releasedEnergy ħ G M mE n
+
+/-- Problem 4.20(d) for large `n`: with `K = m_E (G M m_E)²/(2ħ²)`, the wavelength satisfies
+`hc n³/(2K) · n/(n+6) ≤ λ ≤ hc n³/(2K)`, where `hc n³/(2K) = 2πħc ħ² n³/(G² M² m_E³)`
+is the approximate value for large `n`. -/
+theorem photonWavelength_bounds (ħ G M mE c n : ℝ) (hħ : 0 < ħ) (hc : 0 < c)
+    (hG : 0 < G) (hM : 0 < M) (hm : 0 < mE) (hn : 2 ≤ n) :
+    Real.pi * 2 * ħ * c * n ^ 3 / (2 * (mE * (G * M * mE) ^ 2 / (2 * ħ ^ 2))) * (n / (n + 6))
+        ≤ photonWavelength ħ G M mE c n ∧
+    photonWavelength ħ G M mE c n
+        ≤ Real.pi * 2 * ħ * c * n ^ 3 / (2 * (mE * (G * M * mE) ^ 2 / (2 * ħ ^ 2))) := by
+  set K := mE * (G * M * mE) ^ 2 / (2 * ħ ^ 2) with hKdef
+  have hn0 : 0 < n := by linarith
+  have hn1 : n - 1 ≠ 0 := by intro h; linarith
+  have hKpos : 0 < K := by
+    rw [hKdef]
+    have h1 : 0 < G * M * mE := mul_pos (mul_pos hG hM) hm
+    have h2 : 0 < ħ ^ 2 := pow_pos hħ 2
+    positivity
+  have hE : releasedEnergy ħ G M mE n = K * (2 * n - 1) / (n ^ 2 * (n - 1) ^ 2) :=
+    releasedEnergy_eq ħ G M mE n hħ.ne' hn0.ne' hn1
+  obtain ⟨hlo, hhi⟩ := releasedEnergy_bounds K n hKpos hn
+  have hc0 : 0 ≤ Real.pi * 2 * ħ * c :=
+    mul_nonneg (mul_nonneg (mul_nonneg Real.pi_pos.le two_pos.le) hħ.le) hc.le
+  have hpos2 : 0 < 2 * K / n ^ 3 := div_pos (by linarith) (pow_pos hn0 3)
+  have hΔpos : 0 < releasedEnergy ħ G M mE n := by
+    rw [hE]; exact lt_of_lt_of_le hpos2 hlo
+  unfold photonWavelength
+  rw [← hE] at hlo hhi
+  constructor
+  · calc Real.pi * 2 * ħ * c * n ^ 3 / (2 * K) * (n / (n + 6))
+        = Real.pi * 2 * ħ * c / (2 * K / n ^ 3 * ((n + 6) / n)) := by
+          field_simp
+      _ ≤ Real.pi * 2 * ħ * c / releasedEnergy ħ G M mE n :=
+          div_le_div_of_nonneg_left hc0 hΔpos hhi
+  · calc Real.pi * 2 * ħ * c / releasedEnergy ħ G M mE n
+        ≤ Real.pi * 2 * ħ * c / (2 * K / n ^ 3) :=
+          div_le_div_of_nonneg_left hc0 hpos2 hlo
+      _ = Real.pi * 2 * ħ * c * n ^ 3 / (2 * K) := by
+          field_simp
+
+/-- The constant `K = m_E (G M m_E)²/(2ħ²)` for the earth–sun system with the numerical values
+`G = 6.674 × 10⁻¹¹`, `M = 1.989 × 10³⁰ kg`, `m_E = 5.972 × 10²⁴ kg`. -/
+def earthK : ℝ := 5.972e24 * (6.674e-11 * 1.989e30 * 5.972e24) ^ 2 / (2 * Quantum.Constants.hbar ^ 2)
+
+/-- Numerical bounds on `earthK`: `2K ≈ 3.3748 × 10¹⁸²`. -/
+theorem earthK_bounds : 1.687e182 < earthK ∧ earthK < 1.688e182 := by
+  unfold earthK Quantum.Constants.hbar
+  constructor <;> norm_num
+
+/-- Problem 4.20(d), numerical values: for `n` between `2.52 × 10⁷⁴` and `2.53 × 10⁷⁴` (the
+earth's quantum number, Problem 4.20(c)), the energy released in `n → n−1` is between
+`1.9 × 10⁻⁴¹ J` and `2.2 × 10⁻⁴¹ J`, and the photon (graviton) wavelength is between
+`9.3 × 10¹⁵ m` and `9.6 × 10¹⁵ m`, i.e. about one light year (`c · 1 yr ≈ 9.46 × 10¹⁵ m`). -/
+theorem earth_transition_numeric (n : ℝ) (hn1 : 2.52e74 < n) (hn2 : n < 2.53e74) :
+    1.9e-41 < releasedEnergy Quantum.Constants.hbar 6.674e-11 1.989e30 5.972e24 n ∧
+    releasedEnergy Quantum.Constants.hbar 6.674e-11 1.989e30 5.972e24 n < 2.2e-41 ∧
+    9.3e15 < photonWavelength Quantum.Constants.hbar 6.674e-11 1.989e30 5.972e24
+      Quantum.Constants.c n ∧
+    photonWavelength Quantum.Constants.hbar 6.674e-11 1.989e30 5.972e24 Quantum.Constants.c n
+      < 9.6e15 := by
+  have hn1' : (2.52e74 : ℝ) < n := hn1
+  have hn0 : (2 : ℝ) ≤ n := by
+    have : (2 : ℝ) ≤ 2.52e74 := by norm_num
+    linarith
+  have hnpos : 0 < n := by linarith
+  have hn3lo : (2.52e74 : ℝ) ^ 3 < n ^ 3 := by gcongr
+  have hn3hi : n ^ 3 < (2.53e74 : ℝ) ^ 3 := by gcongr
+  have hn3lo' : (1.6003e223 : ℝ) < n ^ 3 := by norm_num at hn3lo ⊢; linarith
+  have hn3hi' : n ^ 3 < (1.6195e223 : ℝ) := by norm_num at hn3hi ⊢; linarith
+  have hn3pos : 0 < n ^ 3 := pow_pos hnpos 3
+  have hKb := earthK_bounds
+  have hKpos : 0 < earthK := by linarith [hKb.1]
+  have hħ : Quantum.Constants.hbar ≠ 0 := by unfold Quantum.Constants.hbar; norm_num
+  have hħpos : 0 < Quantum.Constants.hbar := by unfold Quantum.Constants.hbar; norm_num
+  have hdelta : releasedEnergy Quantum.Constants.hbar 6.674e-11 1.989e30 5.972e24 n
+      = earthK * (2 * n - 1) / (n ^ 2 * (n - 1) ^ 2) :=
+    releasedEnergy_eq _ _ _ _ _ hħ (by linarith) (by intro h; linarith)
+  obtain ⟨hlo, hhi⟩ := releasedEnergy_bounds earthK n hKpos hn0
+  rw [← hdelta] at hlo hhi
+  -- energy bounds
+  have hA_lo : 1.9e-41 < 2 * earthK / n ^ 3 := by
+    rw [lt_div_iff₀ hn3pos]; nlinarith
+  have hA_hi : 2 * earthK / n ^ 3 < 2.12e-41 := by
+    rw [div_lt_iff₀ hn3pos]; nlinarith
+  have hq : (n + 6) / n ≤ 1.01 := by
+    rw [div_le_iff₀ hnpos]; nlinarith
+  have hA0 : 0 ≤ 2 * earthK / n ^ 3 := by positivity
+  have hE_lo : 1.9e-41 < releasedEnergy Quantum.Constants.hbar 6.674e-11 1.989e30 5.972e24 n :=
+    lt_of_lt_of_le hA_lo hlo
+  have hE_hi : releasedEnergy Quantum.Constants.hbar 6.674e-11 1.989e30 5.972e24 n < 2.2e-41 := by
+    rw [hdelta]
+    nlinarith [mul_le_mul_of_nonneg_left hq hA0]
+  -- wavelength bounds
+  obtain ⟨wlo, whi⟩ := photonWavelength_bounds Quantum.Constants.hbar 6.674e-11 1.989e30 5.972e24
+    Quantum.Constants.c n hħpos (by unfold Quantum.Constants.c; norm_num)
+    (by norm_num) (by norm_num) (by norm_num) hn0
+  have hcn_lo : (1.9863e-25 : ℝ) < Real.pi * 2 * Quantum.Constants.hbar * Quantum.Constants.c := by
+    have := Real.pi_gt_d4
+    unfold Quantum.Constants.hbar Quantum.Constants.c
+    norm_num
+    nlinarith
+  have hcn_hi : Real.pi * 2 * Quantum.Constants.hbar * Quantum.Constants.c < (1.9866e-25 : ℝ) := by
+    have := Real.pi_lt_d4
+    unfold Quantum.Constants.hbar Quantum.Constants.c
+    norm_num
+    nlinarith
+  have hX := mul_lt_mul'' hcn_hi hn3hi' (by linarith) (by linarith)
+  have hX_lo := mul_lt_mul'' hcn_lo hn3lo' (by norm_num) (by linarith)
+  have hL_hi : Real.pi * 2 * Quantum.Constants.hbar * Quantum.Constants.c * n ^ 3
+      / (2 * earthK) < 9.6e15 := by
+    rw [div_lt_iff₀ (by linarith)]
+    nlinarith
+  have hL_lo : 9.4e15 < Real.pi * 2 * Quantum.Constants.hbar * Quantum.Constants.c * n ^ 3
+      / (2 * earthK) := by
+    rw [lt_div_iff₀ (by linarith)]
+    nlinarith
+  have hq2 : 0.99 < n / (n + 6) := by
+    rw [lt_div_iff₀ (by linarith)]
+    nlinarith
+  have wlo' : Real.pi * 2 * Quantum.Constants.hbar * Quantum.Constants.c * n ^ 3
+      / (2 * earthK) * (n / (n + 6))
+      ≤ photonWavelength Quantum.Constants.hbar 6.674e-11 1.989e30 5.972e24
+          Quantum.Constants.c n := wlo
+  have hprod : 9.4e15 * 0.99 < Real.pi * 2 * Quantum.Constants.hbar * Quantum.Constants.c * n ^ 3
+      / (2 * earthK) * (n / (n + 6)) :=
+    mul_lt_mul'' hL_lo hq2 (by norm_num) (by norm_num)
+  refine ⟨hE_lo, hE_hi, ?_, lt_of_le_of_lt whi hL_hi⟩
+  linarith
 
 end Problem4_20
 
