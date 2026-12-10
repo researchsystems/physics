@@ -100,6 +100,15 @@ theorem isAdjointOf_unique {Q A B : H →ₗ[ℂ] H} (hA : IsAdjointOf Q A) (hB 
   intro g
   rw [← hA f g, hB f g]
 
+/-- Griffiths Eq. (3.20), existence: on a complete inner product space every bounded
+(continuous linear) operator `Q̂` has a hermitian conjugate `Q̂†`, namely Mathlib's
+`ContinuousLinearMap.adjoint`, so `⟨f|Q̂g⟩ = ⟨Q̂†f|g⟩` for all `f, g`. -/
+theorem exists_adjoint_of_continuous {H : Type*} [NormedAddCommGroup H]
+    [InnerProductSpace ℂ H] [CompleteSpace H] (Q : H →L[ℂ] H) :
+    ∃ Qd : H →ₗ[ℂ] H, IsAdjointOf (Q : H →ₗ[ℂ] H) Qd :=
+  ⟨(ContinuousLinearMap.adjoint Q : H →ₗ[ℂ] H),
+    fun f g => (ContinuousLinearMap.adjoint_inner_left Q g f).symm⟩
+
 /-- Griffiths Eq. (3.20): an operator is hermitian exactly when it is its own hermitian
 conjugate, `Q̂ = Q̂†`. -/
 theorem isHermitian_iff_isAdjointOf_self (Q : H →ₗ[ℂ] H) : IsHermitian Q ↔ IsAdjointOf Q Q :=
@@ -157,7 +166,9 @@ theorem problem3_4c {Q R : H →ₗ[ℂ] H} (hQ : IsHermitian Q) (hR : IsHermiti
   · intro h; exact h.symm
   · intro h; exact h.symm
 
-/-- **Problem 3.5(b).** `(Q̂R̂)† = R̂†Q̂†` (note the reversed order). -/
+/-- **Problem 3.5(b).** `(Q̂R̂)† = R̂†Q̂†` (note the reversed order). The adjoints are
+hypotheses here; for bounded operators on a complete space they exist by
+`exists_adjoint_of_continuous`. -/
 theorem problem3_5b_mul {Q R Qd Rd : H →ₗ[ℂ] H} (hQ : IsAdjointOf Q Qd)
     (hR : IsAdjointOf R Rd) : IsAdjointOf (Q * R) (Rd * Qd) := by
   intro f g
