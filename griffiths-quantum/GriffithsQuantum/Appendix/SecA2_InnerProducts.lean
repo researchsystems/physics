@@ -250,4 +250,86 @@ theorem cosTheta_sq (α β : V) (hα : α ≠ 0) (hβ : β ≠ 0) :
 theorem triangle_inequality (α β : V) : ‖α + β‖ ≤ ‖α‖ + ‖β‖ :=
   norm_add_le α β
 
+/-! ## Ordinary complex 3-vectors: Problems A.4 and A.6 -/
+
+/-- Ordinary complex 3-vectors `aₓ ı̂ + a_y ĵ + a_z k̂` (Problems A.1, A.4, A.6), realised as
+`EuclideanSpace ℂ (Fin 3)`; the components are taken with respect to the orthonormal basis
+`ı̂, ĵ, k̂`. -/
+abbrev C3 := EuclideanSpace ℂ (Fin 3)
+
+/-- The vector `ax ı̂ + ay ĵ + az k̂`. -/
+def vec3 (ax ay az : ℂ) : C3 := !₂[ax, ay, az]
+
+/-- Griffiths Eq. (A.24) for the orthonormal basis `ı̂, ĵ, k̂`: `⟨α|β⟩ = a_x* b_x + a_y* b_y +
+a_z* b_z`. -/
+theorem innerProd_vec3 (a b c d e f : ℂ) :
+    inner ℂ (vec3 a b c) (vec3 d e f) =
+      starRingEnd ℂ a * d + starRingEnd ℂ b * e + starRingEnd ℂ c * f := by
+  simp [vec3, PiLp.inner_apply, Fin.sum_univ_three]
+  ring
+
+/-- Problem A.6: the vector `|α⟩ = (1+i) ı̂ + (1) ĵ + (i) k̂`. -/
+def alphaA6 : C3 := vec3 (1 + Complex.I) 1 Complex.I
+
+/-- Problem A.6: the vector `|β⟩ = (4−i) ı̂ + (0) ĵ + (2−2i) k̂`. -/
+def betaA6 : C3 := vec3 (4 - Complex.I) 0 (2 - 2 * Complex.I)
+
+/-- Problem A.6: the angle (in the sense of Eq. (A.28)) between `|α⟩` and `|β⟩`. Here
+`⟨α|β⟩ = 1 − 7i`, `⟨α|α⟩ = 4`, `⟨β|β⟩ = 25`, so `cos² θ = 50/100 = 1/2`, `cos θ = 1/√2` and
+`θ = π/4` (45°). -/
+theorem problemA6_angle :
+    inner ℂ alphaA6 betaA6 = 1 - 7 * Complex.I ∧ inner ℂ alphaA6 alphaA6 = 4 ∧
+      inner ℂ betaA6 betaA6 = 25 ∧
+      cosTheta alphaA6 betaA6 = √2 / 2 ∧ angleBetween alphaA6 betaA6 = Real.pi / 4 := by
+  have h1 : inner ℂ alphaA6 betaA6 = 1 - 7 * Complex.I := by
+    unfold alphaA6 betaA6
+    rw [innerProd_vec3]
+    simp only [map_add, map_sub, map_one, Complex.conj_I, map_ofNat]
+    linear_combination (3 : ℂ) * Complex.I_sq
+  have h2 : inner ℂ alphaA6 alphaA6 = 4 := by
+    unfold alphaA6
+    rw [innerProd_vec3]
+    simp only [map_add, map_one, Complex.conj_I]
+    linear_combination (-2 : ℂ) * Complex.I_sq
+  have h3 : inner ℂ betaA6 betaA6 = 25 := by
+    unfold betaA6
+    rw [innerProd_vec3]
+    simp only [map_add, map_sub, map_one, map_mul, Complex.conj_I, map_ofNat]
+    linear_combination (-5 : ℂ) * Complex.I_sq
+  have hα : alphaA6 ≠ 0 := by
+    intro h
+    rw [h, inner_zero_left] at h2
+    norm_num at h2
+  have hβ : betaA6 ≠ 0 := by
+    intro h
+    rw [h, inner_zero_left] at h3
+    norm_num at h3
+  have hαn : ‖alphaA6‖ ^ 2 = 4 := by
+    have := innerProd_self_eq_norm_sq alphaA6
+    rw [h2] at this
+    exact_mod_cast this.symm
+  have hβn : ‖betaA6‖ ^ 2 = 25 := by
+    have := innerProd_self_eq_norm_sq betaA6
+    rw [h3] at this
+    exact_mod_cast this.symm
+  have hz : ‖inner ℂ alphaA6 betaA6‖ ^ 2 = 50 := by
+    rw [h1, Complex.sq_norm, Complex.normSq_apply]
+    norm_num
+  have hsq : cosTheta alphaA6 betaA6 ^ 2 = 1 / 2 := by
+    rw [cosTheta_sq alphaA6 betaA6 hα hβ, hz, hαn, hβn]
+    norm_num
+  have hnn : 0 ≤ cosTheta alphaA6 betaA6 := (cosTheta_mem_unit_interval alphaA6 betaA6 hα hβ).1
+  have hcos : cosTheta alphaA6 betaA6 = √2 / 2 := by
+    have h22 : (√2 / 2 : ℝ) ^ 2 = 1 / 2 := by
+      rw [div_pow, Real.sq_sqrt (by norm_num)]
+      norm_num
+    have hnn2 : 0 ≤ √2 / 2 := by positivity
+    exact (sq_eq_sq₀ hnn hnn2).1 (by rw [hsq, h22])
+  refine ⟨h1, h2, h3, hcos, ?_⟩
+  have h0 : 0 ≤ Real.pi / 4 := by have := Real.pi_pos; positivity
+  have hpi : Real.pi / 4 ≤ Real.pi := by linarith [Real.pi_pos]
+  unfold angleBetween
+  rw [hcos, ← Real.cos_pi_div_four]
+  exact Real.arccos_cos h0 hpi
+
 end Griffiths.ChA
