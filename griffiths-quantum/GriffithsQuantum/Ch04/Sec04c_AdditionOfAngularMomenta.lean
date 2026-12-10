@@ -491,6 +491,23 @@ theorem problem4_39_00 : cgVec 0 0 = singlet := by
   fin_cases i <;> fin_cases j <;>
     simp [cgVec, singlet, pUD, pDU, pairProd, upKet, downKet, Pi.smul_apply, Pi.sub_apply]
 
+/-- Griffiths Eq. (4.184) for two spin-½ particles (the inverse of Table 4.8): the product states
+are combinations of the triplet and singlet, `|↑↓⟩ = (|1 0⟩ + |0 0⟩)/√2`. -/
+theorem eq4184_pUD : pUD = invSqrtTwo • (triplet0 + singlet) := by
+  funext i j
+  fin_cases i <;> fin_cases j <;>
+    simp [triplet0, singlet, pUD, pDU, pairProd, upKet, downKet, Pi.smul_apply, Pi.add_apply,
+      Pi.sub_apply] <;>
+    first | rfl | linear_combination (-2 : ℂ) * invSqrtTwo_sq | linear_combination (2 : ℂ) * invSqrtTwo_sq
+
+/-- Griffiths Eq. (4.184) for two spin-½ particles: `|↓↑⟩ = (|1 0⟩ − |0 0⟩)/√2`. -/
+theorem eq4184_pDU : pDU = invSqrtTwo • (triplet0 - singlet) := by
+  funext i j
+  fin_cases i <;> fin_cases j <;>
+    simp [triplet0, singlet, pUD, pDU, pairProd, upKet, downKet, Pi.smul_apply, Pi.add_apply,
+      Pi.sub_apply] <;>
+    first | rfl | linear_combination (-2 : ℂ) * invSqrtTwo_sq | linear_combination (2 : ℂ) * invSqrtTwo_sq
+
 /-! ## Worked CG examples from the text (normalisation and probabilities) -/
 
 /-- Text, §4.4.3: `|3 0⟩ = (1/√5)|2 1⟩|1 −1⟩ + √(3/5)|2 0⟩|1 0⟩ + (1/√5)|2 −1⟩|1 1⟩`; the squared
@@ -506,6 +523,17 @@ theorem cg_example_32x1_normalised :
     (Real.sqrt (3 / 5)) ^ 2 + (Real.sqrt (1 / 15)) ^ 2 + (-(Real.sqrt (1 / 3))) ^ 2 = (1 : ℝ) := by
   rw [neg_sq, Real.sq_sqrt (by norm_num), Real.sq_sqrt (by norm_num), Real.sq_sqrt (by norm_num)]
   norm_num
+
+/-- Griffiths Problem 4.41, z-component of Eq. (4.185): `[S², S_z⁽¹⁾] = 2iħ (S_x⁽¹⁾ S_y⁽²⁾ − S_y⁽¹⁾ S_x⁽²⁾)`
+(indices `0 = x`, `1 = y`, `2 = z`; `κ = iħ`). -/
+theorem problem4_41_z {R : Type*} [Ring R] [Algebra ℂ R] (κ : ℂ) (a b : Fin 3 → R)
+    (hab : ∀ i j, Commute (a i) (b j))
+    (hA : ∀ i j, a i * a j - a j * a i = κ • ∑ l, levi i j l • a l) :
+    (∑ i, (a i + b i) * (a i + b i)) * a 2 - a 2 * (∑ i, (a i + b i) * (a i + b i)) =
+      (2 * κ) • (a 0 * b 1 - a 1 * b 0) := by
+  rw [problem4_41_generic κ a b hab hA 2]
+  simp [Fin.sum_univ_three, levi, smul_sub]
+  abel
 
 /-! ## Problem 4.36: electron in an oscillating field `B = B₀ cos(ωt) k̂` -/
 
@@ -669,6 +697,23 @@ theorem problem4_36d (γ B0 ω : ℝ) (hω : 0 < ω) (hB : 0 < B0) :
       rw [this, Real.sin_arcsin h1 h2]
     rw [hc, hsin, hcs, Real.sin_pi_div_two]
     norm_num
+
+/-- Problem 4.36(d), second half: the minimum field for a complete flip is `B₀ = π ω / |γ|`
+(the set of fields with a complete flip at some time has least element `π ω / |γ|`). -/
+theorem problem4_36d_min (γ ω : ℝ) (hγ : γ ≠ 0) (hω : 0 < ω) :
+    IsLeast {B : ℝ | 0 < B ∧ ∃ t : ℝ, Real.sin (alpha γ B ω t) ^ 2 = 1}
+      (Real.pi * ω / |γ|) := by
+  have habs : 0 < |γ| := abs_pos.mpr hγ
+  have hpos : 0 < Real.pi * ω / |γ| := div_pos (mul_pos Real.pi_pos hω) habs
+  constructor
+  · refine ⟨hpos, ?_⟩
+    rw [problem4_36d γ (Real.pi * ω / |γ|) ω hω hpos]
+    have hid : |γ| * (Real.pi * ω / |γ|) = Real.pi * ω := by field_simp
+    exact hid.ge
+  · rintro B ⟨hB, t, ht⟩
+    have := (problem4_36d γ B ω hω hB).mp ⟨t, ht⟩
+    rw [div_le_iff₀ habs]
+    linarith
 
 end Problem4_36
 
