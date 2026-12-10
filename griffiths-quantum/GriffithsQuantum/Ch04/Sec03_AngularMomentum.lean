@@ -1265,6 +1265,142 @@ theorem top_rung_ode_of_raise (ħ : ℝ) (hħ : ħ ≠ 0) (ℓ : ℕ) (g : ℝ �
   have hbr := (mul_eq_zero.mp h).resolve_left hprod
   linear_combination hbr - ((ℓ : ℂ) * g θ * ((Real.cos θ / Real.sin θ : ℝ) : ℂ)) * Complex.I_sq
 
+/-- The identity `ℓ sin^{ℓ−1}θ cosθ = ℓ cotθ sin^ℓθ` (used for the top rung). -/
+theorem cot_pow_identity (ℓ : ℕ) (θ : ℝ) (hs : Real.sin θ ≠ 0) :
+    (ℓ : ℂ) * (Real.sin θ : ℂ) ^ (ℓ - 1) * (Real.cos θ : ℂ)
+      = (ℓ : ℂ) * ((Real.cos θ / Real.sin θ : ℝ) : ℂ) * (Real.sin θ : ℂ) ^ ℓ := by
+  have hsC : (Real.sin θ : ℂ) ≠ 0 := by exact_mod_cast hs
+  cases ℓ with
+  | zero => simp
+  | succ k =>
+    simp only [Nat.add_sub_cancel, Nat.cast_add, Nat.cast_one, Complex.ofReal_div]
+    field_simp
+    ring
+
+/-- Griffiths Problem 4.25(b): the `θ`-equation `∂_θ g = ℓ cotθ g` (the condition `L_+ f = 0`
+with `L_z f = ħℓ f`) determines `g` up to a constant: `g(θ) = c sin^ℓθ` on `(0, π)`. -/
+theorem top_rung_theta_eq (ℓ : ℕ) (g : ℝ → ℂ)
+    (hg : ∀ θ ∈ Set.Ioo 0 Real.pi,
+      HasDerivAt g ((ℓ : ℂ) * ((Real.cos θ / Real.sin θ : ℝ) : ℂ) * g θ) θ) :
+    ∃ c : ℂ, ∀ θ ∈ Set.Ioo 0 Real.pi, g θ = c * (Real.sin θ : ℂ) ^ ℓ := by
+  have hpos : ∀ θ ∈ Set.Ioo 0 Real.pi, (Real.sin θ : ℂ) ^ ℓ ≠ 0 := fun θ hθ =>
+    pow_ne_zero _ (by exact_mod_cast (Real.sin_pos_of_pos_of_lt_pi hθ.1 hθ.2).ne')
+  have hsp : ∀ θ : ℝ, HasDerivAt (fun u : ℝ => (Real.sin u : ℂ) ^ ℓ)
+      ((ℓ : ℂ) * (Real.sin θ : ℂ) ^ (ℓ - 1) * (Real.cos θ : ℂ)) θ :=
+    fun θ => ((Real.hasDerivAt_sin θ).ofReal_comp).pow ℓ
+  have hdk : ∀ θ ∈ Set.Ioo 0 Real.pi, HasDerivAt (fun x => g x / (Real.sin x : ℂ) ^ ℓ) 0 θ := by
+    intro θ hθ
+    have hsθ : Real.sin θ ≠ 0 := (Real.sin_pos_of_pos_of_lt_pi hθ.1 hθ.2).ne'
+    have h := (hg θ hθ).div (hsp θ) (hpos θ hθ)
+    have hnum : (ℓ : ℂ) * ((Real.cos θ / Real.sin θ : ℝ) : ℂ) * g θ * (Real.sin θ : ℂ) ^ ℓ
+        - g θ * ((ℓ : ℂ) * (Real.sin θ : ℂ) ^ (ℓ - 1) * (Real.cos θ : ℂ)) = 0 := by
+      linear_combination (-(g θ)) * cot_pow_identity ℓ θ hsθ
+    exact h.congr_deriv (by rw [hnum, zero_div])
+  have hconst : ∀ x ∈ Set.Ioo 0 Real.pi, ∀ y ∈ Set.Ioo 0 Real.pi,
+      g x / (Real.sin x : ℂ) ^ ℓ = g y / (Real.sin y : ℂ) ^ ℓ := fun x hx y hy =>
+    IsOpen.is_const_of_deriv_eq_zero (f := fun x => g x / (Real.sin x : ℂ) ^ ℓ) isOpen_Ioo
+      isPreconnected_Ioo (fun θ hθ => (hdk θ hθ).differentiableAt.differentiableWithinAt)
+      (fun θ hθ => (hdk θ hθ).deriv) hx hy
+  have hy0 : Real.pi / 2 ∈ Set.Ioo 0 Real.pi := ⟨by linarith [Real.pi_pos], by linarith [Real.pi_pos]⟩
+  refine ⟨g (Real.pi / 2) / (Real.sin (Real.pi / 2) : ℂ) ^ ℓ, fun θ hθ => ?_⟩
+  have h1 : g θ / (Real.sin θ : ℂ) ^ ℓ = g (Real.pi / 2) / (Real.sin (Real.pi / 2) : ℂ) ^ ℓ :=
+    hconst θ hθ _ hy0
+  calc g θ = g θ / (Real.sin θ : ℂ) ^ ℓ * (Real.sin θ : ℂ) ^ ℓ :=
+        (div_mul_cancel₀ _ (hpos θ hθ)).symm
+    _ = _ := by rw [h1]
+
+/-- The Wallis-type product `∏_{i<ℓ} (2i+2)/(2i+3) = (2^ℓ ℓ!)² / (2ℓ+1)!`. -/
+theorem wallis_prod (ℓ : ℕ) :
+    ∏ i ∈ Finset.range ℓ, (2 * (i : ℝ) + 2) / (2 * (i : ℝ) + 3)
+      = ((2 : ℝ) ^ ℓ * (ℓ.factorial : ℝ)) ^ 2 / ((2 * ℓ + 1).factorial : ℝ) := by
+  induction ℓ with
+  | zero => norm_num
+  | succ n ih =>
+    rw [Finset.prod_range_succ, ih]
+    have h1 : ((2 * (n + 1) + 1).factorial : ℝ) = (2 * (n : ℝ) + 3) * (2 * (n : ℝ) + 2)
+        * ((2 * n + 1).factorial : ℝ) := by
+      rw [show 2 * (n + 1) + 1 = (2 * n + 1) + 1 + 1 by ring, Nat.factorial_succ,
+        Nat.factorial_succ]
+      push_cast
+      ring
+    rw [h1, Nat.factorial_succ n]
+    push_cast
+    have hf : ((2 * n + 1).factorial : ℝ) ≠ 0 := by positivity
+    have hf2 : (n.factorial : ℝ) ≠ 0 := by positivity
+    field_simp
+    ring
+
+/-- The normalisation constant of `Y^ℓ_ℓ` (Problem 4.25(c)):
+`N_ℓ = (1/(2^ℓ ℓ!)) √((2ℓ+1)!/(4π))`. -/
+noncomputable def Nlc (ℓ : ℕ) : ℝ :=
+  (1 / ((2 : ℝ) ^ ℓ * (ℓ.factorial : ℝ))) * Real.sqrt (((2 * ℓ + 1).factorial : ℝ) / (4 * Real.pi))
+
+/-- `‖N e^{iℓφ} sin^ℓθ‖ = N sin^ℓθ` for `N, sinθ ≥ 0`. -/
+theorem norm_top_test (N : ℝ) (hN : 0 ≤ N) (ℓ : ℕ) (θ φ : ℝ) (hs : 0 ≤ Real.sin θ) :
+    ‖(N : ℂ) * (Real.sin θ : ℂ) ^ ℓ * Complex.exp (I * ((ℓ * φ : ℝ) : ℂ))‖
+      = N * Real.sin θ ^ ℓ := by
+  have he : ‖Complex.exp (I * ((ℓ * φ : ℝ) : ℂ))‖ = 1 := by
+    rw [mul_comm]; exact Complex.norm_exp_ofReal_mul_I _
+  rw [norm_mul, norm_mul, norm_pow, he, Complex.norm_real, Complex.norm_real,
+    Real.norm_of_nonneg hN, Real.norm_of_nonneg hs, mul_one]
+
+/-- Griffiths Problem 4.25(c): the normalisation condition
+`∫ |Y|² dΩ = ∫₀^π ∫₀^{2π} |N sin^ℓθ e^{iℓφ}|² sinθ dφ dθ = 1` holds exactly for `N = N_ℓ`
+(with `N > 0`), where `N_ℓ = (1/(2^ℓ ℓ!))√((2ℓ+1)!/(4π))`. -/
+theorem top_rung_normalization (ℓ : ℕ) (N : ℝ) (hN : 0 < N) :
+    (∫ θ in (0 : ℝ)..Real.pi, ∫ φ in (0 : ℝ)..(2 * Real.pi),
+      ‖(N : ℂ) * (Real.sin θ : ℂ) ^ ℓ * Complex.exp (I * ((ℓ * φ : ℝ) : ℂ))‖ ^ 2
+        * Real.sin θ) = 1 ↔ N = Nlc ℓ := by
+  have hinner : ∀ θ ∈ Set.uIcc (0 : ℝ) Real.pi,
+      (∫ φ in (0 : ℝ)..(2 * Real.pi),
+        ‖(N : ℂ) * (Real.sin θ : ℂ) ^ ℓ * Complex.exp (I * ((ℓ * φ : ℝ) : ℂ))‖ ^ 2
+          * Real.sin θ) = 2 * Real.pi * (N ^ 2 * Real.sin θ ^ (2 * ℓ + 1)) := by
+    intro θ hθ
+    rw [Set.uIcc_of_le Real.pi_pos.le] at hθ
+    have hs0 : 0 ≤ Real.sin θ := Real.sin_nonneg_of_nonneg_of_le_pi hθ.1 hθ.2
+    have hfun : (fun φ : ℝ => ‖(N : ℂ) * (Real.sin θ : ℂ) ^ ℓ
+        * Complex.exp (I * ((ℓ * φ : ℝ) : ℂ))‖ ^ 2 * Real.sin θ)
+        = fun _ => N ^ 2 * Real.sin θ ^ (2 * ℓ + 1) := by
+      funext φ
+      rw [norm_top_test N hN.le ℓ θ φ hs0]
+      ring
+    rw [hfun, intervalIntegral.integral_const, smul_eq_mul]
+    ring
+  rw [intervalIntegral.integral_congr hinner, intervalIntegral.integral_const_mul,
+    intervalIntegral.integral_const_mul, integral_sin_pow_odd, wallis_prod]
+  have hP : (0 : ℝ) < ((2 : ℝ) ^ ℓ * (ℓ.factorial : ℝ)) ^ 2 / ((2 * ℓ + 1).factorial : ℝ) := by
+    positivity
+  have hNl : 0 < Nlc ℓ := by unfold Nlc; positivity
+  have hNl2 : Nlc ℓ ^ 2 * (4 * Real.pi * (((2 : ℝ) ^ ℓ * (ℓ.factorial : ℝ)) ^ 2
+      / ((2 * ℓ + 1).factorial : ℝ))) = 1 := by
+    unfold Nlc
+    rw [mul_pow, Real.sq_sqrt (by positivity)]
+    have hf : ((2 * ℓ + 1).factorial : ℝ) ≠ 0 := by positivity
+    have hf2 : ((2 : ℝ) ^ ℓ * (ℓ.factorial : ℝ)) ≠ 0 := by positivity
+    field_simp
+  constructor
+  · intro h
+    have h' : N ^ 2 * (4 * Real.pi * (((2 : ℝ) ^ ℓ * (ℓ.factorial : ℝ)) ^ 2
+        / ((2 * ℓ + 1).factorial : ℝ))) = Nlc ℓ ^ 2 * (4 * Real.pi * (((2 : ℝ) ^ ℓ
+        * (ℓ.factorial : ℝ)) ^ 2 / ((2 * ℓ + 1).factorial : ℝ))) := by
+      rw [hNl2]; linear_combination h
+    have hc : (4 * Real.pi * (((2 : ℝ) ^ ℓ * (ℓ.factorial : ℝ)) ^ 2
+        / ((2 * ℓ + 1).factorial : ℝ))) ≠ 0 := by positivity
+    have hsq : N ^ 2 = Nlc ℓ ^ 2 := mul_right_cancel₀ hc h'
+    exact (pow_left_inj₀ hN.le hNl.le two_ne_zero).mp hsq
+  · intro h
+    subst h
+    linear_combination hNl2
+
+/-- Griffiths Problem 4.25(b)–(c) (combined): `Y^ℓ_ℓ = N_ℓ sin^ℓθ e^{iℓφ}` is, up to the
+constant, the unique `θ`-profile solving `∂_θ g = ℓ cotθ g`; this is the statement in
+`top_rung_theta_eq`, and the normalisation is `top_rung_normalization`. -/
+theorem top_rung_unique_up_to_constant (ℓ : ℕ) (g : ℝ → ℂ)
+    (hg : ∀ θ ∈ Set.Ioo 0 Real.pi,
+      HasDerivAt g ((ℓ : ℂ) * ((Real.cos θ / Real.sin θ : ℝ) : ℂ) * g θ) θ) :
+    ∃ c : ℂ, ∀ θ ∈ Set.Ioo 0 Real.pi, g θ = c * (Real.sin θ : ℂ) ^ ℓ :=
+  top_rung_theta_eq ℓ g hg
+
 end TopRung
 
 end Griffiths.Ch4
