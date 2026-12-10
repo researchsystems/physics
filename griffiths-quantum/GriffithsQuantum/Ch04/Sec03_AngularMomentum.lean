@@ -739,4 +739,183 @@ theorem radial_torque_zero (F : ℝ → ℂ) (hF : Differentiable ℝ F) (x y z 
 
 end Torque
 
+section Spherical
+
+/-- Cross product of two vectors in `ℝ × ℝ × ℝ` (Griffiths Eq. 4.95, `L = r × p`). -/
+def cross3 (a b : ℝ × ℝ × ℝ) : ℝ × ℝ × ℝ :=
+  (a.2.1 * b.2.2 - a.2.2 * b.2.1, a.2.2 * b.1 - a.1 * b.2.2, a.1 * b.2.1 - a.2.1 * b.1)
+
+/-- Griffiths Eq. (4.123)–(4.125): `r̂ = (sinθ cosφ, sinθ sinφ, cosθ)`. -/
+def rHat (θ φ : ℝ) : ℝ × ℝ × ℝ := (Real.sin θ * Real.cos φ, Real.sin θ * Real.sin φ, Real.cos θ)
+
+/-- Griffiths Eq. (4.125): `θ̂ = (cosθ cosφ, cosθ sinφ, −sinθ)`. -/
+def thetaHat (θ φ : ℝ) : ℝ × ℝ × ℝ :=
+  (Real.cos θ * Real.cos φ, Real.cos θ * Real.sin φ, -Real.sin θ)
+
+/-- Griffiths Eq. (4.126): `φ̂ = (−sinφ, cosφ, 0)`. -/
+def phiHat (φ : ℝ) : ℝ × ℝ × ℝ := (-Real.sin φ, Real.cos φ, 0)
+
+/-- Griffiths Eq. (4.124) (ingredient): `r̂ × θ̂ = φ̂`. -/
+theorem rHat_cross_thetaHat (θ φ : ℝ) : cross3 (rHat θ φ) (thetaHat θ φ) = phiHat φ := by
+  have h := Real.sin_sq_add_cos_sq θ
+  simp only [cross3, rHat, thetaHat, phiHat, Prod.mk.injEq]
+  refine ⟨?_, ?_, ?_⟩
+  · linear_combination (-Real.sin φ) * h
+  · linear_combination (Real.cos φ) * h
+  · ring
+
+/-- Griffiths Eq. (4.124) (ingredient): `r̂ × φ̂ = −θ̂`. -/
+theorem rHat_cross_phiHat (θ φ : ℝ) :
+    cross3 (rHat θ φ) (phiHat φ) = (-(thetaHat θ φ).1, -(thetaHat θ φ).2.1, -(thetaHat θ φ).2.2) := by
+  simp only [cross3, rHat, thetaHat, phiHat, Prod.mk.injEq]
+  refine ⟨?_, ?_, ?_⟩
+  · ring
+  · ring
+  · linear_combination (Real.sin θ) * Real.sin_sq_add_cos_sq φ
+
+/-- The spherical point `r(sinθ cosφ, sinθ sinφ, cosθ)`. -/
+def sphPt (r θ φ : ℝ) : ℝ × ℝ × ℝ :=
+  (r * Real.sin θ * Real.cos φ, r * Real.sin θ * Real.sin φ, r * Real.cos θ)
+
+/-- Cartesian component `L_z = x p_y − y p_x = −iħ(x ∂_y − y ∂_x)` (Eq. 4.96) acting on a
+differentiable function `ψ : ℝ × ℝ × ℝ → ℂ`, evaluated at `p`. Partial derivatives are the
+Fréchet derivative in the coordinate directions. -/
+def LzCart (ħ : ℝ) (ψ : ℝ × ℝ × ℝ → ℂ) (p : ℝ × ℝ × ℝ) : ℂ :=
+  -(I * ħ) * (p.1 * fderiv ℝ ψ p (0, 1, 0) - p.2.1 * fderiv ℝ ψ p (1, 0, 0))
+
+/-- `L_x = y p_z − z p_y` as an operator on functions of `(x,y,z)` (Eq. 4.96). -/
+def LxCart (ħ : ℝ) (ψ : ℝ × ℝ × ℝ → ℂ) (p : ℝ × ℝ × ℝ) : ℂ :=
+  -(I * ħ) * (p.2.1 * fderiv ℝ ψ p (0, 0, 1) - p.2.2 * fderiv ℝ ψ p (0, 1, 0))
+
+/-- `L_y = z p_x − x p_z` as an operator on functions of `(x,y,z)` (Eq. 4.96). -/
+def LyCart (ħ : ℝ) (ψ : ℝ × ℝ × ℝ → ℂ) (p : ℝ × ℝ × ℝ) : ℂ :=
+  -(I * ħ) * (p.2.2 * fderiv ℝ ψ p (1, 0, 0) - p.1 * fderiv ℝ ψ p (0, 0, 1))
+
+/-- A real-linear functional on `ℝ × ℝ × ℝ` with values in `ℂ` decomposes along the basis. -/
+theorem lin_decomp (L : ℝ × ℝ × ℝ →L[ℝ] ℂ) (v : ℝ × ℝ × ℝ) :
+    L v = (v.1 : ℂ) * L (1, 0, 0) + (v.2.1 : ℂ) * L (0, 1, 0) + (v.2.2 : ℂ) * L (0, 0, 1) := by
+  have hv : v = v.1 • ((1 : ℝ), (0 : ℝ), (0 : ℝ)) + v.2.1 • ((0 : ℝ), (1 : ℝ), (0 : ℝ))
+      + v.2.2 • ((0 : ℝ), (0 : ℝ), (1 : ℝ)) := by
+    ext <;> simp
+  conv_lhs => rw [hv]
+  simp only [map_add, map_smul, Complex.real_smul]
+
+/-- Chain rule along a curve `s` in `ℝ³`: `d/du ψ(s u) = Dψ(s t)·s'(t)`. -/
+theorem hasDerivAt_comp_curve {ψ : ℝ × ℝ × ℝ → ℂ} {s : ℝ → ℝ × ℝ × ℝ} {v : ℝ × ℝ × ℝ}
+    {t : ℝ} (hψ : DifferentiableAt ℝ ψ (s t)) (hs : HasDerivAt s v t) :
+    HasDerivAt (fun u => ψ (s u)) (fderiv ℝ ψ (s t) v) t :=
+  hψ.hasFDerivAt.comp_hasDerivAt t hs
+
+/-- The `φ`-derivative of the spherical point: `∂_φ sphPt = (−r sinθ sinφ, r sinθ cosφ, 0)`. -/
+theorem hasDerivAt_sphPt_phi (r θ φ : ℝ) :
+    HasDerivAt (fun u => sphPt r θ u)
+      (-(r * Real.sin θ * Real.sin φ), r * Real.sin θ * Real.cos φ, (0 : ℝ)) φ := by
+  have h1 : HasDerivAt (fun u => r * Real.sin θ * Real.cos u)
+      (-(r * Real.sin θ * Real.sin φ)) φ := by
+    simpa using (Real.hasDerivAt_cos φ).const_mul (r * Real.sin θ)
+  have h2 : HasDerivAt (fun u => r * Real.sin θ * Real.sin u)
+      (r * Real.sin θ * Real.cos φ) φ := (Real.hasDerivAt_sin φ).const_mul (r * Real.sin θ)
+  have h3 : HasDerivAt (fun _ : ℝ => r * Real.cos θ) 0 φ := hasDerivAt_const _ _
+  exact h1.prodMk (h2.prodMk h3)
+
+/-- Griffiths Eq. (4.129): `L_z = −iħ ∂/∂φ` in spherical coordinates. -/
+theorem Lz_spherical (ħ r θ φ : ℝ) (ψ : ℝ × ℝ × ℝ → ℂ) (hψ : DifferentiableAt ℝ ψ (sphPt r θ φ)) :
+    LzCart ħ ψ (sphPt r θ φ) = (-(I * ħ)) * deriv (fun u => ψ (sphPt r θ u)) φ := by
+  have hd := hasDerivAt_comp_curve hψ (hasDerivAt_sphPt_phi r θ φ)
+  rw [hd.deriv]
+  rw [lin_decomp (fderiv ℝ ψ (sphPt r θ φ)) _]
+  simp only [LzCart, sphPt]
+  push_cast
+  ring
+
+end Spherical
+
+section SphericalLxLy
+
+/-- The `θ`-derivative of the spherical point. -/
+theorem hasDerivAt_sphPt_theta (r θ φ : ℝ) :
+    HasDerivAt (fun u => sphPt r u φ)
+      (r * Real.cos θ * Real.cos φ, r * Real.cos θ * Real.sin φ, -(r * Real.sin θ)) θ := by
+  have h1 : HasDerivAt (fun u => r * Real.sin u * Real.cos φ)
+      (r * Real.cos θ * Real.cos φ) θ :=
+    ((Real.hasDerivAt_sin θ).const_mul r).mul_const (Real.cos φ)
+  have h2 : HasDerivAt (fun u => r * Real.sin u * Real.sin φ)
+      (r * Real.cos θ * Real.sin φ) θ :=
+    ((Real.hasDerivAt_sin θ).const_mul r).mul_const (Real.sin φ)
+  have h3 : HasDerivAt (fun u => r * Real.cos u) (-(r * Real.sin θ)) θ := by
+    simpa using (Real.hasDerivAt_cos θ).const_mul r
+  exact h1.prodMk (h2.prodMk h3)
+
+/-- Complex-valued trigonometric facts used in the spherical computations. -/
+theorem sin_cos_facts (θ φ : ℝ) (hs : Real.sin θ ≠ 0) :
+    (Complex.sin φ) ^ 2 + (Complex.cos φ) ^ 2 = 1 ∧
+      Complex.sin θ * (Complex.sin θ)⁻¹ = 1 := by
+  refine ⟨?_, ?_⟩
+  · have h := Real.sin_sq_add_cos_sq φ
+    have h' : Complex.sin (φ : ℂ) ^ 2 + Complex.cos (φ : ℂ) ^ 2 = 1 := by
+      rw [← Complex.ofReal_sin, ← Complex.ofReal_cos]
+      exact_mod_cast h
+    exact h'
+  · have hC : Complex.sin (θ : ℂ) ≠ 0 := by
+      rw [← Complex.ofReal_sin]; exact_mod_cast hs
+    exact mul_inv_cancel₀ hC
+
+/-- Griffiths Eq. (4.127): `L_x = −iħ(−sinφ ∂_θ − cosφ cotθ ∂_φ)` in spherical coordinates
+(valid for `sinθ ≠ 0`, where `cotθ = cosθ/sinθ`). -/
+theorem Lx_spherical (ħ r θ φ : ℝ) (ψ : ℝ × ℝ × ℝ → ℂ) (hψ : DifferentiableAt ℝ ψ (sphPt r θ φ))
+    (hs : Real.sin θ ≠ 0) :
+    LxCart ħ ψ (sphPt r θ φ) = (-(I * ħ)) *
+      (-(Real.sin φ : ℂ) * deriv (fun u => ψ (sphPt r u φ)) θ
+        - (Real.cos φ : ℂ) * ((Real.cos θ / Real.sin θ : ℝ) : ℂ) *
+          deriv (fun u => ψ (sphPt r θ u)) φ) := by
+  have hψθ : DifferentiableAt ℝ ψ ((fun u => sphPt r u φ) θ) := hψ
+  have hψφ : DifferentiableAt ℝ ψ ((fun u => sphPt r θ u) φ) := hψ
+  have hdθ := hasDerivAt_comp_curve (s := fun u => sphPt r u φ) hψθ
+    (hasDerivAt_sphPt_theta r θ φ)
+  have hdφ := hasDerivAt_comp_curve (s := fun u => sphPt r θ u) hψφ
+    (hasDerivAt_sphPt_phi r θ φ)
+  obtain ⟨hsc, hinv⟩ := sin_cos_facts θ φ hs
+  rw [hdθ.deriv, hdφ.deriv,
+    lin_decomp (fderiv ℝ ψ (sphPt r θ φ)) (r * Real.cos θ * Real.cos φ, r * Real.cos θ * Real.sin φ,
+      -(r * Real.sin θ)),
+    lin_decomp (fderiv ℝ ψ (sphPt r θ φ)) (-(r * Real.sin θ * Real.sin φ), r * Real.sin θ * Real.cos φ, 0)]
+  simp only [LxCart]
+  set D := fderiv ℝ ψ (sphPt r θ φ) with hD
+  simp only [sphPt]
+  push_cast
+  linear_combination (-(I * ħ) * D (0, 1, 0) * r * Complex.cos θ) * hsc
+    + (-(I * ħ) * (D (0, 1, 0) * r * Complex.cos θ * Complex.cos φ ^ 2
+      - D (1, 0, 0) * r * Complex.cos θ * Complex.cos φ * Complex.sin φ))
+      * hinv
+
+/-- Griffiths Eq. (4.128): `L_y = −iħ(cosφ ∂_θ − sinφ cotθ ∂_φ)` in spherical coordinates
+(valid for `sinθ ≠ 0`). -/
+theorem Ly_spherical (ħ r θ φ : ℝ) (ψ : ℝ × ℝ × ℝ → ℂ) (hψ : DifferentiableAt ℝ ψ (sphPt r θ φ))
+    (hs : Real.sin θ ≠ 0) :
+    LyCart ħ ψ (sphPt r θ φ) = (-(I * ħ)) *
+      ((Real.cos φ : ℂ) * deriv (fun u => ψ (sphPt r u φ)) θ
+        - (Real.sin φ : ℂ) * ((Real.cos θ / Real.sin θ : ℝ) : ℂ) *
+          deriv (fun u => ψ (sphPt r θ u)) φ) := by
+  have hψθ : DifferentiableAt ℝ ψ ((fun u => sphPt r u φ) θ) := hψ
+  have hψφ : DifferentiableAt ℝ ψ ((fun u => sphPt r θ u) φ) := hψ
+  have hdθ := hasDerivAt_comp_curve (s := fun u => sphPt r u φ) hψθ
+    (hasDerivAt_sphPt_theta r θ φ)
+  have hdφ := hasDerivAt_comp_curve (s := fun u => sphPt r θ u) hψφ
+    (hasDerivAt_sphPt_phi r θ φ)
+  obtain ⟨hsc, hinv⟩ := sin_cos_facts θ φ hs
+  rw [hdθ.deriv, hdφ.deriv,
+    lin_decomp (fderiv ℝ ψ (sphPt r θ φ)) (r * Real.cos θ * Real.cos φ, r * Real.cos θ * Real.sin φ,
+      -(r * Real.sin θ)),
+    lin_decomp (fderiv ℝ ψ (sphPt r θ φ)) (-(r * Real.sin θ * Real.sin φ), r * Real.sin θ * Real.cos φ, 0)]
+  simp only [LyCart]
+  set D := fderiv ℝ ψ (sphPt r θ φ) with hD
+  simp only [sphPt]
+  push_cast
+  linear_combination (-(-(I * ħ) * D (1, 0, 0) * r * Complex.cos θ)) * hsc
+    + ((-(I * ħ)) * (-(D (1, 0, 0) * r * Complex.cos θ * Complex.sin φ ^ 2)
+      + D (0, 1, 0) * r * Complex.cos θ * Complex.cos φ * Complex.sin φ))
+      * hinv
+
+end SphericalLxLy
+
 end Griffiths.Ch4
