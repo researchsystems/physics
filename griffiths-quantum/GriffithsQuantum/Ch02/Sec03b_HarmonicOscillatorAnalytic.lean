@@ -21,7 +21,7 @@ Summary of the section:
 * The power series ansatz `h = ∑ aⱼ ξʲ` (Eq. 2.80), the coefficient identity (2.81),
   the recursion formula (2.82), the even/odd decomposition (2.83), and the termination
   condition leading to `K = 2n+1`, `Eₙ = (n+½)ħω` (Eq. 2.84), the truncated recursion
-  (2.85), the Hermite polynomials (Table 2.1) and the normalised stationary states (2.86).
+  (2.85), the Hermite polynomials (Table 2.1) and the normalised stationary states (2.86), with their TISE (`psiHO_TISE`).
 * Problem 2.14 (ground-state probability outside the classically allowed region),
   Problem 2.15 (`H₅`, `H₆` from the recursion), Problem 2.16 (Rodrigues formula (2.87),
   recursion (2.88), derivative identity (2.89), generating function (2.90)).
@@ -29,7 +29,8 @@ Summary of the section:
 Conventions. `ħ, m, ω` are positive reals. Wave functions are `ψ : ℝ → ℂ`. The
 Hamiltonian is the Core definition `Quantum.TISE` with the potential
 `V(x) = ½ m ω² x²` (`hoPot`). Derivatives are Mathlib `deriv`. Hermite polynomials
-are real-valued functions `ℝ → ℝ` defined by the recursion (2.88).
+`H_n` (`hermiteRod`) are defined from the Rodrigues formula (2.87) and are `ℂ`-valued on `ℝ`;
+the recursion (2.88) and derivative rule (2.89) are proved from that definition.
 -/
 
 noncomputable section
@@ -1026,7 +1027,8 @@ theorem psiHO_TISE (ħ m ω : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n
     ((((m * ω / (Real.pi * ħ)) ^ ((1 : ℝ) / 4)) / Real.sqrt (2 ^ n * (n.factorial : ℝ)) : ℝ) : ℂ) * h
 
 /-- Griffiths Eq. (2.86) (statement only): for every `n`, `ψₙ` is normalised,
-`∫ |ψₙ(x)|² dx = 1`. The case `n = 0` is proved in `Problem2_14.rho0_normalized`. -/
+`∫ |ψₙ(x)|² dx = 1`. The case `n = 0` is proved via `Problem2_14.psiHO_zero_norm_sq` and
+`Problem2_14.rho0_normalized`. -/
 def psiHO_normalized_statement : Prop :=
   ∀ ħ m ω : ℝ, 0 < ħ → 0 < m → 0 < ω → ∀ n : ℕ, ∫ x : ℝ, ‖psiHO ħ m ω n x‖ ^ 2 = 1
 
