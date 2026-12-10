@@ -327,4 +327,194 @@ theorem example_12_2 :
   have h00 := congrFun (congrFun h 0) 0
   norm_num [Matrix.mul_apply, Fin.sum_univ_two] at h00
 
+/-! ### Purity criteria: Problem 12.6(b) and (c) -/
+
+/-- Trace of a product of two pure-state density matrices: `Tr(|a⟩⟨a| |b⟩⟨b|) = ⟨a|b⟩⟨b|a⟩`. -/
+theorem trace_pureDM_mul_pureDM (a b : ι → ℂ) :
+    (pureDM a * pureDM b).trace = braket a b * braket b a := by
+  simp only [Matrix.trace, Matrix.diag, Matrix.mul_apply, pureDM, Matrix.of_apply, braket]
+  rw [Finset.sum_mul_sum]
+  conv_rhs => rw [Finset.sum_comm]
+  exact Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun k _ => by ring
+
+/-- `⟨v|v⟩` is the real number `∑ᵢ |vᵢ|²`. -/
+theorem braket_self_eq (v : ι → ℂ) : braket v v = ((∑ i, Complex.normSq (v i) : ℝ) : ℂ) := by
+  unfold braket
+  rw [Complex.ofReal_sum]
+  exact Finset.sum_congr rfl fun i _ => (Complex.normSq_eq_conj_mul_self).symm
+
+/-- For normalised `a`, `b` and `c = ⟨a|b⟩`, the residual `v = b − c a` has
+`⟨v|v⟩ = 1 − |c|²`. -/
+theorem braket_residual {a b : ι → ℂ} (ha : Normalized a) (hb : Normalized b) :
+    braket (fun i => b i - braket a b * a i) (fun i => b i - braket a b * a i)
+      = 1 - ((Complex.normSq (braket a b) : ℝ) : ℂ) := by
+  have ha' : ∑ i, conj (a i) * a i = 1 := ha
+  have hb' : ∑ i, conj (b i) * b i = 1 := hb
+  set c := braket a b with hc
+  have h2 : ∑ i, conj (b i) * a i = conj c := braket_conj a b
+  have h3 : ∑ i, conj (a i) * b i = c := rfl
+  have key : ∑ i, conj (b i - c * a i) * (b i - c * a i)
+      = ∑ i, conj (b i) * b i - c * ∑ i, conj (b i) * a i
+        - conj c * ∑ i, conj (a i) * b i + conj c * c * ∑ i, conj (a i) * a i := by
+    simp only [Finset.mul_sum, ← Finset.sum_sub_distrib, ← Finset.sum_add_distrib]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    simp only [map_sub, map_mul]
+    ring
+  have hm : c * conj c = ((Complex.normSq c : ℝ) : ℂ) := Complex.mul_conj c
+  show ∑ i, conj (b i - c * a i) * (b i - c * a i) = _
+  rw [key, hb', h2, h3, ha']
+  linear_combination (-1 : ℂ) * hm
+
+/-- `|⟨a|b⟩|² ≤ 1` for normalised `a`, `b`. -/
+theorem normSq_braket_le_one {a b : ι → ℂ} (ha : Normalized a) (hb : Normalized b) :
+    Complex.normSq (braket a b) ≤ 1 := by
+  have h := braket_residual ha hb
+  have hnn : 0 ≤ (braket (fun i => b i - braket a b * a i)
+      (fun i => b i - braket a b * a i)).re := by
+    rw [braket_self_eq, Complex.ofReal_re]
+    exact Finset.sum_nonneg fun i _ => Complex.normSq_nonneg _
+  rw [h] at hnn
+  simp only [Complex.sub_re, Complex.one_re, Complex.ofReal_re] at hnn
+  linarith
+
+/-- Equality in Cauchy–Schwarz for normalised states: if `|⟨a|b⟩|² = 1` then
+`b = ⟨a|b⟩ a` componentwise. -/
+theorem scalar_of_normSq_eq_one {a b : ι → ℂ} (ha : Normalized a) (hb : Normalized b)
+    (h : Complex.normSq (braket a b) = 1) : ∀ i, b i = braket a b * a i := by
+  have h0 := braket_residual ha hb
+  rw [h, Complex.ofReal_one, sub_self, braket_self_eq] at h0
+  have hr : (∑ i, Complex.normSq (b i - braket a b * a i)) = 0 := by exact_mod_cast h0
+  have hz := (Finset.sum_eq_zero_iff_of_nonneg (fun i _ => Complex.normSq_nonneg _)).mp hr
+  intro i
+  have := hz i (Finset.mem_univ i)
+  rw [Complex.normSq_eq_zero, sub_eq_zero] at this
+  exact this
+
+/-- If `b = c a` componentwise with `c c* = 1`, the two pure-state density matrices agree. -/
+theorem pureDM_eq_of_scalar {a b : ι → ℂ} {c : ℂ} (hc : c * conj c = 1)
+    (hb : ∀ i, b i = c * a i) : pureDM b = pureDM a := by
+  ext i j
+  simp only [pureDM, Matrix.of_apply, hb, map_mul]
+  linear_combination (a i * conj (a j)) * hc
+
+section Mixed2
+
+variable {m : Type*} [Fintype m]
+
+/-- `∑ₖ ∑ₗ pₖ pₗ = (∑ₖ pₖ)² = 1` for a probability vector. -/
+theorem sum_sum_probs (p : m → ℝ) (hp : ∑ k, p k = 1) : ∑ k, ∑ l, p k * p l = 1 := by
+  have h := (Finset.sum_mul_sum Finset.univ Finset.univ p p).symm
+  rw [hp, one_mul] at h
+  exact h
+
+/-- The square of an ensemble density matrix: `ρ² = ∑ₖₗ pₖ pₗ |Ψₖ⟩⟨Ψₖ|Ψₗ⟩⟨Ψₗ|`. -/
+theorem mixedDM_mul_eq (p : m → ℝ) (ψ : m → ι → ℂ) :
+    (mixedDM p ψ * mixedDM p ψ).trace
+      = ∑ k, ∑ l, (p k : ℂ) * (p l : ℂ) * (braket (ψ k) (ψ l) * braket (ψ l) (ψ k)) := by
+  unfold mixedDM
+  simp only [Finset.sum_mul, Finset.mul_sum, Matrix.smul_mul, Matrix.mul_smul, Matrix.trace_sum,
+    Matrix.trace_smul, smul_eq_mul, trace_pureDM_mul_pureDM]
+  exact Finset.sum_congr rfl fun k _ => Finset.sum_congr rfl fun l _ => by ring
+
+/-- `Tr ρ²` is the real number `∑ₖₗ pₖ pₗ |⟨Ψₖ|Ψₗ⟩|²` (Problem 12.6(b)). -/
+theorem trace_mixedDM_sq (p : m → ℝ) (ψ : m → ι → ℂ) :
+    (mixedDM p ψ * mixedDM p ψ).trace
+      = ((∑ k, ∑ l, p k * p l * Complex.normSq (braket (ψ k) (ψ l)) : ℝ) : ℂ) := by
+  rw [mixedDM_mul_eq]
+  push_cast
+  refine Finset.sum_congr rfl fun k _ => Finset.sum_congr rfl fun l _ => ?_
+  rw [braket_conj (ψ k) (ψ l), Complex.mul_conj]
+
+/-- Griffiths Problem 12.6(b): `Tr ρ² ≤ 1` for a mixed-state density matrix of normalised
+members. -/
+theorem trace_mixedDM_sq_le_one {p : m → ℝ} {ψ : m → ι → ℂ} (hp : IsProbVec p)
+    (hψ : ∀ k, Normalized (ψ k)) :
+    ((mixedDM p ψ * mixedDM p ψ).trace).re ≤ 1 := by
+  rw [trace_mixedDM_sq, Complex.ofReal_re]
+  have h1 := sum_sum_probs p hp.2
+  have key : ∑ k, ∑ l, p k * p l * (1 - Complex.normSq (braket (ψ k) (ψ l)))
+      = 1 - ∑ k, ∑ l, p k * p l * Complex.normSq (braket (ψ k) (ψ l)) := by
+    simp only [mul_sub, mul_one, Finset.sum_sub_distrib, h1]
+  have hnn : 0 ≤ ∑ k, ∑ l, p k * p l * (1 - Complex.normSq (braket (ψ k) (ψ l))) :=
+    Finset.sum_nonneg fun k _ => Finset.sum_nonneg fun l _ =>
+      mul_nonneg (mul_nonneg (hp.1 k).1 (hp.1 l).1)
+        (by linarith [normSq_braket_le_one (hψ k) (hψ l)])
+  linarith
+
+/-- Griffiths Problem 12.6(b), equality case: if `Tr ρ² = 1` then `ρ` is a pure state. -/
+theorem isPureDM_of_trace_mixedDM_sq_eq_one {p : m → ℝ} {ψ : m → ι → ℂ} (hp : IsProbVec p)
+    (hψ : ∀ k, Normalized (ψ k)) (h : ((mixedDM p ψ * mixedDM p ψ).trace).re = 1) :
+    IsPureDM (mixedDM p ψ) := by
+  rw [trace_mixedDM_sq, Complex.ofReal_re] at h
+  have h1 := sum_sum_probs p hp.2
+  have key : ∑ k, ∑ l, p k * p l * (1 - Complex.normSq (braket (ψ k) (ψ l)))
+      = 0 := by
+    have e : ∑ k, ∑ l, p k * p l * (1 - Complex.normSq (braket (ψ k) (ψ l)))
+        = 1 - ∑ k, ∑ l, p k * p l * Complex.normSq (braket (ψ k) (ψ l)) := by
+      simp only [mul_sub, mul_one, Finset.sum_sub_distrib, h1]
+    rw [e, h, sub_self]
+  have hterm : ∀ k l, p k * p l * (1 - Complex.normSq (braket (ψ k) (ψ l))) = 0 := by
+    intro k l
+    have hnnk : ∀ k, 0 ≤ ∑ l, p k * p l * (1 - Complex.normSq (braket (ψ k) (ψ l))) :=
+      fun k => Finset.sum_nonneg fun l _ =>
+        mul_nonneg (mul_nonneg (hp.1 k).1 (hp.1 l).1)
+          (by linarith [normSq_braket_le_one (hψ k) (hψ l)])
+    have hk := (Finset.sum_eq_zero_iff_of_nonneg (fun k _ => hnnk k)).mp key k
+      (Finset.mem_univ k)
+    exact (Finset.sum_eq_zero_iff_of_nonneg (fun l _ =>
+      mul_nonneg (mul_nonneg (hp.1 k).1 (hp.1 l).1)
+        (by linarith [normSq_braket_le_one (hψ k) (hψ l)]))).mp hk l (Finset.mem_univ l)
+  obtain ⟨k0, hk0⟩ : ∃ k0, p k0 ≠ 0 := by
+    by_contra hcon
+    have hz : ∑ k, p k = 0 := Finset.sum_eq_zero fun k _ => by
+      by_contra hne
+      exact hcon ⟨k, hne⟩
+    rw [hp.2] at hz
+    exact one_ne_zero hz
+  refine ⟨ψ k0, hψ k0, ?_⟩
+  have hmem : ∀ k, (p k : ℂ) • pureDM (ψ k) = (p k : ℂ) • pureDM (ψ k0) := by
+    intro k
+    by_cases hpk : p k = 0
+    · simp [hpk]
+    · have hpp : p k0 * p k ≠ 0 := mul_ne_zero hk0 hpk
+      have h0 := hterm k0 k
+      have hn1 : Complex.normSq (braket (ψ k0) (ψ k)) = 1 := by
+        have h2 : 1 - Complex.normSq (braket (ψ k0) (ψ k)) = 0 := by
+          rcases mul_eq_zero.mp h0 with h3 | h3
+          · exact absurd h3 hpp
+          · exact h3
+        linarith
+      have hb := scalar_of_normSq_eq_one (hψ k0) (hψ k) hn1
+      have hc : braket (ψ k0) (ψ k) * conj (braket (ψ k0) (ψ k)) = 1 := by
+        rw [Complex.mul_conj, hn1, Complex.ofReal_one]
+      rw [pureDM_eq_of_scalar hc hb]
+  unfold mixedDM
+  rw [Finset.sum_congr rfl fun k _ => hmem k, ← Finset.sum_smul, ← Complex.ofReal_sum, hp.2,
+    Complex.ofReal_one, one_smul]
+
+/-- Griffiths Problem 12.6(b): a pure state has `Tr ρ² = 1`. -/
+theorem trace_sq_of_isPureDM {ρ : Matrix ι ι ℂ} (h : IsPureDM ρ) :
+    (ρ * ρ).trace = 1 := by
+  obtain ⟨φ, hφ, rfl⟩ := h
+  rw [pureDM_mul_self hφ, trace_pureDM_of_normalized hφ]
+
+/-- Griffiths Problem 12.6(c): `ρ² = ρ` if and only if the mixed-state density matrix
+represents a pure state. -/
+theorem mixedDM_idempotent_iff_isPureDM {p : m → ℝ} {ψ : m → ι → ℂ} (hp : IsProbVec p)
+    (hψ : ∀ k, Normalized (ψ k)) :
+    mixedDM p ψ * mixedDM p ψ = mixedDM p ψ ↔ IsPureDM (mixedDM p ψ) := by
+  constructor
+  · intro h
+    apply isPureDM_of_trace_mixedDM_sq_eq_one hp hψ
+    have ht : (mixedDM p ψ * mixedDM p ψ).trace = 1 := by
+      rw [h]
+      exact trace_mixedDM p ψ hψ hp.2
+    rw [ht, Complex.one_re]
+  · intro h
+    obtain ⟨φ, hφ, hM⟩ := h
+    rw [hM]
+    exact pureDM_mul_self hφ
+
+end Mixed2
+
 end Griffiths.Ch12
