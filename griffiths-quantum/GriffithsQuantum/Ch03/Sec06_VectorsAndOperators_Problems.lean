@@ -239,6 +239,52 @@ theorem commutator_pow_succ {R : Type*} [Ring R] (A B : R)
     rw [pow_succ' A (n + 1), aux (A ^ (n + 1)), ih, mul_smul_comm, hCX (n + 1),
       ← mul_assoc, ← pow_succ', ← succ_nsmul]
 
+section Exp
+
+variable {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℂ 𝔸] [CompleteSpace 𝔸]
+
+/-- Griffiths Problem 3.29(b): `[e^{λÂ}, B̂] = λ e^{λÂ} Ĉ`, where `Ĉ = [Â, B̂]` commutes with `Â`
+(the hypothesis of Problem 3.29(a)). Proof: term-by-term commutator of the exponential series,
+using (a) with the index shifted by one, and `(λÂ)ⁿ = λⁿ Âⁿ`. -/
+theorem commutator_exp_smul (A B : 𝔸) (lam : ℂ) (hAC : Commute A (A * B - B * A)) :
+    NormedSpace.exp (lam • A) * B - B * NormedSpace.exp (lam • A) =
+      lam • (NormedSpace.exp (lam • A) * (A * B - B * A)) := by
+  set C : 𝔸 := A * B - B * A with hC
+  set g : ℕ → 𝔸 := fun n => ((n.factorial : ℂ)⁻¹) • (lam • A) ^ n with hg
+  have hsum : Summable g := NormedSpace.expSeries_summable' (𝕂 := ℂ) (lam • A)
+  have hexp : NormedSpace.exp (lam • A) = ∑' n, g n :=
+    congrFun (NormedSpace.exp_eq_tsum ℂ) (lam • A)
+  have hterm0 : g 0 * B - B * g 0 = 0 := by simp [hg]
+  have htermS : ∀ n : ℕ, g (n + 1) * B - B * g (n + 1) = lam • (g n * C) := by
+    intro n
+    have hcomm := Problem3_29.commutator_pow_succ A B hAC n
+    have hfac : ((n + 1).factorial : ℂ)⁻¹ * ((n + 1 : ℕ) : ℂ) = (n.factorial : ℂ)⁻¹ := by
+      rw [Nat.factorial_succ]
+      push_cast
+      have : (n.factorial : ℂ) ≠ 0 := by exact_mod_cast n.factorial_ne_zero
+      have : (n : ℂ) + 1 ≠ 0 := by exact_mod_cast Nat.succ_ne_zero n
+      field_simp
+    simp only [hg, smul_pow, smul_mul_assoc, mul_smul_comm, ← smul_sub, hcomm, hC]
+    simp only [← Nat.cast_smul_eq_nsmul ℂ, smul_smul]
+    congr 1
+    rw [Nat.factorial_succ]
+    have h1 : (n.factorial : ℂ) ≠ 0 := by exact_mod_cast n.factorial_ne_zero
+    push_cast
+    field_simp
+    ring
+  have hdiff : Summable fun n => g n * B - B * g n :=
+    (hsum.mul_right B).sub (hsum.mul_left B)
+  have hL : NormedSpace.exp (lam • A) * B - B * NormedSpace.exp (lam • A) =
+      ∑' n, (g n * B - B * g n) := by
+    rw [hexp, ← hsum.tsum_mul_right B, ← hsum.tsum_mul_left B, ← Summable.tsum_sub
+      (hsum.mul_right B) (hsum.mul_left B)]
+  rw [hL, hdiff.tsum_eq_zero_add, hterm0, zero_add]
+  simp only [htermS]
+  rw [Summable.tsum_const_smul, hexp, hsum.tsum_mul_right C]
+  exact hsum.mul_right C
+
+end Exp
+
 end Problem3_29
 
 /-! ### Problem 3.25 — a two-level Hamiltonian -/
