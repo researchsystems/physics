@@ -279,8 +279,7 @@ result, `P(smaller) = P(larger)`. Both sides are full sums over `ℕ` (`tsum`s).
 def IsMedian (P : ℕ → ℝ) (m : ℕ) : Prop :=
   ∑' j, (if j < m then P j else 0) = ∑' j, (if m < j then P j else 0)
 
-/-- For the room distribution (support in `{0,…,25}`), a sum of `roomProb` over all `j`
-can be truncated to `range 26`. -/
+/-- The room distribution has finite support: `P(j) = 0` for `j ≥ 26`. -/
 private theorem roomProb_eq_zero_of_ge (j : ℕ) (hj : 26 ≤ j) : roomProb j = 0 := by
   simp [roomProb_eq, roomCount_eq_zero_of_ge j hj]
 
@@ -462,15 +461,23 @@ theorem fig16_mean :
     norm_num [Finset.sum_range_succ, histP, fig16Right]
 
 /-- Figure 1.6: the most probable value is `5` for both histograms (the largest count
-is `N(5)`, which is `8` on the left and `2` on the right). -/
+is `N(5)`, which is `8` on the left and `2` on the right). Each is the unique maximiser:
+every other age has strictly smaller count. -/
 theorem fig16_mode :
-    (∀ j, fig16Left j ≤ fig16Left 5) ∧ (∀ j, fig16Right j ≤ fig16Right 5) := by
-  constructor
+    (∀ j, fig16Left j ≤ fig16Left 5) ∧ (∀ j, fig16Right j ≤ fig16Right 5) ∧
+    (∀ j, j ≠ 5 → fig16Left j < fig16Left 5) ∧ (∀ j, j ≠ 5 → fig16Right j < fig16Right 5) := by
+  refine ⟨?_, ?_, ?_, ?_⟩
   · intro j
     show fig16Left j ≤ 8
     unfold fig16Left; split <;> omega
   · intro j
     show fig16Right j ≤ 2
+    unfold fig16Right; split <;> (try split_ifs) <;> omega
+  · intro j hj
+    show fig16Left j < 8
+    unfold fig16Left; split <;> omega
+  · intro j hj
+    show fig16Right j < 2
     unfold fig16Right; split <;> (try split_ifs) <;> omega
 
 /-- Figure 1.6, support lemma: the histogram probabilities vanish for `j ≥ 11`, so the
@@ -684,7 +691,7 @@ theorem rock_pushforward_time {g h T a b : ℝ} (hg : 0 < g) (hh : 0 < h)
   have hset : {t : ℝ | t ∈ Icc 0 T ∧ a ≤ g * t ^ 2 / 2 ∧ g * t ^ 2 / 2 ≤ b}
       = Icc (Real.sqrt (2 * a / g)) (Real.sqrt (2 * b / g)) := by
     ext t
-    simp only [Set.mem_setOf_eq, Set.mem_Icc]
+    simp only [Set.mem_ofPred_eq, Set.mem_Icc]
     constructor
     · rintro ⟨⟨ht0, _⟩, h1, h2⟩
       constructor
@@ -975,7 +982,7 @@ theorem b_probability {h : ℝ} (hh : 0 < h) :
   set S : Set ℝ := {x : ℝ | rockSigma h < |x - h / 3|} with hS
   have hcompl : Sᶜ = Set.Icc (h * (5 - 2 * Real.sqrt 5) / 15) (h * (5 + 2 * Real.sqrt 5) / 15) := by
     ext x
-    simp only [hS, Set.mem_compl_iff, Set.mem_setOf_eq, not_lt, Set.mem_Icc, hσ, abs_le]
+    simp only [hS, Set.mem_compl_iff, Set.mem_ofPred_eq, not_lt, Set.mem_Icc, hσ, abs_le]
     constructor
     · rintro ⟨h1, h2⟩
       constructor <;> linarith
@@ -1285,8 +1292,8 @@ theorem c_decay_atBot (A a : ℝ) {lam : ℝ} (hlam : 0 < lam) :
   unfold gaussDensity
   simpa using h4
 
-/-- Griffiths Problem 1.3(c): on the left of the peak `ρ` is strictly increasing,
-`ρ` is increasing on `(−∞, a]`. -/
+/-- Griffiths Problem 1.3(c): `ρ` is strictly increasing on `(−∞, a]`, i.e. to the left
+of the peak. -/
 theorem c_strictMonoOn_Iic {A a lam : ℝ} (hA : 0 < A) (hlam : 0 < lam) :
     StrictMonoOn (gaussDensity A a lam) (Iic a) := by
   intro x hx y hy hxy
@@ -1315,8 +1322,8 @@ theorem c_strictAntiOn_Ici {A a lam : ℝ} (hA : 0 < A) (hlam : 0 < lam) :
   linarith [mul_lt_mul_of_pos_left h1 hlam]
 
 /-- Griffiths Problem 1.3(c), partial: at `x = a ± σ` with `σ = 1/√(2λ)` the density takes
-the value `ρ = A e^{−1/2}`. These are the inflection points of the book's sketch, but only
-this value is proved here; the sign change of `ρ''` (zero exactly at `a ± σ`) is not formalised. -/
+the value `ρ = A e^{−1/2}`. These are the inflection points of the graph (not proved here:
+only the value `A e^{−1/2}` is formalised; the sign change of `ρ''` is not). -/
 theorem c_at_sigma {A a lam : ℝ} (hlam : 0 < lam) :
     gaussDensity A a lam (a + 1 / Real.sqrt (2 * lam)) = A * Real.exp (-1 / 2) ∧
     gaussDensity A a lam (a - 1 / Real.sqrt (2 * lam)) = A * Real.exp (-1 / 2) := by
