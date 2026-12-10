@@ -3,33 +3,33 @@ import Mathlib
 /-!
 # The Zeeman effect (Griffiths & Schroeter, §7.4)
 
-Formalisation of Section 7.4 of Griffiths & Schroeter, *Introduction to Quantum
-Mechanics* (3rd ed.), together with Problems 7.23–7.30 as printed in that section.
+Formalisation of Section 7.4 of Griffiths & Schroeter, *Introduction to Quantum Mechanics*
+(3rd ed.), together with Problems 7.23–7.30 printed in that section.
 
 Contents:
 
-* **Zeeman Hamiltonian** (Eqs. 7.70–7.74). Magnetic moments (7.71), (7.72), the
-  Zeeman Hamiltonian (7.73) and its weak-field expectation value (7.74) are
-  recorded as definitions and component identities.
-* **Weak field** (§7.4.1). The projection formulae (7.75)–(7.76), the Landé
-  g-factor (7.78), the energy `g_J μ_B B m_J` (7.79), the Bohr magneton (7.80),
-  the ground-state splitting (7.81), the Landé factors of footnote 24, and the
-  Wigner–Eckart proportionality of Problem 7.25 (which gives Eq. 7.77).
-* **Strong field** (§7.4.2). Eq. (7.83), the spin-orbit expectation (7.85) and
-  the fine-structure formula (7.86) with its derivation (Problem 7.26). Problems
-  7.27 (eight n = 2 states) and 7.28 (ℓ = 0) are proved.
-* **Intermediate field** (§7.4.3). The perturbation (7.87), the n = 2 secular
-  problem and its eigenvalues (7.88) with the energies of Table 7.2; the
-  characteristic equation of the 2 × 2 blocks is proved.
-* **Problem 7.24** (weak-field slopes of the eight n = 2 states) is proved as a
-  table statement; its diagram is not formalised.
+* **Zeeman Hamiltonian** (Eqs. 7.70–7.74): the magnetic moments (7.71), (7.72), the Zeeman
+  Hamiltonian (7.73) in component and `ℝ³` vector form, and the weak-field expectation (7.74).
+* **Weak field** (§7.4.1): projection formulae (7.75)–(7.76), the Landé `g_J` (7.78) and footnote 24,
+  the energy `g_J μ_B B m_j` (7.79), the Bohr magneton definition (7.80), the ground-state
+  splitting (7.81).
+* **Strong field** (§7.4.2): Eq. (7.83), the fine-structure formula (7.86) with its derivation
+  (Problem 7.26), the `ℓ = 0` convention (Problem 7.28).
+* **Intermediate field** (§7.4.3): the perturbation (7.87), the `n = 2` secular problem: the
+  printed matrix `−W` (Problem 7.29, proved as a matrix identity in the `ψ₁…ψ₈` basis), the
+  characteristic equations of the two `2 × 2` blocks and the eigenvalues (7.88), Table 7.2.
+* **Problems 7.24, 7.27, 7.28, 7.29** are proved. **Problem 7.26** is proved from the
+  expectation values (7.58), (7.63), (7.66), (7.85), taken as hypotheses.
+* **Partial / not formalised:** Problem 7.23 (only the closed form of the internal field, Eq. 7.60,
+  as `internalFieldMag`; numerical estimate not formalised), Problem 7.25 (only the algebraic core of
+  the Wigner–Eckart proportionality, `problem7_25_core`), Eq. (7.77), Eq. (7.80)'s numerical value,
+  Problem 7.30 (needs Wigner–Eckart and an 18-dimensional eigenproblem), the diagrams Figs. 7.10
+  and 7.11, and the qualitative weak/strong-field limits of Table 7.2.
 
-Conventions: energies are real; `e`, `ħ`, `m`, `B` are real parameters with
-positivity/non-vanishing hypotheses where needed. Vector quantities are
-abstract real inner-product spaces. Where the book's argument uses an
-expectation value of an operator in an eigenstate, the value is taken as a real
-parameter and the algebra after it is proved. Ry denotes the Rydberg energy
-13.6 eV; α is the fine-structure constant.
+Conventions: energies are real; `e`, `ħ`, `m`, `c`, `ε₀`, `B` are real parameters with
+non-vanishing hypotheses where needed. `Ry` is the Rydberg energy 13.6 eV and `α` the fine-structure
+constant. Where the book's argument uses an expectation value of an operator in an eigenstate, the
+value is a real parameter and the algebra after it is proved.
 -/
 
 noncomputable section
@@ -619,5 +619,59 @@ theorem table72_block1 (E2 γ β : ℝ) :
     table72 E2 γ β 4 = E2 - eig788 γ β (-1) ∧ table72 E2 γ β 5 = E2 - eig788 γ β 1 := by
   unfold table72 eig788
   constructor <;> simp <;> ring
+
+
+/-! ## 10. Vector form of the Zeeman Hamiltonian (Eqs. 7.70–7.73) -/
+
+/-- Dot product of two vectors in `ℝ³` (components indexed by `Fin 3`). -/
+def dot3 (a b : Fin 3 → ℝ) : ℝ := ∑ i, a i * b i
+
+/-- Griffiths Eqs. (7.70)–(7.73), vector form: with `μ_l = −(e/2m) L` (Eq. 7.72) and
+`μ_s = −(e/m) S` (Eq. 7.71), `H_Z = −(μ_l + μ_s)·B_ext = (e/2m)(L + 2S)·B_ext`. -/
+theorem zeeman_eq_7_73_vec (e m : ℝ) (B L S : Fin 3 → ℝ) :
+    dot3 (fun i => -(-(e / (2 * m)) * L i + -(e / m) * S i)) B
+      = e / (2 * m) * dot3 (fun i => L i + 2 * S i) B := by
+  unfold dot3
+  simp only [Fin.sum_univ_three]
+  ring
+
+/-! ## 11. Wigner–Eckart proportionality (Problem 7.25, Eq. 7.82) and the Eq. 7.85 algebra -/
+
+/-- Griffiths Problem 7.25 (algebraic core of Eq. 7.82). By the Wigner–Eckart theorem the matrix
+elements of any vector operator `V` in an angular-momentum basis are `⟨i|V_q|k⟩ = red_V · C_{ik}`
+with a common Clebsch–Gordan factor `C_{ik}`; similarly for `W`. If the reduced element of `W`
+is nonzero, the two sets of matrix elements are proportional, `v_i = α w_i`, with
+`α = red_V / red_W`. (The book's Eq. (7.82) is this statement for `W = J`, whose reduced matrix
+element is nonzero.) The Wigner–Eckart input is taken as hypothesis. -/
+theorem problem7_25_core {ι : Type*} (C : ι → ℂ) (redV redW : ℂ) (hW : redW ≠ 0)
+    (v w : ι → ℂ) (hv : ∀ i, v i = redV * C i) (hw : ∀ i, w i = redW * C i) :
+    ∃ α : ℂ, ∀ i, v i = α * w i := by
+  refine ⟨redV / redW, fun i => ?_⟩
+  rw [hv i, hw i]
+  field_simp
+
+/-- Griffiths Eq. (7.85), algebraic core: for a state that is an eigenstate of `L_z` and `S_z`
+with `⟨L_x⟩ = ⟨L_y⟩ = ⟨S_x⟩ = ⟨S_y⟩ = 0` (as in the book), the expectation value of
+`S·L = S_x L_x + S_y L_y + S_z L_z` is `⟨S_z⟩⟨L_z⟩ = ħ² m_ℓ m_s`. -/
+theorem eq_7_85_expectation (ħ mℓ ms Sx Sy Sz Lx Ly Lz : ℝ)
+    (hSx : Sx = 0) (hSy : Sy = 0) (hLx : Lx = 0) (hLy : Ly = 0)
+    (hSz : Sz = ħ * ms) (hLz : Lz = ħ * mℓ) :
+    Sx * Lx + Sy * Ly + Sz * Lz = ħ ^ 2 * mℓ * ms := by
+  rw [hSx, hSy, hLx, hLy, hSz, hLz]
+  ring
+
+/-! ## 12. Items not formalised as theorems
+
+Eq. (7.77) and Problem 7.30 require the Wigner–Eckart theorem, Clebsch–Gordan tables and a
+general angular-momentum eigenbasis (Chapter 6 infrastructure not in this project), so they are
+not formalised here; see the coverage list. The only algebraic core for Eq. (7.82) is
+`problem7_25_core` above. -/
+
+/-- Griffiths Problem 7.23 (estimate, formal closed form only): the internal field of Eq. (7.60),
+`B_int = (1/4πε₀)(e/mc²r³) L`, has magnitude `e ħ √(ℓ(ℓ+1)) ⟨1/r³⟩ /(4πε₀ m c²)` with
+`⟨1/r³⟩` from Eq. (7.66). The numerical estimate (≈ 12 T for hydrogen) is not formalised. -/
+def internalFieldMag (e ε₀ ħ m c ℓ n a : ℝ) : ℝ :=
+  e * ħ * Real.sqrt (ℓ * (ℓ + 1)) / (4 * π * ε₀ * m * c ^ 2)
+    * (1 / (ℓ * (ℓ + 1 / 2) * (ℓ + 1) * n ^ 3 * a ^ 3))
 
 end Griffiths.Ch7
