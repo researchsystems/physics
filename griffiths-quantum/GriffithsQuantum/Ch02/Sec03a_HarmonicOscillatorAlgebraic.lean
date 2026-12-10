@@ -1641,4 +1641,106 @@ theorem stdState_two {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) 
   push_cast
   ring
 
+theorem stdState_zero_eq (ħ m ω : ℝ) : stdState ħ m ω 0 = psi0 ħ m ω := by
+  funext x
+  simp [stdState, psiN_zero]
+
+theorem psi1_eq_psiN (ħ m ω : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    psiN ħ m ω 1 = psi1 ħ m ω := by
+  rw [psiN_succ ħ m ω 0, psiN_zero, aPlus_psi0_eq_psi1 hħ hm hω]
+
+theorem stdState_one_eq {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    stdState ħ m ω 1 = psi1 ħ m ω := by
+  funext x
+  unfold stdState
+  rw [← psi1_eq_psiN ħ m ω hħ hm hω]
+  simp
+
+/-- Additivity of the inner product in the first slot (Gaussian-polynomial states). -/
+theorem l2inner_add_left' {c : ℝ} (hc : 0 < c) {f g h : ℝ → ℂ} (hf : GaussPoly c f)
+    (hg : GaussPoly c g) (hh : GaussPoly c h) :
+    Quantum.l2inner (fun x => f x + g x) h = Quantum.l2inner f h + Quantum.l2inner g h := by
+  unfold Quantum.l2inner
+  have i1 := integrable_gauss_pair hc hf hh (1 : Polynomial ℝ)
+  have i2 := integrable_gauss_pair hc hg hh (1 : Polynomial ℝ)
+  simp only [Polynomial.eval_one, Complex.ofReal_one, one_mul] at i1 i2
+  rw [← integral_add i1 i2]
+  congr 1
+  funext x
+  simp only [map_add, add_mul]
+
+/-- Bilinear expansion of `⟨a f + b g | c h + d k⟩` for real constants. -/
+theorem l2inner_lin2 {c : ℝ} (hc : 0 < c) {f g h k : ℝ → ℂ} (hf : GaussPoly c f)
+    (hg : GaussPoly c g) (hh : GaussPoly c h) (hk : GaussPoly c k) (a b e d : ℝ) :
+    Quantum.l2inner (fun x => ((a : ℝ) : ℂ) * f x + ((b : ℝ) : ℂ) * g x)
+        (fun x => ((e : ℝ) : ℂ) * h x + ((d : ℝ) : ℂ) * k x)
+      = ((a * e : ℝ) : ℂ) * Quantum.l2inner f h + ((a * d : ℝ) : ℂ) * Quantum.l2inner f k
+        + ((b * e : ℝ) : ℂ) * Quantum.l2inner g h + ((b * d : ℝ) : ℂ) * Quantum.l2inner g k := by
+  have hfa := gaussPoly_const_mul hf a
+  have hgb := gaussPoly_const_mul hg b
+  have hhe := gaussPoly_const_mul hh e
+  have hkd := gaussPoly_const_mul hk d
+  rw [l2inner_add_left' hc hfa hgb (gaussPoly_add hhe hkd),
+    l2inner_add_right' hc hfa hhe hkd, l2inner_add_right' hc hgb hhe hkd]
+  simp only [l2inner_const_mul_left, l2inner_const_mul_right, Complex.conj_ofReal]
+  push_cast
+  ring
+
+/-- The two-state superposition `Ψ(x,0) = A[3ψ₀(x) + 4ψ₁(x)]` with `A = 1/5` (Problem 2.13). -/
+def superpos0 (ħ m ω : ℝ) (x : ℝ) : ℂ :=
+  ((1 / 5 : ℝ) : ℂ) * (((3 : ℝ) : ℂ) * psi0 ħ m ω x + ((4 : ℝ) : ℂ) * psi1 ħ m ω x)
+
+/-- Orthonormality table of `ψ₀, ψ₁` in the explicit form. -/
+theorem psi01_orth {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    Quantum.l2inner (psi0 ħ m ω) (psi0 ħ m ω) = 1 ∧
+    Quantum.l2inner (psi1 ħ m ω) (psi1 ħ m ω) = 1 ∧
+    Quantum.l2inner (psi0 ħ m ω) (psi1 ħ m ω) = 0 ∧
+    Quantum.l2inner (psi1 ħ m ω) (psi0 ħ m ω) = 0 := by
+  rw [← stdState_zero_eq ħ m ω, ← stdState_one_eq hħ hm hω]
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · exact l2inner_stdState_self hħ hm hω 0
+  · exact l2inner_stdState_self hħ hm hω 1
+  · rw [stdState_orth hħ hm hω 0 1, if_neg (by norm_num)]
+  · rw [stdState_orth hħ hm hω 1 0, if_neg (by norm_num)]
+
+/-- Griffiths Problem 2.13(a): `∫|Ψ(x,0)|² dx = 1` for `A = 1/5`. -/
+theorem problem2_13_norm {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    Quantum.l2inner (superpos0 ħ m ω) (superpos0 ħ m ω) = 1 := by
+  have hc : 0 < m * ω / (2 * ħ) := by positivity
+  have h0 := stdState_gauss hħ hm hω 0
+  have g0 : GaussPoly (m * ω / (2 * ħ)) (psi0 ħ m ω) := psi0_gaussPoly ħ m ω
+  have g1 : GaussPoly (m * ω / (2 * ħ)) (psi1 ħ m ω) := by
+    rw [← stdState_one_eq hħ hm hω]
+    exact stdState_gauss hħ hm hω 1
+  obtain ⟨o00, o11, o01, o10⟩ := psi01_orth hħ hm hω
+  unfold superpos0
+  rw [l2inner_const_mul_left, l2inner_const_mul_right, l2inner_lin2 hc g0 g1 g0 g1,
+    o00, o11, o01, o10]
+  simp only [Complex.conj_ofReal]
+  push_cast
+  ring
+
+/-- Griffiths Problem 2.13(d): the expansion coefficients of `Ψ(x,0)` in the stationary
+states are `3/5` (energy `ħω/2`) and `4/5` (energy `3ħω/2`), so the probabilities are
+`9/25` and `16/25`. -/
+theorem problem2_13_coeffs {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    Quantum.l2inner (psi0 ħ m ω) (superpos0 ħ m ω) = ((3 / 5 : ℝ) : ℂ)
+    ∧ Quantum.l2inner (psi1 ħ m ω) (superpos0 ħ m ω) = ((4 / 5 : ℝ) : ℂ) := by
+  have hc : 0 < m * ω / (2 * ħ) := by positivity
+  have g0 : GaussPoly (m * ω / (2 * ħ)) (psi0 ħ m ω) := psi0_gaussPoly ħ m ω
+  have g1 : GaussPoly (m * ω / (2 * ħ)) (psi1 ħ m ω) := by
+    rw [← stdState_one_eq hħ hm hω]
+    exact stdState_gauss hħ hm hω 1
+  obtain ⟨o00, o11, o01, o10⟩ := psi01_orth hħ hm hω
+  unfold superpos0
+  rw [l2inner_const_mul_right, l2inner_add_right' hc g0 (gaussPoly_const_mul g0 3)
+    (gaussPoly_const_mul g1 4), l2inner_const_mul_right, l2inner_const_mul_right, o00, o01]
+  rw [l2inner_const_mul_right, l2inner_add_right' hc g1 (gaussPoly_const_mul g0 3)
+    (gaussPoly_const_mul g1 4), l2inner_const_mul_right, l2inner_const_mul_right, o10, o11]
+  constructor
+  · push_cast
+    ring
+  · push_cast
+    ring
+
 end Griffiths.Ch2
