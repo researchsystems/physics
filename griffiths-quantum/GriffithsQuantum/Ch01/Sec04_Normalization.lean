@@ -344,15 +344,18 @@ theorem probDensity_psi (A a b x : ℝ) :
     probDensity (fun y _ => psi A a b y) x 0 = dens A a b x :=
   normSq_psi A a b x
 
+/-- The density on the first branch `0 ≤ x ≤ a`: `(A x/a)²`. -/
 theorem dens_first {A a b x : ℝ} (h0 : 0 ≤ x) (ha : x ≤ a) :
     dens A a b x = (A * x / a) ^ 2 := by
   unfold dens; rw [if_pos ⟨h0, ha⟩]
 
+/-- The density on the second branch `a < x ≤ b`: `(A(b−x)/(b−a))²`. -/
 theorem dens_second {A a b x : ℝ} (hax : a < x) (hxb : x ≤ b) :
     dens A a b x = (A * (b - x) / (b - a)) ^ 2 := by
   unfold dens
   rw [if_neg (fun h => absurd h.2 (not_le.mpr hax)), if_pos ⟨hax, hxb⟩]
 
+/-- The density vanishes outside `(0, b]` (`0 < a ≤ b`). -/
 theorem dens_outside {A a b x : ℝ} (ha : 0 < a) (hx : x ∉ Set.Ioc 0 b)
     (hab : a ≤ b) : dens A a b x = 0 := by
   unfold dens
@@ -365,6 +368,8 @@ theorem dens_outside {A a b x : ℝ} (ha : 0 < a) (hx : x ∉ Set.Ioc 0 b)
   · exact absurd ⟨by linarith [h2.1], h2.2⟩ hx
   · rfl
 
+/-- On `[a,b]` the density agrees with the second-branch formula (including the endpoint `x = a`,
+where both branches give `A²`). -/
 theorem dens_eq_second_on {A a b : ℝ} (ha : 0 < a) (hab : a < b) :
     Set.EqOn (dens A a b) (fun x => (A * (b - x) / (b - a)) ^ 2) (Set.uIcc a b) := by
   intro x hx
@@ -482,6 +487,39 @@ theorem most_likely {A a b : ℝ} (hA : 0 < A) (ha : 0 < a) (hab : a ≤ b) (x :
     · unfold dens
       rw [if_neg h1, if_neg h2]
       positivity
+
+/-- Griffiths Problem 1.4(c), uniqueness: the maximum is attained only at `x = a`. For every
+`x ≠ a`, `|Ψ(x,0)|² < A² = |Ψ(a,0)|²`. (Degenerate case `a = b` included: then the second
+branch is empty and the density is `< A²` off `[0,a]` trivially.) -/
+theorem most_likely_unique {A a b : ℝ} (hA : 0 < A) (ha : 0 < a) (hab : a ≤ b) {x : ℝ}
+    (hx : x ≠ a) : dens A a b x < dens A a b a := by
+  have hda : dens A a b a = A ^ 2 := by
+    rw [dens_first ha.le le_rfl]
+    field_simp
+  rw [hda]
+  by_cases h1 : 0 ≤ x ∧ x ≤ a
+  · rw [dens_first h1.1 h1.2]
+    have hxa : x < a := lt_of_le_of_ne h1.2 hx
+    have ht : x / a < 1 := (div_lt_one ha).mpr hxa
+    have ht0 : 0 ≤ x / a := div_nonneg h1.1 ha.le
+    have ht2 : (x / a) ^ 2 < 1 := by nlinarith
+    have e : A * x / a = A * (x / a) := by ring
+    rw [e, mul_pow]
+    have := mul_lt_mul_of_pos_left ht2 (pow_pos hA 2)
+    linarith
+  · by_cases h2 : a < x ∧ x ≤ b
+    · rw [dens_second h2.1 h2.2]
+      have hba : 0 < b - a := by linarith [h2.1, h2.2]
+      have ht : (b - x) / (b - a) < 1 := (div_lt_one hba).mpr (by linarith [h2.1])
+      have ht0 : 0 ≤ (b - x) / (b - a) := div_nonneg (by linarith [h2.2]) hba.le
+      have ht2 : ((b - x) / (b - a)) ^ 2 < 1 := by nlinarith
+      have e : A * (b - x) / (b - a) = A * ((b - x) / (b - a)) := by ring
+      rw [e, mul_pow]
+      have := mul_lt_mul_of_pos_left ht2 (pow_pos hA 2)
+      linarith
+    · unfold dens
+      rw [if_neg h1, if_neg h2]
+      exact pow_pos hA 2
 
 /-- `P(x ≤ a)`: the probability of finding the particle to the left of `a`, equal to
 `∫_{−∞}^{a} |Ψ|² dx = A² a / 3` (Griffiths Problem 1.4(d)). -/
@@ -711,15 +749,22 @@ theorem expectX2_eq {A lam ω t : ℝ} (hl : 0 < lam) (hA2 : A ^ 2 = lam) :
   all_goals (try field_simp)
   all_goals (try ring)
 
-/-- The standard deviation `σ = √(⟨x²⟩ − ⟨x⟩²) = 1/(√2 λ)` (Griffiths Problem 1.5(c)). -/
-theorem stdDev_eq {lam : ℝ} (hl : 0 < lam) :
-    Real.sqrt (1 / (2 * lam ^ 2)) * (2 * lam) = Real.sqrt 2 := by
-  rw [← Real.sqrt_sq (by linarith : (0 : ℝ) ≤ 2 * lam),
-    ← Real.sqrt_mul (by positivity : (0 : ℝ) ≤ 1 / (2 * lam ^ 2))]
-  congr 1
-  have : lam ≠ 0 := hl.ne'
-  all_goals (try field_simp)
-  all_goals (try ring)
+/-- The spread `σ = √(⟨x²⟩ − ⟨x⟩²)` (Griffiths Problem 1.5(c)), built from the expectation
+values `⟨x⟩ = ∫ x|Ψ|² dx` (`Quantum.expectX`) and `⟨x²⟩ = ∫ x²|Ψ|² dx`. -/
+def spreadX (Ψ : ℝ → ℝ → ℂ) (t : ℝ) : ℝ :=
+  Real.sqrt ((∫ x, x ^ 2 * probDensity Ψ x t) - Quantum.expectX Ψ t ^ 2)
+
+/-- Griffiths Problem 1.5(c): `σ = √(⟨x²⟩ − ⟨x⟩²) = 1/(√2 λ)` for the state of Problem 1.5 at
+`t = 0`, derived from `⟨x⟩ = 0` (`expectX_eq_zero`) and `⟨x²⟩ = 1/(2λ²)` (`expectX2_eq`). -/
+theorem spreadX_psi {A lam ω : ℝ} (hl : 0 < lam) (hA2 : A ^ 2 = lam) :
+    spreadX (psi A lam ω) 0 = 1 / (Real.sqrt 2 * lam) := by
+  unfold spreadX
+  rw [expectX_eq_zero, expectX2_eq (t := 0) hl hA2]
+  have h2 : Real.sqrt 2 ^ 2 = 2 := Real.sq_sqrt (by norm_num)
+  have key : (1 : ℝ) / (2 * lam ^ 2) - 0 ^ 2 = (1 / (Real.sqrt 2 * lam)) ^ 2 := by
+    rw [div_pow, mul_pow, h2]
+    ring
+  rw [key, Real.sqrt_sq (by positivity)]
 
 /-- Tail integral over `|x| > σ` (for `σ > 0`): `∫_{|x|>σ} |Ψ|² dx = (A²/λ) e^{−2λσ}`. -/
 theorem prob_outside_formula {A lam ω : ℝ} (hl : 0 < lam) {σ : ℝ} (hσ : 0 < σ) :
@@ -748,22 +793,24 @@ theorem prob_outside_formula {A lam ω : ℝ} (hl : 0 < lam) {σ : ℝ} (hσ : 0
   have : lam ≠ 0 := hl.ne'
   (try field_simp) <;> (try ring)
 
-/-- Griffiths Problem 1.5(c): the probability of finding the particle outside
-`⟨x⟩ ± σ = ±σ` is `e^{−√2}`. -/
-theorem prob_outside_standard {A lam ω : ℝ} (hl : 0 < lam)
-    (hnorm : A = Real.sqrt lam) :
-    ∫ x in {x : ℝ | Real.sqrt (1 / (2 * lam ^ 2)) < |x|}, probDensity (psi A lam ω) x 0
-      = Real.exp (-Real.sqrt 2) := by
-  have hσ : 0 < Real.sqrt (1 / (2 * lam ^ 2)) := Real.sqrt_pos.mpr (by positivity)
-  rw [prob_outside_formula hl hσ]
+/-- Griffiths Problem 1.5(c): with `σ = spreadX Ψ 0` and `⟨x⟩ = expectX Ψ 0`, the probability of
+finding the particle outside `⟨x⟩ ± σ`, i.e. on `{x | |x − ⟨x⟩| > σ}`, is `e^{−√2}`. The
+expectation value `⟨x⟩` is `0` (`expectX_eq_zero`), so the range is `|x| > σ`. -/
+theorem prob_outside_standard {A lam ω : ℝ} (hl : 0 < lam) (hnorm : A = Real.sqrt lam) :
+    ∫ x in {x : ℝ | spreadX (psi A lam ω) 0 < |x - Quantum.expectX (psi A lam ω) 0|},
+      probDensity (psi A lam ω) x 0 = Real.exp (-Real.sqrt 2) := by
   have hA2 : A ^ 2 = lam := by
     rw [hnorm, Real.sq_sqrt hl.le]
-  rw [hA2]
-  have hexp : -(2 * lam) * Real.sqrt (1 / (2 * lam ^ 2)) = -Real.sqrt 2 := by
-    have := stdDev_eq hl
-    linarith
-  rw [hexp]
-  have : lam ≠ 0 := hl.ne'
-  (try field_simp)
+  rw [expectX_eq_zero, spreadX_psi hl hA2]
+  simp only [sub_zero]
+  have hσ : 0 < 1 / (Real.sqrt 2 * lam) := by positivity
+  rw [prob_outside_formula hl hσ, hA2]
+  have hl0 : lam ≠ 0 := hl.ne'
+  have hs : Real.sqrt 2 ≠ 0 := by positivity
+  have hexp : -(2 * lam) * (1 / (Real.sqrt 2 * lam)) = -Real.sqrt 2 := by
+    have e : -(2 * lam) * (1 / (Real.sqrt 2 * lam)) = -(2 / Real.sqrt 2) := by
+      field_simp
+    rw [e, Real.div_sqrt]
+  rw [hexp, div_self hl0, one_mul]
 
 end Griffiths.Ch1.Problem1_5
