@@ -1403,4 +1403,53 @@ theorem top_rung_unique_up_to_constant (ℓ : ℕ) (g : ℝ → ℂ)
 
 end TopRung
 
+section Problems26_27
+
+/-- Griffiths Problem 4.26: applying `L_+` to `Y^1_2 = −√(15/8π) sinθ cosθ e^{iφ}` gives
+`L_+ Y^1_2 = A^1_2 Y^2_2 = 2ħ Y^2_2` (Eq. 4.121, `A^1_2 = ħ√((2−1)(2+1+1)) = 2ħ`), with
+`Y^2_2 = √(15/32π) sin²θ e^{2iφ}`. Stated for `sinθ ≠ 0` (the spherical form of `L_+`). -/
+theorem problem_4_26_raise (ħ θ φ : ℝ) (hs : Real.sin θ ≠ 0) :
+    tLp ħ (testF (fun u => -(((Real.sqrt (15 / (8 * Real.pi)) : ℝ) : ℂ) * ((Real.sin u : ℂ)
+        * (Real.cos u : ℂ)))) 1) θ φ
+      = (2 * (ħ : ℂ)) * testF (fun u => ((Real.sqrt (15 / (32 * Real.pi)) : ℝ) : ℂ)
+          * (Real.sin u : ℂ) ^ 2) 2 θ φ := by
+  have hab : Real.sqrt (15 / (8 * Real.pi)) = 2 * Real.sqrt (15 / (32 * Real.pi)) := by
+    rw [show 15 / (8 * Real.pi) = 2 ^ 2 * (15 / (32 * Real.pi)) by field_simp; ring,
+      Real.sqrt_mul (by norm_num), Real.sqrt_sq (by norm_num)]
+  have hab_c : ((Real.sqrt (15 / (8 * Real.pi)) : ℝ) : ℂ)
+      = 2 * ((Real.sqrt (15 / (32 * Real.pi)) : ℝ) : ℂ) := by
+    rw [hab]; push_cast; ring
+  have hs1 : HasDerivAt (fun u : ℝ => (Real.sin u : ℂ)) (Real.cos θ : ℂ) θ :=
+    (Real.hasDerivAt_sin θ).ofReal_comp
+  have hc1 : HasDerivAt (fun u : ℝ => (Real.cos u : ℂ)) (-(Real.sin θ : ℂ)) θ := by
+    have h := (Real.hasDerivAt_cos θ).ofReal_comp
+    simpa using h
+  have ha : HasDerivAt (fun u : ℝ => -(((Real.sqrt (15 / (8 * Real.pi)) : ℝ) : ℂ)
+      * ((Real.sin u : ℂ) * (Real.cos u : ℂ))))
+      (-(((Real.sqrt (15 / (8 * Real.pi)) : ℝ) : ℂ)) * ((Real.cos θ : ℂ) * (Real.cos θ : ℂ)
+        + (Real.sin θ : ℂ) * (-(Real.sin θ : ℂ)))) θ :=
+    ((hs1.mul hc1).const_mul _).neg.congr_deriv (by ring)
+  have hfun : testF (fun u => -(((Real.sqrt (15 / (8 * Real.pi)) : ℝ) : ℂ) * ((Real.sin u : ℂ)
+        * (Real.cos u : ℂ)))) 1
+      = fun u v => (-(((Real.sqrt (15 / (8 * Real.pi)) : ℝ) : ℂ) * ((Real.sin u : ℂ)
+        * (Real.cos u : ℂ)))) * Complex.exp (I * (((1 : ℝ) * v : ℝ) : ℂ)) := rfl
+  have hsC : (Real.sin θ : ℂ) ≠ 0 := by exact_mod_cast hs
+  have hcs : ((Real.cos θ / Real.sin θ : ℝ) : ℂ) * (Real.sin θ : ℂ) = (Real.cos θ : ℂ) := by
+    rw [Complex.ofReal_div, div_mul_cancel₀ _ hsC]
+  have hE : Complex.exp (I * ((2 * φ : ℝ) : ℂ)) = Complex.exp (I * (φ : ℂ))
+      * Complex.exp (I * (((1 : ℝ) * φ : ℝ) : ℂ)) := by
+    rw [← Complex.exp_add]; congr 1; push_cast; ring
+  rw [hfun, tLp_sep ħ _ _ (1 : ℝ) θ φ ha]
+  unfold testF
+  rw [hE]
+  simp only [Complex.ofReal_one]
+  linear_combination ((ħ : ℂ) * Complex.exp (I * (φ : ℂ)) * Complex.exp (I * (((1 : ℝ) * φ : ℝ) : ℂ))
+      * (-(I ^ 2) * ((Real.sqrt (15 / (8 * Real.pi)) : ℝ) : ℂ) * (Real.cos θ : ℂ))) * hcs
+    + (-(ħ : ℂ) * Complex.exp (I * (φ : ℂ)) * Complex.exp (I * (((1 : ℝ) * φ : ℝ) : ℂ))
+      * ((Real.sqrt (15 / (8 * Real.pi)) : ℝ) : ℂ) * (Real.cos θ : ℂ) ^ 2) * Complex.I_sq
+    + ((ħ : ℂ) * Complex.exp (I * (φ : ℂ)) * Complex.exp (I * (((1 : ℝ) * φ : ℝ) : ℂ))
+      * (Real.sin θ : ℂ) ^ 2) * hab_c
+
+end Problems26_27
+
 end Griffiths.Ch4
