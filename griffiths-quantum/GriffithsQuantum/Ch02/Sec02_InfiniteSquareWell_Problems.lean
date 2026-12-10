@@ -1253,5 +1253,69 @@ theorem problem2_7d {ħ m a : ℝ} (ha : 0 < a) (hm : m ≠ 0) :
   field_simp
   ring
 
+/-- `sin((2j+1)π/2) = (−1)ʲ` (the sine factor in Problem 2.7(b)). -/
+theorem sin_odd_half_pi (j : ℕ) : Real.sin (((2 * j + 1 : ℕ) : ℝ) * π / 2) = (-1 : ℝ) ^ j := by
+  have h : ((2 * j + 1 : ℕ) : ℝ) * π / 2 = (j : ℝ) * π + π / 2 := by
+    push_cast
+    ring
+  rw [h, Real.sin_add_pi_div_two, Real.cos_nat_mul_pi]
+
+/-- Griffiths Problem 2.7(b): the coefficients of the triangular state for odd `n = 2j+1`,
+`cₙ = 4√6 (−1)ʲ/(n²π²)`. -/
+theorem coeff27_odd {a : ℝ} (ha : 0 < a) (j : ℕ) :
+    coeff27 a (2 * j + 1) = ((4 * Real.sqrt 6 * (-1 : ℝ) ^ j
+      / (((2 * j + 1 : ℕ) : ℝ) ^ 2 * π ^ 2) : ℝ) : ℂ) := by
+  rw [coeff27_eq ha (by omega), sin_odd_half_pi]
+
+/-- Griffiths Problem 2.7(b): the coefficients of the triangular state vanish for even `n`. -/
+theorem coeff27_even {a : ℝ} (ha : 0 < a) (j : ℕ) : coeff27 a (2 * j) = 0 := by
+  rcases Nat.eq_zero_or_pos j with h0 | hpos
+  · subst h0
+    simp [coeff27, wellState, sn]
+  · rw [coeff27_eq ha (by omega)]
+    have h : ((2 * j : ℕ) : ℝ) * π / 2 = (j : ℝ) * π := by
+      push_cast
+      ring
+    rw [h, Real.sin_nat_mul_pi]
+    simp
+
+/-- Splitting a time-dependent series over `n` into odd terms (the even coefficients vanish). -/
+theorem tsum_odd_reindex_aux {ħ m a : ℝ} (c : ℕ → ℂ) (hc : ∀ j : ℕ, c (2 * j) = 0) (x t : ℝ) :
+    ∑' n : ℕ, Quantum.stationaryState ħ (energyLevel ħ m a n) (fun y => c n * wellState a n y) x t
+      = ∑' j : ℕ, Quantum.stationaryState ħ (energyLevel ħ m a (2 * j + 1))
+          (fun y => c (2 * j + 1) * wellState a (2 * j + 1) y) x t := by
+  have hinj : Function.Injective (fun j : ℕ => 2 * j + 1) := by
+    intro i j hij
+    simp only at hij
+    omega
+  have hsupp : Function.support (fun n : ℕ => Quantum.stationaryState ħ (energyLevel ħ m a n)
+      (fun y => c n * wellState a n y) x t) ⊆ Set.range (fun j : ℕ => 2 * j + 1) := by
+    intro n hn
+    rcases Nat.even_or_odd' n with ⟨k, rfl | rfl⟩
+    · simp [Quantum.stationaryState, hc k] at hn
+    · exact ⟨k, rfl⟩
+  exact (Function.Injective.tsum_eq hinj hsupp).symm
+
+/-- Griffiths Problem 2.7(b): the time-dependent wave function of the triangular state,
+`Ψ(x,t) = ∑ₙ cₙ ψₙ(x) e^{−iEₙt/ħ}` with `cₙ = coeff27 a n` (Eq. 2.39). -/
+def psi27_t (ħ m a : ℝ) (x t : ℝ) : ℂ :=
+  ∑' n : ℕ, Quantum.stationaryState ħ (energyLevel ħ m a n)
+    (fun y => coeff27 a n * wellState a n y) x t
+
+/-- Griffiths Problem 2.7(b), explicit form (only odd `n` contribute):
+`Ψ(x,t) = ∑ⱼ 4√6 (−1)ʲ/((2j+1)²π²) ψ_{2j+1}(x) e^{−iE_{2j+1}t/ħ}`. -/
+def psi27_closed (ħ m a : ℝ) (x t : ℝ) : ℂ :=
+  ∑' j : ℕ, Quantum.stationaryState ħ (energyLevel ħ m a (2 * j + 1))
+    (fun y => ((4 * Real.sqrt 6 * (-1 : ℝ) ^ j / (((2 * j + 1 : ℕ) : ℝ) ^ 2 * π ^ 2) : ℝ) : ℂ)
+      * wellState a (2 * j + 1) y) x t
+
+/-- Griffiths Problem 2.7(b): the explicit odd-`n` form agrees with the expansion `∑ₙ cₙ ψₙ e^{…}`. -/
+theorem psi27_eq_closed {ħ m a : ℝ} (ha : 0 < a) (x t : ℝ) :
+    psi27_t ħ m a x t = psi27_closed ħ m a x t := by
+  unfold psi27_t psi27_closed
+  refine (tsum_odd_reindex_aux (ħ := ħ) (m := m) (a := a) (fun n => coeff27 a n)
+    (fun j => coeff27_even ha j) x t).trans (tsum_congr fun j => ?_)
+  simp only [Quantum.stationaryState, coeff27_odd ha j]
+
 end Griffiths.Ch2.Problem2_7
 
