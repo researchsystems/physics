@@ -918,4 +918,119 @@ theorem Ly_spherical (ħ r θ φ : ℝ) (ψ : ℝ × ℝ × ℝ → ℂ) (hψ : 
 
 end SphericalLxLy
 
+section LadderExtras
+
+namespace AngAlg
+
+variable {ħ : ℝ} {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+
+/-- Griffiths Problem 4.21 (lowering coefficient, Eq. 4.120–4.121): if `L_− f = b g` with `f, g`
+normalised and `ħ > 0`, then `|b| = ħ √((ℓ + m)(ℓ − m + 1))`, i.e. `|B^m_ℓ| = ħ√((ℓ+m)(ℓ−m+1))`. -/
+theorem norm_lowering_coeff (A : AngAlg (H →ₗ[ℂ] H) ħ) (hħ : 0 < ħ)
+    (hLx : Quantum.IsHermitian A.Lx) (hLy : Quantum.IsHermitian A.Ly)
+    {f g : H} {b : ℂ} {ℓ m : ℝ} (hf : ‖f‖ = 1) (hg : ‖g‖ = 1)
+    (hz : A.Lz f = ((ħ : ℂ) * (m : ℂ)) • f)
+    (hsq : A.Lsq f = ((ħ : ℂ) ^ 2 * ((ℓ : ℂ) * ((ℓ : ℂ) + 1))) • f)
+    (hLm : A.Lm f = b • g) :
+    ‖b‖ = ħ * Real.sqrt ((ℓ + m) * (ℓ - m + 1)) := by
+  have h1 := norm_sq_Lm A hLx hLy hf hz hsq
+  rw [hLm, norm_smul, hg, mul_one] at h1
+  have heq : ħ ^ 2 * (ℓ * (ℓ + 1) - m * (m - 1)) = ħ ^ 2 * ((ℓ + m) * (ℓ - m + 1)) := by ring
+  have hX : 0 ≤ (ℓ + m) * (ℓ - m + 1) := by
+    have hn : 0 ≤ ‖b‖ ^ 2 := by positivity
+    have hpos : 0 < ħ ^ 2 := by positivity
+    rw [heq] at h1
+    by_contra hneg
+    push_neg at hneg
+    have : ħ ^ 2 * ((ℓ + m) * (ℓ - m + 1)) < 0 := mul_neg_of_pos_of_neg hpos hneg
+    linarith
+  have hsqrt : ‖b‖ = Real.sqrt (‖b‖ ^ 2) := (Real.sqrt_sq (norm_nonneg b)).symm
+  rw [hsqrt, h1, heq, Real.sqrt_mul (by positivity), Real.sqrt_sq hħ.le]
+
+end AngAlg
+
+/-- Griffiths Eq. (4.117): the bottom-rung eigenvalue `ℓ̄` satisfies `ℓ̄(ℓ̄ − 1) = ℓ(ℓ + 1)`
+exactly when `ℓ̄ = ℓ + 1` or `ℓ̄ = −ℓ`; the first is absurd (it would sit above the top rung),
+leaving `ℓ̄ = −ℓ`. This is the algebraic step. -/
+theorem bottom_rung_cases (ℓ lb : ℝ) (h : lb * (lb - 1) = ℓ * (ℓ + 1)) :
+    lb = ℓ + 1 ∨ lb = -ℓ := by
+  have hf : (lb - (ℓ + 1)) * (lb + ℓ) = 0 := by linear_combination h
+  rcases mul_eq_zero.mp hf with h1 | h1
+  · left; linarith
+  · right; linarith
+
+/-- Griffiths Eq. (4.117) combined with the "absurd" case: if the bottom rung lies strictly
+below the top rung, `ℓ̄ = −ℓ` (so `ℓ̄ ≤ 0` when `ℓ ≥ 0`). -/
+theorem bottom_rung_eq_neg (ℓ lb : ℝ) (hℓ : 0 ≤ ℓ) (hlt : lb < ℓ + 1)
+    (h : lb * (lb - 1) = ℓ * (ℓ + 1)) : lb = -ℓ := by
+  rcases bottom_rung_cases ℓ lb h with h1 | h1
+  · exact absurd h1 (ne_of_lt hlt)
+  · exact h1
+
+/-- Griffiths Figure 4.12 discussion: for `ℓ > 0`, `√(ℓ(ℓ+1)) > ℓ`, so the length of `L`
+(in units of `ħ`) always exceeds its largest `z`-component. -/
+theorem sqrt_l_l1_gt_l (ℓ : ℝ) (hℓ : 0 < ℓ) : ℓ < Real.sqrt (ℓ * (ℓ + 1)) := by
+  rw [Real.lt_sqrt hℓ.le]
+  nlinarith
+
+/-- Griffiths Figure 4.12 discussion: for `ℓ = 2`, `|L| = √6 ≈ 2.45` (in units of `ħ`). -/
+theorem sqrt6_approx : (2.44 : ℝ) < Real.sqrt 6 ∧ Real.sqrt 6 < 2.45 := by
+  have h := Real.sq_sqrt (show (0 : ℝ) ≤ 6 by norm_num)
+  have hs := Real.sqrt_nonneg 6
+  constructor <;> nlinarith
+
+end LadderExtras
+
+section SphericalLadder
+
+/-- The Cartesian raising operator `L_+ = L_x + i L_y` applied to `ψ`, evaluated at `p`. -/
+def LpCart (ħ : ℝ) (ψ : ℝ × ℝ × ℝ → ℂ) (p : ℝ × ℝ × ℝ) : ℂ :=
+  LxCart ħ ψ p + I * LyCart ħ ψ p
+
+/-- The Cartesian lowering operator `L_− = L_x − i L_y` applied to `ψ`, evaluated at `p`. -/
+def LmCart (ħ : ℝ) (ψ : ℝ × ℝ × ℝ → ℂ) (p : ℝ × ℝ × ℝ) : ℂ :=
+  LxCart ħ ψ p - I * LyCart ħ ψ p
+
+/-- `e^{iφ} = cosφ + i sinφ` for real `φ`. -/
+theorem exp_I_mul_real (φ : ℝ) :
+    Complex.exp (I * φ) = (Real.cos φ : ℂ) + (Real.sin φ : ℂ) * I := by
+  rw [show (I * (φ : ℂ)) = (φ : ℂ) * I from mul_comm _ _, Complex.exp_mul_I,
+    ← Complex.ofReal_cos, ← Complex.ofReal_sin]
+
+/-- `e^{−iφ} = cosφ − i sinφ` for real `φ`. -/
+theorem exp_neg_I_mul_real (φ : ℝ) :
+    Complex.exp (-(I * φ)) = (Real.cos φ : ℂ) - (Real.sin φ : ℂ) * I := by
+  rw [show (-(I * (φ : ℂ))) = ((-φ : ℝ) : ℂ) * I by push_cast; ring, Complex.exp_mul_I,
+    Complex.ofReal_neg, Complex.cos_neg, Complex.sin_neg, ← Complex.ofReal_cos,
+    ← Complex.ofReal_sin]
+  push_cast
+  ring
+
+/-- Griffiths Eq. (4.130): `L_+ = ħ e^{iφ}(∂_θ + i cotθ ∂_φ)` in spherical coordinates, for `ψ`
+evaluated on the sphere of radius `r` (`sinθ ≠ 0`). -/
+theorem Lp_spherical (ħ r θ φ : ℝ) (ψ : ℝ × ℝ × ℝ → ℂ) (hψ : DifferentiableAt ℝ ψ (sphPt r θ φ))
+    (hs : Real.sin θ ≠ 0) :
+    LpCart ħ ψ (sphPt r θ φ) = (ħ : ℂ) * Complex.exp (I * φ) *
+      (deriv (fun u => ψ (sphPt r u φ)) θ
+        + I * ((Real.cos θ / Real.sin θ : ℝ) : ℂ) * deriv (fun u => ψ (sphPt r θ u)) φ) := by
+  unfold LpCart
+  rw [Lx_spherical ħ r θ φ ψ hψ hs, Ly_spherical ħ r θ φ ψ hψ hs, exp_I_mul_real]
+  set Dt := deriv (fun u => ψ (sphPt r u φ)) θ
+  set Dp := deriv (fun u => ψ (sphPt r θ u)) φ
+  linear_combination (-(ħ : ℂ) * (Real.cos φ : ℂ) * Dt) * Complex.I_sq
+
+/-- Griffiths Eq. (4.130): `L_− = −ħ e^{−iφ}(∂_θ − i cotθ ∂_φ)` in spherical coordinates. -/
+theorem Lm_spherical (ħ r θ φ : ℝ) (ψ : ℝ × ℝ × ℝ → ℂ) (hψ : DifferentiableAt ℝ ψ (sphPt r θ φ))
+    (hs : Real.sin θ ≠ 0) :
+    LmCart ħ ψ (sphPt r θ φ) = (-(ħ : ℂ)) * Complex.exp (-(I * φ)) *
+      (deriv (fun u => ψ (sphPt r u φ)) θ
+        - I * ((Real.cos θ / Real.sin θ : ℝ) : ℂ) * deriv (fun u => ψ (sphPt r θ u)) φ) := by
+  unfold LmCart
+  rw [Lx_spherical ħ r θ φ ψ hψ hs, Ly_spherical ħ r θ φ ψ hψ hs, exp_neg_I_mul_real]
+  set Dt := deriv (fun u => ψ (sphPt r u φ)) θ
+  set Dp := deriv (fun u => ψ (sphPt r θ u)) φ
+  linear_combination ((ħ : ℂ) * (Real.cos φ : ℂ) * Dt) * Complex.I_sq
+
+end SphericalLadder
+
 end Griffiths.Ch4
