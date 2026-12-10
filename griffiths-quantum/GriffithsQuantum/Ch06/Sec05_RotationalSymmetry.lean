@@ -586,4 +586,228 @@ theorem problem6_17 {V : Type*} [AddCommGroup V] [Module ℂ V] (ℓ : ℕ) (ħ 
   rw [s0, s1, s2]
   module
 
+/-! ## Canonical operators: `r̂`, `p̂` and `L̂ = r̂ × p̂` (Eqs. 4.99, 4.122, 6.33–6.38)
+
+We work in an abstract associative `ℂ`-algebra `A` (e.g. operators on a Hilbert space) in which
+the canonical commutation relations hold, `[r̂_i, r̂_j] = 0`, `[p̂_i, p̂_j] = 0`,
+`[r̂_i, p̂_j] = iħ δ_ij` (Griffiths Eq. 3.xx / 4.xx). The angular momentum is `L̂_i = ∑ ε_ijk r̂_j p̂_k`. -/
+
+section Canonical
+
+variable {A : Type*} [Ring A] [Algebra ℂ A]
+
+/-- Leibniz rule for the commutator in an associative ring: `[a b, c] = a [b, c] + [a, c] b`. -/
+lemma lie_mul_left' (a b c : A) : ⁅a * b, c⁆ = a * ⁅b, c⁆ + ⁅a, c⁆ * b := by
+  simp only [Ring.lie_def]; noncomm_ring
+
+/-- Leibniz rule for the commutator in an associative ring: `[a, b c] = [a, b] c + b [a, c]`. -/
+lemma lie_mul_right' (a b c : A) : ⁅a, b * c⁆ = ⁅a, b⁆ * c + b * ⁅a, c⁆ := by
+  simp only [Ring.lie_def]; noncomm_ring
+
+/-- Additivity of the commutator in its first slot. -/
+lemma add_lie' (a b c : A) : ⁅a + b, c⁆ = ⁅a, c⁆ + ⁅b, c⁆ := by
+  simp only [Ring.lie_def]; noncomm_ring
+
+/-- Additivity of the commutator in its second slot. -/
+lemma lie_add' (a b c : A) : ⁅a, b + c⁆ = ⁅a, b⁆ + ⁅a, c⁆ := by
+  simp only [Ring.lie_def]; noncomm_ring
+
+/-- The commutator is `ℂ`-linear in its second slot. -/
+lemma lie_smul' (c : ℂ) (a b : A) : ⁅a, c • b⁆ = c • ⁅a, b⁆ := by
+  simp only [Ring.lie_def, smul_sub, mul_smul_comm, smul_mul_assoc]
+
+/-- The commutator is `ℂ`-linear in its first slot. -/
+lemma smul_lie' (c : ℂ) (a b : A) : ⁅c • a, b⁆ = c • ⁅a, b⁆ := by
+  simp only [Ring.lie_def, smul_sub, mul_smul_comm, smul_mul_assoc]
+
+/-- The angular momentum `L̂_i = ∑_{j,k} ε_ijk r̂_j p̂_k` (Griffiths Eq. 4.xx, `L = r × p`). -/
+def Lop (r p : Fin 3 → A) (i : Fin 3) : A := ∑ j, ∑ k, levi i j k • (r j * p k)
+
+/-- Commutator of `r̂_j p̂_k` with `r̂_l` from the canonical relations. -/
+private lemma comm_rp_r (ħ : ℝ) (r p : Fin 3 → A) (hrr : ∀ i j, ⁅r i, r j⁆ = 0)
+    (hrp : ∀ i j, ⁅r i, p j⁆ = if i = j then (I * (ħ : ℂ)) • (1 : A) else 0) (j k l : Fin 3) :
+    ⁅r j * p k, r l⁆ = -(if l = k then (I * (ħ : ℂ)) • r j else 0) := by
+  have hpr : ⁅p k, r l⁆ = -(if l = k then (I * (ħ : ℂ)) • (1 : A) else 0) := by
+    have h := hrp l k
+    rw [Ring.lie_def] at h ⊢
+    rw [← h, neg_sub]
+  rw [lie_mul_left', hrr, hpr]
+  split_ifs <;> simp [mul_smul_comm]
+
+/-- Commutator of `r̂_j p̂_k` with `p̂_l` from the canonical relations. -/
+private lemma comm_rp_p (ħ : ℝ) (r p : Fin 3 → A) (hpp : ∀ i j, ⁅p i, p j⁆ = 0)
+    (hrp : ∀ i j, ⁅r i, p j⁆ = if i = j then (I * (ħ : ℂ)) • (1 : A) else 0) (j k l : Fin 3) :
+    ⁅r j * p k, p l⁆ = if j = l then (I * (ħ : ℂ)) • p k else 0 := by
+  rw [lie_mul_left', hpp, hrp]
+  split_ifs <;> simp [mul_smul_comm]
+
+/-- Griffiths Eqs. (4.99), (6.33): `[L̂_i, r̂_l] = iħ ∑_k ε_ilk r̂_k`, i.e. `r̂` is a vector
+operator for `L̂`. -/
+theorem lop_comm_r (ħ : ℝ) (r p : Fin 3 → A) (hrr : ∀ i j, ⁅r i, r j⁆ = 0)
+    (hrp : ∀ i j, ⁅r i, p j⁆ = if i = j then (I * (ħ : ℂ)) • (1 : A) else 0) (i l : Fin 3) :
+    ⁅Lop r p i, r l⁆ = (I * (ħ : ℂ)) • ∑ k, levi i l k • r k := by
+  fin_cases i <;> fin_cases l <;>
+    simp only [Lop, Fin.sum_univ_three, add_lie', lie_add', lie_smul', smul_lie', comm_rp_r ħ r p hrr hrp] <;>
+    simp [levi, smul_smul, smul_neg, smul_add, smul_ite] <;>
+    module
+
+/-- Griffiths Eqs. (4.122), (6.33): `[L̂_i, p̂_l] = iħ ∑_k ε_ilk p̂_k`. -/
+theorem lop_comm_p (ħ : ℝ) (r p : Fin 3 → A) (hpp : ∀ i j, ⁅p i, p j⁆ = 0)
+    (hrp : ∀ i j, ⁅r i, p j⁆ = if i = j then (I * (ħ : ℂ)) • (1 : A) else 0) (i l : Fin 3) :
+    ⁅Lop r p i, p l⁆ = (I * (ħ : ℂ)) • ∑ k, levi i l k • p k := by
+  fin_cases i <;> fin_cases l <;>
+    simp only [Lop, Fin.sum_univ_three, add_lie', lie_add', lie_smul', smul_lie', comm_rp_p ħ r p hpp hrp] <;>
+    simp [levi, smul_smul, smul_neg, smul_add, smul_ite] <;>
+    module
+
+/-- Griffiths Eq. (4.122) / Section 6.5: `[L̂_i, L̂_j] = iħ ∑_k ε_ijk L̂_k`. -/
+theorem lop_comm_LL (ħ : ℝ) (r p : Fin 3 → A) (hrr : ∀ i j, ⁅r i, r j⁆ = 0)
+    (hpp : ∀ i j, ⁅p i, p j⁆ = 0)
+    (hrp : ∀ i j, ⁅r i, p j⁆ = if i = j then (I * (ħ : ℂ)) • (1 : A) else 0) (i j : Fin 3) :
+    ⁅Lop r p i, Lop r p j⁆ = (I * (ħ : ℂ)) • ∑ k, levi i j k • Lop r p k := by
+  rw [show Lop r p j = ∑ a, ∑ b, levi j a b • (r a * p b) from rfl]
+  simp only [Fin.sum_univ_three, lie_add', lie_smul', lie_mul_right',
+    lop_comm_r ħ r p hrr hrp, lop_comm_p ħ r p hpp hrp]
+  fin_cases i <;> fin_cases j <;> simp [Lop, Fin.sum_univ_three, levi, smul_smul, smul_add,
+    smul_neg, smul_ite] <;> module
+
+/-- Generic Casimir lemma: if `X̂` transforms as a vector operator for `L̂`, then `L̂_i` commutes
+with `∑_k X̂_k X̂_k`. Applied to `X̂ = r̂`, `p̂`, `L̂` (Table 6.1: `r̂·r̂`, `p̂·p̂`, `L̂·L̂` are
+scalars). -/
+theorem casimir_comm_zero (ħ : ℝ) (L X : Fin 3 → A)
+    (hX : ∀ i k, ⁅L i, X k⁆ = (I * (ħ : ℂ)) • ∑ m, levi i k m • X m) (i : Fin 3) :
+    ⁅L i, ∑ k, X k * X k⁆ = 0 := by
+  simp only [Fin.sum_univ_three, lie_add', lie_mul_right', hX]
+  fin_cases i <;> simp [levi, smul_add, smul_smul, smul_neg, smul_ite, Fin.sum_univ_three] <;>
+    module
+
+/-- Table 6.1 / Eq. (6.34): `r̂·r̂` is a scalar operator, `[L̂_i, r̂·r̂] = 0`. -/
+theorem rdotr_scalar (ħ : ℝ) (r p : Fin 3 → A) (hrr : ∀ i j, ⁅r i, r j⁆ = 0)
+    (hrp : ∀ i j, ⁅r i, p j⁆ = if i = j then (I * (ħ : ℂ)) • (1 : A) else 0) :
+    IsScalarOp (Lop r p) (∑ k, r k * r k) :=
+  fun i => casimir_comm_zero ħ (Lop r p) r (fun i k => lop_comm_r ħ r p hrr hrp i k) i
+
+/-- Table 6.1 / Eq. (6.34): `p̂·p̂` is a scalar operator, `[L̂_i, p̂·p̂] = 0`. -/
+theorem pdotp_scalar (ħ : ℝ) (r p : Fin 3 → A) (hpp : ∀ i j, ⁅p i, p j⁆ = 0)
+    (hrp : ∀ i j, ⁅r i, p j⁆ = if i = j then (I * (ħ : ℂ)) • (1 : A) else 0) :
+    IsScalarOp (Lop r p) (∑ k, p k * p k) :=
+  fun i => casimir_comm_zero ħ (Lop r p) p (fun i k => lop_comm_p ħ r p hpp hrp i k) i
+
+/-- Table 6.1 / Eq. (6.38)-type statement: `L̂·L̂` is a scalar operator, `[L̂_i, L̂·L̂] = 0`. -/
+theorem LdotL_scalar (ħ : ℝ) (r p : Fin 3 → A) (hrr : ∀ i j, ⁅r i, r j⁆ = 0)
+    (hpp : ∀ i j, ⁅p i, p j⁆ = 0)
+    (hrp : ∀ i j, ⁅r i, p j⁆ = if i = j then (I * (ħ : ℂ)) • (1 : A) else 0) :
+    IsScalarOp (Lop r p) (∑ k, Lop r p k * Lop r p k) :=
+  fun i => casimir_comm_zero ħ (Lop r p) (Lop r p)
+    (fun i k => lop_comm_LL ħ r p hrr hpp hrp i k) i
+
+/-- Griffiths Eq. (6.33)–(6.38) context: if `[H, L̂_k] = 0` for all `k`, then `H` commutes with
+`L̂·L̂` (the first relation of Eq. 6.38). -/
+theorem comm_H_LdotL (H : A) (L : Fin 3 → A) (hH : ∀ k, ⁅H, L k⁆ = 0) :
+    ⁅H, ∑ k, L k * L k⁆ = 0 := by
+  simp only [Fin.sum_univ_three, lie_add', lie_mul_right', hH, mul_zero, zero_mul, add_zero]
+
+end Canonical
+
+/-! ## Rotational invariance and conservation (Eqs. 6.35–6.38) -/
+
+/-- `⁅x, y⁆ = 0` is the same as `x` and `y` commuting. -/
+lemma commute_of_lie_zero {A : Type*} [Ring A] {x y : A} (h : ⁅x, y⁆ = 0) : Commute x y := by
+  rw [Ring.lie_def] at h
+  exact sub_eq_zero.mp h
+
+/-- Griffiths Eq. (6.35): if `H` commutes with the generators `L̂_k`, it commutes with every
+finite rotation `R̂_n(φ) = exp[−(iφ/ħ) n̂·L̂]` (Eq. 6.32). -/
+theorem eq635_rotN {ι : Type*} [Fintype ι] [DecidableEq ι] (H : Matrix ι ι ℂ)
+    (L : Fin 3 → Matrix ι ι ℂ) (hH : ∀ k, Commute H (L k)) (nv : Fin 3 → ℝ) (ħ φ : ℝ) :
+    Commute H (rotN nv ħ φ L) := by
+  unfold rotN
+  have hsum : Commute H (∑ k, (nv k : ℂ) • L k) :=
+    Commute.sum_right _ _ _ (fun k _ => (hH k).smul_right _)
+  exact (hsum.smul_right _).exp_right
+
+/-- Griffiths Eq. (6.35) ⟹ Eq. (6.36) (infinitesimal form): if `H` commutes with the infinitesimal
+rotations `R̂_n(δ) ≈ 1 − (iδ/ħ) n̂·L̂` for some `δ ≠ 0`, then `H` commutes with the generator
+`n̂·L̂`; for `n̂ = ê_k` this gives `[H, L̂_k] = 0` (Eq. 6.36). -/
+theorem eq636_of_infinitesimal {A : Type*} [Ring A] [Algebra ℂ A] (ħ : ℝ) (hħ : ħ ≠ 0)
+    (H X : A) (hR : ∀ δ : ℝ, δ ≠ 0 → Commute H (1 - (I * (δ : ℂ) / (ħ : ℂ)) • X)) :
+    Commute H X := by
+  have hc : I * (ħ : ℂ) / (ħ : ℂ) = I := by
+    have hħC : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+    field_simp
+  have h1 := hR ħ hħ
+  rw [hc] at h1
+  have h2 : Commute H (I • X) := by
+    have := (Commute.one_right H).sub_right h1
+    simpa using this
+  have h3 := h2.smul_right I⁻¹
+  rwa [inv_smul_smul₀ Complex.I_ne_zero] at h3
+
+/-- Griffiths Eq. (6.36): `[H, L̂·L̂] = 0` and `[H, L̂_k] = 0` imply the first relation of
+Eq. (6.38), `[H, L̂²] = 0`, where `L̂² = ∑_k L̂_k L̂_k`. -/
+theorem eq638_H_L2 {A : Type*} [Ring A] [Algebra ℂ A] (H : A) (L : Fin 3 → A) (hH : ∀ k, ⁅H, L k⁆ = 0) :
+    ⁅H, ∑ k, L k * L k⁆ = 0 :=
+  comm_H_LdotL H L hH
+
+/-- Griffiths Eq. (6.38), third relation: `[L̂_z, L̂²] = 0` (in the canonical algebra). -/
+theorem eq638_Lz_L2 {A : Type*} [Ring A] [Algebra ℂ A] (ħ : ℝ) (r p : Fin 3 → A)
+    (hrr : ∀ i j, ⁅r i, r j⁆ = 0) (hpp : ∀ i j, ⁅p i, p j⁆ = 0)
+    (hrp : ∀ i j, ⁅r i, p j⁆ = if i = j then (I * (ħ : ℂ)) • (1 : A) else 0) :
+    ⁅Lop r p 2, ∑ k, Lop r p k * Lop r p k⁆ = 0 :=
+  LdotL_scalar ħ r p hrr hpp hrp 2
+
+/-- Griffiths Eq. (6.37) (Ehrenfest): for a Hamiltonian commuting with the (time-independent)
+observable `L̂`, `d⟨L̂⟩/dt = (i/ħ)⟨[Ĥ, L̂]⟩ = 0`, so `⟨L̂⟩` is constant in time. Here `Ĥ` is a
+bounded Hermitian Hamiltonian on a complex Hilbert space generating the evolution `ψ(t)`
+(Core `Quantum.SolvesSchrodinger`). -/
+theorem eq637_conserved {Hs : Type*} [NormedAddCommGroup Hs] [InnerProductSpace ℂ Hs]
+    {ħ : ℝ} {Ham : Hs →L[ℂ] Hs} (hH : Quantum.IsHermitian (Ham : Hs →ₗ[ℂ] Hs))
+    {ψ : ℝ → Hs} (hψ : Quantum.SolvesSchrodinger ħ Ham ψ) (Lc : Hs →L[ℂ] Hs)
+    (hcomm : ⁅Ham, Lc⁆ = 0) :
+    (∀ s, HasDerivAt (fun u => Quantum.expect (Lc : Hs →ₗ[ℂ] Hs) (ψ u)) 0 s) ∧
+      ∀ s t : ℝ, Quantum.expect (Lc : Hs →ₗ[ℂ] Hs) (ψ s)
+        = Quantum.expect (Lc : Hs →ₗ[ℂ] Hs) (ψ t) := by
+  have hd : ∀ s, HasDerivAt (fun u => Quantum.expect (Lc : Hs →ₗ[ℂ] Hs) (ψ u)) 0 s := by
+    intro s
+    have h := Quantum.ehrenfest hH hψ Lc s
+    rw [hcomm] at h
+    simpa [Quantum.expect] using h
+  refine ⟨hd, ?_⟩
+  exact is_const_of_deriv_eq_zero (fun s => (hd s).differentiableAt) (fun s => (hd s).deriv)
+
+/-- Griffiths Eqs. (6.35)–(6.38) for a central potential: a Hamiltonian
+`Ĥ = p̂·p̂/2m + ∑_j c_j (r̂·r̂)^j` (a potential that is a polynomial in `r²`; a general `V(r)`
+needs functional calculus and is not formalised here) commutes with each `L̂_i`. -/
+theorem central_poly_comm_L {A : Type*} [Ring A] [Algebra ℂ A] (ħ mass : ℝ)
+    (r p : Fin 3 → A) (hrr : ∀ i j, ⁅r i, r j⁆ = 0) (hpp : ∀ i j, ⁅p i, p j⁆ = 0)
+    (hrp : ∀ i j, ⁅r i, p j⁆ = if i = j then (I * (ħ : ℂ)) • (1 : A) else 0)
+    (n : ℕ) (c : ℕ → ℂ) (i : Fin 3) :
+    Commute ((1 / (2 * (mass : ℂ))) • ∑ k, p k * p k
+        + ∑ j ∈ Finset.range n, c j • (∑ k, r k * r k) ^ j) (Lop r p i) := by
+  have hR : Commute (Lop r p i) (∑ k, r k * r k) :=
+    commute_of_lie_zero (rdotr_scalar ħ r p hrr hrp i)
+  have hP : Commute (Lop r p i) (∑ k, p k * p k) :=
+    commute_of_lie_zero (pdotp_scalar ħ r p hpp hrp i)
+  have hsum : Commute (Lop r p i) (∑ j ∈ Finset.range n, c j • (∑ k, r k * r k) ^ j) :=
+    Commute.sum_right _ _ _ (fun j _ => ((hR.pow_right j).smul_right _))
+  exact (((hP.smul_right _).add_right hsum)).symm
+
+/-- Griffiths Eq. (6.33): the position, momentum and angular momentum operators are vector
+operators, `r̂`, `p̂` and `L̂ = r̂ × p̂` (Table 6.1, the three commutators quoted after it). -/
+theorem vectorOp_r {A : Type*} [Ring A] [Algebra ℂ A] (ħ : ℝ) (r p : Fin 3 → A)
+    (hrr : ∀ i j, ⁅r i, r j⁆ = 0) (hrp : ∀ i j, ⁅r i, p j⁆ = if i = j then (I * (ħ : ℂ)) • (1 : A) else 0) :
+    IsVectorOp ħ (Lop r p) r :=
+  fun i j => lop_comm_r ħ r p hrr hrp i j
+
+theorem vectorOp_p {A : Type*} [Ring A] [Algebra ℂ A] (ħ : ℝ) (r p : Fin 3 → A)
+    (hpp : ∀ i j, ⁅p i, p j⁆ = 0) (hrp : ∀ i j, ⁅r i, p j⁆ = if i = j then (I * (ħ : ℂ)) • (1 : A) else 0) :
+    IsVectorOp ħ (Lop r p) p :=
+  fun i j => lop_comm_p ħ r p hpp hrp i j
+
+theorem vectorOp_L {A : Type*} [Ring A] [Algebra ℂ A] (ħ : ℝ) (r p : Fin 3 → A)
+    (hrr : ∀ i j, ⁅r i, r j⁆ = 0) (hpp : ∀ i j, ⁅p i, p j⁆ = 0)
+    (hrp : ∀ i j, ⁅r i, p j⁆ = if i = j then (I * (ħ : ℂ)) • (1 : A) else 0) :
+    IsVectorOp ħ (Lop r p) (Lop r p) :=
+  fun i j => lop_comm_LL ħ r p hrr hpp hrp i j
+
 end Griffiths.Ch6
