@@ -97,11 +97,22 @@ def expansion3 (ħ : ℝ) (c : ℕ → ℂ) (ψ : ℕ → ℝ → ℝ → ℝ �
     (x y z t : ℝ) : ℂ :=
   ∑' n, c n * stationary3 ħ (E n) (ψ n) x y z t
 
-/-- Griffiths Eq. (4.9), statement only: a summable expansion of solutions of (4.8) solves (4.4).
-The proof needs term-by-term differentiation of the series and C² regularity of each `ψₙ`. -/
+/-- Griffiths Eq. (4.9), infinite series, statement only. Let `ħ, m ≠ 0`, let each `ψₙ` be a `C²`
+solution of (4.8) with energy `Eₙ`, and assume the series `Σₙ cₙ ψₙ e^{−iEₙt/ħ}` together with its
+term-wise Laplacian and time derivative converge absolutely, with the two derivatives taken
+term by term (the usual uniform-convergence side condition, stated here as hypotheses). Then
+the sum solves (4.4). The finite-sum case is proved as `expansion3_finite_solves`. -/
 def expansion3_solves_statement : Prop :=
   ∀ (ħ m : ℝ) (V : ℝ → ℝ → ℝ → ℝ) (c : ℕ → ℂ) (ψ : ℕ → ℝ → ℝ → ℝ → ℂ) (E : ℕ → ℝ),
-    (∀ n, TISE3 ħ m V (ψ n) (E n)) →
+    ħ ≠ 0 → m ≠ 0 → (∀ n, TISE3 ħ m V (ψ n) (E n)) →
+    (∀ n, ContDiff ℝ 2 (fun p : ℝ × ℝ × ℝ => ψ n p.1 p.2.1 p.2.2)) →
+    (∀ x y z t : ℝ, Summable (fun n => c n * stationary3 ħ (E n) (ψ n) x y z t)) →
+    (∀ x y z t : ℝ, Summable (fun n => deriv (fun s => c n * stationary3 ħ (E n) (ψ n) x y z s) t)) →
+    (∀ x y z t : ℝ, Summable (fun n => lap3 (fun a b d => c n * stationary3 ħ (E n) (ψ n) a b d t) x y z)) →
+    (∀ x y z t : ℝ, lap3 (fun a b d => expansion3 ħ c (fun n => ψ n) E a b d t) x y z
+      = ∑' n, lap3 (fun a b d => c n * stationary3 ħ (E n) (ψ n) a b d t) x y z) →
+    (∀ x y z t : ℝ, deriv (fun s => expansion3 ħ c (fun n => ψ n) E x y z s) t
+      = ∑' n, deriv (fun s => c n * stationary3 ħ (E n) (ψ n) x y z s) t) →
     TDSE3 ħ m V (expansion3 ħ c (fun n => ψ n) E)
 
 /-! ### Lemmas on the Cartesian operators -/
@@ -164,6 +175,175 @@ theorem stationary3_solves_TDSE {ħ m E : ℝ} (hħ : ħ ≠ 0) {V : ℝ → ℝ
   rw [hL, hR]
   linear_combination (ψ x y z * Complex.exp (-I * (E : ℂ) * (t : ℂ) / (ħ : ℂ))) * hII
     - (Complex.exp (-I * (E : ℂ) * (t : ℂ) / (ħ : ℂ))) * hk
+
+/-! ### Finite linear combinations of stationary solutions (finite form of Eq. 4.9) -/
+
+lemma dX_kmul (f : ℝ → ℝ → ℝ → ℂ) (k : ℂ) :
+    dX (fun a b c => k * f a b c) = fun a b c => k * dX f a b c := by
+  funext a b c
+  simp only [dX, deriv_const_mul_field']
+
+lemma dY_kmul (f : ℝ → ℝ → ℝ → ℂ) (k : ℂ) :
+    dY (fun a b c => k * f a b c) = fun a b c => k * dY f a b c := by
+  funext a b c
+  simp only [dY, deriv_const_mul_field']
+
+lemma dZ_kmul (f : ℝ → ℝ → ℝ → ℂ) (k : ℂ) :
+    dZ (fun a b c => k * f a b c) = fun a b c => k * dZ f a b c := by
+  funext a b c
+  simp only [dZ, deriv_const_mul_field']
+
+lemma lap3_const_mul' (f : ℝ → ℝ → ℝ → ℂ) (k : ℂ) :
+    lap3 (fun a b c => k * f a b c) = fun x y z => k * lap3 f x y z := by
+  funext x y z
+  simp only [lap3, dX_kmul, dY_kmul, dZ_kmul]
+  ring
+
+lemma slice_x_contDiff {F : ℝ → ℝ → ℝ → ℂ}
+    (hC : ContDiff ℝ 2 (fun p : ℝ × ℝ × ℝ => F p.1 p.2.1 p.2.2)) (b c : ℝ) :
+    ContDiff ℝ 2 (fun s : ℝ => F s b c) :=
+  hC.comp (by fun_prop : ContDiff ℝ 2 (fun s : ℝ => ((s, b, c) : ℝ × ℝ × ℝ)))
+
+lemma slice_y_contDiff {F : ℝ → ℝ → ℝ → ℂ}
+    (hC : ContDiff ℝ 2 (fun p : ℝ × ℝ × ℝ => F p.1 p.2.1 p.2.2)) (a c : ℝ) :
+    ContDiff ℝ 2 (fun s : ℝ => F a s c) :=
+  hC.comp (by fun_prop : ContDiff ℝ 2 (fun s : ℝ => ((a, s, c) : ℝ × ℝ × ℝ)))
+
+lemma slice_z_contDiff {F : ℝ → ℝ → ℝ → ℂ}
+    (hC : ContDiff ℝ 2 (fun p : ℝ × ℝ × ℝ => F p.1 p.2.1 p.2.2)) (a b : ℝ) :
+    ContDiff ℝ 2 (fun s : ℝ => F a b s) :=
+  hC.comp (by fun_prop : ContDiff ℝ 2 (fun s : ℝ => ((a, b, s) : ℝ × ℝ × ℝ)))
+
+/-- For a `C²` function, the `x`-derivative is differentiable in `x`. -/
+lemma dX_differentiable {F : ℝ → ℝ → ℝ → ℂ}
+    (hC : ContDiff ℝ 2 (fun p : ℝ × ℝ × ℝ => F p.1 p.2.1 p.2.2)) (b c : ℝ) :
+    Differentiable ℝ (fun s : ℝ => dX F s b c) :=
+  (slice_x_contDiff hC b c).differentiable_deriv_two
+
+lemma dY_differentiable {F : ℝ → ℝ → ℝ → ℂ}
+    (hC : ContDiff ℝ 2 (fun p : ℝ × ℝ × ℝ => F p.1 p.2.1 p.2.2)) (a c : ℝ) :
+    Differentiable ℝ (fun s : ℝ => dY F a s c) :=
+  (slice_y_contDiff hC a c).differentiable_deriv_two
+
+lemma dZ_differentiable {F : ℝ → ℝ → ℝ → ℂ}
+    (hC : ContDiff ℝ 2 (fun p : ℝ × ℝ × ℝ => F p.1 p.2.1 p.2.2)) (a b : ℝ) :
+    Differentiable ℝ (fun s : ℝ => dZ F a b s) :=
+  (slice_z_contDiff hC a b).differentiable_deriv_two
+
+lemma dX_finset_sum {ι : Type*} (S : Finset ι) (g : ι → ℝ → ℝ → ℝ → ℂ)
+    (hg : ∀ i ∈ S, ∀ b c : ℝ, Differentiable ℝ (fun s => g i s b c)) :
+    dX (fun a b c => ∑ i ∈ S, g i a b c) = fun a b c => ∑ i ∈ S, dX (g i) a b c := by
+  funext a b c
+  simp only [dX]
+  have h := deriv_sum (u := S) (A := fun i s => g i s b c) (x := a) (fun i hi => hg i hi b c a)
+  simpa only [Finset.sum_fn] using h
+
+lemma dY_finset_sum {ι : Type*} (S : Finset ι) (g : ι → ℝ → ℝ → ℝ → ℂ)
+    (hg : ∀ i ∈ S, ∀ a c : ℝ, Differentiable ℝ (fun s => g i a s c)) :
+    dY (fun a b c => ∑ i ∈ S, g i a b c) = fun a b c => ∑ i ∈ S, dY (g i) a b c := by
+  funext a b c
+  simp only [dY]
+  have h := deriv_sum (u := S) (A := fun i s => g i a s c) (x := b) (fun i hi => hg i hi a c b)
+  simpa only [Finset.sum_fn] using h
+
+lemma dZ_finset_sum {ι : Type*} (S : Finset ι) (g : ι → ℝ → ℝ → ℝ → ℂ)
+    (hg : ∀ i ∈ S, ∀ a b : ℝ, Differentiable ℝ (fun s => g i a b s)) :
+    dZ (fun a b c => ∑ i ∈ S, g i a b c) = fun a b c => ∑ i ∈ S, dZ (g i) a b c := by
+  funext a b c
+  simp only [dZ]
+  have h := deriv_sum (u := S) (A := fun i s => g i a b s) (x := c) (fun i hi => hg i hi a b c)
+  simpa only [Finset.sum_fn] using h
+
+/-- The Cartesian Laplacian commutes with finite sums of `C²` functions. -/
+lemma lap3_finset_sum {ι : Type*} (S : Finset ι) (f : ι → ℝ → ℝ → ℝ → ℂ)
+    (hC : ∀ i ∈ S, ContDiff ℝ 2 (fun p : ℝ × ℝ × ℝ => f i p.1 p.2.1 p.2.2)) :
+    lap3 (fun a b c => ∑ i ∈ S, f i a b c) = fun x y z => ∑ i ∈ S, lap3 (f i) x y z := by
+  have hX1 : dX (fun a b c => ∑ i ∈ S, f i a b c) = fun a b c => ∑ i ∈ S, dX (f i) a b c :=
+    dX_finset_sum S f (fun i hi b c => (slice_x_contDiff (hC i hi) b c).differentiable (by norm_num))
+  have hY1 : dY (fun a b c => ∑ i ∈ S, f i a b c) = fun a b c => ∑ i ∈ S, dY (f i) a b c :=
+    dY_finset_sum S f (fun i hi a c => (slice_y_contDiff (hC i hi) a c).differentiable (by norm_num))
+  have hZ1 : dZ (fun a b c => ∑ i ∈ S, f i a b c) = fun a b c => ∑ i ∈ S, dZ (f i) a b c :=
+    dZ_finset_sum S f (fun i hi a b => (slice_z_contDiff (hC i hi) a b).differentiable (by norm_num))
+  have hX2 : dX (dX (fun a b c => ∑ i ∈ S, f i a b c))
+      = fun a b c => ∑ i ∈ S, dX (dX (f i)) a b c := by
+    rw [hX1]
+    exact dX_finset_sum S (fun i a b c => dX (f i) a b c)
+      (fun i hi b c => dX_differentiable (hC i hi) b c)
+  have hY2 : dY (dY (fun a b c => ∑ i ∈ S, f i a b c))
+      = fun a b c => ∑ i ∈ S, dY (dY (f i)) a b c := by
+    rw [hY1]
+    exact dY_finset_sum S (fun i a b c => dY (f i) a b c)
+      (fun i hi a c => dY_differentiable (hC i hi) a c)
+  have hZ2 : dZ (dZ (fun a b c => ∑ i ∈ S, f i a b c))
+      = fun a b c => ∑ i ∈ S, dZ (dZ (f i)) a b c := by
+    rw [hZ1]
+    exact dZ_finset_sum S (fun i a b c => dZ (f i) a b c)
+      (fun i hi a b => dZ_differentiable (hC i hi) a b)
+  funext x y z
+  simp only [lap3]
+  rw [hX2, hY2, hZ2]
+  simp only [Finset.sum_add_distrib]
+
+lemma stationary3_contDiff {ħ E : ℝ} {ψ : ℝ → ℝ → ℝ → ℂ} (c : ℂ) (t : ℝ)
+    (hC : ContDiff ℝ 2 (fun p : ℝ × ℝ × ℝ => ψ p.1 p.2.1 p.2.2)) :
+    ContDiff ℝ 2 (fun p : ℝ × ℝ × ℝ => c * stationary3 ħ E ψ p.1 p.2.1 p.2.2 t) := by
+  unfold stationary3
+  exact contDiff_const.mul (hC.mul contDiff_const)
+
+/-- A constant multiple of a stationary solution solves the time-dependent equation (4.4). -/
+theorem stationary3_term_TDSE {ħ m E : ℝ} (hħ : ħ ≠ 0) {V : ℝ → ℝ → ℝ → ℝ} {ψ : ℝ → ℝ → ℝ → ℂ}
+    (c : ℂ) (hψ : TISE3 ħ m V ψ E) :
+    TDSE3 ħ m V (fun x y z t => c * stationary3 ħ E ψ x y z t) := by
+  have hG : TISE3 ħ m V (fun x y z => c * ψ x y z) E := by
+    intro x y z
+    have hl : lap3 (fun x y z => c * ψ x y z) = fun x y z => c * lap3 ψ x y z :=
+      lap3_const_mul' ψ c
+    rw [hl]
+    beta_reduce
+    linear_combination c * hψ x y z
+  have e : (fun x y z t => c * stationary3 ħ E ψ x y z t)
+      = stationary3 ħ E (fun x y z => c * ψ x y z) := by
+    funext x y z t
+    simp only [stationary3]
+    ring
+  rw [e]
+  exact stationary3_solves_TDSE hħ hG
+
+/-- Griffiths Eq. (4.9), finite form (proved): a finite linear combination
+`Ψ = Σₙ cₙ ψₙ e^{−iEₙt/ħ}` of `C²` solutions of the time-independent equation (4.8) solves the
+time-dependent equation (4.4). -/
+theorem expansion3_finite_solves {ħ m : ℝ} (hħ : ħ ≠ 0) (V : ℝ → ℝ → ℝ → ℝ)
+    {ι : Type*} (S : Finset ι) (c : ι → ℂ) (ψ : ι → ℝ → ℝ → ℝ → ℂ) (E : ι → ℝ)
+    (hψ : ∀ n ∈ S, TISE3 ħ m V (ψ n) (E n))
+    (hC : ∀ n ∈ S, ContDiff ℝ 2 (fun p : ℝ × ℝ × ℝ => ψ n p.1 p.2.1 p.2.2)) :
+    TDSE3 ħ m V (fun x y z t => ∑ n ∈ S, c n * stationary3 ħ (E n) (ψ n) x y z t) := by
+  intro x y z t
+  dsimp only
+  have hdiff : ∀ n ∈ S, DifferentiableAt ℝ
+      (fun s => c n * stationary3 ħ (E n) (ψ n) x y z s) t := by
+    intro n _
+    unfold stationary3
+    fun_prop
+  have hT : deriv (fun s => ∑ n ∈ S, c n * stationary3 ħ (E n) (ψ n) x y z s) t
+      = ∑ n ∈ S, deriv (fun s => c n * stationary3 ħ (E n) (ψ n) x y z s) t := by
+    have h := deriv_sum (u := S) (A := fun n s => c n * stationary3 ħ (E n) (ψ n) x y z s)
+      (x := t) (fun n hn => hdiff n hn)
+    simpa only [Finset.sum_fn] using h
+  have key := lap3_finset_sum S (fun n a b d => c n * stationary3 ħ (E n) (ψ n) a b d t)
+    (fun n hn => stationary3_contDiff (c n) t (hC n hn))
+  have hL : lap3 (fun a b d => ∑ n ∈ S, c n * stationary3 ħ (E n) (ψ n) a b d t) x y z
+      = ∑ n ∈ S, lap3 (fun a b d => c n * stationary3 ħ (E n) (ψ n) a b d t) x y z :=
+    congrFun (congrFun (congrFun key x) y) z
+  have hterm : ∀ n ∈ S, (I * (ħ : ℂ)) * deriv (fun s => c n * stationary3 ħ (E n) (ψ n) x y z s) t
+      = -((ħ : ℂ) ^ 2 / (2 * (m : ℂ)))
+          * lap3 (fun a b d => c n * stationary3 ħ (E n) (ψ n) a b d t) x y z
+        + (V x y z : ℂ) * (c n * stationary3 ħ (E n) (ψ n) x y z t) := by
+    intro n hn
+    exact stationary3_term_TDSE hħ (c n) (hψ n hn) x y z t
+  rw [hT, hL]
+  simp only [Finset.mul_sum]
+  rw [← Finset.sum_add_distrib]
+  exact Finset.sum_congr rfl hterm
 
 /-! ## 2. Spherical Laplacian and separation of variables (Eqs. 4.13–4.18) -/
 
