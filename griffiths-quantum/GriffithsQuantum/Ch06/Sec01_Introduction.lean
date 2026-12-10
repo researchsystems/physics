@@ -424,6 +424,84 @@ theorem c_parity_eigen_2p_z (R : ℝ → ℂ) (ψ : ℝ × ℝ × ℝ → ℂ)
   have := c_parity_eigen 1 0 R (fun θ => ((Real.cos θ : ℝ) : ℂ)) ψ legendreParity_1_0 hψ v
   simpa using this
 
+/-! ### General hydrogenic angular factors, all `ℓ` and `m` -/
+
+/-- The Legendre polynomial `P_ℓ(x)` given by the Rodrigues formula
+`P_ℓ(x) = (1 / (2^ℓ ℓ!)) dˡ/dxˡ (x² − 1)ˡ` (the standard Legendre polynomials that appear in
+the hydrogenic angular functions `Y_ℓ^m`). -/
+def legendreRodrigues (ℓ : ℕ) (x : ℝ) : ℝ :=
+  (1 / (2 ^ ℓ * (ℓ.factorial : ℝ))) * iteratedDeriv ℓ (fun t : ℝ => (t ^ 2 - 1) ^ ℓ) x
+
+/-- The polar angular factor of the hydrogenic orbital `Y_ℓ^m`, for the normalisation constant
+`N`: `Θ(θ) = N (sin θ)^{|m|} · (dᵏ/dxᵏ P_ℓ)(cos θ)` with `k = |m|`. This is the associated
+Legendre function `P_ℓ^{|m|}(cos θ) = (sin θ)^{|m|} (d/dx)^{|m|} P_ℓ(x)|_{x = cos θ}` times a
+constant. The azimuthal factor `e^{imφ}` and the radial factor `R_{nℓ}(r)` are separate. -/
+def hydrogenicAngular (ℓ : ℕ) (m : ℤ) (N θ : ℝ) : ℝ :=
+  N * sin θ ^ m.natAbs * iteratedDeriv m.natAbs (legendreRodrigues ℓ) (cos θ)
+
+/-- Parity of the `k`-th derivative of a function with a definite parity: if
+`f(−x) = σ f(x)` with `σ = ±1`, then `f^{(k)}(−x) = (−1)^k σ f^{(k)}(x)`. -/
+theorem iteratedDeriv_parity_pm1 (f : ℝ → ℝ) (σ : ℝ) (hσ : σ = 1 ∨ σ = -1)
+    (hf : ∀ x, f (-x) = σ * f x) (k : ℕ) (x : ℝ) :
+    iteratedDeriv k f (-x) = (-1 : ℝ) ^ k * σ * iteratedDeriv k f x := by
+  have h1 : (fun y => f (-y)) = fun y => σ * f y := funext hf
+  have h2 := iteratedDeriv_comp_neg k f x
+  rw [h1] at h2
+  have hs : ((-1 : ℝ) ^ k) * (-1 : ℝ) ^ k = 1 := by
+    rw [← mul_pow]; norm_num
+  rcases hσ with rfl | rfl
+  · simp only [one_mul, smul_eq_mul] at h2 ⊢
+    linear_combination (-(-1 : ℝ) ^ k) * h2 - (iteratedDeriv k f (-x)) * hs
+  · have h3 : iteratedDeriv k (fun y => (-1 : ℝ) * f y) x = -(iteratedDeriv k f x) := by
+      have : (fun y => (-1 : ℝ) * f y) = -f := by funext y; simp
+      rw [this, iteratedDeriv_neg]
+    rw [h3, smul_eq_mul] at h2
+    linear_combination (-(-1 : ℝ) ^ k) * h2 - (iteratedDeriv k f (-x)) * hs
+
+/-- The Rodrigues Legendre polynomial has parity `(−1)^ℓ`: `P_ℓ(−x) = (−1)^ℓ P_ℓ(x)`. -/
+theorem legendreRodrigues_neg (ℓ : ℕ) (x : ℝ) :
+    legendreRodrigues ℓ (-x) = (-1 : ℝ) ^ ℓ * legendreRodrigues ℓ x := by
+  have key := iteratedDeriv_parity_pm1 (fun t : ℝ => (t ^ 2 - 1) ^ ℓ) 1 (Or.inl rfl)
+    (fun t => by simp) ℓ x
+  unfold legendreRodrigues
+  rw [key]
+  ring
+
+/-- The hydrogenic angular factor under `θ ↦ π − θ`: `Θ(π − θ) = (−1)^{ℓ+|m|} Θ(θ)`. -/
+theorem hydrogenicAngular_pi_sub (ℓ : ℕ) (m : ℤ) (N θ : ℝ) :
+    hydrogenicAngular ℓ m N (π - θ) = (-1 : ℝ) ^ (ℓ + m.natAbs) * hydrogenicAngular ℓ m N θ := by
+  unfold hydrogenicAngular
+  rw [Real.sin_pi_sub, Real.cos_pi_sub]
+  have key := iteratedDeriv_parity_pm1 (legendreRodrigues ℓ) ((-1 : ℝ) ^ ℓ)
+    (neg_one_pow_eq_or ℝ ℓ) (legendreRodrigues_neg ℓ) m.natAbs (cos θ)
+  rw [key, pow_add]
+  ring
+
+/-- The hydrogenic angular factor (as a complex function) has Legendre parity `(ℓ, m)`. -/
+theorem hasLegendreParity_hydrogenic (ℓ : ℕ) (m : ℤ) (N : ℝ) :
+    HasLegendreParity ℓ m (fun θ => ((hydrogenicAngular ℓ m N θ : ℝ) : ℂ)) := by
+  unfold HasLegendreParity
+  intro θ
+  show ((hydrogenicAngular ℓ m N (π - θ) : ℝ) : ℂ) = _
+  rw [hydrogenicAngular_pi_sub]
+  push_cast
+  ring
+
+/-- Griffiths Problem 6.1(c), for the hydrogenic orbitals of every `ℓ` and `m`. A stationary
+state of a central potential has the form `ψ_{nℓm}(r,θ,φ) = R_{nℓ}(r) Θ(θ) e^{imφ}`, with
+`Θ(θ) = hydrogenicAngular ℓ m N θ` (a constant `N`, which absorbs the normalisation constants
+including `1/√(2π)`, and any `R_{nℓ}` being arbitrary). Then `Π̂ψ_{nℓm} = (−1)^ℓ ψ_{nℓm}`,
+so the parity eigenvalue depends only on `ℓ`, not on `m` or on the radial function. The
+hypothesis `|m| ≤ ℓ` is the usual range of `m`; the identity holds in any case. -/
+theorem c_hydrogenic_parity_eigen (ℓ : ℕ) (m : ℤ) (N : ℝ) (_hm : m.natAbs ≤ ℓ)
+    (R : ℝ → ℂ) (ψ : ℝ × ℝ × ℝ → ℂ)
+    (hψ : ∀ r θ φ : ℝ, polarOf ψ r θ φ =
+      R r * ((hydrogenicAngular ℓ m N θ : ℝ) : ℂ) * Complex.exp ((m : ℂ) * (φ : ℂ) * Complex.I))
+    (v : ℝ × ℝ × ℝ) :
+    parity3 ψ v = (-1 : ℂ) ^ ℓ * ψ v :=
+  c_parity_eigen ℓ m R (fun θ => ((hydrogenicAngular ℓ m N θ : ℝ) : ℂ)) ψ
+    (hasLegendreParity_hydrogenic ℓ m N) hψ v
+
 end Problem6_1
 
 end Griffiths.Ch6
