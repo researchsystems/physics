@@ -919,10 +919,10 @@ end Position
 section Problem39
 
 /-- Energy levels of the infinite square well of width `a` and particle mass `m` (Griffiths
-Eq. 2.23): `E_n = n²π²ħ²/(2ma²)`. -/
+Section 2.2): `E_n = n²π²ħ²/(2ma²)`. -/
 def infWellEnergy (ħ m a : ℝ) (n : ℕ) : ℝ := (n : ℝ) ^ 2 * (π ^ 2 * ħ ^ 2 / (2 * m * a ^ 2))
 
-/-- Stationary states of the infinite square well (Griffiths Eq. 2.19, `ψ_n(x) = √(2/a) sin(nπx/a)`
+/-- Stationary states of the infinite square well (Griffiths Section 2.2, `ψ_n(x) = √(2/a) sin(nπx/a)`
 inside the well); they vanish at and beyond the walls. -/
 def infWellState (a : ℝ) (n : ℕ) (x : ℝ) : ℂ :=
   ((Real.sqrt (2 / a) * Real.sin ((n : ℝ) * π * x / a) : ℝ) : ℂ)
