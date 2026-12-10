@@ -234,4 +234,97 @@ theorem problem_12_5 :
     simp only [map_mul, map_neg, Complex.conj_I, s2_conj]
     linear_combination (-I ^ 2) * s2_mul_self - (1 / 2 : ℂ) * Complex.I_sq
 
+/-! ### Mixed states: Eqs. (12.27)–(12.35) and Problem 12.6(a) -/
+
+section Mixed
+
+variable {m : Type*} [Fintype m]
+
+/-- Griffiths Eq. (12.29): `ρᵢⱼ = ∑ₖ pₖ ⟨eᵢ|Ψₖ⟩⟨Ψₖ|eⱼ⟩`. -/
+theorem mixedDM_apply (p : m → ℝ) (ψ : m → ι → ℂ) (i j : ι) :
+    mixedDM p ψ i j = ∑ k, (p k : ℂ) * (braket (basisVec i) (ψ k) * braket (ψ k) (basisVec j)) := by
+  simp only [mixedDM, Matrix.sum_apply, Matrix.smul_apply, smul_eq_mul, pureDM_apply_eq_braket]
+
+/-- Griffiths Eq. (12.31) (Problem 12.6(a)): the mixed-state density matrix is Hermitian. -/
+theorem mixedDM_isHermitian (p : m → ℝ) (ψ : m → ι → ℂ) : (mixedDM p ψ).IsHermitian := by
+  unfold mixedDM Matrix.IsHermitian
+  rw [Matrix.conjTranspose_sum]
+  refine Finset.sum_congr rfl fun k _ => ?_
+  rw [Matrix.conjTranspose_smul]
+  have h : (pureDM (ψ k))ᴴ = pureDM (ψ k) := pureDM_isHermitian (ψ k)
+  rw [h]
+  simp
+
+/-- Griffiths Eq. (12.32) (Problem 12.6(a)): `Tr ρ̂ = ∑ₖ pₖ = 1` for normalised members. -/
+theorem trace_mixedDM (p : m → ℝ) (ψ : m → ι → ℂ) (hψ : ∀ k, Normalized (ψ k))
+    (hp : ∑ k, p k = 1) : (mixedDM p ψ).trace = 1 := by
+  have h1 : ∀ k, (pureDM (ψ k)).trace = 1 := fun k => trace_pureDM_of_normalized (hψ k)
+  unfold mixedDM
+  simp only [Matrix.trace_sum, Matrix.trace_smul, h1, smul_eq_mul, mul_one]
+  rw [← Complex.ofReal_sum, hp, Complex.ofReal_one]
+
+/-- Griffiths Eqs. (12.27) and (12.33): the ensemble average `∑ₖ pₖ ⟨Ψₖ|Â|Ψₖ⟩` equals
+`Tr(ρ̂ Â)`. -/
+theorem trace_mixedDM_mul (p : m → ℝ) (ψ : m → ι → ℂ) (A : Matrix ι ι ℂ) :
+    (mixedDM p ψ * A).trace = ∑ k, (p k : ℂ) * expectVec A (ψ k) := by
+  unfold mixedDM
+  simp only [Finset.sum_mul, Matrix.smul_mul, Matrix.trace_sum, Matrix.trace_smul, smul_eq_mul,
+    trace_pureDM_mul]
+
+/-- Griffiths Eq. (12.34) (Problem 12.6(a)): if the probabilities are constant (`dpₖ/dt = 0`)
+and each member obeys `iħ dΨₖ/dt = ĤΨₖ` with Hermitian `Ĥ`, then `iħ dρ̂/dt = [Ĥ, ρ̂]`. -/
+theorem mixedDM_schrodinger {H : Matrix ι ι ℂ} (hH : H.IsHermitian) {ħ : ℝ} (p : m → ℝ)
+    {ψ dψ : ℝ → m → ι → ℂ} (hψ : ∀ k i t, HasDerivAt (fun s => ψ s k i) (dψ t k i) t)
+    (hS : ∀ k t, (I * (ħ : ℂ)) • dψ t k = H *ᵥ ψ t k) (t : ℝ) (i j : ι) :
+    I * (ħ : ℂ) * deriv (fun s => mixedDM p (ψ s) i j) t = ⁅H, mixedDM p (ψ t)⁆ i j := by
+  have hfun : (fun s => mixedDM p (ψ s) i j)
+      = fun s => ∑ k, (p k : ℂ) * pureDM (ψ s k) i j := by
+    funext s
+    simp [mixedDM, Matrix.sum_apply]
+  have hD : HasDerivAt (fun s => mixedDM p (ψ s) i j)
+      (∑ k, (p k : ℂ) * (dψ t k i * conj (ψ t k j) + ψ t k i * conj (dψ t k j))) t := by
+    rw [hfun]
+    apply HasDerivAt.fun_sum
+    intro k _
+    exact (pureDM_hasDerivAt (fun i' t' => hψ k i' t') i j t).const_mul (p k : ℂ)
+  rw [hD.deriv, Finset.mul_sum]
+  have hR : ⁅H, mixedDM p (ψ t)⁆ i j = ∑ k, (p k : ℂ) * ⁅H, pureDM (ψ t k)⁆ i j := by
+    simp only [mixedDM, Ring.lie_def, Finset.mul_sum, Finset.sum_mul, Matrix.mul_smul,
+      Matrix.smul_mul, Matrix.sub_apply, Matrix.sum_apply, Matrix.smul_apply, smul_eq_mul]
+    rw [← Finset.sum_sub_distrib]
+    exact Finset.sum_congr rfl fun k _ => by ring
+  rw [hR]
+  refine Finset.sum_congr rfl fun k _ => ?_
+  have hk := pureDM_schrodinger hH (fun i' t' => hψ k i' t') (fun t' => hS k t') t i j
+  rw [(pureDM_hasDerivAt (fun i' t' => hψ k i' t') i j t).deriv] at hk
+  rw [← hk]
+  ring
+
+end Mixed
+
+/-! ### Example 12.2 (Griffiths Eqs. 12.36–12.37) -/
+
+/-- Example 12.2: an electron that is spin up or spin down along `z`, each with probability
+`1/2`; the states are `e₀` (spin up) and `e₁` (spin down). -/
+def ex12_2States : Fin 2 → Fin 2 → ℂ := ![basisVec 0, basisVec 1]
+
+/-- The probabilities `p₁ = p₂ = 1/2` of Example 12.2. -/
+def ex12_2Probs : Fin 2 → ℝ := fun _ => 1 / 2
+
+/-- Example 12.2 (Griffiths Eqs. 12.36–12.37): the density matrix of the equal mixture is
+`ρ = (1/2) 𝟙`, Hermitian with trace 1, but `ρ² ≠ ρ`, so it is not a pure state (Eq. 12.35). -/
+theorem example_12_2 :
+    mixedDM ex12_2Probs ex12_2States = !![1 / 2, 0; 0, 1 / 2] ∧
+    mixedDM ex12_2Probs ex12_2States * mixedDM ex12_2Probs ex12_2States
+      ≠ mixedDM ex12_2Probs ex12_2States := by
+  have hM : mixedDM ex12_2Probs ex12_2States = !![1 / 2, 0; 0, 1 / 2] := by
+    ext i j
+    fin_cases i <;> fin_cases j <;>
+      simp [mixedDM, pureDM, ex12_2States, ex12_2Probs, basisVec, Fin.sum_univ_two]
+  refine ⟨hM, ?_⟩
+  rw [hM]
+  intro h
+  have h00 := congrFun (congrFun h 0) 0
+  norm_num [Matrix.mul_apply, Fin.sum_univ_two] at h00
+
 end Griffiths.Ch12
