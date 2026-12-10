@@ -134,4 +134,67 @@ theorem tise_iff_dimless {ħ m ω E : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 
     exact (hoAlg_equiv hħ hm hω hc (deriv (deriv φ) (c * x)) (φ (c * x)) (x := x) (E := E)).2
       (h (c * x))
 
+/-! ## The Gaussian factor and the asymptotic check (Eqs. 2.75–2.76) -/
+
+/-- The Gaussian `e^{−ξ²/2}` (Griffiths Eq. 2.76, decaying branch), as a complex function. -/
+def gaussE (ξ : ℝ) : ℂ := Complex.exp (-(1 / 2 : ℂ) * (ξ : ℂ) ^ 2)
+
+/-- The growing exponential `e^{+ξ²/2}` (Griffiths Eq. 2.76, the `B` term). -/
+def gaussPlusE (ξ : ℝ) : ℂ := Complex.exp ((1 / 2 : ℂ) * (ξ : ℂ) ^ 2)
+
+/-- Derivative of `ξ ↦ exp (s ξ²)` for a complex constant `s`. -/
+theorem hasDerivAt_expSq (s : ℂ) (ξ : ℝ) :
+    HasDerivAt (fun y : ℝ => Complex.exp (s * (y : ℂ) ^ 2))
+      (Complex.exp (s * (ξ : ℂ) ^ 2) * (2 * s * ξ)) ξ := by
+  have hx : HasDerivAt (fun y : ℝ => (y : ℂ)) 1 ξ := by
+    simpa using (hasDerivAt_id ξ).ofReal_comp
+  have h2 : HasDerivAt (fun y : ℝ => s * (y : ℂ) ^ 2) (s * (2 * ξ)) ξ := by
+    have e : (fun y : ℝ => s * (y : ℂ) ^ 2) = fun y : ℝ => s * ((y : ℂ) * (y : ℂ)) := by
+      funext y; ring
+    rw [e]
+    convert (hx.mul hx).const_mul s using 1
+    ring
+  convert h2.cexp using 1
+  ring
+
+/-- `e^{−ξ²/2}` has derivative `−ξ e^{−ξ²/2}`. -/
+theorem hasDerivAt_gaussE (ξ : ℝ) : HasDerivAt gaussE (-(ξ : ℂ) * gaussE ξ) ξ := by
+  have h' : HasDerivAt gaussE (Complex.exp (-(1 / 2 : ℂ) * (ξ : ℂ) ^ 2) * (2 * (-(1 / 2 : ℂ)) * ξ)) ξ :=
+    hasDerivAt_expSq (-(1 / 2 : ℂ)) ξ
+  refine h'.congr_deriv ?_
+  show _ = -(ξ : ℂ) * Complex.exp (-(1 / 2 : ℂ) * (ξ : ℂ) ^ 2)
+  ring
+
+/-- Griffiths Eq. (2.76) ("check it!"): `ψ = e^{−ξ²/2}` solves `ψ'' = (ξ² − 1) ψ`, i.e. the
+asymptotic equation (2.75) is solved with `K = 1` exactly. -/
+theorem gaussE_second_deriv (ξ : ℝ) :
+    deriv (deriv gaussE) ξ = ((ξ : ℂ) ^ 2 - 1) * gaussE ξ := by
+  have hx : HasDerivAt (fun y : ℝ => (y : ℂ)) 1 ξ := by
+    simpa using (hasDerivAt_id ξ).ofReal_comp
+  have h1 : deriv gaussE = fun y : ℝ => -(y : ℂ) * gaussE y :=
+    funext fun y => (hasDerivAt_gaussE y).deriv
+  rw [h1]
+  have hd : HasDerivAt (fun y : ℝ => -(y : ℂ) * gaussE y)
+      ((-1 : ℂ) * gaussE ξ + (-(ξ : ℂ)) * (-(ξ : ℂ) * gaussE ξ)) ξ := by
+    convert hx.neg.mul (hasDerivAt_gaussE ξ) using 1
+  rw [hd.deriv]
+  ring
+
+/-- `e^{+ξ²/2}` solves `ψ'' = (ξ² + 1) ψ` (the `B` term of Eq. 2.76). -/
+theorem gaussPlusE_second_deriv (ξ : ℝ) :
+    deriv (deriv gaussPlusE) ξ = ((ξ : ℂ) ^ 2 + 1) * gaussPlusE ξ := by
+  have hg : HasDerivAt gaussPlusE (gaussPlusE ξ * (2 * (1 / 2 : ℂ) * ξ)) ξ :=
+    hasDerivAt_expSq (1 / 2 : ℂ) ξ
+  have h1 : deriv gaussPlusE = fun y : ℝ => gaussPlusE y * (2 * (1 / 2 : ℂ) * y) :=
+    funext fun y => (hasDerivAt_expSq (1 / 2 : ℂ) y).deriv
+  rw [h1]
+  have hx : HasDerivAt (fun y : ℝ => (y : ℂ)) 1 ξ := by
+    simpa using (hasDerivAt_id ξ).ofReal_comp
+  have hd : HasDerivAt (fun y : ℝ => gaussPlusE y * (2 * (1 / 2 : ℂ) * y))
+      (gaussPlusE ξ * (2 * (1 / 2 : ℂ) * ξ) * (2 * (1 / 2 : ℂ) * ξ)
+        + gaussPlusE ξ * (2 * (1 / 2 : ℂ) * 1)) ξ := by
+    convert hg.mul ((hx.const_mul (2 * (1 / 2 : ℂ)))) using 1
+  rw [hd.deriv]
+  ring
+
 end Griffiths.Ch2
