@@ -548,6 +548,221 @@ theorem problem3_18_c {ħ m : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) {x p V : Modu
   have hmc : (m : ℂ) ≠ 0 := by exact_mod_cast hm
   field_simp <;> simp [Complex.I_sq] <;> ring
 
+/-- Griffiths Problem 3.18(d), with `Ĥ = p̂²/2m + V̂` and `[V̂, p̂] = iħ V̂'` (Problem 3.14(c),
+`V̂' ≡ Vp` the operator `dV/dx`): `d⟨p⟩/dt = −⟨dV/dx⟩`. -/
+theorem problem3_18_d {ħ m : ℝ} (hħ : ħ ≠ 0) {x p V Vp : Module.End ℂ H}
+    (hVp : ⁅V, p⁆ = ((I * ħ : ℂ)) • Vp)
+    (hH : Quantum.IsHermitian (kinPlusV m V p))
+    (ψ : ℝ → H) (t : ℝ)
+    (hψ : HasDerivAt ψ ((-I / (ħ : ℂ)) • (kinPlusV m V p) (ψ t)) t)
+    (hpψ : HasDerivAt (fun s => p (ψ s))
+      (p ((-I / (ħ : ℂ)) • (kinPlusV m V p) (ψ t))) t) :
+    HasDerivAt (fun s => Quantum.expect p (ψ s)) (-Quantum.expect Vp (ψ t)) t := by
+  have h0 : ⁅kinPlusV m V p, p⁆ = ((I * ħ : ℂ)) • Vp := by
+    unfold kinPlusV
+    rw [br_add_left', br_smul_left', lie_pp_p, smul_zero, zero_add, hVp]
+  have h := generalized_ehrenfest hħ hH ψ t hψ hpψ
+  rw [h0] at h
+  convert h using 1
+  unfold Quantum.expect
+  rw [LinearMap.smul_apply, inner_smul_right]
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  field_simp <;> simp [Complex.I_sq] <;> ring
+
+/-! ### Problem 3.22: the energy–time inequality for `Q̂ = x̂` gives the "your name" inequality -/
+
+/-- Griffiths Problem 3.22: for `Q̂ = x̂` (with `Ĥ = p̂²/2m + V̂` as in Problem 3.18(c)) the
+energy–time bound `σ_H σ_x ≥ (ħ/2)|d⟨x⟩/dt|` becomes `σ_H σ_x ≥ (ħ/2m)|⟨p⟩|`, the
+"your name" uncertainty principle of Problem 3.15. -/
+theorem problem3_22 {ħ m : ℝ} (hħ : 0 < ħ) (hm : 0 < m) {x p V : Module.End ℂ H}
+    (hcomm : ⁅x, p⁆ = ((I * ħ : ℂ)) • (1 : Module.End ℂ H)) (hVx : ⁅V, x⁆ = 0)
+    (hH : Quantum.IsHermitian (kinPlusV m V p)) (hX : Quantum.IsHermitian x)
+    (ψ : ℝ → H) (t : ℝ)
+    (hψ : HasDerivAt ψ ((-I / (ħ : ℂ)) • (kinPlusV m V p) (ψ t)) t)
+    (hxψ : HasDerivAt (fun s => x (ψ s))
+      (x ((-I / (ħ : ℂ)) • (kinPlusV m V p) (ψ t))) t)
+    (hnorm : ‖ψ t‖ = 1) :
+    ħ / (2 * m) * |(Quantum.expect p (ψ t)).re|
+      ≤ Quantum.stdDev (kinPlusV m V p) (ψ t) * Quantum.stdDev x (ψ t) := by
+  have hd := problem3_18_c (ne_of_gt hħ) (ne_of_gt hm) hcomm hVx hH ψ t hψ hxψ
+  have hre := hasDerivAt_re_of hd
+  have h := energy_time_uncertainty hħ hH hX ψ t hψ hxψ hnorm hre
+  have hdiv : (Quantum.expect p (ψ t) / (m : ℂ)).re = (Quantum.expect p (ψ t)).re / m := by
+    rw [Complex.div_ofReal_re]
+  rw [hdiv, abs_div, abs_of_pos hm] at h
+  have hmne : m ≠ 0 := ne_of_gt hm
+  calc ħ / (2 * m) * |(Quantum.expect p (ψ t)).re|
+      = ħ / 2 * (|(Quantum.expect p (ψ t)).re| / m) := by field_simp
+    _ ≤ _ := h
+
+/-! ### Problem 3.19: free-particle and oscillator motion of the expectation values
+
+The curves `u(t) = Re⟨x⟩(t)` and `v(t) = Re⟨p⟩(t)` satisfy the Ehrenfest relations
+`du/dt = v/m` (Problem 3.18(c)) and `dv/dt = −⟨dV/dx⟩` (Problem 3.18(d)); the statements
+below are the consequences of these two relations. -/
+
+/-- Griffiths Problem 3.19(a): for a free particle (`dv/dt = 0`), `⟨x⟩` moves at constant
+velocity: `u(t) = u(0) + (v(0)/m) t`. -/
+theorem problem3_19_a {u v : ℝ → ℝ} {m : ℝ} (hm : m ≠ 0)
+    (hu : ∀ s, HasDerivAt u (v s / m) s) (hv : ∀ s, HasDerivAt v 0 s) :
+    ∀ s, u s = u 0 + v 0 / m * s := by
+  have hvc : ∀ s, v s = v 0 := by
+    intro s
+    have hc := is_const_of_deriv_eq_zero (fun r => (hv r).differentiableAt) (fun r => (hv r).deriv)
+    exact hc s 0
+  have hD : ∀ s, HasDerivAt (fun r => u r - (u 0 + v 0 / m * r)) 0 s := by
+    intro s
+    have h := (hu s).sub (((hasDerivAt_id s).const_mul (v 0 / m)).const_add (u 0))
+    refine h.congr_deriv ?_
+    rw [hvc s]
+    simp
+  have hc := is_const_of_deriv_eq_zero (fun r => (hD r).differentiableAt) (fun r => (hD r).deriv)
+  intro s
+  have := hc s 0
+  simp at this
+  linarith
+
+/-- Griffiths Problem 3.19(b): for the oscillator potential `V = ½ m ω² x²` the expectation
+value oscillates at the classical frequency: `u(t) = u(0) cos ωt + (v(0)/(mω)) sin ωt`. -/
+theorem problem3_19_b {u v : ℝ → ℝ} {m ω : ℝ} (hm : m ≠ 0) (hω : ω ≠ 0)
+    (hu : ∀ s, HasDerivAt u (v s / m) s)
+    (hv : ∀ s, HasDerivAt v (-(m * ω ^ 2) * u s) s) :
+    ∀ s, u s = u 0 * Real.cos (ω * s) + (v 0 / (m * ω)) * Real.sin (ω * s) := by
+  -- the residual `y` and its candidate derivative `Y`
+  set y : ℝ → ℝ := fun r => u r - (u 0 * Real.cos (ω * r) + (v 0 / (m * ω)) * Real.sin (ω * r))
+    with hy_def
+  set Y : ℝ → ℝ := fun r => v r / m - (-(u 0 * ω) * Real.sin (ω * r) + (v 0 / m) * Real.cos (ω * r))
+    with hY_def
+  have hcs : ∀ r, HasDerivAt (fun r => Real.cos (ω * r)) (-Real.sin (ω * r) * ω) r := by
+    intro r
+    have := ((hasDerivAt_id r).const_mul ω).cos
+    simpa using this
+  have hsn : ∀ r, HasDerivAt (fun r => Real.sin (ω * r)) (Real.cos (ω * r) * ω) r := by
+    intro r
+    have := ((hasDerivAt_id r).const_mul ω).sin
+    simpa using this
+  have hy : ∀ r, HasDerivAt y (Y r) r := by
+    intro r
+    have hg := (((hcs r).const_mul (u 0)).add (((hsn r).const_mul (v 0 / (m * ω)))))
+    have h := (hu r).sub hg
+    refine h.congr_deriv ?_
+    simp only [hY_def]
+    field_simp <;> ring
+  have hYd : ∀ r, HasDerivAt Y (-(ω ^ 2) * y r) r := by
+    intro r
+    have hA := ((hv r).div_const m).sub
+      (((((hsn r).const_mul (-(u 0 * ω)))).add (((hcs r).const_mul (v 0 / m)))))
+    refine hA.congr_deriv ?_
+    simp only [hy_def]
+    field_simp <;> ring
+  have hG : ∀ r, HasDerivAt (fun r => Y r ^ 2 + ω ^ 2 * y r ^ 2) 0 r := by
+    intro r
+    have h1 := (hYd r).pow 2
+    have h2 := ((hy r).pow 2).const_mul (ω ^ 2)
+    have h3 := h1.add h2
+    refine h3.congr_deriv ?_
+    push_cast
+    ring
+  have hGc := is_const_of_deriv_eq_zero (fun r => (hG r).differentiableAt) (fun r => (hG r).deriv)
+  have hy0 : y 0 = 0 := by simp [hy_def]
+  have hY0 : Y 0 = 0 := by simp [hY_def]
+  intro s
+  have hGs := hGc s 0
+  simp only [hy0, hY0] at hGs
+  have hyz : y s = 0 := by
+    have hsq : (ω * y s) ^ 2 = 0 := by nlinarith [sq_nonneg (Y s), sq_nonneg (ω * y s)]
+    have := pow_eq_zero_iff (n := 2) (by norm_num) |>.mp hsq
+    rcases mul_eq_zero.mp this with h | h
+    · exact absurd h hω
+    · exact h
+  simp only [hy_def] at hyz
+  linarith
+
+/-! ### Examples 3.5–3.7 and the energy–time spreads -/
+
+/-- Griffiths Eq. (3.75): the time spread `Δt ≡ σ_Q / |d⟨Q⟩/dt|`. -/
+def timeSpread (σQ dQdt : ℝ) : ℝ := σQ / |dQdt|
+
+/-- Griffiths Example 3.5: for `Ψ = aψ₁ e^{−iE₁t/ħ} + bψ₂ e^{−iE₂t/ħ}` with real `a, b, ψ₁, ψ₂`,
+`|Ψ|² = a²ψ₁² + b²ψ₂² + 2abψ₁ψ₂ cos((E₂ − E₁)t/ħ)` (evaluated at one point `x`). -/
+theorem example_3_5_density {ħ E1 E2 a b ψ1 ψ2 t : ℝ} (hħ : ħ ≠ 0) :
+    Complex.normSq (((a * ψ1 : ℝ) : ℂ) * cexp (((-(E1 * t / ħ)) : ℝ) * I)
+        + ((b * ψ2 : ℝ) : ℂ) * cexp (((-(E2 * t / ħ)) : ℝ) * I))
+      = a ^ 2 * ψ1 ^ 2 + b ^ 2 * ψ2 ^ 2
+          + 2 * a * b * ψ1 * ψ2 * Real.cos ((E2 - E1) * t / ħ) := by
+  have hsplit : (E2 - E1) * t / ħ = E2 * t / ħ - E1 * t / ħ := by ring
+  rw [hsplit, Real.cos_sub, Complex.normSq_apply]
+  simp only [Complex.add_re, Complex.add_im, Complex.mul_re, Complex.mul_im,
+    Complex.ofReal_re, Complex.ofReal_im, Complex.exp_ofReal_mul_I_re,
+    Complex.exp_ofReal_mul_I_im, Real.cos_neg, Real.sin_neg]
+  have h1 := Real.sin_sq_add_cos_sq (E1 * t / ħ)
+  have h2 := Real.sin_sq_add_cos_sq (E2 * t / ħ)
+  linear_combination (a ^ 2 * ψ1 ^ 2) * h1 + (b ^ 2 * ψ2 ^ 2) * h2
+
+/-- The period `τ = 2πħ/(E₂ − E₁)` of Example 3.5. -/
+def example35Period (ħ E1 E2 : ℝ) : ℝ := 2 * Real.pi * ħ / (E2 - E1)
+
+/-- Griffiths Example 3.5: `|Ψ|²` is periodic with period `τ = 2πħ/(E₂ − E₁)`, and
+`(E₂ − E₁) τ = 2πħ ≥ ħ/2` (energy–time bound). -/
+theorem example_3_5_period {ħ E1 E2 : ℝ} (hħ : 0 < ħ) (hE : E1 < E2) :
+    (E2 - E1) * example35Period ħ E1 E2 = 2 * Real.pi * ħ ∧
+    energyTime_statement ħ (E2 - E1) (example35Period ħ E1 E2) ∧
+    ∀ t : ℝ, Real.cos ((E2 - E1) * (t + example35Period ħ E1 E2) / ħ)
+      = Real.cos ((E2 - E1) * t / ħ) := by
+  have hne : E2 - E1 ≠ 0 := by linarith
+  have hpos : 0 < E2 - E1 := by linarith
+  have hτ : (E2 - E1) * example35Period ħ E1 E2 = 2 * Real.pi * ħ := by
+    unfold example35Period
+    field_simp
+  refine ⟨hτ, ?_, ?_⟩
+  · unfold energyTime_statement
+    rw [hτ]
+    nlinarith [Real.pi_gt_three]
+  · intro t
+    have hshift : (E2 - E1) * (t + example35Period ħ E1 E2) / ħ
+        = (E2 - E1) * t / ħ + 2 * Real.pi := by
+      unfold example35Period
+      field_simp <;> ring
+    rw [hshift, Real.cos_add_two_pi]
+
+/-- Griffiths Example 3.6: for a free particle, `E = p²/2m` so `ΔE = (p/m) Δp`, and the
+time for the packet to pass a point is `Δt = m Δx/p`. Then `ΔE Δt = Δx Δp`. -/
+theorem example_3_6_algebra {m p dp dx : ℝ} (hm : m ≠ 0) (hp : p ≠ 0) :
+    (p / m * dp) * (m * dx / p) = dx * dp := by
+  field_simp
+
+/-- Griffiths Example 3.6: the energy derivative `dE/dp = p/m` for `E = p²/2m`. -/
+theorem example_3_6_energy_deriv {m p : ℝ} (hm : m ≠ 0) :
+    HasDerivAt (fun q : ℝ => q ^ 2 / (2 * m)) (p / m) p := by
+  have h := (hasDerivAt_pow 2 p).div_const (2 * m)
+  refine h.congr_deriv ?_
+  field_simp
+  ring
+
+/-- Griffiths Example 3.6: the energy–time bound `ΔE Δt ≥ ħ/2` for a free-particle packet,
+given the position–momentum bound `Δx Δp ≥ ħ/2` (Eq. 3.63). -/
+theorem example_3_6 {ħ m p dp dx : ℝ} (hm : 0 < m) (hp : 0 < p)
+    (hHeis : ħ / 2 ≤ dx * dp) :
+    energyTime_statement ħ (p / m * dp) (m * dx / p) := by
+  unfold energyTime_statement
+  rw [example_3_6_algebra (ne_of_gt hm) (ne_of_gt hp)]
+  exact hHeis
+
+/-- Value of `ħ` in MeV·s (CODATA, `ħ = 6.582 × 10⁻²² MeV s`; Griffiths rounds it to 6.6). -/
+def hbarMeVs : ℝ := 6.582119569e-22
+
+/-- Griffiths Example 3.7: the lifetime `t ≈ 10⁻²³ s` and the mass spread `Γ ≈ 120 MeV/c²`
+give `ΔE Δt = (120/2) MeV × 10⁻²³ s = 6 × 10⁻²² MeV s`, which exceeds `ħ/2 ≈ 3 × 10⁻²² MeV s`. -/
+theorem example_3_7 :
+    (120 : ℝ) / 2 * 1e-23 = 6e-22 ∧
+    energyTime_statement hbarMeVs (120 / 2) 1e-23 ∧
+    |hbarMeVs / 2 - 3e-22| < 0.5e-22 := by
+  refine ⟨by norm_num, ?_, ?_⟩
+  · unfold energyTime_statement hbarMeVs
+    norm_num
+  · unfold hbarMeVs
+    norm_num [abs_lt]
+
 end OperatorAlgebra
 
 end Griffiths.Ch3
