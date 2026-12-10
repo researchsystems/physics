@@ -1218,4 +1218,53 @@ theorem tL2_testF (ħ m : ℝ) (g : ℝ → ℂ) (hg : Differentiable ℝ g)
 
 end TestFunctions
 
+section TopRung
+
+/-- Griffiths Problem 4.25(a) (computation, not calculation-free): the top-rung function
+`Y^ℓ_ℓ = N sin^ℓθ e^{iℓφ}` is annihilated by `L_+` in spherical coordinates, for `sinθ ≠ 0`. -/
+theorem top_rung_raise_zero (ħ N : ℝ) (ℓ : ℕ) (θ φ : ℝ) (hs : Real.sin θ ≠ 0) :
+    tLp ħ (testF (fun u => (N : ℂ) * (Real.sin u : ℂ) ^ ℓ) (ℓ : ℝ)) θ φ = 0 := by
+  have hsC : (Real.sin θ : ℂ) ≠ 0 := by exact_mod_cast hs
+  have hs1 : HasDerivAt (fun u : ℝ => (Real.sin u : ℂ)) (Real.cos θ : ℂ) θ :=
+    (Real.hasDerivAt_sin θ).ofReal_comp
+  have ha : HasDerivAt (fun u : ℝ => (N : ℂ) * (Real.sin u : ℂ) ^ ℓ)
+      ((N : ℂ) * ((ℓ : ℂ) * (Real.sin θ : ℂ) ^ (ℓ - 1) * (Real.cos θ : ℂ))) θ :=
+    (hs1.pow ℓ).const_mul (N : ℂ)
+  have hid : (ℓ : ℂ) * (Real.sin θ : ℂ) ^ (ℓ - 1) * (Real.cos θ : ℂ)
+      = (ℓ : ℂ) * ((Real.cos θ / Real.sin θ : ℝ) : ℂ) * (Real.sin θ : ℂ) ^ ℓ := by
+    cases ℓ with
+    | zero => simp
+    | succ k =>
+      simp only [Nat.add_sub_cancel, Nat.cast_add, Nat.cast_one, Complex.ofReal_div]
+      field_simp
+      ring
+  have hfun : testF (fun u => (N : ℂ) * (Real.sin u : ℂ) ^ ℓ) (ℓ : ℝ)
+      = fun u v => (N : ℂ) * (Real.sin u : ℂ) ^ ℓ * Complex.exp (I * (((ℓ : ℝ) * v : ℝ) : ℂ)) := rfl
+  rw [hfun, tLp_sep ħ _ _ (ℓ : ℝ) θ φ ha]
+  simp only [Complex.ofReal_natCast]
+  linear_combination ((ħ : ℂ) * Complex.exp (I * (φ : ℂ)) * Complex.exp (I * (((ℓ : ℝ) * φ : ℝ) : ℂ))
+      * (N : ℂ)) * hid
+    + ((ħ : ℂ) * Complex.exp (I * (φ : ℂ)) * Complex.exp (I * (((ℓ : ℝ) * φ : ℝ) : ℂ))
+      * (N : ℂ) * (ℓ : ℂ) * ((Real.cos θ / Real.sin θ : ℝ) : ℂ) * (Real.sin θ : ℂ) ^ ℓ) * Complex.I_sq
+
+/-- The `θ`-equation from `L_+ f = 0` (Problem 4.25(b)): for `f = g(θ) e^{iℓφ}` with
+`L_z f = ħℓ f` and `ħ ≠ 0`, `L_+ f = 0` at a point with `sinθ ≠ 0` forces
+`∂_θ g = ℓ cotθ g` there. -/
+theorem top_rung_ode_of_raise (ħ : ℝ) (hħ : ħ ≠ 0) (ℓ : ℕ) (g : ℝ → ℂ)
+    (hg : Differentiable ℝ g) (θ φ : ℝ) (hs : Real.sin θ ≠ 0)
+    (h : tLp ħ (testF g (ℓ : ℝ)) θ φ = 0) :
+    deriv g θ = (ℓ : ℂ) * ((Real.cos θ / Real.sin θ : ℝ) : ℂ) * g θ := by
+  have hfun : testF g (ℓ : ℝ) = fun u v => g u * Complex.exp (I * (((ℓ : ℝ) * v : ℝ) : ℂ)) := rfl
+  rw [hfun, tLp_sep ħ g (deriv g θ) (ℓ : ℝ) θ φ (hg θ).hasDerivAt] at h
+  have hħC : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  have hE : Complex.exp (I * (φ : ℂ)) * Complex.exp (I * (((ℓ : ℝ) * φ : ℝ) : ℂ)) ≠ 0 :=
+    mul_ne_zero (Complex.exp_ne_zero _) (Complex.exp_ne_zero _)
+  have hprod : ((ħ : ℂ) * Complex.exp (I * (φ : ℂ)) * Complex.exp (I * (((ℓ : ℝ) * φ : ℝ) : ℂ)))
+      ≠ 0 := by
+    rw [mul_assoc]; exact mul_ne_zero hħC hE
+  have hbr := (mul_eq_zero.mp h).resolve_left hprod
+  linear_combination hbr - ((ℓ : ℂ) * g θ * ((Real.cos θ / Real.sin θ : ℝ) : ℂ)) * Complex.I_sq
+
+end TopRung
+
 end Griffiths.Ch4
