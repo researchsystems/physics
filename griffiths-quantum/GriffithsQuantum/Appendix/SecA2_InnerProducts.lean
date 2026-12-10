@@ -332,4 +332,78 @@ theorem problemA6_angle :
   rw [hcos, ← Real.cos_pi_div_four]
   exact Real.arccos_cos h0 hpi
 
+/-! ## Problem A.4: Gram–Schmidt for the three given vectors -/
+
+/-- Problem A.4, the first given vector `|e₁⟩ = (1+i) ı̂ + (1) ĵ + (i) k̂`. -/
+def ge1 : C3 := vec3 (1 + Complex.I) 1 Complex.I
+
+/-- Problem A.4, the second given vector `|e₂⟩ = (i) ı̂ + (3) ĵ + (1) k̂`. -/
+def ge2 : C3 := vec3 Complex.I 3 1
+
+/-- Problem A.4, the third given vector `|e₃⟩ = (0) ı̂ + (28) ĵ + (0) k̂`. -/
+def ge3 : C3 := vec3 0 28 0
+
+/-- Gram–Schmidt step (i): `|e₁'⟩ = |e₁⟩ / ‖|e₁⟩‖`; here `‖|e₁⟩‖ = 2`, so `|e₁'⟩ = (1/2)|e₁⟩`. -/
+def gsf1 : C3 := ((1 : ℂ) / 2) • ge1
+
+/-- Gram–Schmidt step (ii): the vector `|e₂⟩ − ⟨e₁'|e₂⟩|e₁'⟩ = (−1) ı̂ + (2) ĵ + (1 − i) k̂`
+(which is orthogonal to `|e₁'⟩`, since `⟨e₁'|e₂⟩ = 2`), has norm `√7`; so
+`|e₂'⟩ = (1/√7)(−1, 2, 1 − i)`. -/
+def gsf2 : C3 := (((√7 : ℝ) : ℂ))⁻¹ • vec3 (-1) 2 (1 - Complex.I)
+
+/-- Gram–Schmidt step (iii): the vector `|e₃⟩ − ⟨e₁'|e₃⟩|e₁'⟩ − ⟨e₂'|e₃⟩|e₂'⟩
+= (1 − 7i) ı̂ + (5) ĵ + (−8 + i) k̂` has norm `√140 = 2√35`; so
+`|e₃'⟩ = (1/(2√35))(1 − 7i, 5, −8 + i)`. -/
+def gsf3 : C3 := ((2 * ((√35 : ℝ) : ℂ)))⁻¹ • vec3 (1 - 7 * Complex.I) 5 (-8 + Complex.I)
+
+/-- `√7 · √7 = 7` as complex numbers. -/
+theorem sqrt7_mul_self : ((√7 : ℝ) : ℂ) * ((√7 : ℝ) : ℂ) = 7 := by
+  rw [← Complex.ofReal_mul, Real.mul_self_sqrt (by norm_num)]
+  norm_num
+
+/-- `√35 · √35 = 35` as complex numbers. -/
+theorem sqrt35_mul_self : ((√35 : ℝ) : ℂ) * ((√35 : ℝ) : ℂ) = 35 := by
+  rw [← Complex.ofReal_mul, Real.mul_self_sqrt (by norm_num)]
+  norm_num
+
+/-- Gram–Schmidt bookkeeping: the unnormalised inner products used in Problem A.4. -/
+theorem gs_inner_values :
+    inner ℂ ge1 ge1 = 4 ∧ inner ℂ ge1 ge2 = 4 ∧ inner ℂ ge1 ge3 = 28 ∧
+      inner ℂ (vec3 (-1) 2 (1 - Complex.I)) (vec3 (-1) 2 (1 - Complex.I)) = 7 ∧
+      inner ℂ ge1 (vec3 (-1) 2 (1 - Complex.I)) = 0 ∧
+      inner ℂ ge1 (vec3 (1 - 7 * Complex.I) 5 (-8 + Complex.I)) = 0 ∧
+      inner ℂ (vec3 (-1) 2 (1 - Complex.I)) (vec3 (1 - 7 * Complex.I) 5 (-8 + Complex.I)) = 0 ∧
+      inner ℂ (vec3 (1 - 7 * Complex.I) 5 (-8 + Complex.I))
+        (vec3 (1 - 7 * Complex.I) 5 (-8 + Complex.I)) = 140 := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · unfold ge1
+    rw [innerProd_vec3]
+    simp only [map_add, map_one, Complex.conj_I]
+    linear_combination (-2 : ℂ) * Complex.I_sq
+  · unfold ge1 ge2
+    rw [innerProd_vec3]
+    simp only [map_add, map_one, Complex.conj_I, map_ofNat]
+    linear_combination (-1 : ℂ) * Complex.I_sq
+  · unfold ge1 ge3
+    rw [innerProd_vec3]
+    simp only [map_add, map_one, Complex.conj_I, map_ofNat, map_zero]
+    ring
+  · rw [innerProd_vec3]
+    simp only [map_neg, map_one, map_sub, map_ofNat, Complex.conj_I]
+    linear_combination (-1 : ℂ) * Complex.I_sq
+  · unfold ge1
+    rw [innerProd_vec3]
+    simp only [map_neg, map_one, map_sub, map_ofNat, Complex.conj_I, map_add]
+    linear_combination (1 : ℂ) * Complex.I_sq
+  · unfold ge1
+    rw [innerProd_vec3]
+    simp only [map_neg, map_one, map_sub, map_ofNat, Complex.conj_I, map_add]
+    linear_combination (6 : ℂ) * Complex.I_sq
+  · rw [innerProd_vec3]
+    simp only [map_neg, map_one, map_sub, map_ofNat, Complex.conj_I, map_add, map_mul]
+    linear_combination (1 : ℂ) * Complex.I_sq
+  · rw [innerProd_vec3]
+    simp only [map_neg, map_one, map_sub, map_ofNat, Complex.conj_I, map_add, map_mul]
+    linear_combination (-50 : ℂ) * Complex.I_sq
+
 end Griffiths.ChA
