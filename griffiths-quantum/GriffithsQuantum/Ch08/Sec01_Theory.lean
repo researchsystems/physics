@@ -803,4 +803,202 @@ theorem example83_exact_below (ħ m a : ℝ) (ha : 0 < a) (hm : 0 < m) :
   rw [div_le_div_iff₀ (by positivity) hden]
   nlinarith [sq_nonneg ħ, mul_nonneg (sq_nonneg ħ) (sub_nonneg.2 hpi)]
 
+/-! ### Problem 8.1: gaussian trial functions for `V = α|x|` and `V = αx⁴` -/
+
+/-- Helper: `√(π/2b) · √(2b/π) = 1` for `b > 0`. -/
+theorem sqrt_pi_div_mul_sqrt_inv (b : ℝ) (hb : 0 < b) :
+    Real.sqrt (π / (2 * b)) * Real.sqrt (2 * b / π) = 1 := by
+  have hpi : π ≠ 0 := Real.pi_ne_zero
+  have hb0 : b ≠ 0 := hb.ne'
+  rw [← Real.sqrt_mul (by positivity : (0:ℝ) ≤ π / (2 * b))]
+  rw [show π / (2 * b) * (2 * b / π) = 1 by field_simp]
+  simp
+
+/-- Griffiths Eq. (8.3) in closed form: a normalized gaussian trial function has
+`A² = √(2b/π)`. -/
+theorem gaussTrial_sq_coeff (A b : ℝ) (hb : 0 < b)
+    (hN : ∫ x, gaussTrial A b x * gaussTrial A b x = 1) :
+    A ^ 2 = Real.sqrt (2 * b / π) := by
+  rw [gaussTrial_norm A b] at hN
+  calc A ^ 2 = A ^ 2 * (Real.sqrt (π / (2 * b)) * Real.sqrt (2 * b / π)) := by
+        rw [sqrt_pi_div_mul_sqrt_inv b hb, mul_one]
+    _ = (A ^ 2 * Real.sqrt (π / (2 * b))) * Real.sqrt (2 * b / π) := by ring
+    _ = Real.sqrt (2 * b / π) := by rw [hN, one_mul]
+
+/-- Existence of a positive normalized gaussian trial function of width parameter `b`. -/
+theorem exists_normalized_gaussTrial (b : ℝ) (hb : 0 < b) :
+    ∃ A : ℝ, 0 < A ∧ ∫ x, gaussTrial A b x * gaussTrial A b x = 1 := by
+  refine ⟨Real.sqrt (Real.sqrt (2 * b / π)), ?_, ?_⟩
+  · have h : 0 < 2 * b / π := by positivity
+    exact Real.sqrt_pos.2 (Real.sqrt_pos.2 h)
+  · rw [gaussTrial_norm, Real.sq_sqrt (Real.sqrt_nonneg _)]
+    exact (mul_comm _ _).trans (sqrt_pi_div_mul_sqrt_inv b hb)
+
+/-- Griffiths Problem 8.1(a): for the gaussian trial function and `V = α|x|`,
+`⟨V⟩ = α A²/(2b)` (the integral `∫|x| e^{-2bx²} dx = 1/(2b)`). -/
+theorem problem81a_potential (α b A : ℝ) (hb : 0 < b) :
+    potentialExp (fun x => α * |x|) (gaussTrial A b) = α * A ^ 2 / (2 * b) := by
+  unfold potentialExp
+  have hf : ∀ x, gaussTrial A b x * ((fun x : ℝ => α * |x|) x * gaussTrial A b x)
+      = (α * A ^ 2) * (|x| * Real.exp (-(2 * b) * x ^ 2)) := by
+    intro x
+    have h := gaussTrial_sq A b x
+    show gaussTrial A b x * (α * |x| * gaussTrial A b x) = _
+    linear_combination (α * |x|) * h
+  simp_rw [hf]
+  rw [integral_const_mul, gauss_abs_moment (by positivity : (0:ℝ) < 2 * b)]
+  ring
+
+/-- Griffiths Problem 8.1(b): for a normalized gaussian trial function and `V = αx⁴`,
+`⟨V⟩ = 3α/(16b²)` (from `∫x⁴e^{-2bx²} dx = 3√(π/2b)/(16b²)` and Eq. (8.3)). -/
+theorem problem81b_potential (α b A : ℝ) (hb : 0 < b)
+    (hN : ∫ x, gaussTrial A b x * gaussTrial A b x = 1) :
+    potentialExp (fun x => α * x ^ 4) (gaussTrial A b) = 3 * α / (16 * b ^ 2) := by
+  rw [gaussTrial_norm A b] at hN
+  unfold potentialExp
+  have hf : ∀ x, gaussTrial A b x * ((fun x : ℝ => α * x ^ 4) x * gaussTrial A b x)
+      = (α * A ^ 2) * (x ^ 4 * Real.exp (-(2 * b) * x ^ 2)) := by
+    intro x
+    have h := gaussTrial_sq A b x
+    show gaussTrial A b x * (α * x ^ 4 * gaussTrial A b x) = _
+    linear_combination (α * x ^ 4) * h
+  simp_rw [hf]
+  rw [integral_const_mul, gauss_fourth_moment (by positivity : (0:ℝ) < 2 * b)]
+  linear_combination (3 * α / (16 * b ^ 2)) * hN
+
+/-- `√(2t²/π) = t√(2/π)` for `t > 0`. -/
+theorem sqrt_two_mul_sq_div_pi (t : ℝ) (ht : 0 < t) :
+    Real.sqrt (2 * t ^ 2 / π) = t * Real.sqrt (2 / π) := by
+  rw [show 2 * t ^ 2 / π = t ^ 2 * (2 / π) by ring, Real.sqrt_mul (sq_nonneg t),
+    Real.sqrt_sq ht.le]
+
+/-- Problem 8.1(a) trial energy in the variable `t = √b`, `b = t²`:
+`⟨H⟩ = (ħ²/2m) t² + (α√(2/π)/2)/t`. -/
+theorem problem81a_energy_t (ħ m α t : ℝ) (hm : 0 < m) (ht : 0 < t) :
+    ħ ^ 2 * t ^ 2 / (2 * m) + α * Real.sqrt (2 * t ^ 2 / π) / (2 * t ^ 2)
+      = ħ ^ 2 / (2 * m) * t ^ 2 + (α * Real.sqrt (2 / π) / 2) / t := by
+  rw [sqrt_two_mul_sq_div_pi t ht]
+  have hm0 : m ≠ 0 := hm.ne'
+  have ht0 : t ≠ 0 := ht.ne'
+  field_simp
+
+/-- Elementary minimum: for `c, s, t > 0` and `d = 2cs³`, `c t² + d/t ≥ 3c s²`, with
+equality at `t = s`. (AM-GM-type step behind Problem 8.1(a).) -/
+theorem cube_min (c d s t : ℝ) (hc : 0 < c) (hs : 0 < s) (ht : 0 < t)
+    (hd : d = 2 * c * s ^ 3) :
+    3 * c * s ^ 2 ≤ c * t ^ 2 + d / t := by
+  rw [hd, ← sub_nonneg]
+  have key : c * t ^ 2 + 2 * c * s ^ 3 / t - 3 * c * s ^ 2
+      = c * (t - s) ^ 2 * (t + 2 * s) / t := by
+    field_simp
+    ring
+  rw [key]
+  positivity
+
+/-- Elementary minimum for Problem 8.1(b): for `c, s, b > 0` and `e = cs³/2`,
+`c b + e/b² ≥ (3/2) c s`. -/
+theorem quart_min (c e s b : ℝ) (hc : 0 < c) (hs : 0 < s) (hb : 0 < b)
+    (he : e = c * s ^ 3 / 2) :
+    3 / 2 * c * s ≤ c * b + e / b ^ 2 := by
+  rw [he, ← sub_nonneg]
+  have key : c * b + c * s ^ 3 / 2 / b ^ 2 - 3 / 2 * c * s
+      = c * (b - s) ^ 2 * (b + s / 2) / b ^ 2 := by
+    field_simp
+    ring
+  rw [key]
+  positivity
+
+/-- Positive real cube root: for `q > 0` there is `s > 0` with `s³ = q`. -/
+theorem exists_cube_root_pos (q : ℝ) (hq : 0 < q) : ∃ s : ℝ, 0 < s ∧ s ^ 3 = q := by
+  refine ⟨q ^ ((1:ℝ) / 3), by positivity, ?_⟩
+  rw [← Real.rpow_natCast, ← Real.rpow_mul hq.le]
+  norm_num
+
+/-- Griffiths Problem 8.1(a) (linear potential `V = α|x|`, gaussian trial function).
+For every normalized gaussian trial function the energy is at least `E*`, where
+`E*³ = 27ħ²α²/(16πm)`, and `E*` is attained. Combined with Eq. (8.1) this gives the
+best gaussian upper bound `E_gs ≤ E*`, i.e. `E* ≈ 0.8129 (ħ²α²/m)^{1/3}`. -/
+theorem problem81a_min (ħ m α : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hα : 0 < α) :
+    ∃ Emin : ℝ, 0 < Emin ∧ Emin ^ 3 = 27 * ħ ^ 2 * α ^ 2 / (16 * π * m) ∧
+      (∀ b A : ℝ, 0 < b → ∫ x, gaussTrial A b x * gaussTrial A b x = 1 →
+          Emin ≤ kineticExp ħ m (gaussTrial A b)
+            + potentialExp (fun x => α * |x|) (gaussTrial A b)) ∧
+      ∃ b A : ℝ, 0 < b ∧ ∫ x, gaussTrial A b x * gaussTrial A b x = 1 ∧
+          kineticExp ħ m (gaussTrial A b)
+            + potentialExp (fun x => α * |x|) (gaussTrial A b) = Emin := by
+  obtain ⟨c, hc_def⟩ : ∃ c : ℝ, c = ħ ^ 2 / (2 * m) := ⟨_, rfl⟩
+  obtain ⟨d, hd_def⟩ : ∃ d : ℝ, d = α * Real.sqrt (2 / π) / 2 := ⟨_, rfl⟩
+  have hc : 0 < c := by rw [hc_def]; positivity
+  have hc0 : c ≠ 0 := hc.ne'
+  have hd : 0 < d := by
+    have : 0 < Real.sqrt (2 / π) := Real.sqrt_pos.2 (by positivity)
+    rw [hd_def]; positivity
+  have hK2 : Real.sqrt (2 / π) ^ 2 = 2 / π := Real.sq_sqrt (by positivity)
+  have hd2 : d ^ 2 = α ^ 2 / (2 * π) := by
+    rw [hd_def, div_pow, mul_pow, hK2]
+    field_simp
+  obtain ⟨s, hs, hs3⟩ := exists_cube_root_pos (d / (2 * c)) (by positivity)
+  have hds : d = 2 * c * s ^ 3 := by
+    rw [hs3]; field_simp
+  refine ⟨3 * c * s ^ 2, by positivity, ?_, ?_, ?_⟩
+  · have h1 : (3 * c * s ^ 2) ^ 3 = 27 * c ^ 3 * (s ^ 3) ^ 2 := by ring
+    rw [h1, hs3, div_pow, hd2, hc_def]
+    field_simp
+    ring
+  · intro b A hb hN
+    obtain ⟨t, ht, rfl⟩ : ∃ t : ℝ, 0 < t ∧ b = t ^ 2 :=
+      ⟨Real.sqrt b, Real.sqrt_pos.2 hb, (Real.sq_sqrt hb.le).symm⟩
+    have hA := gaussTrial_sq_coeff A (t ^ 2) hb hN
+    rw [example81_kinetic ħ m (t ^ 2) A hb hN,
+      problem81a_potential α (t ^ 2) A (by positivity), hA,
+      problem81a_energy_t ħ m α t hm ht, ← hc_def, ← hd_def]
+    exact cube_min c d s t hc hs ht hds
+  · obtain ⟨A, hA0, hN⟩ := exists_normalized_gaussTrial (s ^ 2) (by positivity)
+    refine ⟨s ^ 2, A, by positivity, hN, ?_⟩
+    have hA := gaussTrial_sq_coeff A (s ^ 2) (by positivity) hN
+    rw [example81_kinetic ħ m (s ^ 2) A (by positivity) hN,
+      problem81a_potential α (s ^ 2) A (by positivity), hA,
+      problem81a_energy_t ħ m α s hm hs, ← hc_def, ← hd_def, hds]
+    field_simp
+    ring
+
+/-- Griffiths Problem 8.1(b) (quartic potential `V = αx⁴`, gaussian trial function).
+For every normalized gaussian trial function the energy is at least `E*` with
+`E*³ = 81ħ⁴α/(256m²)`, i.e. `E* = (3/4)^{4/3}(ħ⁴α/m²)^{1/3} ≈ 0.6813 (ħ⁴α/m²)^{1/3}`,
+and `E*` is attained. -/
+theorem problem81b_min (ħ m α : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hα : 0 < α) :
+    ∃ Emin : ℝ, 0 < Emin ∧ Emin ^ 3 = 81 * ħ ^ 4 * α / (256 * m ^ 2) ∧
+      (∀ b A : ℝ, 0 < b → ∫ x, gaussTrial A b x * gaussTrial A b x = 1 →
+          Emin ≤ kineticExp ħ m (gaussTrial A b)
+            + potentialExp (fun x => α * x ^ 4) (gaussTrial A b)) ∧
+      ∃ b A : ℝ, 0 < b ∧ ∫ x, gaussTrial A b x * gaussTrial A b x = 1 ∧
+          kineticExp ħ m (gaussTrial A b)
+            + potentialExp (fun x => α * x ^ 4) (gaussTrial A b) = Emin := by
+  obtain ⟨c, hc_def⟩ : ∃ c : ℝ, c = ħ ^ 2 / (2 * m) := ⟨_, rfl⟩
+  have hc : 0 < c := by rw [hc_def]; positivity
+  have hc0 : c ≠ 0 := hc.ne'
+  obtain ⟨s, hs, hs3⟩ := exists_cube_root_pos (2 * (3 * α / 16) / c) (by positivity)
+  have he : 3 * α / 16 = c * s ^ 3 / 2 := by
+    rw [hs3]; field_simp
+  have hk : ∀ b : ℝ, ħ ^ 2 * b / (2 * m) = c * b := fun b => by rw [hc_def]; ring
+  refine ⟨3 / 2 * c * s, by positivity, ?_, ?_, ?_⟩
+  · have h1 : (3 / 2 * c * s) ^ 3 = 27 / 8 * c ^ 3 * s ^ 3 := by ring
+    rw [h1, hs3, hc_def]
+    field_simp
+    ring
+  · intro b A hb hN
+    rw [example81_kinetic ħ m b A hb hN, problem81b_potential α b A hb hN, hk b]
+    have hq := quart_min c (3 * α / 16) s b hc hs hb he
+    have h2 : 3 * α / (16 * b ^ 2) = (3 * α / 16) / b ^ 2 := by ring
+    rw [h2]
+    linarith
+  · obtain ⟨A, hA0, hN⟩ := exists_normalized_gaussTrial s hs
+    refine ⟨s, A, hs, hN, ?_⟩
+    rw [example81_kinetic ħ m s A hs hN, problem81b_potential α s A hs hN, hk s]
+    have h2 : 3 * α / (16 * s ^ 2) = c * s / 2 := by
+      rw [show 3 * α / (16 * s ^ 2) = (3 * α / 16) / s ^ 2 by ring, he]
+      field_simp
+    rw [h2]
+    ring
+
 end Griffiths.Ch8
