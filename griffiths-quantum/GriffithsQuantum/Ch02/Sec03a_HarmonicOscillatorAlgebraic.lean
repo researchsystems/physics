@@ -1348,4 +1348,79 @@ theorem ov_aMinus_aMinus {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < 
         l2inner_const_mul_right, l2inner_const_mul_right, stdState_orth hħ hm hω (j + 1 + 1) j,
         if_neg (by omega), mul_zero, mul_zero]
 
+/-- Four-term additivity of the inner product for Gaussian-polynomial states. -/
+theorem l2inner_sum4 {c : ℝ} (hc : 0 < c) {f g1 g2 g3 g4 : ℝ → ℂ} (hf : GaussPoly c f)
+    (h1 : GaussPoly c g1) (h2 : GaussPoly c g2) (h3 : GaussPoly c g3) (h4 : GaussPoly c g4) :
+    Quantum.l2inner f (fun x => g1 x + g2 x + g3 x + g4 x)
+      = Quantum.l2inner f g1 + Quantum.l2inner f g2 + Quantum.l2inner f g3
+        + Quantum.l2inner f g4 := by
+  have hs2 : GaussPoly c (fun x => g1 x + g2 x) := gaussPoly_add h1 h2
+  have hs3 : GaussPoly c (fun x => g1 x + g2 x + g3 x) := gaussPoly_add hs2 h3
+  rw [l2inner_add_right' hc hf hs3 h4, l2inner_add_right' hc hf hs2 h3,
+    l2inner_add_right' hc hf h1 h2]
+
+/-- Griffiths Eq. (2.70) applied to `ψₙ`: `⟨ψₙ|x̂ψₙ⟩ = 0`, i.e. `⟨x⟩ = 0` in the stationary
+states (Problems 2.11(a), 2.12). -/
+theorem stdState_expect_x {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    Quantum.l2inner (stdState ħ m ω n) (fun x => ((x : ℝ) : ℂ) * stdState ħ m ω n x) = 0 := by
+  have hc : 0 < m * ω / (2 * ħ) := by positivity
+  have hg := stdState_gauss hħ hm hω n
+  have hpt : (fun x => ((x : ℝ) : ℂ) * stdState ħ m ω n x)
+      = fun x => ((Real.sqrt (ħ / (2 * m * ω)) : ℝ) : ℂ) * (aPlus ħ m ω (stdState ħ m ω n) x
+          + aMinus ħ m ω (stdState ħ m ω n) x) := by
+    funext x
+    exact position_ladder hħ hm hω x
+  rw [hpt, l2inner_const_mul_right, l2inner_add_right' hc hg (gaussPoly_aPlus hħ hm hω hg)
+    (gaussPoly_aMinus hħ hm hω hg)]
+  have h1 := ov_aPlus hħ hm hω n
+  have h2 := ov_aMinus hħ hm hω n
+  rw [h1, h2]
+  ring
+
+/-- Griffiths Example 2.5 (general `n`): `⟨x²⟩ = (ħ/2mω)(2n+1)` in the stationary states. -/
+theorem stdState_expect_x2 {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    Quantum.l2inner (stdState ħ m ω n) (fun x => ((x : ℝ) : ℂ) ^ 2 * stdState ħ m ω n x)
+      = ((ħ / (2 * m * ω) : ℝ) : ℂ) * (2 * (n : ℂ) + 1) := by
+  have hc : 0 < m * ω / (2 * ħ) := by positivity
+  have hg := stdState_gauss hħ hm hω n
+  have hpt : (fun x => ((x : ℝ) : ℂ) ^ 2 * stdState ħ m ω n x)
+      = fun x => ((ħ / (2 * m * ω) : ℝ) : ℂ) * (aPlus ħ m ω (aPlus ħ m ω (stdState ħ m ω n)) x
+          + aPlus ħ m ω (aMinus ħ m ω (stdState ħ m ω n)) x
+          + aMinus ħ m ω (aPlus ħ m ω (stdState ħ m ω n)) x
+          + aMinus ħ m ω (aMinus ħ m ω (stdState ħ m ω n)) x) := by
+    funext x
+    exact x_sq_ladder hħ hm hω (stdState_contDiff ħ m ω n) x
+  have g1 := gaussPoly_aPlus hħ hm hω (gaussPoly_aPlus hħ hm hω hg)
+  have g2 := gaussPoly_aPlus hħ hm hω (gaussPoly_aMinus hħ hm hω hg)
+  have g3 := gaussPoly_aMinus hħ hm hω (gaussPoly_aPlus hħ hm hω hg)
+  have g4 := gaussPoly_aMinus hħ hm hω (gaussPoly_aMinus hħ hm hω hg)
+  have e2 : Quantum.l2inner (stdState ħ m ω n) (aPlus ħ m ω (aMinus ħ m ω (stdState ħ m ω n)))
+      = n := by
+    rw [stdState_aPlus_aMinus hħ hm hω n, l2inner_const_mul_right, l2inner_stdState_self hħ hm hω n,
+      mul_one]
+  have e3 : Quantum.l2inner (stdState ħ m ω n) (aMinus ħ m ω (aPlus ħ m ω (stdState ħ m ω n)))
+      = (n : ℂ) + 1 := by
+    rw [stdState_aMinus_aPlus hħ hm hω n, l2inner_const_mul_right, l2inner_stdState_self hħ hm hω n,
+      mul_one]
+  rw [hpt, l2inner_const_mul_right, l2inner_sum4 hc hg g1 g2 g3 g4, ov_aPlus_aPlus hħ hm hω n,
+    e2, e3, ov_aMinus_aMinus hħ hm hω n]
+  ring
+
+/-- Griffiths Eq. (2.70) applied to `ψₙ`: `⟨ψₙ|p̂ψₙ⟩ = 0`, i.e. `⟨p⟩ = 0`. -/
+theorem stdState_expect_p {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (n : ℕ) :
+    Quantum.l2inner (stdState ħ m ω n) (fun x => Quantum.pOp ħ (stdState ħ m ω n) x) = 0 := by
+  have hc : 0 < m * ω / (2 * ħ) := by positivity
+  have hg := stdState_gauss hħ hm hω n
+  have hpt : (fun x => Quantum.pOp ħ (stdState ħ m ω n) x)
+      = fun x => (I * ((Real.sqrt (ħ * m * ω / 2) : ℝ) : ℂ)) * (aPlus ħ m ω (stdState ħ m ω n) x
+          + ((-1 : ℝ) : ℂ) * aMinus ħ m ω (stdState ħ m ω n) x) := by
+    funext x
+    rw [momentum_ladder hħ hm hω]
+    push_cast
+    ring
+  rw [hpt, l2inner_const_mul_right, l2inner_add_right' hc hg (gaussPoly_aPlus hħ hm hω hg)
+    (gaussPoly_const_mul (gaussPoly_aMinus hħ hm hω hg) (-1)), l2inner_const_mul_right,
+    ov_aPlus hħ hm hω n, ov_aMinus hħ hm hω n]
+  ring
+
 end Griffiths.Ch2
