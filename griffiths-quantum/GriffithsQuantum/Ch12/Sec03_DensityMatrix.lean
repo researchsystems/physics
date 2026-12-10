@@ -136,4 +136,102 @@ theorem trace_pureDM_mul (A : Matrix ι ι ℂ) (ψ : ι → ℂ) :
   rw [Finset.mul_sum]
   exact Finset.sum_congr rfl fun i _ => by ring
 
+/-! ### Time evolution of the pure-state density matrix: Problem 12.4(b) -/
+
+/-- Product rule for a pure-state density-matrix entry `ρᵢⱼ(t) = Ψᵢ(t) Ψⱼ(t)*`. -/
+theorem pureDM_hasDerivAt {ψ dψ : ℝ → ι → ℂ}
+    (hψ : ∀ i t, HasDerivAt (fun s => ψ s i) (dψ t i) t) (i j : ι) (t : ℝ) :
+    HasDerivAt (fun s => pureDM (ψ s) i j)
+      (dψ t i * conj (ψ t j) + ψ t i * conj (dψ t j)) t := by
+  simp only [pureDM, Matrix.of_apply]
+  exact (hψ i t).mul (hψ j t).star
+
+/-- Griffiths Problem 12.4(b), Eq. (12.26): if `iħ dΨ/dt = Ĥ Ψ` with Hermitian `Ĥ`, then the
+pure-state density operator `ρ̂ = |Ψ⟩⟨Ψ|` obeys `iħ dρ̂/dt = [Ĥ, ρ̂]`. Stated entrywise
+in the standard basis. -/
+theorem pureDM_schrodinger {H : Matrix ι ι ℂ} (hH : H.IsHermitian) {ħ : ℝ}
+    {ψ dψ : ℝ → ι → ℂ} (hψ : ∀ i t, HasDerivAt (fun s => ψ s i) (dψ t i) t)
+    (hS : ∀ t, (I * (ħ : ℂ)) • dψ t = H *ᵥ ψ t) (t : ℝ) (i j : ι) :
+    I * (ħ : ℂ) * deriv (fun s => pureDM (ψ s) i j) t = ⁅H, pureDM (ψ t)⁆ i j := by
+  rw [(pureDM_hasDerivAt hψ i j t).deriv]
+  have hi : ∀ k, I * (ħ : ℂ) * dψ t k = (H *ᵥ ψ t) k := fun k => congrFun (hS t) k
+  have hc : I * (ħ : ℂ) * conj (dψ t j) = -conj ((H *ᵥ ψ t) j) := by
+    rw [← hi j]
+    simp only [map_mul, Complex.conj_I, Complex.conj_ofReal]
+    ring
+  have hconjHψ : conj ((H *ᵥ ψ t) j) = ∑ k, H k j * conj (ψ t k) := by
+    simp only [Matrix.mulVec, dotProduct, map_sum, map_mul]
+    refine Finset.sum_congr rfl fun k _ => ?_
+    rw [show conj (H j k) = H k j from hH.apply k j]
+  have hL : I * (ħ : ℂ) * (dψ t i * conj (ψ t j) + ψ t i * conj (dψ t j))
+      = (H *ᵥ ψ t) i * conj (ψ t j) + ψ t i * (-conj ((H *ᵥ ψ t) j)) := by
+    linear_combination (conj (ψ t j)) * hi i + (ψ t i) * hc
+  rw [hL, hconjHψ, Ring.lie_def]
+  simp only [Matrix.sub_apply, Matrix.mul_apply, pureDM, Matrix.of_apply, Matrix.mulVec,
+    dotProduct, Finset.sum_mul, Finset.mul_sum, mul_neg]
+  rw [← sub_eq_add_neg]
+  congr 1 <;> exact Finset.sum_congr rfl fun k _ => by ring
+
+/-! ### Example 12.1 and Problem 12.5 -/
+
+/-- The number `1/√2` as a complex number. -/
+def s2 : ℂ := (Real.sqrt 2 : ℂ)⁻¹
+
+private lemma s2_conj : conj s2 = s2 := by
+  simp [s2]
+
+private lemma s2_mul_self : s2 * s2 = 1 / 2 := by
+  have h : ((Real.sqrt 2 : ℝ) : ℂ) * ((Real.sqrt 2 : ℝ) : ℂ) = 2 := by
+    rw [← Complex.ofReal_mul, Real.mul_self_sqrt (by norm_num)]
+    norm_num
+  unfold s2
+  rw [← mul_inv, h]
+  norm_num
+
+
+/-- Spin up along `x` in the `z`-basis (Griffiths Eq. 12.22): `|Ψ⟩ = (1/√2, 1/√2)ᵀ`. -/
+def spinXUp : Fin 2 → ℂ := fun _ => s2
+
+/-- Spin down along `y` in the `z`-basis (Problem 12.5): `|Ψ⟩ = (1/√2, −i/√2)ᵀ`
+(Griffiths Eq. 4.151: `χ₋(y) = (1, −i)/√2`). -/
+def spinYDown : Fin 2 → ℂ := ![s2, -I * s2]
+
+/-- Example 12.1 (Griffiths Eqs. 12.22–12.25): the density matrix of spin up along `x` is
+`ρ = (1/2) [[1, 1], [1, 1]]`; it is normalised and idempotent. -/
+theorem example_12_1 :
+    Normalized spinXUp ∧
+    pureDM spinXUp = !![1 / 2, 1 / 2; 1 / 2, 1 / 2] ∧
+    pureDM spinXUp * pureDM spinXUp = pureDM spinXUp := by
+  have hN : Normalized spinXUp := by
+    unfold Normalized braket
+    simp [spinXUp, s2_conj, s2_mul_self]
+  refine ⟨hN, ?_, pureDM_mul_self hN⟩
+  ext i j
+  fin_cases i <;> fin_cases j <;>
+    simp [pureDM, spinXUp, s2_conj, s2_mul_self]
+
+/-- Problem 12.5: the density matrix of spin down along `y` is `ρ = (1/2) [[1, i], [−i, 1]]`. -/
+theorem problem_12_5 :
+    Normalized spinYDown ∧
+    pureDM spinYDown = !![1 / 2, I / 2; -I / 2, 1 / 2] := by
+  have hN : Normalized spinYDown := by
+    unfold Normalized braket
+    simp only [spinYDown, Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one,
+      map_mul, map_neg, Complex.conj_I, s2_conj]
+    linear_combination (1 - I ^ 2) * s2_mul_self - (1 / 2 : ℂ) * Complex.I_sq
+  refine ⟨hN, ?_⟩
+  ext i j
+  fin_cases i <;> fin_cases j
+  · show s2 * conj s2 = 1 / 2
+    rw [s2_conj, s2_mul_self]
+  · show s2 * conj (-I * s2) = I / 2
+    simp only [map_mul, map_neg, Complex.conj_I, s2_conj]
+    linear_combination I * s2_mul_self
+  · show (-I * s2) * conj s2 = -I / 2
+    simp only [s2_conj]
+    linear_combination (-I) * s2_mul_self
+  · show (-I * s2) * conj (-I * s2) = 1 / 2
+    simp only [map_mul, map_neg, Complex.conj_I, s2_conj]
+    linear_combination (-I ^ 2) * s2_mul_self - (1 / 2 : ℂ) * Complex.I_sq
+
 end Griffiths.Ch12
