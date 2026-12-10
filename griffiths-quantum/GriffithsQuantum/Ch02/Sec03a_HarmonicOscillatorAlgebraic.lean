@@ -1538,4 +1538,107 @@ theorem stdState_expect_T {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 <
     ring
   rw [hk]
 
+/-! ## Problems 2.10–2.13 (Griffiths, pp. 47–48) -/
+
+/-- The explicit polynomial of `â₊(P e^{−cx²})` with `c = mω/2ħ`:
+`L (−ħ P' + 2mω x P)`, `L = 1/√(2ħmω)`. -/
+def aPlusPoly (ħ m ω : ℝ) (P : Polynomial ℝ) : Polynomial ℝ :=
+  Polynomial.C ((Real.sqrt (2 * ħ * m * ω))⁻¹) *
+    (Polynomial.C (-ħ) * Polynomial.derivative P + Polynomial.C (2 * m * ω) * Polynomial.X * P)
+
+/-- Explicit form of `â₊` on Gaussian-polynomial functions: if `f = P e^{−cx²}` then
+`â₊ f = (aPlusPoly P) e^{−cx²}`. -/
+theorem aPlus_gauss_eval {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) {f : ℝ → ℂ}
+    (P : Polynomial ℝ) (hP : ∀ x, f x = ((P.eval x * Real.exp (-(m * ω / (2 * ħ)) * x ^ 2) : ℝ) : ℂ))
+    (x : ℝ) :
+    aPlus ħ m ω f x = ((((aPlusPoly ħ m ω P).eval x) * Real.exp (-(m * ω / (2 * ħ)) * x ^ 2) : ℝ) : ℂ) := by
+  set c := m * ω / (2 * ħ) with hc
+  have hfun : f = fun y : ℝ => ((P.eval y * Real.exp (-c * y ^ 2) : ℝ) : ℂ) := funext hP
+  have hd : deriv f x = ((((Polynomial.derivative P).eval x * Real.exp (-c * x ^ 2)
+        + P.eval x * (Real.exp (-c * x ^ 2) * (-c * (2 * x)))) : ℝ) : ℂ) := by
+    rw [hfun]
+    exact (gaussPoly_hasDerivAt c P x).ofReal_comp.deriv
+  rw [aPlus_eq, hd, hP x]
+  have key : (Real.sqrt (2 * ħ * m * ω))⁻¹ * (-ħ * ((Polynomial.derivative P).eval x * Real.exp (-c * x ^ 2)
+        + P.eval x * (Real.exp (-c * x ^ 2) * (-c * (2 * x))))
+        + m * ω * x * (P.eval x * Real.exp (-c * x ^ 2)))
+      = (aPlusPoly ħ m ω P).eval x * Real.exp (-c * x ^ 2) := by
+    unfold aPlusPoly
+    simp only [Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_C, Polynomial.eval_X]
+    rw [hc]
+    field_simp
+    ring
+  have hL : ladderC ħ m ω * (-(ħ : ℂ) * ((((Polynomial.derivative P).eval x * Real.exp (-c * x ^ 2)
+        + P.eval x * (Real.exp (-c * x ^ 2) * (-c * (2 * x)))) : ℝ) : ℂ)
+        + ((m * ω * x : ℝ) : ℂ) * ((P.eval x * Real.exp (-c * x ^ 2) : ℝ) : ℂ))
+      = (((Real.sqrt (2 * ħ * m * ω))⁻¹ * (-ħ * ((Polynomial.derivative P).eval x * Real.exp (-c * x ^ 2)
+        + P.eval x * (Real.exp (-c * x ^ 2) * (-c * (2 * x))))
+        + m * ω * x * (P.eval x * Real.exp (-c * x ^ 2))) : ℝ) : ℂ) := by
+    rw [ladderC_eq_ofReal]
+    push_cast
+    ring
+  rw [hL, key]
+
+theorem psi0R_eq_gauss {ħ m ω : ℝ} (x : ℝ) :
+    psi0R ħ m ω x = Real.sqrt (Real.sqrt (m * ω / (Real.pi * ħ)))
+      * Real.exp (-(m * ω / (2 * ħ)) * x ^ 2) := by
+  unfold psi0R
+  rw [neg_div]
+
+theorem psi1_gauss_form {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (x : ℝ) :
+    psi1 ħ m ω x = ((((Polynomial.C (Real.sqrt (Real.sqrt (m * ω / (Real.pi * ħ)))
+        * Real.sqrt (2 * m * ω / ħ)) * Polynomial.X).eval x
+        * Real.exp (-(m * ω / (2 * ħ)) * x ^ 2)) : ℝ) : ℂ) := by
+  unfold psi1
+  rw [psi0R_eq_gauss]
+  simp only [Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X]
+  ring_nf
+
+/-- `√(2mω/ħ) · (1/√(2ħmω)) = 1/ħ`. -/
+theorem sqrt_ladder_identity {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    Real.sqrt (2 * m * ω / ħ) * (Real.sqrt (2 * ħ * m * ω))⁻¹ = 1 / ħ := by
+  have hpos : 0 < 2 * ħ * m * ω := by positivity
+  have hTT : Real.sqrt (2 * ħ * m * ω) * Real.sqrt (2 * ħ * m * ω) = 2 * ħ * m * ω :=
+    Real.mul_self_sqrt hpos.le
+  have hT0 : Real.sqrt (2 * ħ * m * ω) ≠ 0 := (Real.sqrt_pos.2 hpos).ne'
+  rw [sqrt_identity_real hħ hm hω]
+  have h3 : (Real.sqrt (2 * ħ * m * ω))⁻¹ * (2 * m * ω) * (Real.sqrt (2 * ħ * m * ω))⁻¹
+      = 2 * m * ω / (Real.sqrt (2 * ħ * m * ω) * Real.sqrt (2 * ħ * m * ω)) := by
+    field_simp
+  rw [h3, hTT]
+  field_simp
+
+/-- Griffiths Problem 2.10(a): `ψ₂(x) = (1/√2)(2mω x²/ħ − 1) ψ₀(x)` (from `ψ₂ = (1/√2)(â₊)²ψ₀`). -/
+theorem stdState_two {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (x : ℝ) :
+    stdState ħ m ω 2 x
+      = ((1 / Real.sqrt 2 : ℝ) : ℂ) * ((2 * m * ω / ħ * x ^ 2 - 1 : ℝ) : ℂ)
+        * ((psi0R ħ m ω x : ℝ) : ℂ) := by
+  have h1 : psiN ħ m ω 1 = psi1 ħ m ω := by
+    rw [psiN_succ ħ m ω 0, psiN_zero, aPlus_psi0_eq_psi1 hħ hm hω]
+  have h2 : psiN ħ m ω 2 = aPlus ħ m ω (psi1 ħ m ω) := by
+    show psiN ħ m ω (1 + 1) = _
+    rw [psiN_succ, h1]
+  have hfact : ((2 : ℕ).factorial : ℝ) = 2 := by norm_num [Nat.factorial]
+  have hsc : stdState ħ m ω 2 x = ((1 / Real.sqrt 2 : ℝ) : ℂ) * psiN ħ m ω 2 x := by
+    unfold stdState
+    rw [hfact]
+  have hLs := sqrt_ladder_identity hħ hm hω
+  have hval : (Polynomial.eval x (aPlusPoly ħ m ω (Polynomial.C (Real.sqrt (Real.sqrt (m * ω / (Real.pi * ħ)))
+        * Real.sqrt (2 * m * ω / ħ)) * Polynomial.X)) * Real.exp (-(m * ω / (2 * ħ)) * x ^ 2))
+      = (2 * m * ω / ħ * x ^ 2 - 1) * (Real.sqrt (Real.sqrt (m * ω / (Real.pi * ħ)))
+        * Real.exp (-(m * ω / (2 * ħ)) * x ^ 2)) := by
+    unfold aPlusPoly
+    simp only [Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_C, Polynomial.eval_X,
+      Polynomial.derivative_mul, Polynomial.derivative_C, Polynomial.derivative_X, zero_mul,
+      zero_add, mul_one]
+    have hħinv : ħ * ħ⁻¹ = 1 := mul_inv_cancel₀ hħ.ne'
+    linear_combination (Real.sqrt (Real.sqrt (m * ω / (Real.pi * ħ)))
+        * Real.exp (-(m * ω / (2 * ħ)) * x ^ 2) * (2 * m * ω * x ^ 2 - ħ)) * hLs
+      + (-(Real.sqrt (Real.sqrt (m * ω / (Real.pi * ħ)))
+        * Real.exp (-(m * ω / (2 * ħ)) * x ^ 2))) * hħinv
+  rw [hsc, h2, aPlus_gauss_eval hħ hm hω _ (fun y => psi1_gauss_form hħ hm hω y) x, hval,
+    psi0R_eq_gauss]
+  push_cast
+  ring
+
 end Griffiths.Ch2
