@@ -563,4 +563,244 @@ theorem example82_exact_below (ħ m α : ℝ) (hħ : 0 < ħ) (hm : 0 < m) :
     div_le_div_of_nonneg_left (by positivity) (by positivity) (by nlinarith [sq_nonneg ħ])
   linarith
 
+/-! ### Example 8.3: triangular trial function for the infinite square well -/
+
+/-- Griffiths Eq. (8.10): the triangular trial wave function for the infinite square well
+of width `a`: `ψ = Ax` on `[0, a/2]`, `ψ = A(a − x)` on `[a/2, a]`, and `0` otherwise. -/
+def triangleTrial (A a x : ℝ) : ℝ :=
+  if x ≤ a / 2 then (if 0 ≤ x then A * x else 0) else (if x ≤ a then A * (a - x) else 0)
+
+theorem triangleTrial_left {A a x : ℝ} (h0 : 0 ≤ x) (h1 : x ≤ a / 2) :
+    triangleTrial A a x = A * x := by
+  unfold triangleTrial
+  rw [if_pos h1, if_pos h0]
+
+theorem triangleTrial_mid {A a x : ℝ} (h1 : a / 2 ≤ x) (h2 : x ≤ a) :
+    triangleTrial A a x = A * (a - x) := by
+  unfold triangleTrial
+  by_cases hx : x ≤ a / 2
+  · have hxe : x = a / 2 := le_antisymm hx h1
+    rw [if_pos hx, if_pos (show 0 ≤ x by linarith)]
+    rw [hxe]
+    ring
+  · rw [if_neg hx, if_pos h2]
+
+theorem triangleTrial_zero (A a : ℝ) (ha : 0 < a) : triangleTrial A a 0 = 0 := by
+  rw [triangleTrial_left le_rfl (by linarith)]
+  ring
+
+theorem triangleTrial_half (A a : ℝ) (ha : 0 < a) : triangleTrial A a (a / 2) = A * (a / 2) :=
+  triangleTrial_left (by linarith) le_rfl
+
+theorem triangleTrial_end (A a : ℝ) (ha : 0 < a) : triangleTrial A a a = 0 := by
+  rw [triangleTrial_mid (by linarith) le_rfl]
+  ring
+
+/-- Transfer integrability along an equality of functions on `uIcc p q`. -/
+theorem intervalIntegrable_of_eqOn {f g : ℝ → ℝ} {p q : ℝ} (hf : IntervalIntegrable f volume p q)
+    (h : ∀ x ∈ Set.uIcc p q, g x = f x) : IntervalIntegrable g volume p q := by
+  apply hf.congr_ae
+  exact ae_restrict_of_forall_mem measurableSet_uIoc
+    (fun x hx => (h x (Set.uIoc_subset_uIcc hx)).symm)
+
+/-- Griffiths Eq. (8.11): `∫₀ᵃ ψ² dx = |A|² a³/12` for the triangular trial function
+(the wave function vanishes outside the well). -/
+theorem triangle_norm (A a : ℝ) (ha : 0 < a) :
+    ∫ x in (0:ℝ)..a, triangleTrial A a x ^ 2 = A ^ 2 * a ^ 3 / 12 := by
+  have c1 : Continuous fun x : ℝ => (A * x) ^ 2 := by fun_prop
+  have c2 : Continuous fun x : ℝ => A ^ 2 * (a - x) ^ 2 := by fun_prop
+  have i1 : IntervalIntegrable (fun x => triangleTrial A a x ^ 2) volume 0 (a / 2) := by
+    apply intervalIntegrable_of_eqOn (c1.intervalIntegrable 0 (a / 2))
+    intro x hx
+    rw [Set.uIcc_of_le (by linarith)] at hx
+    rw [triangleTrial_left hx.1 hx.2]
+  have i2 : IntervalIntegrable (fun x => triangleTrial A a x ^ 2) volume (a / 2) a := by
+    apply intervalIntegrable_of_eqOn (c2.intervalIntegrable (a / 2) a)
+    intro x hx
+    rw [Set.uIcc_of_le (by linarith)] at hx
+    rw [triangleTrial_mid hx.1 hx.2]
+    ring
+  rw [← intervalIntegral.integral_add_adjacent_intervals i1 i2]
+  have e1 : ∫ x in (0:ℝ)..a / 2, triangleTrial A a x ^ 2 = ∫ x in (0:ℝ)..a / 2, (A * x) ^ 2 := by
+    apply intervalIntegral.integral_congr
+    intro x hx
+    rw [Set.uIcc_of_le (by linarith)] at hx
+    simp only
+    rw [triangleTrial_left hx.1 hx.2]
+  have e2 : ∫ x in (a / 2)..a, triangleTrial A a x ^ 2
+      = ∫ x in (a / 2)..a, A ^ 2 * (a - x) ^ 2 := by
+    apply intervalIntegral.integral_congr
+    intro x hx
+    rw [Set.uIcc_of_le (by linarith)] at hx
+    simp only
+    rw [triangleTrial_mid hx.1 hx.2]
+    ring
+  rw [e1, e2]
+  have f1 : ∫ x in (0:ℝ)..a / 2, (A * x) ^ 2 = A ^ 2 * (a / 2) ^ 3 / 3 := by
+    simp only [mul_pow]
+    rw [intervalIntegral.integral_const_mul, integral_pow]
+    ring
+  have f2 : ∫ x in (a / 2)..a, A ^ 2 * (a - x) ^ 2 = A ^ 2 * (a / 2) ^ 3 / 3 := by
+    rw [intervalIntegral.integral_const_mul, intervalIntegral.integral_comp_sub_left
+      (fun y : ℝ => y ^ 2) a, integral_pow]
+    ring_nf
+  rw [f1, f2]
+  ring
+
+/-- Griffiths Eq. (8.11): the normalization `∫ψ² = 1` fixes `A = (2/a)√(3/a)`
+(`A = 2√3 / a^{3/2}`). -/
+theorem example83_normalization (a A : ℝ) (ha : 0 < a) (hA : 0 < A) :
+    ∫ x in (0:ℝ)..a, triangleTrial A a x ^ 2 = 1 ↔ A = 2 / a * Real.sqrt (3 / a) := by
+  rw [triangle_norm A a ha]
+  have hs : Real.sqrt (3 / a) ^ 2 = 3 / a := Real.sq_sqrt (by positivity)
+  have hB : 0 < 2 / a * Real.sqrt (3 / a) := by positivity
+  constructor
+  · intro h
+    apply (pow_left_inj₀ hA.le hB.le (n := 2) (by norm_num)).mp
+    rw [mul_pow, div_pow, hs]
+    field_simp
+    field_simp at h
+    linarith
+  · intro h
+    rw [h, mul_pow, div_pow, hs]
+    field_simp
+    ring
+
+/-- The derivative of the triangular trial function on `(0, a/2)`: `ψ' = A`. -/
+theorem triangleTrial_hasDerivAt_left {A a x : ℝ} (h0 : 0 < x) (h1 : x < a / 2) :
+    HasDerivAt (triangleTrial A a) A x := by
+  have hev : triangleTrial A a =ᶠ[nhds x] fun y => A * y := by
+    filter_upwards [Ioo_mem_nhds h0 h1] with y hy
+    exact triangleTrial_left hy.1.le hy.2.le
+  have h : HasDerivAt (fun y => A * y) A x := by
+    simpa using (hasDerivAt_id x).const_mul A
+  exact h.congr_of_eventuallyEq hev
+
+/-- The derivative of the triangular trial function on `(a/2, a)`: `ψ' = −A`. -/
+theorem triangleTrial_hasDerivAt_right {A a x : ℝ} (h0 : a / 2 < x) (h1 : x < a) :
+    HasDerivAt (triangleTrial A a) (-A) x := by
+  have hev : triangleTrial A a =ᶠ[nhds x] fun y => A * (a - y) := by
+    filter_upwards [Ioo_mem_nhds h0 h1] with y hy
+    exact triangleTrial_mid hy.1.le hy.2.le
+  have h : HasDerivAt (fun y => A * (a - y)) (-A) x := by
+    simpa using ((hasDerivAt_id x).const_sub a).const_mul A
+  exact h.congr_of_eventuallyEq hev
+
+/-- The step function `ψ'` of Figure 8.2: `A` on `[0, a/2)` and `−A` on `(a/2, a]`. -/
+def triangleSlope (A a x : ℝ) : ℝ := if x < a / 2 then A else -A
+
+/-- Figure 8.2: away from the kinks at `0`, `a/2`, `a`, the derivative of the triangular
+trial function is the step function `triangleSlope`. -/
+theorem triangleTrial_hasDerivAt_slope {A a x : ℝ} (h0 : 0 < x) (h1 : x < a)
+    (hne : x ≠ a / 2) : HasDerivAt (triangleTrial A a) (triangleSlope A a x) x := by
+  unfold triangleSlope
+  rcases lt_or_gt_of_ne hne with h | h
+  · rw [if_pos h]
+    exact triangleTrial_hasDerivAt_left h0 h
+  · rw [if_neg (not_lt.2 h.le)]
+    exact triangleTrial_hasDerivAt_right h h1
+
+/-- Griffiths Eq. (8.14): `⟨T⟩ = (ħ²/2m) ∫ |ψ'|² dx = (ħ²/2m) A² a` for the
+triangular trial function. -/
+theorem triangle_kinetic (ħ m A a : ℝ) (ha : 0 < a) :
+    ħ ^ 2 / (2 * m) * ∫ x in (0:ℝ)..a, triangleSlope A a x ^ 2 = ħ ^ 2 / (2 * m) * A ^ 2 * a := by
+  have hsq : ∀ x, triangleSlope A a x ^ 2 = A ^ 2 := by
+    intro x
+    unfold triangleSlope
+    split_ifs <;> ring
+  simp_rw [hsq]
+  rw [intervalIntegral.integral_const]
+  simp
+  ring
+
+/-- Griffiths Eq. (8.14) with the normalization of Eq. (8.11): `⟨T⟩ = 6ħ²/(ma²)`. -/
+theorem example83_kinetic (ħ m a A : ℝ) (ha : 0 < a) (hm : 0 < m)
+    (hN : ∫ x in (0:ℝ)..a, triangleTrial A a x ^ 2 = 1) :
+    ħ ^ 2 / (2 * m) * ∫ x in (0:ℝ)..a, triangleSlope A a x ^ 2 = 6 * ħ ^ 2 / (m * a ^ 2) := by
+  rw [triangle_kinetic ħ m A a ha]
+  rw [triangle_norm A a ha] at hN
+  have hA2 : A ^ 2 = 12 / a ^ 3 := by
+    field_simp
+    field_simp at hN
+    linarith
+  rw [hA2]
+  field_simp
+  ring
+
+/-- Griffiths Eq. (8.13): the jump form of `⟨H⟩ = −(ħ²/2m) ∫ ψ ψ'' dx` with
+`ψ'' = Aδ(x) − 2Aδ(x − a/2) + Aδ(x − a)` (Eq. 8.12), evaluated by the sifting property. -/
+def triangleJumpEnergy (ħ m A a : ℝ) : ℝ :=
+  -(ħ ^ 2 / (2 * m)) * (A * diracEval (triangleTrial A a) 0
+    - 2 * A * diracEval (triangleTrial A a) (a / 2) + A * diracEval (triangleTrial A a) a)
+
+/-- Griffiths Eq. (8.13): the delta-function evaluation gives `(ħ²/2m) A² a`, i.e.
+`6ħ²/(ma²)` for the normalized triangle. -/
+theorem example83_jump_energy (ħ m A a : ℝ) (ha : 0 < a) :
+    triangleJumpEnergy ħ m A a = ħ ^ 2 / (2 * m) * A ^ 2 * a := by
+  unfold triangleJumpEnergy diracEval
+  rw [triangleTrial_zero A a ha, triangleTrial_half A a ha, triangleTrial_end A a ha]
+  ring
+
+/-- Griffiths Eq. (8.12) (weak form): for a twice-differentiable test function `f` with
+continuous second derivative `f2`, `∫ ψ f'' dx = A f(0) − 2A f(a/2) + A f(a)`; i.e.
+`ψ'' = Aδ(x) − 2Aδ(x − a/2) + Aδ(x − a)` in the distributional sense. -/
+theorem triangle_second_derivative_weak (A a : ℝ) (ha : 0 < a) (f f1 f2 : ℝ → ℝ)
+    (hf1 : ∀ x, HasDerivAt f (f1 x) x) (hf2 : ∀ x, HasDerivAt f1 (f2 x) x)
+    (hf2c : Continuous f2) :
+    ∫ x in (0:ℝ)..a, triangleTrial A a x * f2 x
+      = A * f 0 - 2 * A * f (a / 2) + A * f a := by
+  have hf1c : Continuous f1 := continuous_iff_continuousAt.2 (fun x => (hf2 x).continuousAt)
+  have i1 : IntervalIntegrable (fun x => triangleTrial A a x * f2 x) volume 0 (a / 2) := by
+    apply intervalIntegrable_of_eqOn ((by fun_prop : Continuous fun x : ℝ => A * x * f2 x).intervalIntegrable 0 (a / 2))
+    intro x hx
+    rw [Set.uIcc_of_le (by linarith)] at hx
+    rw [triangleTrial_left hx.1 hx.2]
+  have i2 : IntervalIntegrable (fun x => triangleTrial A a x * f2 x) volume (a / 2) a := by
+    apply intervalIntegrable_of_eqOn ((by fun_prop : Continuous fun x : ℝ => A * (a - x) * f2 x).intervalIntegrable (a / 2) a)
+    intro x hx
+    rw [Set.uIcc_of_le (by linarith)] at hx
+    rw [triangleTrial_mid hx.1 hx.2]
+  rw [← intervalIntegral.integral_add_adjacent_intervals i1 i2]
+  have e1 : ∫ x in (0:ℝ)..a / 2, triangleTrial A a x * f2 x
+      = ∫ x in (0:ℝ)..a / 2, A * x * f2 x := by
+    apply intervalIntegral.integral_congr
+    intro x hx
+    rw [Set.uIcc_of_le (by linarith)] at hx
+    simp only
+    rw [triangleTrial_left hx.1 hx.2]
+  have e2 : ∫ x in (a / 2)..a, triangleTrial A a x * f2 x
+      = ∫ x in (a / 2)..a, A * (a - x) * f2 x := by
+    apply intervalIntegral.integral_congr
+    intro x hx
+    rw [Set.uIcc_of_le (by linarith)] at hx
+    simp only
+    rw [triangleTrial_mid hx.1 hx.2]
+  rw [e1, e2]
+  have p1 := intervalIntegral.integral_mul_deriv_eq_deriv_mul (a := 0) (b := a / 2)
+    (u := fun x => A * x) (v := f1) (u' := fun _ => A) (v' := f2)
+    (fun x _ => by simpa using (hasDerivAt_id x).const_mul A) (fun x _ => hf2 x)
+    intervalIntegrable_const (hf2c.intervalIntegrable _ _)
+  have p2 := intervalIntegral.integral_mul_deriv_eq_deriv_mul (a := a / 2) (b := a)
+    (u := fun x => A * (a - x)) (v := f1) (u' := fun _ => -A) (v' := f2)
+    (fun x _ => by simpa using ((hasDerivAt_id x).const_sub a).const_mul A) (fun x _ => hf2 x)
+    intervalIntegrable_const (hf2c.intervalIntegrable _ _)
+  beta_reduce at p1 p2
+  have q1 : ∫ x in (0:ℝ)..a / 2, A * f1 x = A * (f (a / 2) - f 0) := by
+    rw [intervalIntegral.integral_const_mul, intervalIntegral.integral_eq_sub_of_hasDerivAt
+      (fun x _ => hf1 x) (hf1c.intervalIntegrable _ _)]
+  have q2 : ∫ x in (a / 2)..a, -A * f1 x = -A * (f a - f (a / 2)) := by
+    rw [intervalIntegral.integral_const_mul, intervalIntegral.integral_eq_sub_of_hasDerivAt
+      (fun x _ => hf1 x) (hf1c.intervalIntegrable _ _)]
+  rw [p1, p2, q1, q2]
+  ring
+
+/-- Griffiths Example 8.3: the triangular bound `6ħ²/(ma²)` lies above the exact ground
+state energy `E_gs = π²ħ²/(2ma²)` (Eq. 2.30), since `12 > π²`. -/
+theorem example83_exact_below (ħ m a : ℝ) (ha : 0 < a) (hm : 0 < m) :
+    π ^ 2 * ħ ^ 2 / (2 * m * a ^ 2) ≤ 6 * ħ ^ 2 / (m * a ^ 2) := by
+  have hpi : π ^ 2 ≤ 12 := by nlinarith [Real.pi_lt_d2, Real.pi_pos]
+  have hden : 0 < m * a ^ 2 := by positivity
+  rw [div_le_div_iff₀ (by positivity) hden]
+  nlinarith [sq_nonneg ħ, mul_nonneg (sq_nonneg ħ) (sub_nonneg.2 hpi)]
+
 end Griffiths.Ch8
