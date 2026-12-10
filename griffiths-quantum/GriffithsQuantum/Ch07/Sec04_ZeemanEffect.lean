@@ -285,4 +285,194 @@ theorem table72_zero_field (E2 γ : ℝ) (hγ : 0 ≤ γ) :
   simp only [table72, Matrix.cons_val, h4, h4']
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> ring
 
+
+/-! ## 7. Hydrogen n = 2 with fine structure and Zeeman splitting (Problems 7.24, 7.27, 7.28)
+
+The book's `γ ≡ (α/8)² · 13.6 eV` (§7.4.3) is recorded as `gammaFS`. -/
+
+/-- The book's `γ ≡ (α/8)² · 13.6 eV` (§7.4.3), with the energy scale `Ry = 13.6 eV`. -/
+def gammaFS (Ry α : ℝ) : ℝ := (α / 8) ^ 2 * Ry
+
+/-- Griffiths Eq. (7.58)-style Bohr energy `E_n = −Ry/n²`, with `Ry = 13.6 eV` a parameter. -/
+def bohrEnergy (Ry n : ℝ) : ℝ := -(Ry / n ^ 2)
+
+/-- Griffiths §7.4.3 / Table 7.2: the fine-structure correction `E_fs = E_{2j} − E_2` for `j = 1/2`
+at `n = 2` equals `−5γ`. (The fine-structure energy Eq. 7.69 at `n = 2`.) -/
+theorem fs_n2_j_half (Ry α : ℝ) :
+    finestructureEnergy Ry α 2 (1 / 2) = bohrEnergy Ry 2 - 5 * gammaFS Ry α := by
+  unfold finestructureEnergy bohrEnergy gammaFS
+  ring
+
+/-- Griffiths §7.4.3 / Table 7.2: the fine-structure correction at `n = 2`, `j = 3/2` equals `−γ`. -/
+theorem fs_n2_j_threehalf (Ry α : ℝ) :
+    finestructureEnergy Ry α 2 (3 / 2) = bohrEnergy Ry 2 - gammaFS Ry α := by
+  unfold finestructureEnergy bohrEnergy gammaFS
+  ring
+
+/-- Landé factors used in Problem 7.24: `g_J(ℓ=0, j=1/2) = 2`. -/
+theorem landeG_s_half : landeG (1 / 2) 0 (1 / 2) = 2 := landeG_ground
+
+/-- Landé factor `g_J(ℓ=1, j=1/2) = 2/3` (footnote 24 with `ℓ = 1`, `j = ℓ − 1/2`). -/
+theorem landeG_p_half : landeG (1 / 2) 1 (1 / 2) = 2 / 3 := by
+  unfold landeG
+  norm_num
+
+/-- Landé factor `g_J(ℓ=1, j=3/2) = 4/3` (footnote 24 with `ℓ = 1`, `j = ℓ + 1/2`). -/
+theorem landeG_p_threehalf : landeG (3 / 2) 1 (1 / 2) = 4 / 3 := by
+  unfold landeG
+  norm_num
+
+/-- Weak-field energy of `|n=2, ℓ, j, m_j⟩` (Eqs. 7.69 and 7.79):
+`E = E_{2j} + μ_B g_J B m_j`. -/
+def n2WeakEnergy (Ry α μB B : ℝ) (ℓ : ℕ) (j mj : ℝ) : ℝ :=
+  finestructureEnergy Ry α 2 j + μB * landeG j ℓ (1 / 2) * B * mj
+
+/-- Griffiths Problem 7.24, `2s_{1/2}` (`ℓ = 0`, `j = 1/2`): the two states `m_j = ±1/2` have
+energies `E₂ − 5γ ± μ_B B` (slopes `±1`). -/
+theorem problem7_24_2s_up (Ry α μB B : ℝ) :
+    n2WeakEnergy Ry α μB B 0 (1 / 2) (1 / 2) = bohrEnergy Ry 2 - 5 * gammaFS Ry α + μB * B := by
+  simp only [n2WeakEnergy, Nat.cast_zero, Nat.cast_one]
+  rw [fs_n2_j_half, landeG_s_half]
+  ring
+
+/-- Problem 7.24, `2s_{1/2}`, `m_j = −1/2`. -/
+theorem problem7_24_2s_down (Ry α μB B : ℝ) :
+    n2WeakEnergy Ry α μB B 0 (1 / 2) (-(1 / 2)) = bohrEnergy Ry 2 - 5 * gammaFS Ry α - μB * B := by
+  simp only [n2WeakEnergy, Nat.cast_zero, Nat.cast_one]
+  rw [fs_n2_j_half, landeG_s_half]
+  ring
+
+/-- Problem 7.24, `2p_{1/2}` (`ℓ = 1`, `j = 1/2`), `m_j = 1/2`: energy `E₂ − 5γ + (1/3) μ_B B`. -/
+theorem problem7_24_2p12_up (Ry α μB B : ℝ) :
+    n2WeakEnergy Ry α μB B 1 (1 / 2) (1 / 2)
+      = bohrEnergy Ry 2 - 5 * gammaFS Ry α + 1 / 3 * μB * B := by
+  simp only [n2WeakEnergy, Nat.cast_zero, Nat.cast_one]
+  rw [fs_n2_j_half, landeG_p_half]
+  ring
+
+/-- Problem 7.24, `2p_{1/2}`, `m_j = −1/2`: energy `E₂ − 5γ − (1/3) μ_B B`. -/
+theorem problem7_24_2p12_down (Ry α μB B : ℝ) :
+    n2WeakEnergy Ry α μB B 1 (1 / 2) (-(1 / 2))
+      = bohrEnergy Ry 2 - 5 * gammaFS Ry α - 1 / 3 * μB * B := by
+  simp only [n2WeakEnergy, Nat.cast_zero, Nat.cast_one]
+  rw [fs_n2_j_half, landeG_p_half]
+  ring
+
+/-- Problem 7.24, `2p_{3/2}` (`ℓ = 1`, `j = 3/2`), `m_j = 3/2`: energy `E₂ − γ + 2 μ_B B`. -/
+theorem problem7_24_2p32_top (Ry α μB B : ℝ) :
+    n2WeakEnergy Ry α μB B 1 (3 / 2) (3 / 2)
+      = bohrEnergy Ry 2 - gammaFS Ry α + 2 * μB * B := by
+  simp only [n2WeakEnergy, Nat.cast_zero, Nat.cast_one]
+  rw [fs_n2_j_threehalf, landeG_p_threehalf]
+  ring
+
+/-- Problem 7.24, `2p_{3/2}`, `m_j = 1/2`: energy `E₂ − γ + (2/3) μ_B B`. -/
+theorem problem7_24_2p32_half (Ry α μB B : ℝ) :
+    n2WeakEnergy Ry α μB B 1 (3 / 2) (1 / 2)
+      = bohrEnergy Ry 2 - gammaFS Ry α + 2 / 3 * μB * B := by
+  simp only [n2WeakEnergy, Nat.cast_zero, Nat.cast_one]
+  rw [fs_n2_j_threehalf, landeG_p_threehalf]
+  ring
+
+/-- Problem 7.24, `2p_{3/2}`, `m_j = −1/2`: energy `E₂ − γ − (2/3) μ_B B`. -/
+theorem problem7_24_2p32_minus_half (Ry α μB B : ℝ) :
+    n2WeakEnergy Ry α μB B 1 (3 / 2) (-(1 / 2))
+      = bohrEnergy Ry 2 - gammaFS Ry α - 2 / 3 * μB * B := by
+  simp only [n2WeakEnergy, Nat.cast_zero, Nat.cast_one]
+  rw [fs_n2_j_threehalf, landeG_p_threehalf]
+  ring
+
+/-- Problem 7.24, `2p_{3/2}`, `m_j = −3/2`: energy `E₂ − γ − 2 μ_B B`. -/
+theorem problem7_24_2p32_bottom (Ry α μB B : ℝ) :
+    n2WeakEnergy Ry α μB B 1 (3 / 2) (-(3 / 2))
+      = bohrEnergy Ry 2 - gammaFS Ry α - 2 * μB * B := by
+  simp only [n2WeakEnergy, Nat.cast_zero, Nat.cast_one]
+  rw [fs_n2_j_threehalf, landeG_p_threehalf]
+  ring
+
+/-- Griffiths Eq. (7.86) bracket, with the book's convention for `ℓ = 0` (Problem 7.28):
+the indeterminate term `[ℓ(ℓ+1) − m_ℓ m_s]/[ℓ(ℓ+½)(ℓ+1)]` is taken to be `1`. -/
+def fsStrongBracketN (n : ℝ) (ℓ : ℕ) (mℓ ms : ℝ) : ℝ :=
+  if ℓ = 0 then 3 / (4 * n) - 1 else fsBracket n (ℓ : ℝ) mℓ ms
+
+/-- Griffiths Eq. (7.86) with the `ℓ = 0` convention: the strong-field fine-structure energy
+`E¹_fs = (Ry α²/n³)·{3/(4n) − [ℓ(ℓ+1) − m_ℓ m_s]/[ℓ(ℓ+½)(ℓ+1)]}`. -/
+def fsStrongEnergyN (Ry α n : ℝ) (ℓ : ℕ) (mℓ ms : ℝ) : ℝ :=
+  Ry / n ^ 3 * α ^ 2 * fsStrongBracketN n ℓ mℓ ms
+
+/-- Griffiths Eq. (7.83) + (7.86): the total strong-field energy of `|n ℓ m_ℓ m_s⟩`,
+the Bohr energy plus Zeeman energy plus fine-structure correction. -/
+def strongTotalN (Ry α μB B n : ℝ) (ℓ : ℕ) (mℓ ms : ℝ) : ℝ :=
+  strongFieldEnergy Ry n μB B mℓ ms + fsStrongEnergyN Ry α n ℓ mℓ ms
+
+/-- Griffiths Problem 7.28: for `ℓ = 0` the weak-field result (Eqs. 7.69, 7.79 with `g_J = 2`,
+`m_j = m_s`) and the strong-field formula (Eqs. 7.83, 7.86 with bracket `1`) coincide, for any
+`n ≠ 0`. Both equal `−Ry/n² + (Ry α²/n³)(3/(4n) − 1) + 2 μ_B B m_s`. -/
+theorem problem7_28_s_states (Ry α μB B n ms : ℝ) (hn : n ≠ 0) :
+    finestructureEnergy Ry α n (1 / 2) + μB * landeG (1 / 2) 0 (1 / 2) * B * ms
+      = strongTotalN Ry α μB B n 0 0 ms := by
+  unfold strongTotalN strongFieldEnergy fsStrongEnergyN fsStrongBracketN finestructureEnergy
+  rw [landeG_s_half]
+  simp only [if_pos rfl]
+  norm_num
+  field_simp
+  ring
+
+/-- Griffiths Problem 7.27, `n = 2`, `ℓ = 0`, `m_ℓ = 0`, `m_s = 1/2`: strong-field energy
+`E₂ + μ_B B − 5γ`. -/
+theorem problem7_27_s_up (Ry α μB B : ℝ) :
+    strongTotalN Ry α μB B 2 0 0 (1 / 2) = bohrEnergy Ry 2 + μB * B - 5 * gammaFS Ry α := by
+  unfold strongTotalN strongFieldEnergy fsStrongEnergyN fsStrongBracketN bohrEnergy gammaFS
+  norm_num
+  ring
+
+/-- Problem 7.27, `n = 2`, `ℓ = 0`, `m_s = −1/2`: `E₂ − μ_B B − 5γ`. -/
+theorem problem7_27_s_down (Ry α μB B : ℝ) :
+    strongTotalN Ry α μB B 2 0 0 (-(1 / 2)) = bohrEnergy Ry 2 - μB * B - 5 * gammaFS Ry α := by
+  unfold strongTotalN strongFieldEnergy fsStrongEnergyN fsStrongBracketN bohrEnergy gammaFS
+  norm_num
+  ring
+
+/-- Problem 7.27, `n = 2`, `ℓ = 1`, `(m_ℓ, m_s) = (1, 1/2)`: `E₂ + 2 μ_B B − γ`. -/
+theorem problem7_27_p_11_up (Ry α μB B : ℝ) :
+    strongTotalN Ry α μB B 2 1 1 (1 / 2) = bohrEnergy Ry 2 + 2 * μB * B - gammaFS Ry α := by
+  unfold strongTotalN strongFieldEnergy fsStrongEnergyN fsStrongBracketN fsBracket bohrEnergy gammaFS
+  norm_num
+  ring
+
+/-- Problem 7.27, `ℓ = 1`, `(m_ℓ, m_s) = (1, −1/2)`: `E₂ + 0·μ_B B − (11/3) γ`. -/
+theorem problem7_27_p_11_down (Ry α μB B : ℝ) :
+    strongTotalN Ry α μB B 2 1 1 (-(1 / 2)) = bohrEnergy Ry 2 - 11 / 3 * gammaFS Ry α := by
+  unfold strongTotalN strongFieldEnergy fsStrongEnergyN fsStrongBracketN fsBracket bohrEnergy gammaFS
+  norm_num
+  ring
+
+/-- Problem 7.27, `ℓ = 1`, `(m_ℓ, m_s) = (0, 1/2)`: `E₂ + μ_B B − (7/3) γ`. -/
+theorem problem7_27_p_01_up (Ry α μB B : ℝ) :
+    strongTotalN Ry α μB B 2 1 0 (1 / 2) = bohrEnergy Ry 2 + μB * B - 7 / 3 * gammaFS Ry α := by
+  unfold strongTotalN strongFieldEnergy fsStrongEnergyN fsStrongBracketN fsBracket bohrEnergy gammaFS
+  norm_num
+  ring
+
+/-- Problem 7.27, `ℓ = 1`, `(m_ℓ, m_s) = (0, −1/2)`: `E₂ − μ_B B − (7/3) γ`. -/
+theorem problem7_27_p_01_down (Ry α μB B : ℝ) :
+    strongTotalN Ry α μB B 2 1 0 (-(1 / 2)) = bohrEnergy Ry 2 - μB * B - 7 / 3 * gammaFS Ry α := by
+  unfold strongTotalN strongFieldEnergy fsStrongEnergyN fsStrongBracketN fsBracket bohrEnergy gammaFS
+  norm_num
+  ring
+
+/-- Problem 7.27, `ℓ = 1`, `(m_ℓ, m_s) = (−1, 1/2)`: `E₂ + 0·μ_B B − (11/3) γ`. -/
+theorem problem7_27_p_m1_up (Ry α μB B : ℝ) :
+    strongTotalN Ry α μB B 2 1 (-1) (1 / 2) = bohrEnergy Ry 2 - 11 / 3 * gammaFS Ry α := by
+  unfold strongTotalN strongFieldEnergy fsStrongEnergyN fsStrongBracketN fsBracket bohrEnergy gammaFS
+  norm_num
+  ring
+
+/-- Problem 7.27, `ℓ = 1`, `(m_ℓ, m_s) = (−1, −1/2)`: `E₂ − 2 μ_B B − γ`. -/
+theorem problem7_27_p_m1_down (Ry α μB B : ℝ) :
+    strongTotalN Ry α μB B 2 1 (-1) (-(1 / 2)) = bohrEnergy Ry 2 - 2 * μB * B - gammaFS Ry α := by
+  unfold strongTotalN strongFieldEnergy fsStrongEnergyN fsStrongBracketN fsBracket bohrEnergy gammaFS
+  norm_num
+  ring
+
 end Griffiths.Ch7
