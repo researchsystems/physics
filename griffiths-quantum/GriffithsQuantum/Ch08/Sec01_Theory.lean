@@ -1001,4 +1001,170 @@ theorem problem81b_min (ħ m α : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hα : 0 < α
     rw [h2]
     ring
 
+/-! ### Problem 8.4(b): odd gaussian trial function for the first excited state -/
+
+/-- The odd trial wave function `ψ(x) = A x e^{-bx²}` of Griffiths Problem 8.4(b). -/
+def oddTrial (A b : ℝ) : ℝ → ℝ := fun x => A * x * Real.exp (-b * x ^ 2)
+
+/-- First derivative of `A x e^{-bx²}`: `ψ' = A(1 − 2bx²) e^{-bx²}`. -/
+theorem oddTrial_hasDerivAt (A b x : ℝ) :
+    HasDerivAt (oddTrial A b) (A * (1 - 2 * b * x ^ 2) * Real.exp (-b * x ^ 2)) x := by
+  have he : HasDerivAt (fun y : ℝ => Real.exp (-b * y ^ 2))
+      (Real.exp (-b * x ^ 2) * (-b * (2 * x))) x := by
+    have h1 : HasDerivAt (fun y : ℝ => -b * y ^ 2) (-b * (2 * x)) x := by
+      simpa using (hasDerivAt_pow 2 x).const_mul (-b)
+    exact h1.exp
+  have h2 : HasDerivAt (fun y : ℝ => A * y) A x := by
+    simpa using (hasDerivAt_id x).const_mul A
+  have h3 := h2.mul he
+  unfold oddTrial
+  convert h3 using 1
+  ring
+
+/-- Second derivative of `A x e^{-bx²}`: `ψ'' = A(4b²x³ − 6bx) e^{-bx²}`. -/
+theorem oddTrial_deriv_deriv (A b x : ℝ) :
+    deriv (deriv (oddTrial A b)) x = A * (4 * b ^ 2 * x ^ 3 - 6 * b * x) * Real.exp (-b * x ^ 2) := by
+  have hfun : deriv (oddTrial A b) = fun y => A * (1 - 2 * b * y ^ 2) * Real.exp (-b * y ^ 2) :=
+    funext (fun y => (oddTrial_hasDerivAt A b y).deriv)
+  rw [hfun]
+  have he : HasDerivAt (fun y : ℝ => Real.exp (-b * y ^ 2))
+      (Real.exp (-b * x ^ 2) * (-b * (2 * x))) x := by
+    have h1 : HasDerivAt (fun y : ℝ => -b * y ^ 2) (-b * (2 * x)) x := by
+      simpa using (hasDerivAt_pow 2 x).const_mul (-b)
+    exact h1.exp
+  have hp : HasDerivAt (fun y : ℝ => A * (1 - 2 * b * y ^ 2)) (A * (-(2 * b * (2 * x)))) x := by
+    have h1 : HasDerivAt (fun y : ℝ => 1 - 2 * b * y ^ 2) (-(2 * b * (2 * x))) x := by
+      simpa using ((hasDerivAt_pow 2 x).const_mul (2 * b)).const_sub 1
+    exact h1.const_mul A
+  refine (hp.mul he).deriv.trans ?_
+  ring
+
+/-- Pointwise: `ψ(x)² = A² x² e^{-2bx²}` for the odd trial function. -/
+theorem oddTrial_sq (A b x : ℝ) :
+    oddTrial A b x * oddTrial A b x = A ^ 2 * (x ^ 2 * Real.exp (-(2 * b) * x ^ 2)) := by
+  unfold oddTrial
+  rw [show -(2 * b) * x ^ 2 = -b * x ^ 2 + -b * x ^ 2 by ring, Real.exp_add]
+  ring
+
+/-- Normalization integral of the odd trial function:
+`∫ψ² dx = A² (1/4b)√(π/2b)`. -/
+theorem oddTrial_norm_eq (A b : ℝ) (hb : 0 < b) :
+    ∫ x, oddTrial A b x * oddTrial A b x
+      = A ^ 2 * ((1 / (2 * (2 * b))) * Real.sqrt (π / (2 * b))) := by
+  simp_rw [oddTrial_sq]
+  rw [integral_const_mul, gauss_second_moment (by positivity : (0:ℝ) < 2 * b)]
+
+/-- Normalization of Problem 8.4(b) in closed form: `A²√(π/2b) = 4b`. -/
+theorem oddTrial_amp (A b : ℝ) (hb : 0 < b)
+    (hN : ∫ x, oddTrial A b x * oddTrial A b x = 1) :
+    A ^ 2 * Real.sqrt (π / (2 * b)) = 4 * b := by
+  rw [oddTrial_norm_eq A b hb] at hN
+  have hb0 : b ≠ 0 := hb.ne'
+  have h4 : 4 * b * (1 / (2 * (2 * b))) = 1 := by
+    field_simp
+    norm_num
+  linear_combination (4 * b) * hN - (A ^ 2 * Real.sqrt (π / (2 * b))) * h4
+
+/-- Existence of a positive normalized odd trial function of width `b`. -/
+theorem exists_normalized_oddTrial (b : ℝ) (hb : 0 < b) :
+    ∃ A : ℝ, 0 < A ∧ ∫ x, oddTrial A b x * oddTrial A b x = 1 := by
+  have hs : 0 < Real.sqrt (π / (2 * b)) := Real.sqrt_pos.2 (by positivity)
+  refine ⟨Real.sqrt (4 * b / Real.sqrt (π / (2 * b))), Real.sqrt_pos.2 (by positivity), ?_⟩
+  rw [oddTrial_norm_eq _ b hb, Real.sq_sqrt (by positivity)]
+  have hb0 : b ≠ 0 := hb.ne'
+  have hs0 : Real.sqrt (π / (2 * b)) ≠ 0 := hs.ne'
+  field_simp
+  norm_num
+
+/-- Griffiths Problem 8.4(b): kinetic energy of the odd trial function,
+`⟨T⟩ = 3ħ²b/(2m)` for the normalized trial function. -/
+theorem problem84b_kinetic (ħ m A b : ℝ) (hm : 0 < m) (hb : 0 < b)
+    (hN : ∫ x, oddTrial A b x * oddTrial A b x = 1) :
+    kineticExp ħ m (oddTrial A b) = 3 * ħ ^ 2 * b / (2 * m) := by
+  have hamp := oddTrial_amp A b hb hN
+  have h2b : (0:ℝ) < 2 * b := by positivity
+  have hE : ∀ x : ℝ, Real.exp (-b * x ^ 2) * Real.exp (-b * x ^ 2)
+      = Real.exp (-(2 * b) * x ^ 2) := by
+    intro x
+    rw [← Real.exp_add]
+    congr 1
+    ring
+  have hpt : ∀ x : ℝ, oddTrial A b x * (-(ħ ^ 2 / (2 * m)) * deriv (deriv (oddTrial A b)) x)
+      = (-(ħ ^ 2 / (2 * m)) * A ^ 2) * (4 * b ^ 2 * (x ^ 4 * Real.exp (-(2 * b) * x ^ 2))
+          - 6 * b * (x ^ 2 * Real.exp (-(2 * b) * x ^ 2))) := by
+    intro x
+    rw [oddTrial_deriv_deriv]
+    unfold oddTrial
+    linear_combination (-(ħ ^ 2 / (2 * m)) * A ^ 2 * (4 * b ^ 2 * x ^ 4 - 6 * b * x ^ 2)) * hE x
+  unfold kineticExp
+  simp_rw [hpt]
+  rw [integral_const_mul,
+    integral_sub ((integrable_fourth_gauss h2b).const_mul (4 * b ^ 2))
+      ((integrable_sq_gauss h2b).const_mul (6 * b)),
+    integral_const_mul, integral_const_mul, gauss_fourth_moment h2b, gauss_second_moment h2b]
+  have hb0 : b ≠ 0 := hb.ne'
+  have c1 : 4 * b ^ 2 * (3 / (4 * (2 * b) ^ 2)) = 3 / 4 := by
+    field_simp
+    ring
+  have c2 : 6 * b * (1 / (2 * (2 * b))) = 3 / 2 := by
+    field_simp
+    ring
+  linear_combination (-(ħ ^ 2 / (2 * m)) * A ^ 2 * Real.sqrt (π / (2 * b))) * (c1 - c2)
+    + (3 * ħ ^ 2 / (8 * m)) * hamp
+
+/-- Griffiths Problem 8.4(b): potential energy `⟨V⟩ = 3mω²/(8b)` for `V = ½mω²x²`
+and the normalized odd trial function. -/
+theorem problem84b_potential (m ω A b : ℝ) (hb : 0 < b)
+    (hN : ∫ x, oddTrial A b x * oddTrial A b x = 1) :
+    potentialExp (fun x => 1 / 2 * m * ω ^ 2 * x ^ 2) (oddTrial A b) = 3 * m * ω ^ 2 / (8 * b) := by
+  have hamp := oddTrial_amp A b hb hN
+  have h2b : (0:ℝ) < 2 * b := by positivity
+  unfold potentialExp
+  have hf : ∀ x : ℝ, oddTrial A b x * ((fun x : ℝ => 1 / 2 * m * ω ^ 2 * x ^ 2) x * oddTrial A b x)
+      = (1 / 2 * m * ω ^ 2) * (A ^ 2 * (x ^ 4 * Real.exp (-(2 * b) * x ^ 2))) := by
+    intro x
+    have h := oddTrial_sq A b x
+    show oddTrial A b x * (1 / 2 * m * ω ^ 2 * x ^ 2 * oddTrial A b x) = _
+    linear_combination (1 / 2 * m * ω ^ 2 * x ^ 2) * h
+  simp_rw [hf]
+  rw [integral_const_mul, integral_const_mul, gauss_fourth_moment h2b]
+  have hb0 : b ≠ 0 := hb.ne'
+  have c3 : (1 / 2 * m * ω ^ 2) * (3 / (4 * (2 * b) ^ 2)) * (4 * b) = 3 * m * ω ^ 2 / (8 * b) := by
+    field_simp
+    ring
+  linear_combination ((1 / 2 * m * ω ^ 2) * (3 / (4 * (2 * b) ^ 2))) * hamp + c3
+
+/-- Griffiths Problem 8.4(b): the best bound from the odd trial function
+`ψ = A x e^{-bx²}` is `⟨H⟩_min = 3ħω/2`, which is the first excited state energy
+`E_fe = (3/2)ħω` of the harmonic oscillator (so the bound is exact). The energy is
+`⟨H⟩(b) = 3ħ²b/2m + 3mω²/8b = 3ħω/2 + 3(2ħb − mω)²/(8mb)`, minimized at `b = mω/2ħ`.
+(Orthogonality to the even ground state follows from parity, as in Problem 8.4(a).) -/
+theorem problem84b_min (ħ m ω : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    (∀ b A : ℝ, 0 < b → ∫ x, oddTrial A b x * oddTrial A b x = 1 →
+        3 / 2 * ħ * ω ≤ kineticExp ħ m (oddTrial A b)
+          + potentialExp (fun x => 1 / 2 * m * ω ^ 2 * x ^ 2) (oddTrial A b)) ∧
+    ∃ b A : ℝ, 0 < b ∧ ∫ x, oddTrial A b x * oddTrial A b x = 1 ∧
+        kineticExp ħ m (oddTrial A b)
+          + potentialExp (fun x => 1 / 2 * m * ω ^ 2 * x ^ 2) (oddTrial A b) = 3 / 2 * ħ * ω := by
+  constructor
+  · intro b A hb hN
+    rw [problem84b_kinetic ħ m A b hm hb hN, problem84b_potential m ω A b hb hN]
+    have key : 3 * ħ ^ 2 * b / (2 * m) + 3 * m * ω ^ 2 / (8 * b) - 3 / 2 * ħ * ω
+        = 3 * (2 * ħ * b - m * ω) ^ 2 / (8 * m * b) := by
+      have hb0 : b ≠ 0 := hb.ne'
+      have hm0 : m ≠ 0 := hm.ne'
+      field_simp
+      ring
+    have hnn : 0 ≤ 3 * (2 * ħ * b - m * ω) ^ 2 / (8 * m * b) := by positivity
+    linarith
+  · have hb : 0 < m * ω / (2 * ħ) := by positivity
+    obtain ⟨A, hA0, hN⟩ := exists_normalized_oddTrial (m * ω / (2 * ħ)) hb
+    refine ⟨m * ω / (2 * ħ), A, hb, hN, ?_⟩
+    rw [problem84b_kinetic ħ m A _ hm hb hN, problem84b_potential m ω A _ hb hN]
+    have hħ0 : ħ ≠ 0 := hħ.ne'
+    have hm0 : m ≠ 0 := hm.ne'
+    have hω0 : ω ≠ 0 := hω.ne'
+    field_simp
+    ring
+
 end Griffiths.Ch8
