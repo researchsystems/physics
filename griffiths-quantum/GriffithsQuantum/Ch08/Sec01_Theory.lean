@@ -1167,4 +1167,230 @@ theorem problem84b_min (ħ m ω : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω
     field_simp
     ring
 
+/-! ### Problem 8.3: centred triangular trial function for the delta-function well -/
+
+/-- Griffiths Problem 8.3 trial function: the triangle `A(a − |x|)` for `|x| ≤ a` and `0`
+otherwise, obtained from the triangular function of Eq. (8.10) (base `2a`) by centring it at
+the origin: `ψ(x) = triangleTrial A (2a) (x + a)`. -/
+def centredTri (A a x : ℝ) : ℝ := triangleTrial A (2 * a) (x + a)
+
+/-- The triangle vanishes to the left of its base. -/
+theorem triangleTrial_of_neg {A L y : ℝ} (hL : 0 < L) (hy : y < 0) :
+    triangleTrial A L y = 0 := by
+  unfold triangleTrial
+  have h1 : y ≤ L / 2 := by linarith
+  have h2 : ¬ (0 ≤ y) := not_le.2 hy
+  rw [if_pos h1, if_neg h2]
+
+/-- The triangle vanishes to the right of its base. -/
+theorem triangleTrial_of_gt {A L y : ℝ} (hL : 0 < L) (hy : L < y) :
+    triangleTrial A L y = 0 := by
+  unfold triangleTrial
+  have h1 : ¬ (y ≤ L / 2) := not_le.2 (by linarith)
+  have h2 : ¬ (y ≤ L) := not_le.2 hy
+  rw [if_neg h1, if_neg h2]
+
+/-- Explicit form of the centred triangular trial function of Problem 8.3. -/
+theorem centredTri_eq (A a x : ℝ) (ha : 0 < a) :
+    centredTri A a x = if |x| ≤ a then A * (a - |x|) else 0 := by
+  unfold centredTri
+  by_cases hin : |x| ≤ a
+  · rw [if_pos hin]
+    rw [abs_le] at hin
+    obtain ⟨hl, hr⟩ := hin
+    rcases le_total 0 x with hx | hx
+    · rw [abs_of_nonneg hx]
+      rw [triangleTrial_mid (A := A) (a := 2 * a) (x := x + a) (by linarith) (by linarith)]
+      ring
+    · rw [abs_of_nonpos hx]
+      rw [triangleTrial_left (A := A) (a := 2 * a) (x := x + a) (by linarith) (by linarith)]
+      ring
+  · rw [if_neg hin]
+    rcases lt_abs.1 (not_le.1 hin) with h | h
+    · exact triangleTrial_of_gt (by positivity) (by linarith)
+    · exact triangleTrial_of_neg (by positivity) (by linarith)
+
+/-- `ψ(0) = A a` for the centred triangular trial function. -/
+theorem centredTri_zero (A a : ℝ) (ha : 0 < a) : centredTri A a 0 = A * a := by
+  unfold centredTri
+  rw [zero_add, triangleTrial_left (A := A) (a := 2 * a) (x := a) ha.le (by linarith)]
+
+/-- The centred trial function vanishes to the left of `[-a, a]`. -/
+theorem centredTri_of_lt {A a x : ℝ} (ha : 0 < a) (hx : x < -a) : centredTri A a x = 0 := by
+  unfold centredTri
+  exact triangleTrial_of_neg (by positivity) (by linarith)
+
+/-- The centred trial function vanishes to the right of `[-a, a]`. -/
+theorem centredTri_of_gt {A a x : ℝ} (ha : 0 < a) (hx : a < x) : centredTri A a x = 0 := by
+  unfold centredTri
+  exact triangleTrial_of_gt (by positivity) (by linarith)
+
+/-- The integral over `ℝ` of a function vanishing outside `[p, q]` is the interval integral. -/
+theorem integral_eq_interval_of_zero_outside (f : ℝ → ℝ) {p q : ℝ} (hpq : p ≤ q)
+    (hf : ∀ x, x < p ∨ q < x → f x = 0) :
+    ∫ x, f x = ∫ x in p..q, f x := by
+  have h : ∀ x, x ∉ Set.Icc p q → f x = 0 := by
+    intro x hx
+    apply hf
+    rw [Set.mem_Icc, not_and_or, not_le, not_le] at hx
+    exact hx
+  rw [← setIntegral_eq_integral_of_forall_compl_eq_zero h, intervalIntegral.integral_of_le hpq,
+    integral_Icc_eq_integral_Ioc]
+
+/-- Normalization of the centred triangle: `∫ ψ² dx = 2A²a³/3`, from Eq. (8.11) with base `2a`. -/
+theorem centredTri_norm (A a : ℝ) (ha : 0 < a) :
+    ∫ x, centredTri A a x * centredTri A a x = 2 * A ^ 2 * a ^ 3 / 3 := by
+  have hsq : ∀ x, centredTri A a x * centredTri A a x = triangleTrial A (2 * a) (x + a) ^ 2 := by
+    intro x
+    unfold centredTri
+    ring
+  have hzero : ∀ y : ℝ, (y < 0 ∨ 2 * a < y) → triangleTrial A (2 * a) y ^ 2 = 0 := by
+    intro y hy
+    rcases hy with h | h
+    · simp [triangleTrial_of_neg (by positivity : (0:ℝ) < 2 * a) h]
+    · simp [triangleTrial_of_gt (by positivity : (0:ℝ) < 2 * a) h]
+  simp_rw [hsq]
+  rw [show (∫ x, triangleTrial A (2 * a) (x + a) ^ 2) = ∫ y, triangleTrial A (2 * a) y ^ 2 from
+    integral_add_right_eq_self (fun y => triangleTrial A (2 * a) y ^ 2) a]
+  rw [show (∫ y, triangleTrial A (2 * a) y ^ 2) = ∫ y in (0:ℝ)..(2 * a), triangleTrial A (2 * a) y ^ 2
+    from integral_eq_interval_of_zero_outside (fun y => triangleTrial A (2 * a) y ^ 2)
+      (show (0:ℝ) ≤ 2 * a by linarith) hzero]
+  rw [triangle_norm A (2 * a) (by positivity)]
+  ring
+
+/-- On `(-a, 0)` the centred trial function has slope `A` (Figure 8.2, shifted). -/
+theorem centredTri_hasDerivAt_left {A a x : ℝ} (h0 : -a < x) (h1 : x < 0) :
+    HasDerivAt (centredTri A a) A x := by
+  have h := HasDerivAt.comp_add_const x a
+    (triangleTrial_hasDerivAt_left (A := A) (a := 2 * a) (x := x + a)
+      (by linarith) (by linarith))
+  exact h
+
+/-- On `(0, a)` the centred trial function has slope `−A`. -/
+theorem centredTri_hasDerivAt_right {A a x : ℝ} (h0 : 0 < x) (h1 : x < a) :
+    HasDerivAt (centredTri A a) (-A) x := by
+  have h := HasDerivAt.comp_add_const x a
+    (triangleTrial_hasDerivAt_right (A := A) (a := 2 * a) (x := x + a)
+      (by linarith) (by linarith))
+  exact h
+
+/-- To the left of `[-a, a]` the centred trial function is locally zero. -/
+theorem centredTri_hasDerivAt_zero_left {A a x : ℝ} (ha : 0 < a) (hx : x < -a) :
+    HasDerivAt (centredTri A a) 0 x := by
+  have hev : centredTri A a =ᶠ[nhds x] fun _ => 0 := by
+    filter_upwards [Iio_mem_nhds hx] with y hy
+    exact centredTri_of_lt ha hy
+  exact (hasDerivAt_const x (0:ℝ)).congr_of_eventuallyEq hev
+
+/-- To the right of `[-a, a]` the centred trial function is locally zero. -/
+theorem centredTri_hasDerivAt_zero_right {A a x : ℝ} (ha : 0 < a) (hx : a < x) :
+    HasDerivAt (centredTri A a) 0 x := by
+  have hev : centredTri A a =ᶠ[nhds x] fun _ => 0 := by
+    filter_upwards [Ioi_mem_nhds hx] with y hy
+    exact centredTri_of_gt ha hy
+  exact (hasDerivAt_const x (0:ℝ)).congr_of_eventuallyEq hev
+
+/-- Almost everywhere, `(ψ')² = A²` on `(-a, a)` and `0` outside (Figure 8.2). -/
+theorem centredTri_deriv_sq_ae (A a : ℝ) (ha : 0 < a) :
+    ∀ᵐ x ∂volume, deriv (centredTri A a) x ^ 2
+      = Set.indicator (Set.Ioo (-a) a) (fun _ => A ^ 2) x := by
+  have hS : volume ({-a, 0, a} : Set ℝ) = 0 := (Set.toFinite _).measure_zero volume
+  filter_upwards [measure_eq_zero_iff_ae_notMem.1 hS] with x hx
+  simp only [Set.mem_insert_iff, Set.mem_singleton_iff, not_or] at hx
+  obtain ⟨h1, h2, h3⟩ := hx
+  rcases lt_or_gt_of_ne h1 with hl | hl
+  · rw [(centredTri_hasDerivAt_zero_left ha hl).deriv,
+      Set.indicator_of_notMem (show x ∉ Set.Ioo (-a) a from fun h => by linarith [h.1])]
+    all_goals ring
+  rcases lt_or_gt_of_ne h2 with hz | hz
+  · rw [(centredTri_hasDerivAt_left hl hz).deriv,
+      Set.indicator_of_mem (show x ∈ Set.Ioo (-a) a from ⟨hl, by linarith⟩)]
+  rcases lt_or_gt_of_ne h3 with hr | hr
+  · rw [(centredTri_hasDerivAt_right hz hr).deriv,
+      Set.indicator_of_mem (show x ∈ Set.Ioo (-a) a from ⟨by linarith, hr⟩)]
+    all_goals ring
+  · rw [(centredTri_hasDerivAt_zero_right ha hr).deriv,
+      Set.indicator_of_notMem (show x ∉ Set.Ioo (-a) a from fun h => by linarith [h.2])]
+    all_goals ring
+
+/-- Griffiths Eq. (8.14) for the centred trial function: `∫ |ψ'|² dx = 2aA²`. -/
+theorem centredTri_kinetic_integral (A a : ℝ) (ha : 0 < a) :
+    ∫ x, deriv (centredTri A a) x ^ 2 = 2 * a * A ^ 2 := by
+  rw [integral_congr_ae (centredTri_deriv_sq_ae A a ha), integral_indicator measurableSet_Ioo,
+    setIntegral_const]
+  simp only [Measure.real, Real.volume_Ioo, smul_eq_mul]
+  rw [ENNReal.toReal_ofReal (show (0:ℝ) ≤ a - -a by linarith)]
+  ring
+
+/-- Kinetic energy in the book's first-derivative form (Eq. 8.14):
+`⟨T⟩ = (ħ²/2m) ∫ |ψ'|² dx`. -/
+def kineticFirst (ħ m : ℝ) (ψ : ℝ → ℝ) : ℝ :=
+  ħ ^ 2 / (2 * m) * ∫ x, deriv ψ x ^ 2
+
+/-- Griffiths Problem 8.3: the trial energy for the centred triangle and `V = −αδ(x)`,
+`⟨T⟩ + ⟨V⟩ = ħ²aA²/m − αA²a²`, with `A` the (unnormalized) amplitude. -/
+theorem problem83_energy (ħ m α A a : ℝ) (ha : 0 < a) (hm : 0 < m) :
+    kineticFirst ħ m (centredTri A a) + deltaExp α (centredTri A a)
+      = ħ ^ 2 * a * A ^ 2 / m - α * A ^ 2 * a ^ 2 := by
+  simp only [kineticFirst, deltaExp, diracEval]
+  rw [centredTri_kinetic_integral A a ha, centredTri_zero A a ha]
+  have hm0 : m ≠ 0 := hm.ne'
+  field_simp
+  ring
+
+/-- Griffiths Problem 8.3 (delta-function well, centred triangular trial function): with the
+normalization `A² = 3/(2a³)` (from `∫ψ² = 2A²a³/3 = 1`), the trial energy is
+`⟨H⟩(a) = 3ħ²/(2ma²) − 3α/(2a)`. -/
+theorem problem83_energy_normalized (ħ m α A a : ℝ) (ha : 0 < a) (hm : 0 < m)
+    (hN : ∫ x, centredTri A a x * centredTri A a x = 1) :
+    kineticFirst ħ m (centredTri A a) + deltaExp α (centredTri A a)
+      = 3 * ħ ^ 2 / (2 * m * a ^ 2) - 3 * α / (2 * a) := by
+  rw [centredTri_norm A a ha] at hN
+  have hA2 : A ^ 2 = 3 / (2 * a ^ 3) := by
+    have ha0 : a ≠ 0 := ha.ne'
+    field_simp at hN ⊢
+    linarith
+  rw [problem83_energy ħ m α A a ha hm, hA2]
+  have hm0 : m ≠ 0 := hm.ne'
+  have ha0 : a ≠ 0 := ha.ne'
+  field_simp
+
+/-- Existence of a positive normalized centred trial function of half-width `a`. -/
+theorem exists_normalized_centredTri (a : ℝ) (ha : 0 < a) :
+    ∃ A : ℝ, 0 < A ∧ ∫ x, centredTri A a x * centredTri A a x = 1 := by
+  refine ⟨Real.sqrt (3 / (2 * a ^ 3)), Real.sqrt_pos.2 (by positivity), ?_⟩
+  rw [centredTri_norm _ a ha, Real.sq_sqrt (by positivity)]
+  have ha0 : a ≠ 0 := ha.ne'
+  field_simp
+
+/-- Griffiths Problem 8.3: the best bound from the centred triangular trial function is
+`⟨H⟩_min = −3mα²/(8ħ²)`, attained at `a = 2ħ²/(mα)`. This lies above the exact ground
+state energy `−mα²/(2ħ²)` (Eq. 2.132), as the variational principle requires. -/
+theorem problem83_min (ħ m α : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hα : 0 < α) :
+    (∀ a A : ℝ, 0 < a → ∫ x, centredTri A a x * centredTri A a x = 1 →
+        -(3 * m * α ^ 2 / (8 * ħ ^ 2))
+          ≤ kineticFirst ħ m (centredTri A a) + deltaExp α (centredTri A a)) ∧
+    ∃ a A : ℝ, 0 < a ∧ ∫ x, centredTri A a x * centredTri A a x = 1 ∧
+        kineticFirst ħ m (centredTri A a) + deltaExp α (centredTri A a)
+          = -(3 * m * α ^ 2 / (8 * ħ ^ 2)) := by
+  have hħ0 : ħ ≠ 0 := hħ.ne'
+  have hm0 : m ≠ 0 := hm.ne'
+  have hα0 : α ≠ 0 := hα.ne'
+  constructor
+  · intro a A ha hN
+    rw [problem83_energy_normalized ħ m α A a ha hm hN]
+    have key : 3 * ħ ^ 2 / (2 * m * a ^ 2) - 3 * α / (2 * a) + 3 * m * α ^ 2 / (8 * ħ ^ 2)
+        = 3 * ħ ^ 2 / (2 * m) * (1 / a - m * α / (2 * ħ ^ 2)) ^ 2 := by
+      have ha0 : a ≠ 0 := ha.ne'
+      field_simp
+      ring
+    have hnn : 0 ≤ 3 * ħ ^ 2 / (2 * m) * (1 / a - m * α / (2 * ħ ^ 2)) ^ 2 := by positivity
+    linarith
+  · have ha : 0 < 2 * ħ ^ 2 / (m * α) := by positivity
+    obtain ⟨A, _, hN⟩ := exists_normalized_centredTri (2 * ħ ^ 2 / (m * α)) ha
+    refine ⟨2 * ħ ^ 2 / (m * α), A, ha, hN, ?_⟩
+    rw [problem83_energy_normalized ħ m α A _ ha hm hN]
+    field_simp
+    ring
+
 end Griffiths.Ch8
