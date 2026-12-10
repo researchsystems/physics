@@ -517,4 +517,268 @@ theorem mixedDM_idempotent_iff_isPureDM {p : m → ℝ} {ψ : m → ι → ℂ} 
 
 end Mixed2
 
+/-! ### Problem 12.7: a mixture of spin states -/
+
+/-- Problem 12.7(a) probabilities: spin up along `x` with probability `1/3`, spin down along
+`y` with probability `2/3`. -/
+def p12_7 : Fin 2 → ℝ := ![1 / 3, 2 / 3]
+
+/-- Problem 12.7(a) states: `spinXUp` and `spinYDown`. -/
+def psi12_7 : Fin 2 → Fin 2 → ℂ := ![spinXUp, spinYDown]
+
+/-- Pauli matrix `σₓ`. -/
+def sigmaX : Matrix (Fin 2) (Fin 2) ℂ := !![0, 1; 1, 0]
+
+/-- Pauli matrix `σ_y`. -/
+def sigmaY : Matrix (Fin 2) (Fin 2) ℂ := !![0, -I; I, 0]
+
+/-- Pauli matrix `σ_z`. -/
+def sigmaZ : Matrix (Fin 2) (Fin 2) ℂ := !![1, 0; 0, -1]
+
+/-- Problem 12.7(a): the density matrix of the mixture is
+`ρ = (1/3)|x+⟩⟨x+| + (2/3)|y−⟩⟨y−| = [[1/2, (1+2i)/6], [(1−2i)/6, 1/2]]`. -/
+theorem problem_12_7a :
+    mixedDM p12_7 psi12_7 = !![1 / 2, (1 + 2 * I) / 6; (1 - 2 * I) / 6, 1 / 2] := by
+  have hx := example_12_1.2.1
+  have hy := problem_12_5.2
+  unfold mixedDM
+  rw [Fin.sum_univ_two]
+  simp only [p12_7, psi12_7, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons]
+  rw [hx, hy]
+  ext i j
+  fin_cases i <;> fin_cases j <;> simp <;> ring
+
+/-- Problem 12.7(b): `⟨S_y⟩ = Tr(ρ̂ S_y) = −ħ/3` for `S_y = (ħ/2) σ_y`. -/
+theorem problem_12_7b (ħ : ℝ) :
+    (mixedDM p12_7 psi12_7 * (((ħ : ℂ) / 2) • sigmaY)).trace = -((ħ : ℂ) / 3) := by
+  rw [problem_12_7a]
+  simp only [Matrix.trace_fin_two, Matrix.smul_apply, Matrix.mul_apply, Fin.sum_univ_two,
+    sigmaY, Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,
+    Matrix.empty_val', Matrix.cons_val_fin_one, smul_eq_mul]
+  linear_combination ((ħ : ℂ) / 3) * Complex.I_sq
+
+/-- Problem 12.7(b) (Griffiths Eq. 12.33 form): `⟨S_y⟩` as the ensemble average
+`∑ₖ pₖ ⟨Ψₖ|S_y|Ψₖ⟩`, which agrees with `Tr(ρ̂ S_y) = −ħ/3`. -/
+theorem problem_12_7b_ensemble (ħ : ℝ) :
+    ∑ k, (p12_7 k : ℂ) * expectVec (((ħ : ℂ) / 2) • sigmaY) (psi12_7 k) = -((ħ : ℂ) / 3) := by
+  rw [← trace_mixedDM_mul, problem_12_7b]
+
+/-! ### Problem 12.8: the Bloch sphere -/
+
+/-- The Bloch-sphere density matrix `ρ = (1/2)(1 + a·σ)` for a real vector `a = (a₁,a₂,a₃)`
+(Griffiths Eq. 12.38; indices `0,1,2` stand for `1,2,3`). -/
+def blochMatrix (a : Fin 3 → ℝ) : Matrix (Fin 2) (Fin 2) ℂ :=
+  (1 / 2 : ℂ) • (1 + (a 0 : ℂ) • sigmaX + (a 1 : ℂ) • sigmaY + (a 2 : ℂ) • sigmaZ)
+
+/-- Entries of Griffiths Eq. (12.38): `ρ = (1/2) [[1 + a₃, a₁ − i a₂], [a₁ + i a₂, 1 − a₃]]`. -/
+theorem blochMatrix_entries (a : Fin 3 → ℝ) :
+    blochMatrix a = !![(1 + (a 2 : ℂ)) / 2, ((a 0 : ℂ) - I * (a 1 : ℂ)) / 2;
+      ((a 0 : ℂ) + I * (a 1 : ℂ)) / 2, (1 - (a 2 : ℂ)) / 2] := by
+  ext i j
+  fin_cases i <;> fin_cases j <;> simp [blochMatrix, sigmaX, sigmaY, sigmaZ] <;> ring
+
+/-- Problem 12.8(a): every Hermitian `2×2` matrix of trace 1 is `(1/2)(1 + a·σ)` for some real
+`a`. -/
+theorem problem_12_8a (ρ : Matrix (Fin 2) (Fin 2) ℂ) (hH : ρ.IsHermitian)
+    (ht : ρ.trace = 1) : ∃ a : Fin 3 → ℝ, ρ = blochMatrix a := by
+  have h00 : conj (ρ 0 0) = ρ 0 0 := hH.apply 0 0
+  have h10 : conj (ρ 0 1) = ρ 1 0 := hH.apply 1 0
+  rw [Matrix.trace_fin_two] at ht
+  obtain ⟨p, hp⟩ : ∃ p : ℝ, ρ 0 0 = (p : ℂ) := ⟨_, (Complex.conj_eq_iff_re.mp h00).symm⟩
+  obtain ⟨x, y, hz⟩ : ∃ x y : ℝ, ρ 0 1 = (x : ℂ) + (y : ℂ) * I :=
+    ⟨(ρ 0 1).re, (ρ 0 1).im, (Complex.re_add_im _).symm⟩
+  have hq : ρ 1 1 = 1 - (p : ℂ) := by rw [hp] at ht; linear_combination ht
+  have h10' : ρ 1 0 = (x : ℂ) - (y : ℂ) * I := by
+    rw [← h10, hz]
+    simp
+    ring
+  refine ⟨![2 * x, -2 * y, 2 * p - 1], ?_⟩
+  rw [blochMatrix_entries]
+  ext i j
+  fin_cases i <;> fin_cases j <;> simp [hp, hz, hq, h10'] <;> ring
+
+/-- The Bloch matrix is Hermitian. -/
+theorem blochMatrix_isHermitian (a : Fin 3 → ℝ) : (blochMatrix a).IsHermitian := by
+  rw [blochMatrix_entries]
+  ext i j
+  fin_cases i <;> fin_cases j <;> simp [Matrix.conjTranspose_apply] <;> ring
+
+/-- The Bloch matrix has trace 1. -/
+theorem blochMatrix_trace (a : Fin 3 → ℝ) : (blochMatrix a).trace = 1 := by
+  rw [blochMatrix_entries, Matrix.trace_fin_two]
+  simp <;> ring
+
+/-- Problem 12.8(b): `ρ(a)` represents a pure state if and only if `|a| = 1`
+(`|a|² = a₁² + a₂² + a₃² = 1`). -/
+theorem isPureDM_blochMatrix_iff (a : Fin 3 → ℝ) :
+    IsPureDM (blochMatrix a) ↔ a 0 ^ 2 + a 1 ^ 2 + a 2 ^ 2 = 1 := by
+  constructor
+  · intro h
+    have hid : blochMatrix a * blochMatrix a = blochMatrix a := by
+      obtain ⟨φ, hφ, hM⟩ := h
+      rw [hM]
+      exact pureDM_mul_self hφ
+    have E := congrArg (fun M : Matrix (Fin 2) (Fin 2) ℂ => M 0 0) hid
+    simp [blochMatrix_entries, Matrix.mul_apply, Fin.sum_univ_two] at E
+    have key : ((a 0 ^ 2 + a 1 ^ 2 + a 2 ^ 2 - 1 : ℝ) : ℂ) = 0 := by
+      push_cast
+      linear_combination 4 * E + (a 1 : ℂ) ^ 2 * Complex.I_sq
+    have := Complex.ofReal_eq_zero.mp key
+    linarith
+  · intro h
+    have ha2 : -1 ≤ a 2 := by nlinarith [sq_nonneg (a 0), sq_nonneg (a 1)]
+    by_cases h2 : a 2 = -1
+    · have h0 : a 0 = 0 := by nlinarith [sq_nonneg (a 0), sq_nonneg (a 1)]
+      have h1 : a 1 = 0 := by nlinarith [sq_nonneg (a 0), sq_nonneg (a 1)]
+      refine ⟨![0, 1], ?_, ?_⟩
+      · unfold Normalized braket
+        simp [Fin.sum_univ_two]
+      · rw [blochMatrix_entries, h0, h1, h2]
+        ext i j
+        fin_cases i <;> fin_cases j <;> simp [pureDM]
+    · have hpos : 0 < 1 + a 2 := lt_of_le_of_ne (by linarith) (fun e => h2 (by linarith))
+      set s : ℝ := (Real.sqrt (2 * (1 + a 2)))⁻¹ with hs_def
+      have hs : s ^ 2 * (2 * (1 + a 2)) = 1 := by
+        rw [hs_def, inv_pow, Real.sq_sqrt (by linarith)]
+        field_simp
+      have hs' : (s : ℂ) ^ 2 * (2 * (1 + (a 2 : ℂ))) = 1 := by exact_mod_cast hs
+      have hc : (a 0 : ℂ) ^ 2 + (a 1 : ℂ) ^ 2 + (a 2 : ℂ) ^ 2 = 1 := by exact_mod_cast h
+      refine ⟨![(s : ℂ) * (1 + (a 2 : ℂ)), (s : ℂ) * ((a 0 : ℂ) + I * (a 1 : ℂ))], ?_, ?_⟩
+      · unfold Normalized braket
+        simp only [Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons,
+          map_mul, map_add, map_sub, map_one, Complex.conj_ofReal, Complex.conj_I]
+        linear_combination hs' + (s : ℂ) ^ 2 * hc - (s : ℂ) ^ 2 * (a 1 : ℂ) ^ 2 * Complex.I_sq
+      · rw [blochMatrix_entries]
+        symm
+        ext i j
+        fin_cases i <;> fin_cases j
+        · show (s : ℂ) * (1 + (a 2 : ℂ)) * conj ((s : ℂ) * (1 + (a 2 : ℂ))) = (1 + (a 2 : ℂ)) / 2
+          simp only [map_mul, Complex.conj_ofReal, map_add, map_one]
+          linear_combination ((1 + (a 2 : ℂ)) / 2) * hs'
+        · show (s : ℂ) * (1 + (a 2 : ℂ)) * conj ((s : ℂ) * ((a 0 : ℂ) + I * (a 1 : ℂ)))
+            = ((a 0 : ℂ) - I * (a 1 : ℂ)) / 2
+          simp only [map_mul, Complex.conj_ofReal, map_add, map_one, Complex.conj_I]
+          linear_combination ((a 0 : ℂ) - I * (a 1 : ℂ)) / 2 * hs'
+        · show (s : ℂ) * ((a 0 : ℂ) + I * (a 1 : ℂ)) * conj ((s : ℂ) * (1 + (a 2 : ℂ)))
+            = ((a 0 : ℂ) + I * (a 1 : ℂ)) / 2
+          simp only [map_mul, Complex.conj_ofReal, map_add, map_one]
+          linear_combination ((a 0 : ℂ) + I * (a 1 : ℂ)) / 2 * hs'
+        · show (s : ℂ) * ((a 0 : ℂ) + I * (a 1 : ℂ)) * conj ((s : ℂ) * ((a 0 : ℂ) + I * (a 1 : ℂ)))
+            = (1 - (a 2 : ℂ)) / 2
+          simp only [map_mul, Complex.conj_ofReal, map_add, Complex.conj_I]
+          linear_combination ((1 - (a 2 : ℂ)) / 2) * hs' + (s : ℂ) ^ 2 * hc
+            - (s : ℂ) ^ 2 * (a 1 : ℂ) ^ 2 * Complex.I_sq
+
+/-- Problem 12.8(b): a mixed Bloch vector `|a| < 1` gives a non-pure density matrix. -/
+theorem not_isPureDM_blochMatrix_of_lt (a : Fin 3 → ℝ) (h : a 0 ^ 2 + a 1 ^ 2 + a 2 ^ 2 < 1) :
+    ¬ IsPureDM (blochMatrix a) := fun hp => by
+  rw [isPureDM_blochMatrix_iff] at hp
+  linarith
+
+/-- Projector onto spin up along `z`, `|↑⟩⟨↑| = diag(1, 0)`. -/
+def upProj : Matrix (Fin 2) (Fin 2) ℂ := !![1, 0; 0, 0]
+
+/-- Problem 12.8(c): the probability of `Sz = +ħ/2` is `Tr(ρ P₊) = (1 + a₃)/2`. -/
+theorem problem_12_8c_general (a : Fin 3 → ℝ) :
+    (blochMatrix a * upProj).trace = (1 + (a 2 : ℂ)) / 2 := by
+  rw [blochMatrix_entries, upProj, Matrix.trace_fin_two]
+  simp <;> ring
+
+/-- Problem 12.8(c): the three cases: north pole `1`, centre `1/2`, south pole `0`. -/
+theorem problem_12_8c :
+    (blochMatrix ![0, 0, 1] * upProj).trace = 1 ∧
+    (blochMatrix ![0, 0, 0] * upProj).trace = 1 / 2 ∧
+    (blochMatrix ![0, 0, -1] * upProj).trace = 0 := by
+  refine ⟨?_, ?_, ?_⟩
+  · rw [problem_12_8c_general]
+    simp
+  · rw [problem_12_8c_general]
+    simp
+  · rw [problem_12_8c_general]
+    simp
+
+/-- The spinor on the equator of the Bloch sphere at azimuth `φ`:
+`χ = (1/√2)(1, e^{iφ})ᵀ` (Problem 12.8(d)). -/
+def equatorSpinor (φ : ℝ) : Fin 2 → ℂ :=
+  ![s2, s2 * ((Real.cos φ : ℂ) + (Real.sin φ : ℂ) * I)]
+
+/-- Problem 12.8(d): `χ(φ)` is normalised and its density matrix is the Bloch matrix with
+`a = (cos φ, sin φ, 0)`, i.e. the pure state with Bloch vector on the equator. -/
+theorem problem_12_8d (φ : ℝ) :
+    Normalized (equatorSpinor φ) ∧
+    pureDM (equatorSpinor φ) = blochMatrix ![Real.cos φ, Real.sin φ, 0] := by
+  have hcs : (Real.cos φ : ℂ) ^ 2 + (Real.sin φ : ℂ) ^ 2 = 1 := by
+    exact_mod_cast Real.cos_sq_add_sin_sq φ
+  have hN : Normalized (equatorSpinor φ) := by
+    unfold Normalized braket
+    simp only [equatorSpinor, Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one,
+      Matrix.head_cons, map_mul, map_add, Complex.conj_ofReal, Complex.conj_I, s2_conj]
+    linear_combination (1 + (Real.cos φ : ℂ) ^ 2 + (Real.sin φ : ℂ) ^ 2) * s2_mul_self
+      + (1 / 2 : ℂ) * hcs - (s2 ^ 2 * (Real.sin φ : ℂ) ^ 2) * Complex.I_sq
+  refine ⟨hN, ?_⟩
+  rw [blochMatrix_entries]
+  ext i j
+  fin_cases i <;> fin_cases j
+  · show s2 * conj s2 = (1 + ((![Real.cos φ, Real.sin φ, 0] 2 : ℝ) : ℂ)) / 2
+    rw [s2_conj, s2_mul_self]
+    simp
+  · show s2 * conj (s2 * ((Real.cos φ : ℂ) + (Real.sin φ : ℂ) * I))
+        = (((![Real.cos φ, Real.sin φ, 0] 0 : ℝ) : ℂ)
+          - I * ((![Real.cos φ, Real.sin φ, 0] 1 : ℝ) : ℂ)) / 2
+    simp only [map_mul, map_add, Complex.conj_ofReal, Complex.conj_I, s2_conj]
+    simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons]
+    linear_combination ((Real.cos φ : ℂ) - (Real.sin φ : ℂ) * I) * s2_mul_self
+  · show (s2 * ((Real.cos φ : ℂ) + (Real.sin φ : ℂ) * I)) * conj s2
+        = ((Real.cos φ : ℂ) + I * (Real.sin φ : ℂ)) / 2
+    rw [s2_conj]
+    linear_combination ((Real.cos φ : ℂ) + (Real.sin φ : ℂ) * I) * s2_mul_self
+  · show (s2 * ((Real.cos φ : ℂ) + (Real.sin φ : ℂ) * I))
+        * conj (s2 * ((Real.cos φ : ℂ) + (Real.sin φ : ℂ) * I))
+        = (1 - ((![Real.cos φ, Real.sin φ, 0] 2 : ℝ) : ℂ)) / 2
+    simp only [map_mul, map_add, Complex.conj_ofReal, Complex.conj_I, s2_conj]
+    simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two, Matrix.head_cons,
+      Matrix.tail_cons, Complex.ofReal_zero, sub_zero]
+    linear_combination ((Real.cos φ : ℂ) ^ 2 + (Real.sin φ : ℂ) ^ 2) * s2_mul_self
+      + (1 / 2 : ℂ) * hcs - (s2 ^ 2 * (Real.sin φ : ℂ) ^ 2) * Complex.I_sq
+
+/-! ### Subsystems: Eqs. (12.39)–(12.40) -/
+
+/-- The singlet state `(|↑↓⟩ − |↓↑⟩)/√2` of an electron/positron pair (Griffiths Eq. 12.39).
+The first tensor factor is the electron, the second the positron. -/
+def singlet : Fin 2 × Fin 2 → ℂ :=
+  fun x => if x = (0, 1) then s2 else if x = (1, 0) then -s2 else 0
+
+/-- Partial trace over the electron (first) factor: the density matrix of the positron
+subsystem, `ρ_{jk} = ∑ᵢ ρ_{(i,j),(i,k)}`. -/
+def positronDM (ρ : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=
+  Matrix.of fun j k => ∑ i : Fin 2, ρ (i, j) (i, k)
+
+/-- Griffiths Eq. (12.39) is normalised. -/
+theorem singlet_normalized : Normalized singlet := by
+  unfold Normalized braket
+  simp [singlet, Fintype.sum_prod_type, Fin.sum_univ_two, s2_conj, s2_mul_self]
+  norm_num
+
+/-- Griffiths Eq. (12.40): the positron in the singlet state has density matrix
+`ρ = (1/2) 𝟙`, the 50/50 mixture; it coincides with the mixture of Example 12.2, and it is not
+a pure state. -/
+theorem positronDM_singlet :
+    positronDM (pureDM singlet) = !![1 / 2, 0; 0, 1 / 2] ∧
+    positronDM (pureDM singlet) = mixedDM ex12_2Probs ex12_2States ∧
+    ¬ IsPureDM (positronDM (pureDM singlet)) := by
+  have hR : positronDM (pureDM singlet) = !![1 / 2, 0; 0, 1 / 2] := by
+    ext j k
+    fin_cases j <;> fin_cases k
+    · simp [positronDM, pureDM, singlet, Fin.sum_univ_two, s2_conj, s2_mul_self]
+    · simp [positronDM, pureDM, singlet, Fin.sum_univ_two, s2_conj, s2_mul_self]
+    · simp [positronDM, pureDM, singlet, Fin.sum_univ_two, s2_conj, s2_mul_self]
+    · simp [positronDM, pureDM, singlet, Fin.sum_univ_two, s2_conj, s2_mul_self]
+  refine ⟨hR, ?_, ?_⟩
+  · rw [hR, example_12_2.1]
+  · intro h
+    have ht := trace_sq_of_isPureDM h
+    rw [hR] at ht
+    simp [Matrix.trace_fin_two, Matrix.mul_apply, Fin.sum_univ_two] at ht
+    norm_num at ht
+
 end Griffiths.Ch12
