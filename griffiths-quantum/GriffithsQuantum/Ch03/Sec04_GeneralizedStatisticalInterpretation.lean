@@ -506,4 +506,189 @@ theorem deltaWell_probability_numeric :
 
 end DeltaWell
 
+/-! ## 5. Problem 3.11: harmonic-oscillator ground state in momentum space -/
+
+section Problem3_11
+
+/-- Fourth power of a fourth root: `(√√X)⁴ = X`. -/
+lemma sqrt_sqrt_pow_four {X : ℝ} (hX : 0 ≤ X) : (Real.sqrt (Real.sqrt X)) ^ 4 = X := by
+  have h1 : (Real.sqrt (Real.sqrt X)) ^ 2 = Real.sqrt X := Real.sq_sqrt (Real.sqrt_nonneg _)
+  have h2 : (Real.sqrt X) ^ 2 = X := Real.sq_sqrt hX
+  calc (Real.sqrt (Real.sqrt X)) ^ 4 = ((Real.sqrt (Real.sqrt X)) ^ 2) ^ 2 := by ring
+    _ = X := by rw [h1, h2]
+
+/-- Fourth power of a square root: `(√X)⁴ = X²`. -/
+lemma sqrt_pow_four {X : ℝ} (hX : 0 ≤ X) : (Real.sqrt X) ^ 4 = X ^ 2 := by
+  have h2 : (Real.sqrt X) ^ 2 = X := Real.sq_sqrt hX
+  calc (Real.sqrt X) ^ 4 = ((Real.sqrt X) ^ 2) ^ 2 := by ring
+    _ = X ^ 2 := by rw [h2]
+
+/-- Griffiths Problem 3.11: the harmonic-oscillator ground state
+`ψ₀(x) = (mω/(πħ))^{1/4} e^{−mωx²/(2ħ)}` (written with `√√` for the fourth root). -/
+def hoGroundWF (ħ m ω : ℝ) (x : ℝ) : ℂ :=
+  ((Real.sqrt (Real.sqrt (m * ω / (Real.pi * ħ))) * Real.exp (-(m * ω * x ^ 2) / (2 * ħ)) : ℝ) : ℂ)
+
+/-- Griffiths Problem 3.11(a) (answer): the momentum-space ground state
+`Φ(p) = (1/(πmωħ))^{1/4} e^{−p²/(2mħω)}`. -/
+def hoMomentumWF (ħ m ω : ℝ) (p : ℝ) : ℂ :=
+  ((Real.sqrt (Real.sqrt (1 / (Real.pi * m * ω * ħ))) * Real.exp (-(p ^ 2) / (2 * m * ω * ħ)) : ℝ) : ℂ)
+
+/-- The constant bookkeeping in Problem 3.11: `(1/√(2πħ))·(mω/(πħ))^{1/4}·√(2πħ/(mω)) = (1/(πmωħ))^{1/4}`. -/
+lemma ho_const (ħ m ω : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    (1 / Real.sqrt (2 * Real.pi * ħ)) * Real.sqrt (Real.sqrt (m * ω / (Real.pi * ħ))) *
+        Real.sqrt (2 * Real.pi * ħ / (m * ω))
+      = Real.sqrt (Real.sqrt (1 / (Real.pi * m * ω * ħ))) := by
+  have hA : 0 < 2 * Real.pi * ħ := by positivity
+  have hL : 0 ≤ (1 / Real.sqrt (2 * Real.pi * ħ)) * Real.sqrt (Real.sqrt (m * ω / (Real.pi * ħ))) *
+        Real.sqrt (2 * Real.pi * ħ / (m * ω)) := by positivity
+  have hR : 0 ≤ Real.sqrt (Real.sqrt (1 / (Real.pi * m * ω * ħ))) := by positivity
+  rw [← pow_left_inj₀ hL hR (by norm_num : (4 : ℕ) ≠ 0), mul_pow, mul_pow, div_pow, one_pow,
+    sqrt_pow_four hA.le, sqrt_sqrt_pow_four (by positivity : (0 : ℝ) ≤ m * ω / (Real.pi * ħ)),
+    sqrt_pow_four (by positivity : (0 : ℝ) ≤ 2 * Real.pi * ħ / (m * ω)),
+    sqrt_sqrt_pow_four (by positivity : (0 : ℝ) ≤ 1 / (Real.pi * m * ω * ħ))]
+  field_simp
+
+/-- The Gaussian Fourier integral behind Problem 3.11(a). -/
+lemma ho_fourier_gaussian (ħ m ω p : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    ∫ x : ℝ, cexp (-(I * ((p : ℂ) * x / ħ))) * ((Real.exp (-(m * ω * x ^ 2) / (2 * ħ)) : ℝ) : ℂ)
+      = ((Real.sqrt (2 * Real.pi * ħ / (m * ω)) * Real.exp (-(p ^ 2) / (2 * m * ω * ħ)) : ℝ) : ℂ) := by
+  have hmω : 0 < m * ω := mul_pos hm hω
+  have hħC : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ.ne'
+  have hmC : (m : ℂ) ≠ 0 := by exact_mod_cast hm.ne'
+  have hωC : (ω : ℂ) ≠ 0 := by exact_mod_cast hω.ne'
+  have hb : (((-(m * ω) / (2 * ħ)) : ℝ) : ℂ).re < 0 := by
+    rw [Complex.ofReal_re]
+    exact div_neg_of_neg_of_pos (by linarith) (by positivity)
+  have hint : ∀ x : ℝ, cexp (-(I * ((p : ℂ) * x / ħ))) * ((Real.exp (-(m * ω * x ^ 2) / (2 * ħ)) : ℝ) : ℂ)
+      = cexp (((-(m * ω) / (2 * ħ)) : ℝ) * (x : ℂ) ^ 2 + (-(I * ((p : ℂ) / ħ))) * (x : ℂ) + 0) := by
+    intro x
+    rw [Complex.ofReal_exp, ← Complex.exp_add]
+    congr 1
+    push_cast
+    ring
+  rw [integral_congr_ae (Eventually.of_forall hint), integral_cexp_quadratic hb]
+  have h1 : (Real.pi : ℂ) / -(((-(m * ω) / (2 * ħ)) : ℝ) : ℂ)
+      = (((2 * Real.pi * ħ / (m * ω)) : ℝ) : ℂ) := by
+    push_cast
+    field_simp
+  have hc2 : (-(I * ((p : ℂ) / ħ))) ^ 2 = -((p : ℂ) / ħ) ^ 2 := by
+    rw [neg_sq, mul_pow, I_sq]
+    ring
+  have h2 : (0 : ℂ) - (-(I * ((p : ℂ) / ħ))) ^ 2 / (4 * (((-(m * ω) / (2 * ħ)) : ℝ) : ℂ))
+      = ((-(p ^ 2) / (2 * m * ω * ħ) : ℝ) : ℂ) := by
+    rw [hc2]
+    push_cast
+    field_simp
+    ring
+  rw [h1, show (1 / 2 : ℂ) = ((1 / 2 : ℝ) : ℂ) by norm_num,
+    ← Complex.ofReal_cpow (show (0 : ℝ) ≤ 2 * Real.pi * ħ / (m * ω) by positivity),
+    ← Real.sqrt_eq_rpow, h2, Complex.ofReal_mul, Complex.ofReal_exp]
+
+/-- Griffiths Problem 3.11(a): the momentum-space wave function of the harmonic-oscillator
+ground state is `Φ(p) = (1/(πmωħ))^{1/4} e^{−p²/(2mħω)}`. -/
+theorem hoGround_momentumWF (ħ m ω : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) (p : ℝ) :
+    momentumWF ħ (hoGroundWF ħ m ω) p = hoMomentumWF ħ m ω p := by
+  unfold momentumWF hoGroundWF hoMomentumWF
+  have hfun : ∀ x : ℝ, cexp (-(I * ((p : ℂ) * x / ħ))) *
+      ((Real.sqrt (Real.sqrt (m * ω / (Real.pi * ħ))) * Real.exp (-(m * ω * x ^ 2) / (2 * ħ)) : ℝ) : ℂ)
+      = ((Real.sqrt (Real.sqrt (m * ω / (Real.pi * ħ))) : ℝ) : ℂ) *
+        (cexp (-(I * ((p : ℂ) * x / ħ))) * ((Real.exp (-(m * ω * x ^ 2) / (2 * ħ)) : ℝ) : ℂ)) := by
+    intro x; push_cast; ring
+  rw [integral_congr_ae (Eventually.of_forall hfun), integral_const_mul, ho_fourier_gaussian ħ m ω p hħ hm hω]
+  have hR := ho_const ħ m ω hħ hm hω
+  have hRC : ((1 / Real.sqrt (2 * Real.pi * ħ) : ℝ) : ℂ) *
+      ((Real.sqrt (Real.sqrt (m * ω / (Real.pi * ħ))) : ℝ) : ℂ) *
+      ((Real.sqrt (2 * Real.pi * ħ / (m * ω)) : ℝ) : ℂ)
+      = ((Real.sqrt (Real.sqrt (1 / (Real.pi * m * ω * ħ))) : ℝ) : ℂ) := by
+    exact_mod_cast hR
+  have key : ((1 / Real.sqrt (2 * Real.pi * ħ) : ℝ) : ℂ) *
+      (((Real.sqrt (Real.sqrt (m * ω / (Real.pi * ħ))) : ℝ) : ℂ) *
+        ((Real.sqrt (2 * Real.pi * ħ / (m * ω)) * Real.exp (-(p ^ 2) / (2 * m * ω * ħ)) : ℝ) : ℂ))
+      = ((Real.sqrt (Real.sqrt (1 / (Real.pi * m * ω * ħ))) * Real.exp (-(p ^ 2) / (2 * m * ω * ħ)) : ℝ) : ℂ) := by
+    rw [← mul_assoc, ← hR]
+    push_cast
+    ring
+  exact key
+
+/-- The density `|Φ(p)|²` of Problem 3.11: `|Φ(p)|² = (1/(πmωħ))^{1/2} e^{−p²/(mħω)}`. -/
+lemma hoDensity (ħ m ω p : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    momentumDensity ħ (hoGroundWF ħ m ω) p
+      = Real.sqrt (1 / (Real.pi * m * ω * ħ)) * Real.exp (-(p ^ 2) / (m * ω * ħ)) := by
+  unfold momentumDensity
+  rw [hoGround_momentumWF ħ m ω hħ hm hω p, hoMomentumWF, Complex.norm_real, Real.norm_eq_abs, sq_abs,
+    mul_pow, Real.sq_sqrt (Real.sqrt_nonneg _), ← Real.exp_nat_mul]
+  congr 1
+  push_cast
+  field_simp
+
+/-- Problem 3.11: the momentum density is normalised, `∫ |Φ(p)|² dp = 1`. -/
+theorem hoDensity_normalized (ħ m ω : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    ∫ p : ℝ, momentumDensity ħ (hoGroundWF ħ m ω) p = 1 := by
+  have hd : ∀ p : ℝ, momentumDensity ħ (hoGroundWF ħ m ω) p
+      = Real.sqrt (1 / (Real.pi * m * ω * ħ)) * Real.exp (-(p ^ 2) / (m * ω * ħ)) :=
+    fun p => hoDensity ħ m ω p hħ hm hω
+  have hg : (fun p : ℝ => Real.exp (-(p ^ 2) / (m * ω * ħ)))
+      = fun p : ℝ => Real.exp (-(1 / (m * ω * ħ)) * p ^ 2) := by
+    funext p; congr 1; ring
+  simp only [hd]
+  rw [integral_const_mul, hg, integral_gaussian, ← Real.sqrt_mul (by positivity)]
+  rw [show 1 / (Real.pi * m * ω * ħ) * (Real.pi / (1 / (m * ω * ħ))) = (1 : ℝ) by field_simp]
+  simp
+
+/-- Griffiths Problem 3.11(b): the probability of a momentum measurement giving a value
+outside the classical range `|p| ≤ √(mħω)` (the classical momentum range at the ground-state
+energy `ħω/2`), `P = ∫_{p < −√(mħω)} |Φ|² dp + ∫_{p > √(mħω)} |Φ|² dp`. -/
+def hoProbOutside (ħ m ω : ℝ) : ℝ :=
+  (∫ p in Iic (-Real.sqrt (m * ħ * ω)), momentumDensity ħ (hoGroundWF ħ m ω) p) +
+    ∫ p in Ioi (Real.sqrt (m * ħ * ω)), momentumDensity ħ (hoGroundWF ħ m ω) p
+
+/-- Problem 3.11(b), exact form: `P = (2/√π) ∫_1^∞ e^{−u²} du`, which is `erfc(1)`. -/
+theorem hoProbOutside_eq (ħ m ω : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    hoProbOutside ħ m ω = (2 / Real.sqrt Real.pi) * ∫ u in Ioi (1 : ℝ), Real.exp (-u ^ 2) := by
+  have hmħω : 0 < m * ħ * ω := by positivity
+  have hP0 : 0 < Real.sqrt (m * ħ * ω) := Real.sqrt_pos.mpr hmħω
+  have hP0sq : Real.sqrt (m * ħ * ω) ^ 2 = m * ħ * ω := Real.sq_sqrt hmħω.le
+  have hd : ∀ p : ℝ, momentumDensity ħ (hoGroundWF ħ m ω) p
+      = Real.sqrt (1 / (Real.pi * m * ω * ħ)) * Real.exp (-(p ^ 2) / (m * ω * ħ)) :=
+    fun p => hoDensity ħ m ω p hħ hm hω
+  have heven : (∫ p in Iic (-Real.sqrt (m * ħ * ω)), momentumDensity ħ (hoGroundWF ħ m ω) p)
+      = ∫ p in Ioi (Real.sqrt (m * ħ * ω)), momentumDensity ħ (hoGroundWF ħ m ω) p := by
+    rw [← integral_comp_neg_Ioi (Real.sqrt (m * ħ * ω))
+      (fun p => momentumDensity ħ (hoGroundWF ħ m ω) p)]
+    simp only [hd, neg_sq]
+  unfold hoProbOutside
+  rw [heven, ← two_mul, show (∫ p in Ioi (Real.sqrt (m * ħ * ω)), momentumDensity ħ (hoGroundWF ħ m ω) p)
+      = ∫ p in Ioi (Real.sqrt (m * ħ * ω)),
+          Real.sqrt (1 / (Real.pi * m * ω * ħ)) * Real.exp (-(p ^ 2) / (m * ω * ħ)) from
+      setIntegral_congr_fun measurableSet_Ioi (fun p _ => hd p), integral_const_mul]
+  have hsub := integral_comp_mul_left_Ioi (fun p : ℝ => Real.exp (-(p ^ 2) / (m * ω * ħ)))
+    1 hP0
+  rw [mul_one] at hsub
+  have hgx : ∀ x : ℝ, Real.exp (-((Real.sqrt (m * ħ * ω) * x) ^ 2) / (m * ω * ħ))
+      = Real.exp (-x ^ 2) := by
+    intro x; congr 1; rw [mul_pow, hP0sq]; field_simp
+  simp only [hgx, smul_eq_mul] at hsub
+  have hI : ∫ p in Ioi (Real.sqrt (m * ħ * ω)), Real.exp (-(p ^ 2) / (m * ω * ħ))
+      = Real.sqrt (m * ħ * ω) * ∫ u in Ioi (1 : ℝ), Real.exp (-u ^ 2) := by
+    rw [hsub]; field_simp
+  have hKP : Real.sqrt (1 / (Real.pi * m * ω * ħ)) * Real.sqrt (m * ħ * ω)
+      = 1 / Real.sqrt Real.pi := by
+    rw [← Real.sqrt_mul (by positivity)]
+    rw [show 1 / (Real.pi * m * ω * ħ) * (m * ħ * ω) = 1 / Real.pi by field_simp]
+    simp [one_div, Real.sqrt_inv]
+  rw [hI, show 2 * (Real.sqrt (1 / (Real.pi * m * ω * ħ)) *
+      (Real.sqrt (m * ħ * ω) * ∫ u in Ioi (1 : ℝ), Real.exp (-u ^ 2)))
+      = 2 * ((Real.sqrt (1 / (Real.pi * m * ω * ħ)) * Real.sqrt (m * ħ * ω)) *
+        ∫ u in Ioi (1 : ℝ), Real.exp (-u ^ 2)) by ring, hKP]
+  ring
+
+/-- Problem 3.11(b), numerical value (statement only): `erfc(1) = (2/√π)∫_1^∞ e^{−u²}du ≈ 0.1573`,
+so to two significant digits the probability is `0.16`. Numerical evaluation of the integral is not
+formalised. -/
+def hoOutside_numeric_statement : Prop :=
+  0.157 < (2 / Real.sqrt Real.pi) * (∫ u in Ioi (1 : ℝ), Real.exp (-u ^ 2)) ∧
+    (2 / Real.sqrt Real.pi) * (∫ u in Ioi (1 : ℝ), Real.exp (-u ^ 2)) < 0.158
+
+end Problem3_11
+
 end Griffiths.Ch3
