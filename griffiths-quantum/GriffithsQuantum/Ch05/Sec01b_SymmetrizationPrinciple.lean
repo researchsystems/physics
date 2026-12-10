@@ -15,8 +15,18 @@ Formalised content (book pp. 205–209, PDF pp. 213–217):
   `P̂² = 1` and eigenvalues `±1`; `[P̂, Ĥ] = 0` for a symmetric Hamiltonian (Eq. 5.31);
   `d⟨P̂⟩/dt = 0` (Eq. 5.32); the symmetrization axiom (Eq. 5.33) and its `n`-particle form
   (Eq. 5.34).
-* Problems 5.8, 5.9, 5.10 and 5.11 (the constructions, symmetry checks, explicit
-  computations and the Laughlin wave function that the book asks for).
+* Problems 5.8, 5.9, 5.10 and 5.11: the three-particle constructions (distinguishable,
+  bosonic and fermionic, with the normalisation of Problem 5.8 proved from an orthonormality
+  hypothesis), the spin-½ and spin-1 configurations of the infinite well (Problem 5.9: symmetry
+  types, eigen-equations with energies `2E₁, 5E₁, 8E₁, 10E₁`, normalised spin-1 Clebsch–Gordan
+  arrays, orthonormality of the well states), the three-fermion ground state (Problem 5.10:
+  Slater determinant eigen-equation with energy `6E₁`, both spin assignments, and the
+  `1/√3` form of the state) and the Laughlin wave function (Problem 5.11).
+
+Not formalised (recorded in the coverage report): the degeneracy counts of Problem 5.9 as
+dimensions of eigenspaces, minimality of the Problem 5.10 ground state, the Eq. (5.32) statement for
+the concrete exchange operator on `L²` (only the abstract bounded-operator form is proved),
+the spin-1 `S²` eigenvalues, and the normalisation of the Problem 5.10(c) state.
 
 Conventions. Spin-½ components are indexed by `Fin 2` (`0 = ↑`, `1 = ↓`); spin-1 components
 by `Fin 3` (`0 ↔ m = +1`, `1 ↔ m = 0`, `2 ↔ m = −1`). A two-particle spin state is its
@@ -752,6 +762,7 @@ theorem wellPsi_walls {a : ℝ} (ha : a ≠ 0) (n : ℕ) :
   unfold wellPsi
   rw [e, Real.sin_nat_mul_pi, mul_zero]
 
+/-- Derivative of the infinite-well state `ψₙ` (Griffiths Eq. 2.28). -/
 theorem hasDerivAt_wellPsi (a : ℝ) (n : ℕ) (x : ℝ) :
     HasDerivAt (wellPsi a n)
       (Real.sqrt (2 / a) * ((n : ℝ) * π / a) * Real.cos ((n : ℝ) * π / a * x)) x := by
@@ -759,6 +770,7 @@ theorem hasDerivAt_wellPsi (a : ℝ) (n : ℕ) (x : ℝ) :
     (Real.sqrt (2 / a))
   convert h using 1 <;> first | rfl | (funext y; simp [wellPsi, id]) | (simp only [id, mul_one]; ring)
 
+/-- Second derivative of the infinite-well state `ψₙ`: `ψₙ'' = −(nπ/a)² ψₙ`. -/
 theorem hasDerivAt_wellPsi_deriv (a : ℝ) (n : ℕ) (x : ℝ) :
     HasDerivAt (fun y => Real.sqrt (2 / a) * ((n : ℝ) * π / a) * Real.cos ((n : ℝ) * π / a * y))
       (-(Real.sqrt (2 / a) * ((n : ℝ) * π / a) ^ 2 * Real.sin ((n : ℝ) * π / a * x))) x := by
@@ -804,6 +816,64 @@ theorem wellPsiC_deriv_diff (a : ℝ) (n : ℕ) : Differentiable ℝ (deriv (wel
   intro y
   exact (hr y).hasDerivAt.ofReal_comp.differentiableAt
 
+
+/-- Griffiths Eq. (2.30) for the well states, `0 < a`: `∫₀ᵃ ψₙ ψₘ dx = δₙₘ` for `n, m ≥ 1`.
+Proof: `ψₙψₘ = (1/a)[cos((n−m)πx/a) − cos((n+m)πx/a)]` and `∫₀ᵃ cos(cπx/a) dx = 0` for `c ∈ ℤ∖{0}`. -/
+theorem cos_int_zero_well {a : ℝ} (ha : a ≠ 0) (c : ℤ) (hc : c ≠ 0) :
+    ∫ x in (0:ℝ)..a, Real.cos ((c : ℝ) * π / a * x) = 0 := by
+  have hc' : (c : ℝ) ≠ 0 := by exact_mod_cast hc
+  have hk : (c : ℝ) * π / a ≠ 0 := div_ne_zero (mul_ne_zero hc' Real.pi_ne_zero) ha
+  have hF : ∀ x ∈ Set.uIcc (0:ℝ) a,
+      HasDerivAt (fun y => Real.sin ((c : ℝ) * π / a * y) / ((c : ℝ) * π / a))
+        (Real.cos ((c : ℝ) * π / a * x)) x := by
+    intro x _
+    have h := (((hasDerivAt_id' x).const_mul ((c : ℝ) * π / a)).sin).div_const ((c : ℝ) * π / a)
+    refine HasDerivAt.congr_deriv h ?_
+    field_simp
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hF
+    (Continuous.intervalIntegrable (by fun_prop) _ _)]
+  have e : (c : ℝ) * π / a * a = (c : ℝ) * π := div_mul_cancel₀ _ ha
+  simp only [mul_zero, Real.sin_zero, zero_div, sub_zero, e, Real.sin_int_mul_pi]
+
+/-- Product of two well states as a sum of cosines: `ψₙ(x) ψₘ(x) = (1/a)[cos((n−m)πx/a) −
+cos((n+m)πx/a)]` (for `a > 0`). -/
+theorem wellPsi_prod (a : ℝ) (ha : 0 < a) (n m : ℕ) (x : ℝ) :
+    wellPsi a n x * wellPsi a m x =
+      (1 / a) * (Real.cos (((((n : ℤ) - (m : ℤ)) : ℤ) : ℝ) * π / a * x)
+        - Real.cos (((((n : ℤ) + (m : ℤ)) : ℤ) : ℝ) * π / a * x)) := by
+  unfold wellPsi
+  have hs : Real.sqrt (2 / a) * Real.sqrt (2 / a) = 2 / a :=
+    Real.mul_self_sqrt (by positivity)
+  have e1 : Real.cos (((((n : ℤ) - (m : ℤ)) : ℤ) : ℝ) * π / a * x) =
+      Real.cos ((n : ℝ) * π / a * x - (m : ℝ) * π / a * x) := by
+    congr 1; push_cast; ring
+  have e2 : Real.cos (((((n : ℤ) + (m : ℤ)) : ℤ) : ℝ) * π / a * x) =
+      Real.cos ((n : ℝ) * π / a * x + (m : ℝ) * π / a * x) := by
+    congr 1; push_cast; ring
+  rw [e1, e2, Real.cos_sub, Real.cos_add]
+  linear_combination (Real.sin ((n : ℝ) * π / a * x) * Real.sin ((m : ℝ) * π / a * x)) * hs
+
+/-- Griffiths Eq. (2.30) for the infinite-well states (Problem 5.9 uses them): for `0 < a` and
+`n, m ≥ 1`, `∫₀ᵃ ψₙ(x) ψₘ(x) dx = δₙₘ`. -/
+theorem wellPsi_orthonormal {a : ℝ} (ha : 0 < a) (n m : ℕ) (hn : 1 ≤ n) (hm : 1 ≤ m) :
+    ∫ x in (0:ℝ)..a, wellPsi a n x * wellPsi a m x = if n = m then 1 else 0 := by
+  simp_rw [wellPsi_prod a ha n m]
+  rw [intervalIntegral.integral_const_mul,
+    intervalIntegral.integral_sub (Continuous.intervalIntegrable (by fun_prop) _ _)
+      (Continuous.intervalIntegrable (by fun_prop) _ _)]
+  have ha' : a ≠ 0 := ha.ne'
+  by_cases h : n = m
+  · subst h
+    have h2 : ((n : ℤ) + (n : ℤ)) ≠ 0 := by omega
+    rw [cos_int_zero_well ha' _ h2]
+    have h1 : ((((n : ℤ) - (n : ℤ)) : ℤ) : ℝ) = 0 := by simp
+    simp only [h1, zero_mul, zero_div, Real.cos_zero, intervalIntegral.integral_const, sub_zero,
+      smul_eq_mul, mul_one, ite_true]
+    field_simp
+  · have hc1 : ((n : ℤ) - (m : ℤ)) ≠ 0 := by omega
+    have hc2 : ((n : ℤ) + (m : ℤ)) ≠ 0 := by omega
+    rw [cos_int_zero_well ha' _ hc1, cos_int_zero_well ha' _ hc2]
+    simp [h]
 
 /-- Griffiths §5.1 (Example 5.1 context): the two-particle product state is an eigenstate of
 `Ĥ₁ + Ĥ₂`, with energy `Eₙ₁ + Eₙ₂` (inside the well, `V = 0`). -/
@@ -1030,15 +1100,24 @@ def inv6 : ℂ := ((1 / Real.sqrt 6 : ℝ) : ℂ)
 def inv3 : ℂ := ((1 / Real.sqrt 3 : ℝ) : ℂ)
 
 /-- Spin-1 two-particle states `|j, m⟩` as coefficient matrices `χ s₁ s₂` (Clebsch–Gordan
-coefficients, Griffiths §4.4.3), with index `0 ↔ m = +1`, `1 ↔ m = 0`, `2 ↔ m = −1`. -/
+coefficients, Griffiths §4.4.3), with index `0 ↔ m = +1`, `1 ↔ m = 0`, `2 ↔ m = −1`.
+The first array is `|2, 2⟩`. -/
 def cgJ2M2 : Fin 3 → Fin 3 → ℂ := ![![1, 0, 0], ![0, 0, 0], ![0, 0, 0]]
+/-- Spin-1 Clebsch–Gordan state `|2, 1⟩` as a coefficient matrix (Griffiths §4.4.3). -/
 def cgJ2M1 : Fin 3 → Fin 3 → ℂ := ![![0, invSqrt2, 0], ![invSqrt2, 0, 0], ![0, 0, 0]]
+/-- Spin-1 Clebsch–Gordan state `|2, 0⟩` as a coefficient matrix (Griffiths §4.4.3). -/
 def cgJ2M0 : Fin 3 → Fin 3 → ℂ := ![![0, 0, inv6], ![0, 2 * inv6, 0], ![inv6, 0, 0]]
+/-- Spin-1 Clebsch–Gordan state `|2, −1⟩` as a coefficient matrix (Griffiths §4.4.3). -/
 def cgJ2Mm1 : Fin 3 → Fin 3 → ℂ := ![![0, 0, 0], ![0, 0, invSqrt2], ![0, invSqrt2, 0]]
+/-- Spin-1 Clebsch–Gordan state `|2, −2⟩` as a coefficient matrix (Griffiths §4.4.3). -/
 def cgJ2Mm2 : Fin 3 → Fin 3 → ℂ := ![![0, 0, 0], ![0, 0, 0], ![0, 0, 1]]
+/-- Spin-1 Clebsch–Gordan state `|1, 1⟩` as a coefficient matrix (Griffiths §4.4.3). -/
 def cgJ1M1 : Fin 3 → Fin 3 → ℂ := ![![0, invSqrt2, 0], ![-invSqrt2, 0, 0], ![0, 0, 0]]
+/-- Spin-1 Clebsch–Gordan state `|1, 0⟩` as a coefficient matrix (Griffiths §4.4.3). -/
 def cgJ1M0 : Fin 3 → Fin 3 → ℂ := ![![0, 0, invSqrt2], ![0, 0, 0], ![-invSqrt2, 0, 0]]
+/-- Spin-1 Clebsch–Gordan state `|1, −1⟩` as a coefficient matrix (Griffiths §4.4.3). -/
 def cgJ1Mm1 : Fin 3 → Fin 3 → ℂ := ![![0, 0, 0], ![0, 0, invSqrt2], ![0, -invSqrt2, 0]]
+/-- Spin-1 Clebsch–Gordan state `|0, 0⟩` as a coefficient matrix (Griffiths §4.4.3). -/
 def cgJ0M0 : Fin 3 → Fin 3 → ℂ := ![![0, 0, inv3], ![0, -inv3, 0], ![inv3, 0, 0]]
 
 /-- The five `j = 2` spin-1 states are symmetric under exchange. -/
@@ -1058,6 +1137,90 @@ theorem cg_j1_anti : Griffiths.Ch5.IsAntiSpin cgJ1M1 ∧ Griffiths.Ch5.IsAntiSpi
 theorem cg_j0_sym : Griffiths.Ch5.IsSymSpin cgJ0M0 := by
   intro s t
   fin_cases s <;> fin_cases t <;> simp [cgJ0M0, inv3]
+
+/-- `1/√2` squared is `1/2`. -/
+theorem invSqrt2_mul_self : invSqrt2 * invSqrt2 = 1 / 2 := by
+  unfold invSqrt2
+  rw [← Complex.ofReal_mul]
+  have : (1 / Real.sqrt 2) * (1 / Real.sqrt 2) = (1 / 2 : ℝ) := by
+    have h := Real.sq_sqrt (show (0:ℝ) ≤ 2 by norm_num)
+    field_simp
+    nlinarith [h]
+  rw [this]
+  push_cast
+  ring
+
+/-- `(1/√3)² = 1/3`. -/
+theorem inv3_mul_self : inv3 * inv3 = 1 / 3 := by
+  unfold inv3
+  rw [← Complex.ofReal_mul]
+  have : (1 / Real.sqrt 3) * (1 / Real.sqrt 3) = (1 / 3 : ℝ) := by
+    have h := Real.sq_sqrt (show (0:ℝ) ≤ 3 by norm_num)
+    field_simp
+    nlinarith [h]
+  rw [this]
+  push_cast
+  ring
+
+/-- `(1/√6)² = 1/6`. -/
+theorem inv6_mul_self : inv6 * inv6 = 1 / 6 := by
+  unfold inv6
+  rw [← Complex.ofReal_mul]
+  have : (1 / Real.sqrt 6) * (1 / Real.sqrt 6) = (1 / 6 : ℝ) := by
+    have h := Real.sq_sqrt (show (0:ℝ) ≤ 6 by norm_num)
+    field_simp
+    nlinarith [h]
+  rw [this]
+  push_cast
+  ring
+
+theorem conj_invSqrt2 : (starRingEnd ℂ) invSqrt2 = invSqrt2 := by
+  unfold invSqrt2
+  exact Complex.conj_ofReal _
+
+theorem conj_inv3 : (starRingEnd ℂ) inv3 = inv3 := by
+  unfold inv3
+  exact Complex.conj_ofReal _
+
+theorem conj_inv6 : (starRingEnd ℂ) inv6 = inv6 := by
+  unfold inv6
+  exact Complex.conj_ofReal _
+
+/-- Each spin-1 Clebsch–Gordan state `|j, m⟩` has unit norm, `∑_{s,t} |χ(s,t)|² = 1`
+(the coefficient arrays are normalized, Griffiths §4.4.3). -/
+theorem cgJ2M2_norm : ∑ s, ∑ t, (starRingEnd ℂ) (cgJ2M2 s t) * cgJ2M2 s t = 1 := by
+  simp [Fin.sum_univ_three, cgJ2M2]
+
+theorem cgJ2M1_norm : ∑ s, ∑ t, (starRingEnd ℂ) (cgJ2M1 s t) * cgJ2M1 s t = 1 := by
+  simp [Fin.sum_univ_three, cgJ2M1, conj_invSqrt2]
+  linear_combination 2 * invSqrt2_mul_self
+
+theorem cgJ2M0_norm : ∑ s, ∑ t, (starRingEnd ℂ) (cgJ2M0 s t) * cgJ2M0 s t = 1 := by
+  simp [Fin.sum_univ_three, cgJ2M0, conj_inv6, map_ofNat]
+  linear_combination 6 * inv6_mul_self
+
+theorem cgJ2Mm1_norm : ∑ s, ∑ t, (starRingEnd ℂ) (cgJ2Mm1 s t) * cgJ2Mm1 s t = 1 := by
+  simp [Fin.sum_univ_three, cgJ2Mm1, conj_invSqrt2]
+  linear_combination 2 * invSqrt2_mul_self
+
+theorem cgJ2Mm2_norm : ∑ s, ∑ t, (starRingEnd ℂ) (cgJ2Mm2 s t) * cgJ2Mm2 s t = 1 := by
+  simp [Fin.sum_univ_three, cgJ2Mm2]
+
+theorem cgJ1M1_norm : ∑ s, ∑ t, (starRingEnd ℂ) (cgJ1M1 s t) * cgJ1M1 s t = 1 := by
+  simp [Fin.sum_univ_three, cgJ1M1, conj_invSqrt2]
+  linear_combination 2 * invSqrt2_mul_self
+
+theorem cgJ1M0_norm : ∑ s, ∑ t, (starRingEnd ℂ) (cgJ1M0 s t) * cgJ1M0 s t = 1 := by
+  simp [Fin.sum_univ_three, cgJ1M0, conj_invSqrt2]
+  linear_combination 2 * invSqrt2_mul_self
+
+theorem cgJ1Mm1_norm : ∑ s, ∑ t, (starRingEnd ℂ) (cgJ1Mm1 s t) * cgJ1Mm1 s t = 1 := by
+  simp [Fin.sum_univ_three, cgJ1Mm1, conj_invSqrt2]
+  linear_combination 2 * invSqrt2_mul_self
+
+theorem cgJ0M0_norm : ∑ s, ∑ t, (starRingEnd ℂ) (cgJ0M0 s t) * cgJ0M0 s t = 1 := by
+  simp [Fin.sum_univ_three, cgJ0M0, conj_inv3]
+  linear_combination 3 * inv3_mul_self
 
 /-- Problem 5.9(b), ground configuration of spin-1 particles `{1,1}` (energy `2E₁`):
 `ψ₁₁` (symmetric) combines with each of the three antisymmetric `j = 1` spin states, giving
