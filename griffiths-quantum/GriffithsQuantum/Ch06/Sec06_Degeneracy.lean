@@ -302,6 +302,131 @@ theorem parity_partner_TISE {ħ m : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (p : �
   have := fp_TISE hħ hm (-p) A
   rwa [neg_sq] at this
 
+/-! ### Problem 6.18(c): cosine and sine states -/
+
+/-- Real-trigonometric wave `x ↦ A cos(px/ħ) + B sin(px/ħ)` (complex-valued). -/
+def wave (ħ p A B : ℝ) : ℝ → ℂ :=
+  fun x => ((A * Real.cos (p * x / ħ) + B * Real.sin (p * x / ħ) : ℝ) : ℂ)
+
+/-- Griffiths Problem 6.18(c): `cos(px/ħ)/√(πħ)` (normalisation constant `1/√(πħ)`). -/
+def cosState (ħ p : ℝ) : ℝ → ℂ := wave ħ p (1 / Real.sqrt (Real.pi * ħ)) 0
+
+/-- Griffiths Problem 6.18(c): `sin(px/ħ)/√(πħ)`. -/
+def sinState (ħ p : ℝ) : ℝ → ℂ := wave ħ p 0 (1 / Real.sqrt (Real.pi * ħ))
+
+/-- Derivative of the real function `y ↦ A cos(ky) + B sin(ky)`. -/
+theorem trig_hasDerivAt (k A B x : ℝ) :
+    HasDerivAt (fun y : ℝ => A * Real.cos (k * y) + B * Real.sin (k * y))
+      (k * (-A * Real.sin (k * x) + B * Real.cos (k * x))) x := by
+  have h1 : HasDerivAt (fun y : ℝ => k * y) k x := by
+    simpa using (hasDerivAt_id' x).const_mul k
+  have h2 := ((h1.cos).const_mul A).add ((h1.sin).const_mul B)
+  convert h2 using 1
+  ring
+
+/-- Complex-valued version of `trig_hasDerivAt`. -/
+theorem trig_cderiv (k A B x : ℝ) :
+    deriv (fun y : ℝ => ((A * Real.cos (k * y) + B * Real.sin (k * y) : ℝ) : ℂ)) x =
+      ((k * (-A * Real.sin (k * x) + B * Real.cos (k * x)) : ℝ) : ℂ) :=
+  (trig_hasDerivAt k A B x).ofReal_comp.deriv
+
+/-- Second derivative: `ψ'' = −k² ψ` for `ψ = A cos(kx) + B sin(kx)`. -/
+theorem trig_deriv_deriv (k A B x : ℝ) :
+    deriv (deriv (fun y : ℝ => ((A * Real.cos (k * y) + B * Real.sin (k * y) : ℝ) : ℂ))) x =
+      ((-k ^ 2 * (A * Real.cos (k * x) + B * Real.sin (k * x)) : ℝ) : ℂ) := by
+  have h1 : deriv (fun y : ℝ => ((A * Real.cos (k * y) + B * Real.sin (k * y) : ℝ) : ℂ)) =
+      fun y : ℝ => ((((k * B) * Real.cos (k * y) + (-(k * A)) * Real.sin (k * y)) : ℝ) : ℂ) := by
+    funext y
+    rw [trig_cderiv]
+    congr 1
+    ring
+  rw [h1, trig_cderiv]
+  congr 1
+  ring
+
+/-- `wave` written with `k = p/ħ`. -/
+theorem wave_eq_k (ħ p A B : ℝ) :
+    wave ħ p A B = fun y : ℝ => ((A * Real.cos ((p / ħ) * y) + B * Real.sin ((p / ħ) * y) : ℝ) : ℂ) := by
+  funext y
+  unfold wave
+  rw [show p * y / ħ = (p / ħ) * y by ring]
+
+/-- The waves `A cos(px/ħ) + B sin(px/ħ)` solve the free TISE with `E = p²/2m`. -/
+theorem wave_TISE {ħ m : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (p A B : ℝ) :
+    Quantum.TISE ħ m (fun _ => 0) (wave ħ p A B) (p ^ 2 / (2 * m)) := by
+  intro x
+  unfold Quantum.hamiltonian
+  rw [wave_eq_k, trig_deriv_deriv]
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  have hmc : (m : ℂ) ≠ 0 := by exact_mod_cast hm
+  simp only [Complex.ofReal_zero, zero_mul, add_zero]
+  push_cast
+  field_simp
+
+/-- Parity of a wave: `P̂ [A cos(px/ħ) + B sin(px/ħ)] = A cos(px/ħ) − B sin(px/ħ)`. -/
+theorem invert_wave (ħ p A B : ℝ) : invert (wave ħ p A B) = wave ħ p A (-B) := by
+  funext x
+  simp only [invert, wave]
+  rw [show p * -x / ħ = -(p * x / ħ) by ring, Real.cos_neg, Real.sin_neg]
+  congr 1
+  ring
+
+/-- Griffiths Problem 6.18(c): `cos(px/ħ)` is even under parity. -/
+theorem cosState_even (ħ p : ℝ) : invert (cosState ħ p) = cosState ħ p := by
+  rw [cosState, invert_wave, neg_zero]
+
+/-- Griffiths Problem 6.18(c): `sin(px/ħ)` is odd under parity. -/
+theorem sinState_odd (ħ p : ℝ) : invert (sinState ħ p) = fun x => -(sinState ħ p x) := by
+  rw [sinState, invert_wave]
+  funext x
+  simp only [wave, Pi.neg_apply]
+  push_cast
+  ring
+
+/-- Translation of a wave (addition formulas): `T̂(a)[A cos θ + B sin θ]` with `θ = px/ħ`
+equals `(A cos φ − B sin φ) cos θ + (A sin φ + B cos φ) sin θ`, `φ = pa/ħ`. -/
+theorem translate_wave (ħ p a A B : ℝ) :
+    translate a (wave ħ p A B) = wave ħ p (A * Real.cos (p * a / ħ) - B * Real.sin (p * a / ħ))
+      (A * Real.sin (p * a / ħ) + B * Real.cos (p * a / ħ)) := by
+  funext x
+  simp only [translate, wave]
+  rw [show p * (x - a) / ħ = p * x / ħ - p * a / ħ by ring, Real.cos_sub, Real.sin_sub]
+  congr 1
+  ring
+
+/-- Problem 6.18(c), the degeneracy: for `sin(pa/ħ) ≠ 0` the translated cosine state
+`T̂(a)[cos(px/ħ)/√(πħ)]` is a stationary state with the same energy `E = p²/2m` as
+`cos(px/ħ)/√(πħ)`, but it is not a multiple of it. So the energy `p²/2m` is degenerate
+(these are the two linearly independent eigenfunctions `cos` and `sin` mixed by `T̂(a)`). -/
+theorem problem18c_degenerate {ħ m p a : ℝ} (hħ : 0 < ħ) (hm : m ≠ 0) (hp : p ≠ 0)
+    (ha : Real.sin (p * a / ħ) ≠ 0) :
+    ∃ (E : ℝ) (φ χ : ℝ → ℂ), Quantum.TISE ħ m (fun _ => 0) φ E ∧
+      Quantum.TISE ħ m (fun _ => 0) χ E ∧ χ ≠ 0 ∧ ∀ c : ℂ, φ ≠ fun x => c * χ x := by
+  have hN : (1 / Real.sqrt (Real.pi * ħ)) ≠ 0 :=
+    one_div_ne_zero (Real.sqrt_pos.mpr (mul_pos Real.pi_pos hħ)).ne'
+  have hħ0 : ħ ≠ 0 := hħ.ne'
+  refine ⟨p ^ 2 / (2 * m), translate a (cosState ħ p), cosState ħ p, ?_, ?_, ?_, ?_⟩
+  · rw [cosState, translate_wave]
+    exact wave_TISE hħ0 hm p _ _
+  · exact wave_TISE hħ0 hm p _ _
+  · intro h
+    have h0 := congrFun h 0
+    simp only [cosState, wave, mul_zero, zero_div, Real.cos_zero, mul_one, zero_mul, add_zero,
+      Pi.zero_apply, Complex.ofReal_eq_zero] at h0
+    exact hN h0
+  · intro c hc
+    set N := 1 / Real.sqrt (Real.pi * ħ) with hNdef
+    set x0 : ℝ := ħ * Real.pi / (2 * p) with hx0
+    have e1 : p * (x0 - a) / ħ = Real.pi / 2 - p * a / ħ := by
+      rw [hx0]; field_simp
+    have e2 : p * x0 / ħ = Real.pi / 2 := by
+      rw [hx0]; field_simp
+    have h := congrFun hc x0
+    simp only [translate, cosState, wave] at h
+    rw [e1, e2, Real.cos_pi_div_two_sub, Real.cos_pi_div_two] at h
+    simp only [zero_mul, add_zero, mul_zero, Complex.ofReal_zero, Complex.ofReal_eq_zero] at h
+    exact ha ((mul_eq_zero.mp h).resolve_left hN)
+
 end Problem6_18
 
 end Griffiths.Ch6
