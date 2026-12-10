@@ -429,6 +429,17 @@ theorem norm_psi1_sq (Z a : ℝ) (hZ : 0 ≤ Z) (ha : 0 < a) (x1 x2 : E3) :
     hydroR_sq Z a hZ ha]
   ring
 
+/-- Griffiths Eq. (8.28) normalisation: `∫∫ |ψ₁|² d³r₁ d³r₂ = 1` for the product trial function
+`ψ₁ = ψ₁₀₀(r₁) ψ₁₀₀(r₂)` with charge `Z > 0` (Fubini on the product, then `∫|ψ₁₀₀|² = 1`). -/
+theorem psi1_normalized (Z a : ℝ) (hZ : 0 < Z) (ha : 0 < a) :
+    ∫ x1 : E3, ∫ x2 : E3, ‖psi1 Z a x1 x2‖ ^ 2 = 1 := by
+  have h : ∀ x1 x2 : E3, ‖psi1 Z a x1 x2‖ ^ 2 = ‖psi100 Z a x1‖ ^ 2 * ‖psi100 Z a x2‖ ^ 2 := by
+    intro x1 x2
+    unfold psi1
+    rw [norm_mul, mul_pow]
+  simp_rw [h, integral_const_mul, psi100_normalized Z a hZ ha, mul_one]
+  exact psi100_normalized Z a hZ ha
+
 /-- `|ψ₀|² = (8/πa³)² e^{-4(r₁+r₂)/a}` (Griffiths Eq. 8.18 squared). -/
 theorem norm_psi0_sq (a : ℝ) (ha : 0 < a) (x1 x2 : E3) :
     ‖psi0 a x1 x2‖ ^ 2 = (8 / (π * a ^ 3)) ^ 2 * Real.exp (-(4 * (‖x1‖ + ‖x2‖) / a)) := by
