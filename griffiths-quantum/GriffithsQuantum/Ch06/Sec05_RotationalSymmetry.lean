@@ -263,4 +263,327 @@ theorem problem6_15 {n : Type*} [Fintype n] [DecidableEq n] (L f : Matrix n n �
         simp only [Matrix.mul_assoc]
     _ = f := by rw [key, Matrix.one_mul]
 
+/-! ## Infinitesimal rotations of operators (Eqs. 6.30–6.31) -/
+
+section Conjugation
+
+variable {A : Type*} [Ring A] [Algebra ℂ A]
+
+/-- Algebra used in the book's derivation: `R̂† X̂ R̂` for `R̂ = 1 − t L̂`, `R̂† = 1 + t L̂`,
+written out exactly: `(1 + tL) X (1 − tL) = X + t [L, X] − t² L X L`. -/
+theorem conj_expansion (L X : A) (t : ℂ) :
+    (1 + t • L) * X * (1 - t • L) = X + t • ⁅L, X⁆ - (t * t) • (L * X * L) := by
+  simp only [Ring.lie_def, mul_add, add_mul, mul_sub, sub_mul, one_mul, mul_one,
+    smul_mul_assoc, mul_smul_comm, smul_smul, smul_sub, smul_add]
+  module
+
+/-- Vector-operator version of `conj_expansion`: if `[L, V_i] = ∑_j K_ij V_j`, then
+`(1 + tL) V_i (1 − tL) = V_i + ∑_j (t K_ij) V_j − t² L V_i L` exactly. -/
+theorem conj_expansion_vec (L : A) (V : Fin 3 → A) (K : Fin 3 → Fin 3 → ℂ)
+    (hK : ∀ i, ⁅L, V i⁆ = ∑ j, K i j • V j) (t : ℂ) (i : Fin 3) :
+    (1 + t • L) * V i * (1 - t • L) = V i + ∑ j, (t * K i j) • V j - (t * t) • (L * V i * L) := by
+  rw [conj_expansion, hK, Finset.smul_sum]
+  simp only [smul_smul]
+
+end Conjugation
+
+/-- The matrix of Griffiths Eq. (6.30): `x' = x − δ y`, `y' = δ x + y`, `z' = z`, i.e.
+`(x̂', ŷ', ẑ') = M (x̂, ŷ, ẑ)` with `M = [[1, −δ, 0],[δ, 1, 0],[0, 0, 1]]`. -/
+def rotZMat (δ : ℝ) : Matrix (Fin 3) (Fin 3) ℂ := !![1, -(δ : ℂ), 0; (δ : ℂ), 1, 0; 0, 0, 1]
+
+/-- The generator matrix of `[L̂_z, V̂_j] = ∑_k K_jk V̂_k` for a vector operator (Griffiths Eq.
+(6.33) with `i = z`): `[L̂_z, x̂] = iħ ŷ`, `[L̂_z, ŷ] = −iħ x̂`, `[L̂_z, ẑ] = 0`. -/
+def zGen (ħ : ℝ) : Matrix (Fin 3) (Fin 3) ℂ :=
+  !![0, I * (ħ : ℂ), 0; -(I * (ħ : ℂ)), 0, 0; 0, 0, 0]
+
+/-- The complex number `t = iδ/ħ` and its square: `t² = −(δ/ħ)²`. -/
+private lemma tsq_eq (ħ δ : ℝ) : (I * (δ : ℂ) / (ħ : ℂ)) * (I * (δ : ℂ) / (ħ : ℂ))
+    = -(((δ : ℂ) / (ħ : ℂ)) ^ 2) := by
+  ring_nf
+  rw [Complex.I_sq]
+  ring
+
+/-- Griffiths Eq. (6.30) (the book's first-order result, here exact up to the explicit remainder
+`(δ/ħ)² L̂ V̂_i L̂`): for an infinitesimal rotation `R̂_z(δ) ≈ 1 − (iδ/ħ) L̂_z`, the
+transformed components `R̂† V̂_i R̂` are `∑_j M_ij V̂_j` with `M = rotZMat δ`, up to the
+second-order term. Applied to `V̂ = (x̂, ŷ, ẑ)` with `[L̂_z, x̂] = iħ ŷ` etc. (Eq. 6.33). -/
+theorem eq630_infinitesimal {A : Type*} [Ring A] [Algebra ℂ A] (ħ δ : ℝ) (hħ : ħ ≠ 0)
+    (Lz : A) (V : Fin 3 → A) (hK : ∀ i, ⁅Lz, V i⁆ = ∑ j, zGen ħ i j • V j) (i : Fin 3) :
+    (1 + (I * (δ : ℂ) / (ħ : ℂ)) • Lz) * V i * (1 - (I * (δ : ℂ) / (ħ : ℂ)) • Lz)
+      = ∑ j, rotZMat δ i j • V j + ((((δ : ℂ) / (ħ : ℂ)) ^ 2)) • (Lz * V i * Lz) := by
+  have hħC : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  rw [conj_expansion_vec Lz V (zGen ħ) hK _ i, tsq_eq ħ δ]
+  have hI : (I * (δ : ℂ) / (ħ : ℂ)) * (I * (ħ : ℂ)) = -(δ : ℂ) := by
+    field_simp
+    ring_nf
+    rw [Complex.I_sq]
+    ring
+  have hI' : (I * (δ : ℂ) / (ħ : ℂ)) * (-(I * (ħ : ℂ))) = (δ : ℂ) := by
+    linear_combination (-1 : ℂ) * hI
+  have hz : (I * (δ : ℂ) / (ħ : ℂ)) * 0 = 0 := by ring
+  fin_cases i <;>
+    simp [Fin.sum_univ_three, rotZMat, zGen, hI, hI', hz, smul_smul, sub_eq_add_neg] <;>
+    module
+
+/-! ## Eq. (6.31): the finite rotation matrix and its first-order content -/
+
+/-- The `(x, y)` block of the finite rotation matrix of Griffiths Eq. (6.31):
+`[[cos φ, −sin φ, 0],[sin φ, cos φ, 0],[0,0,1]]` (real entries). -/
+def rotZReal (φ : ℝ) : Matrix (Fin 3) (Fin 3) ℝ :=
+  !![Real.cos φ, -Real.sin φ, 0; Real.sin φ, Real.cos φ, 0; 0, 0, 1]
+
+/-- Griffiths Eq. (6.31) to first order, "dropping terms of order δ²": for `|δ| ≤ 1`,
+`cos δ = 1 + O(δ²)` and `sin δ = δ + O(δ³)`; hence the finite rotation matrix (6.31) agrees
+with the infinitesimal matrix (6.30) (`rotZMat δ`) entrywise up to `O(δ²)`. -/
+theorem eq631_first_order (δ : ℝ) (hδ : |δ| ≤ 1) :
+    |Real.cos δ - 1| ≤ δ ^ 2 ∧ |Real.sin δ - δ| ≤ |δ| ^ 3 := by
+  have hc := Real.cos_bound hδ
+  have hs := Real.sin_bound hδ
+  have ha : 0 ≤ |δ| := abs_nonneg δ
+  have hsq : δ ^ 2 = |δ| ^ 2 := (sq_abs δ).symm
+  have hsq1 : |δ| ^ 2 ≤ 1 := pow_le_one₀ ha hδ
+  have hquart : |δ| ^ 4 ≤ |δ| ^ 2 := by
+    have e : |δ| ^ 4 = |δ| ^ 2 * |δ| ^ 2 := by ring
+    rw [e]; nlinarith [sq_nonneg |δ|]
+  have hfifth : |δ| ^ 5 ≤ |δ| ^ 3 := by
+    have e : |δ| ^ 5 = |δ| ^ 3 * |δ| ^ 2 := by ring
+    rw [e]; nlinarith [pow_nonneg ha 3]
+  constructor
+  · have h1 : |Real.cos δ - 1| ≤ |Real.cos δ - (1 - δ ^ 2 / 2)| + δ ^ 2 / 2 := by
+      have := abs_sub_le (Real.cos δ) (1 - δ ^ 2 / 2) 1
+      have e : |1 - δ ^ 2 / 2 - 1| = δ ^ 2 / 2 := by
+        rw [show (1 - δ ^ 2 / 2 - 1) = -(δ ^ 2 / 2) by ring, abs_neg,
+          abs_of_nonneg (by positivity)]
+      linarith
+    have h2 : |δ| ^ 4 * (5 / 96) ≤ δ ^ 2 / 2 := by
+      rw [hsq]; nlinarith
+    nlinarith
+  · have h1 : |Real.sin δ - δ| ≤ |Real.sin δ - (δ - δ ^ 3 / 6)| + |δ ^ 3 / 6| := by
+      have := abs_sub_le (Real.sin δ) (δ - δ ^ 3 / 6) δ
+      rw [show δ - δ ^ 3 / 6 - δ = -(δ ^ 3 / 6) by ring, abs_neg] at this
+      linarith
+    have h3 : |δ ^ 3 / 6| = |δ| ^ 3 / 6 := by
+      rw [abs_div, abs_pow, abs_of_pos (by norm_num : (0:ℝ) < 6)]
+    have h4 : |δ| ^ 5 / 100 ≤ |δ| ^ 3 / 100 := by nlinarith
+    have h5 : 0 ≤ |δ| ^ 3 := by positivity
+    rw [h3] at h1
+    nlinarith
+
+/-! ## Eq. (6.32): rotations about an arbitrary axis -/
+
+/-- Griffiths Eq. (6.32): the rotation operator about the unit vector `n̂` (components `nv`),
+`R̂_n(φ) = exp[−(iφ/ħ) n̂·L̂]`, on a finite-dimensional representation with `L̂ = (L̂_x, L̂_y, L̂_z)`
+given as matrices (index `0, 1, 2`). -/
+def rotN {ι : Type*} [Fintype ι] [DecidableEq ι] (nv : Fin 3 → ℝ) (ħ φ : ℝ)
+    (L : Fin 3 → Matrix ι ι ℂ) : Matrix ι ι ℂ :=
+  NormedSpace.exp (-(I * (φ : ℂ) / (ħ : ℂ)) • ∑ k, (nv k : ℂ) • L k)
+
+/-- Griffiths Eq. (6.32) for `n̂ = ẑ`: `R̂_ẑ(φ) = exp[−(iφ/ħ) L̂_z]`, the form of Eq. (6.29). -/
+theorem rotN_z {ι : Type*} [Fintype ι] [DecidableEq ι] (ħ φ : ℝ) (L : Fin 3 → Matrix ι ι ℂ) :
+    rotN ![0, 0, 1] ħ φ L = NormedSpace.exp (-(I * (φ : ℂ) / (ħ : ℂ)) • L 2) := by
+  simp [rotN, Fin.sum_univ_three]
+
+/-- Matrix exponential of an anti-Hermitian multiple of a Hermitian matrix is unitary
+(the argument of Problem 6.15 in general form). -/
+theorem exp_unitary_of_herm {ι : Type*} [Fintype ι] [DecidableEq ι] (X : Matrix ι ι ℂ)
+    (hX : Xᴴ = X) (c : ℂ) (hc : star c = -c) :
+    (NormedSpace.exp (c • X))ᴴ * NormedSpace.exp (c • X) = 1 := by
+  have hX' : (c • X)ᴴ = (-c) • X := by
+    rw [Matrix.conjTranspose_smul, hX, hc]
+  have hcomm : Commute (c • X)ᴴ (c • X) := by
+    rw [hX']
+    exact ((Commute.refl X).smul_left _).smul_right _
+  have hsum : (c • X)ᴴ + c • X = 0 := by
+    rw [hX', ← add_smul]
+    simp
+  rw [← Matrix.exp_conjTranspose, ← Matrix.exp_add_of_commute _ _ hcomm, hsum,
+    NormedSpace.exp_zero]
+
+/-- Griffiths Eq. (6.32): for a real unit vector `n̂` and Hermitian `L̂_k`, the operator
+`R̂_n(φ)` is unitary, `R̂† R̂ = 1` (rotations preserve the norm). -/
+theorem rotN_unitary {ι : Type*} [Fintype ι] [DecidableEq ι] (nv : Fin 3 → ℝ) (ħ φ : ℝ)
+    (hħ : ħ ≠ 0) (L : Fin 3 → Matrix ι ι ℂ) (hL : ∀ k, (L k)ᴴ = L k) :
+    (rotN nv ħ φ L)ᴴ * rotN nv ħ φ L = 1 := by
+  have hX : (∑ k, (nv k : ℂ) • L k)ᴴ = ∑ k, (nv k : ℂ) • L k := by
+    simp only [Matrix.conjTranspose_sum, Matrix.conjTranspose_smul, hL, Complex.star_def,
+      Complex.conj_ofReal]
+  have hc : star (-(I * (φ : ℂ) / (ħ : ℂ))) = -(-(I * (φ : ℂ) / (ħ : ℂ))) := by
+    simp only [Complex.star_def, map_neg, map_div₀, map_mul, Complex.conj_I,
+      Complex.conj_ofReal]
+    ring
+  exact exp_unitary_of_herm _ hX _ hc
+
+/-! ## Eqs. (6.33)–(6.34): vector and scalar operators -/
+
+/-- The Levi-Civita symbol `ε_ijk` (Griffiths Problem 4.29), indices `0, 1, 2 ↔ x, y, z`. -/
+def levi (i j k : Fin 3) : ℂ :=
+  if i = j ∨ j = k ∨ i = k then 0
+  else if j.val = (i.val + 1) % 3 then 1 else -1
+
+/-- Griffiths Eq. (6.33): `V̂` is a vector operator for the angular momentum `L̂` if
+`[L̂_i, V̂_j] = iħ ∑_k ε_ijk V̂_k`. -/
+def IsVectorOp {A : Type*} [Ring A] [Algebra ℂ A] (ħ : ℝ) (L V : Fin 3 → A) : Prop :=
+  ∀ i j, ⁅L i, V j⁆ = (I * (ħ : ℂ)) • ∑ k, levi i j k • V k
+
+/-- Griffiths Eq. (6.34): a scalar operator `f̂` commutes with every component of `L̂`,
+`[L̂_i, f̂] = 0`. -/
+def IsScalarOp {A : Type*} [Ring A] (L : Fin 3 → A) (f : A) : Prop :=
+  ∀ i, ⁅L i, f⁆ = 0
+
+/-! ## Problem 6.16: infinitesimal rotation of a vector operator about the `y` axis -/
+
+/-- The matrix `D` of Griffiths Problem 6.16 for a rotation by `δ` about the `y` axis:
+`V̂' = D V̂` with `D = [[1, 0, δ],[0, 1, 0],[−δ, 0, 1]]` (up to the second-order remainder). -/
+def rotYMat (δ : ℝ) : Matrix (Fin 3) (Fin 3) ℂ := !![1, 0, (δ : ℂ); 0, 1, 0; -(δ : ℂ), 0, 1]
+
+/-- Griffiths Problem 6.16: starting from Eq. (6.33) for `L̂_y = L̂ 1`, the infinitesimal rotation
+`R̂_y(δ) ≈ 1 − (iδ/ħ) L̂_y` transforms a vector operator as `R̂† V̂_i R̂ = ∑_j D_ij V̂_j`
+(with `D = rotYMat δ`), up to the explicit second-order term `(δ/ħ)² L̂_y V̂_i L̂_y`. -/
+theorem problem6_16 {A : Type*} [Ring A] [Algebra ℂ A] (ħ δ : ℝ) (hħ : ħ ≠ 0)
+    (L V : Fin 3 → A) (hV : IsVectorOp ħ L V) (i : Fin 3) :
+    (1 + (I * (δ : ℂ) / (ħ : ℂ)) • L 1) * V i * (1 - (I * (δ : ℂ) / (ħ : ℂ)) • L 1)
+      = ∑ j, rotYMat δ i j • V j + ((((δ : ℂ) / (ħ : ℂ)) ^ 2)) • (L 1 * V i * L 1) := by
+  have hħC : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  have hK : ∀ i, ⁅L 1, V i⁆ = ∑ j, ((I * (ħ : ℂ)) * levi 1 i j) • V j := by
+    intro i
+    rw [hV 1 i, Finset.smul_sum]
+    simp only [smul_smul]
+  rw [conj_expansion_vec (L 1) V _ hK _ i, tsq_eq ħ δ]
+  have hI : (I * (δ : ℂ) / (ħ : ℂ)) * (I * (ħ : ℂ)) = -(δ : ℂ) := by
+    field_simp
+    ring_nf
+    rw [Complex.I_sq]
+    ring
+  fin_cases i <;>
+    simp [Fin.sum_univ_three, rotYMat, levi, hI, smul_smul, mul_add, mul_comm, mul_left_comm,
+      mul_assoc] <;>
+    module
+
+/-! ## Problem 6.17: rotation of angular-momentum eigenstates about `n̂` -/
+
+/-- Ladder coefficient `√(ℓ(ℓ+1) − m(m+1))`: `L̂_+ ψ_{ℓm} = ħ √(ℓ(ℓ+1)−m(m+1)) ψ_{ℓ,m+1}`. -/
+def ladderUp (ℓ : ℕ) (m : ℤ) : ℝ := Real.sqrt ((ℓ : ℝ) * (ℓ + 1) - (m : ℝ) * (m + 1))
+
+/-- Ladder coefficient `√(ℓ(ℓ+1) − m(m−1))`: `L̂_− ψ_{ℓm} = ħ √(ℓ(ℓ+1)−m(m−1)) ψ_{ℓ,m−1}`. -/
+def ladderDown (ℓ : ℕ) (m : ℤ) : ℝ := Real.sqrt ((ℓ : ℝ) * (ℓ + 1) - (m : ℝ) * (m - 1))
+
+/-- The matrix `D_{m'm}` of Griffiths Problem 6.17 for an infinitesimal rotation
+`R̂_n(δ) = 1 − (iδ/ħ) n̂·L̂` about `n̂ = (n_x, n_y, n_z)` acting on `ψ_{nℓm}`:
+`D_{mm} = 1 − iδ n_z m`, `D_{m−1,m} = −(iδ/2)(n_x + i n_y)√(ℓ(ℓ+1)−m(m−1))`,
+`D_{m+1,m} = −(iδ/2)(n_x − i n_y)√(ℓ(ℓ+1)−m(m+1))`, and `D_{m'm} = 0` otherwise. -/
+def rotD (ℓ : ℕ) (nx ny nz δ : ℝ) (m' m : ℤ) : ℂ :=
+  if m' = m then 1 - I * (δ : ℂ) * (nz : ℂ) * (m : ℂ)
+  else if m' = m - 1 then -(I * (δ : ℂ) / 2) * ((nx : ℂ) + I * (ny : ℂ)) * (ladderDown ℓ m : ℂ)
+  else if m' = m + 1 then -(I * (δ : ℂ) / 2) * ((nx : ℂ) - I * (ny : ℂ)) * (ladderUp ℓ m : ℂ)
+  else 0
+
+/-- Griffiths Problem 6.17: for an infinitesimal rotation about `n̂`, `R̂_n(δ) ψ_{nℓm} =
+∑_{m'} D_{m'm} ψ_{nℓm'}` with the matrix `D` of `rotD`. The angular momentum operators act on
+the (abstract) states `ψ_m = ψ_{nℓm}`, `m ∈ {−ℓ, …, ℓ}`, through the standard ladder relations
+(`L̂_z ψ_m = mħ ψ_m`, `L̂_± ψ_m = ħ √(…) ψ_{m±1}`, with `L̂_± = L̂_x ± i L̂_y`). -/
+theorem problem6_17 {V : Type*} [AddCommGroup V] [Module ℂ V] (ℓ : ℕ) (ħ : ℝ) (hħ : ħ ≠ 0)
+    (Lx Ly Lz : V →ₗ[ℂ] V) (ψ : ℤ → V)
+    (hz : ∀ m ∈ Finset.Icc (-(ℓ : ℤ)) ℓ, Lz (ψ m) = ((m : ℂ) * (ħ : ℂ)) • ψ m)
+    (hup : ∀ m ∈ Finset.Icc (-(ℓ : ℤ)) ℓ,
+      (Lx + I • Ly) (ψ m) = ((ħ : ℂ) * (ladderUp ℓ m : ℂ)) • ψ (m + 1))
+    (hdown : ∀ m ∈ Finset.Icc (-(ℓ : ℤ)) ℓ,
+      (Lx - I • Ly) (ψ m) = ((ħ : ℂ) * (ladderDown ℓ m : ℂ)) • ψ (m - 1))
+    (nx ny nz δ : ℝ) (m : ℤ) (hm : m ∈ Finset.Icc (-(ℓ : ℤ)) ℓ) :
+    (1 - (I * (δ : ℂ) / (ħ : ℂ)) • ((nx : ℂ) • Lx + (ny : ℂ) • Ly + (nz : ℂ) • Lz)) (ψ m)
+      = ∑ m' ∈ Finset.Icc (-(ℓ : ℤ)) ℓ, rotD ℓ nx ny nz δ m' m • ψ m' := by
+  have hħC : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  have hmI : -(ℓ : ℤ) ≤ m ∧ m ≤ ℓ := Finset.mem_Icc.mp hm
+  have hne1 : m + 1 ≠ m := by omega
+  have hne2 : m - 1 ≠ m := by omega
+  have hne3 : m + 1 ≠ m - 1 := by omega
+  have hD0 : rotD ℓ nx ny nz δ m m = 1 - I * (δ : ℂ) * (nz : ℂ) * (m : ℂ) := by
+    simp [rotD]
+  have hD1 : rotD ℓ nx ny nz δ (m + 1) m
+      = -(I * (δ : ℂ) / 2) * ((nx : ℂ) - I * (ny : ℂ)) * (ladderUp ℓ m : ℂ) := by
+    rw [rotD, if_neg hne1, if_neg hne3, if_pos rfl]
+  have hD2 : rotD ℓ nx ny nz δ (m - 1) m
+      = -(I * (δ : ℂ) / 2) * ((nx : ℂ) + I * (ny : ℂ)) * (ladderDown ℓ m : ℂ) := by
+    rw [rotD, if_neg hne2, if_pos rfl]
+  -- the boundary coefficients vanish outside the multiplet
+  have hUp0 : ¬ (m + 1 ∈ Finset.Icc (-(ℓ : ℤ)) ℓ) → ladderUp ℓ m = 0 := by
+    intro h
+    rw [Finset.mem_Icc] at h
+    have hm' : m = (ℓ : ℤ) := by omega
+    simp [ladderUp, hm']
+  have hDown0 : ¬ (m - 1 ∈ Finset.Icc (-(ℓ : ℤ)) ℓ) → ladderDown ℓ m = 0 := by
+    intro h
+    rw [Finset.mem_Icc] at h
+    have hm' : m = -(ℓ : ℤ) := by omega
+    simp only [ladderDown, hm']
+    push_cast
+    rw [show (ℓ : ℝ) * (ℓ + 1) - (-(ℓ : ℝ)) * (-(ℓ : ℝ) - 1) = 0 by ring, Real.sqrt_zero]
+  -- the sum collapses onto the three terms m' = m, m ± 1
+  have hsum : ∑ m' ∈ Finset.Icc (-(ℓ : ℤ)) ℓ, rotD ℓ nx ny nz δ m' m • ψ m'
+      = rotD ℓ nx ny nz δ m m • ψ m + rotD ℓ nx ny nz δ (m + 1) m • ψ (m + 1)
+        + rotD ℓ nx ny nz δ (m - 1) m • ψ (m - 1) := by
+    have hpt : ∀ m' : ℤ, rotD ℓ nx ny nz δ m' m • ψ m' =
+        (if m' = m then rotD ℓ nx ny nz δ m m • ψ m else 0)
+        + ((if m' = m + 1 then rotD ℓ nx ny nz δ (m + 1) m • ψ (m + 1) else 0)
+          + (if m' = m - 1 then rotD ℓ nx ny nz δ (m - 1) m • ψ (m - 1) else 0)) := by
+      intro m'
+      by_cases h0 : m' = m
+      · simp [h0, Ne.symm hne1, Ne.symm hne2]
+      · by_cases h1 : m' = m + 1
+        · simp [h1, hne1, hne3, h0]
+        · by_cases h2 : m' = m - 1
+          · simp [h2, hne2, Ne.symm hne3, h0]
+          · simp [rotD, h0, h1, h2]
+    rw [Finset.sum_congr rfl (fun m' _ => hpt m'), Finset.sum_add_distrib,
+      Finset.sum_add_distrib]
+    simp only [Finset.sum_ite_eq']
+    have hY : (if m + 1 ∈ Finset.Icc (-(ℓ : ℤ)) ℓ then rotD ℓ nx ny nz δ (m + 1) m • ψ (m + 1)
+        else 0) = rotD ℓ nx ny nz δ (m + 1) m • ψ (m + 1) := by
+      split_ifs with h
+      · rfl
+      · rw [hD1, hUp0 h]
+        simp
+    have hZ : (if m - 1 ∈ Finset.Icc (-(ℓ : ℤ)) ℓ then rotD ℓ nx ny nz δ (m - 1) m • ψ (m - 1)
+        else 0) = rotD ℓ nx ny nz δ (m - 1) m • ψ (m - 1) := by
+      split_ifs with h
+      · rfl
+      · rw [hD2, hDown0 h]
+        simp
+    rw [hY, hZ, if_pos hm, add_assoc]
+  -- action of the infinitesimal rotation on ψ_m
+  have e1 : ((nx : ℂ) - I * (ny : ℂ)) / 2 + ((nx : ℂ) + I * (ny : ℂ)) / 2 = (nx : ℂ) := by ring
+  have e2 : (((nx : ℂ) - I * (ny : ℂ)) / 2 - ((nx : ℂ) + I * (ny : ℂ)) / 2) * I = (ny : ℂ) := by
+    linear_combination (-(ny : ℂ)) * Complex.I_sq
+  have hlin : ∀ v : V, ((nx : ℂ) • Lx + (ny : ℂ) • Ly) v
+      = (((nx : ℂ) - I * (ny : ℂ)) / 2) • (Lx + I • Ly) v
+        + (((nx : ℂ) + I * (ny : ℂ)) / 2) • (Lx - I • Ly) v := by
+    intro v
+    simp only [LinearMap.add_apply, LinearMap.smul_apply, LinearMap.sub_apply]
+    rw [show (((nx : ℂ) - I * (ny : ℂ)) / 2) • (Lx v + I • Ly v)
+        + (((nx : ℂ) + I * (ny : ℂ)) / 2) • (Lx v - I • Ly v)
+        = (((nx : ℂ) - I * (ny : ℂ)) / 2 + ((nx : ℂ) + I * (ny : ℂ)) / 2) • Lx v
+          + ((((nx : ℂ) - I * (ny : ℂ)) / 2 - ((nx : ℂ) + I * (ny : ℂ)) / 2) * I) • Ly v by
+      module, e1, e2]
+  have hL : ((nx : ℂ) • Lx + (ny : ℂ) • Ly + (nz : ℂ) • Lz) (ψ m)
+      = (((nx : ℂ) - I * (ny : ℂ)) / 2) • ((ħ : ℂ) * (ladderUp ℓ m : ℂ)) • ψ (m + 1)
+        + (((nx : ℂ) + I * (ny : ℂ)) / 2) • ((ħ : ℂ) * (ladderDown ℓ m : ℂ)) • ψ (m - 1)
+        + ((nz : ℂ) * ((m : ℂ) * (ħ : ℂ))) • ψ m := by
+    rw [LinearMap.add_apply, hlin, LinearMap.smul_apply, hup m hm, hdown m hm, hz m hm]
+    simp only [smul_smul]
+  -- scalar bookkeeping: the factor `−iδ/ħ` cancels the `ħ` of each ladder term
+  have s0 : (I * (δ : ℂ) / (ħ : ℂ)) * ((nz : ℂ) * ((m : ℂ) * (ħ : ℂ)))
+      = I * (δ : ℂ) * (nz : ℂ) * (m : ℂ) := by
+    field_simp
+  have s1 : (I * (δ : ℂ) / (ħ : ℂ)) * ((((nx : ℂ) - I * (ny : ℂ)) / 2)
+      * ((ħ : ℂ) * (ladderUp ℓ m : ℂ)))
+      = (I * (δ : ℂ) / 2) * ((nx : ℂ) - I * (ny : ℂ)) * (ladderUp ℓ m : ℂ) := by
+    field_simp
+  have s2 : (I * (δ : ℂ) / (ħ : ℂ)) * ((((nx : ℂ) + I * (ny : ℂ)) / 2)
+      * ((ħ : ℂ) * (ladderDown ℓ m : ℂ)))
+      = (I * (δ : ℂ) / 2) * ((nx : ℂ) + I * (ny : ℂ)) * (ladderDown ℓ m : ℂ) := by
+    field_simp
+  rw [hsum, hD0, hD1, hD2, LinearMap.sub_apply, Module.End.one_apply, LinearMap.smul_apply, hL]
+  simp only [smul_add, smul_sub, smul_smul, neg_smul, sub_smul, one_smul]
+  rw [s0, s1, s2]
+  module
+
 end Griffiths.Ch6
