@@ -399,6 +399,155 @@ theorem problem3_14_d_minus {ħ : ℝ} (c m ω : ℝ) (hm : m ≠ 0)
   have hmc : (m : ℂ) ≠ 0 := by exact_mod_cast hm
   match_scalars <;> field_simp <;> simp only [Complex.I_sq] <;> ring
 
+/-! ## §3.5.3 Time evolution, generalized Ehrenfest theorem, energy–time uncertainty
+
+Time evolution is encoded by a curve `ψ : ℝ → H` solving `iħ ∂ψ/∂t = Ĥ ψ`, i.e.
+`ψ'(t) = −(i/ħ) Ĥ ψ(t)` (Griffiths Eq. 1.1 / 3.?). Differentiability of `Q̂ ψ(s)` at `t`
+is assumed explicitly (regularity side condition, needed when `Q̂` is unbounded). -/
+
+/-- Real part of the derivative of a complex-valued curve. -/
+theorem hasDerivAt_re_of {f : ℝ → ℂ} {f' : ℂ} {t : ℝ} (h : HasDerivAt f f' t) :
+    HasDerivAt (fun s => (f s).re) (f'.re) t := by
+  exact (Complex.reCLM.hasFDerivAt).comp_hasDerivAt t h
+
+/-- `⟨[Â, B̂]⟩ = ⟨ψ|Â B̂ψ⟩ − ⟨ψ|B̂ Âψ⟩` (the definition of the expectation value of a
+commutator, Griffiths Eq. 3.21 with `Q̂ = [Â, B̂]`). -/
+theorem expect_lie_eq (A B : H →ₗ[ℂ] H) (φ : H) :
+    Quantum.expect ⁅A, B⁆ φ = ⟪φ, A (B φ)⟫_ℂ - ⟪φ, B (A φ)⟫_ℂ := by
+  simp only [Quantum.expect, Ring.lie_def, LinearMap.sub_apply, Module.End.mul_apply,
+    inner_sub_right]
+
+/-- Griffiths Eq. (3.73) for a time-independent observable `Q̂` (`∂Q̂/∂t = 0`):
+`d⟨Q⟩/dt = (i/ħ) ⟨[Ĥ, Q̂]⟩`, where `Ψ(t)` solves `iħ ∂Ψ/∂t = ĤΨ` at time `t`.
+The Hamiltonian `Ĥ` is Hermitian. -/
+theorem generalized_ehrenfest {ħ : ℝ} (hħ : ħ ≠ 0) {Ham Q : H →ₗ[ℂ] H}
+    (hH : Quantum.IsHermitian Ham) (ψ : ℝ → H) (t : ℝ)
+    (hψ : HasDerivAt ψ ((-I / (ħ : ℂ)) • Ham (ψ t)) t)
+    (hQψ : HasDerivAt (fun s => Q (ψ s)) (Q ((-I / (ħ : ℂ)) • Ham (ψ t))) t) :
+    HasDerivAt (fun s => Quantum.expect Q (ψ s))
+      ((I / (ħ : ℂ)) * Quantum.expect ⁅Ham, Q⁆ (ψ t)) t := by
+  have hin := hψ.inner ℂ hQψ
+  have hconj : (starRingEnd ℂ) (-I / (ħ : ℂ)) = I / (ħ : ℂ) := by
+    simp [map_div₀]
+  refine hin.congr_deriv ?_
+  rw [expect_lie_eq, map_smul, inner_smul_right, inner_smul_left, hconj,
+    ← hH (ψ t) (Q (ψ t))]
+  ring
+
+/-- Griffiths Eq. (3.74) (energy–time, Hermitian `Ĥ`, `Q̂`): for a normalized state
+`Ψ(t)` solving the Schrödinger equation, `σ_H σ_Q ≥ (ħ/2) |d⟨Q⟩/dt|`, where
+`dQ` denotes the derivative `d⟨Q⟩/dt` (a real number, the real part of Eq. 3.73). -/
+theorem energy_time_uncertainty {ħ : ℝ} (hħ : 0 < ħ) {Ham Q : H →ₗ[ℂ] H}
+    (hH : Quantum.IsHermitian Ham) (hQ : Quantum.IsHermitian Q) (ψ : ℝ → H) (t : ℝ)
+    (hψ : HasDerivAt ψ ((-I / (ħ : ℂ)) • Ham (ψ t)) t)
+    (hQψ : HasDerivAt (fun s => Q (ψ s)) (Q ((-I / (ħ : ℂ)) • Ham (ψ t))) t)
+    (hnorm : ‖ψ t‖ = 1) {dQ : ℝ}
+    (hdQ : HasDerivAt (fun s => (Quantum.expect Q (ψ s)).re) dQ t) :
+    ħ / 2 * |dQ| ≤ Quantum.stdDev Ham (ψ t) * Quantum.stdDev Q (ψ t) := by
+  have hD := generalized_ehrenfest hħ.ne' hH ψ t hψ hQψ
+  have hre := hasDerivAt_re_of hD
+  have hdeq : dQ = ((I / (ħ : ℂ)) * Quantum.expect ⁅Ham, Q⁆ (ψ t)).re := hdQ.unique hre
+  have him := Quantum.expect_commutator_div_two_I_im hH hQ (ψ t)
+  obtain ⟨r, hr⟩ : ∃ r : ℝ, r = (Quantum.expect ⁅Ham, Q⁆ (ψ t) / (2 * I)).re := ⟨_, rfl⟩
+  have hEr : Quantum.expect ⁅Ham, Q⁆ (ψ t) / (2 * I) = (r : ℂ) :=
+    Complex.ext (by simp [hr]) (by simpa using him)
+  have hE : Quantum.expect ⁅Ham, Q⁆ (ψ t) = (r : ℂ) * (2 * I) := by
+    rw [← hEr]
+    field_simp
+  have hdQ2 : dQ = -2 * r / ħ := by
+    rw [hdeq, hE]
+    have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ.ne'
+    have hI2 : (I : ℂ) * I = -1 := Complex.I_mul_I
+    have : (I / (ħ : ℂ)) * ((r : ℂ) * (2 * I)) = ((-2 * r / ħ : ℝ) : ℂ) := by
+      calc (I / (ħ : ℂ)) * ((r : ℂ) * (2 * I)) = (2 * (r : ℂ)) * (I * I) / (ħ : ℂ) := by ring
+        _ = ((-2 * r / ħ : ℝ) : ℂ) := by rw [hI2]; push_cast; ring
+    rw [this, Complex.ofReal_re]
+  have hU := Quantum.uncertainty_principle hH hQ hnorm
+  rw [← hr] at hU
+  have hvH : 0 ≤ Quantum.variance Ham (ψ t) := by unfold Quantum.variance; positivity
+  have hvQ : 0 ≤ Quantum.variance Q (ψ t) := by unfold Quantum.variance; positivity
+  have hkey : ħ / 2 * |dQ| = |r| := by
+    have h2 : |(-2 : ℝ)| = 2 := by norm_num
+    rw [hdQ2, abs_div, abs_mul, abs_of_pos hħ, h2]
+    field_simp <;> ring
+  unfold Quantum.stdDev
+  rw [← Real.sqrt_mul hvH, hkey]
+  apply Real.abs_le_sqrt
+  exact hU
+
+/-- Griffiths Eq. (3.76), the energy–time uncertainty principle `ΔE Δt ≥ ħ/2`, with the
+definitions of Eqs. (3.75): `ΔE = σ_H` and `Δt = σ_Q / |d⟨Q⟩/dt|`. Requires `d⟨Q⟩/dt ≠ 0`
+(otherwise `Δt = ∞` and the inequality is trivial). -/
+theorem energy_time_form {ħ : ℝ} (hħ : 0 < ħ) {Ham Q : H →ₗ[ℂ] H}
+    (hH : Quantum.IsHermitian Ham) (hQ : Quantum.IsHermitian Q) (ψ : ℝ → H) (t : ℝ)
+    (hψ : HasDerivAt ψ ((-I / (ħ : ℂ)) • Ham (ψ t)) t)
+    (hQψ : HasDerivAt (fun s => Q (ψ s)) (Q ((-I / (ħ : ℂ)) • Ham (ψ t))) t)
+    (hnorm : ‖ψ t‖ = 1) {dQ : ℝ}
+    (hdQ : HasDerivAt (fun s => (Quantum.expect Q (ψ s)).re) dQ t) (hdQne : dQ ≠ 0) :
+    ħ / 2 ≤ Quantum.stdDev Ham (ψ t) * (Quantum.stdDev Q (ψ t) / |dQ|) := by
+  have h := energy_time_uncertainty hħ hH hQ ψ t hψ hQψ hnorm hdQ
+  rw [← mul_div_assoc, le_div_iff₀ (abs_pos.mpr hdQne)]
+  exact h
+
+/-- Griffiths Eq. (3.72), the energy–time uncertainty relation in the form `ΔE Δt ≥ ħ/2`
+(as a proposition on the two spreads). -/
+def energyTime_statement (ħ ΔE Δt : ℝ) : Prop := ħ / 2 ≤ ΔE * Δt
+
+-- Griffiths Eq. (3.71) (`σ_x σ_p ≥ ħ/2`) is `heisenberg_from_commutator` above (Eq. 3.63).
+/-! ### Problem 3.18: special cases of the generalized Ehrenfest theorem -/
+
+/-- Griffiths Problem 3.18(a): `Q̂ = 1`. Then `⟨1⟩ = ‖Ψ‖²` is constant (normalization
+is preserved). -/
+theorem problem3_18_a {ħ : ℝ} (hħ : ħ ≠ 0) {Ham : H →ₗ[ℂ] H}
+    (hH : Quantum.IsHermitian Ham) (ψ : ℝ → H) (t : ℝ)
+    (hψ : HasDerivAt ψ ((-I / (ħ : ℂ)) • Ham (ψ t)) t) :
+    HasDerivAt (fun s => Quantum.expect (1 : H →ₗ[ℂ] H) (ψ s)) 0 t := by
+  have h0 : ⁅Ham, (1 : H →ₗ[ℂ] H)⁆ = 0 := by simp [Ring.lie_def]
+  have h := generalized_ehrenfest (Q := (1 : H →ₗ[ℂ] H)) hħ hH ψ t hψ (by simpa using hψ)
+  simpa [h0, Quantum.expect] using h
+
+/-- Griffiths Problem 3.18(b): `Q̂ = Ĥ`. Then `d⟨H⟩/dt = 0` (conservation of energy for a
+time-independent Hamiltonian). -/
+theorem problem3_18_b {ħ : ℝ} (hħ : ħ ≠ 0) {Ham : H →ₗ[ℂ] H}
+    (hH : Quantum.IsHermitian Ham) (ψ : ℝ → H) (t : ℝ)
+    (hψ : HasDerivAt ψ ((-I / (ħ : ℂ)) • Ham (ψ t)) t)
+    (hHψ : HasDerivAt (fun s => Ham (ψ s)) (Ham ((-I / (ħ : ℂ)) • Ham (ψ t))) t) :
+    HasDerivAt (fun s => Quantum.expect Ham (ψ s)) 0 t := by
+  have h0 : ⁅Ham, Ham⁆ = 0 := by simp [Ring.lie_def]
+  have h := generalized_ehrenfest hħ hH ψ t hψ hHψ
+  simpa [h0, Quantum.expect] using h
+
+/-- The kinetic-plus-potential operator `p̂²/2m + V̂` of Griffiths Eq. (2.46), with `V̂`
+a (multiplication) operator. -/
+def kinPlusV (m : ℝ) (V p : Module.End ℂ H) : Module.End ℂ H :=
+  ((1 / (2 * m) : ℝ) : ℂ) • (p * p) + V
+
+/-- Griffiths Problem 3.18(c), with `Ĥ = p̂²/2m + V̂` and `[V̂, x̂] = 0` (V a function of x):
+`d⟨x⟩/dt = ⟨p⟩/m`, given the canonical commutator `[x̂, p̂] = iħ`. -/
+theorem problem3_18_c {ħ m : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) {x p V : Module.End ℂ H}
+    (hcomm : ⁅x, p⁆ = ((I * ħ : ℂ)) • (1 : Module.End ℂ H)) (hVx : ⁅V, x⁆ = 0)
+    (hH : Quantum.IsHermitian (kinPlusV m V p))
+    (ψ : ℝ → H) (t : ℝ)
+    (hψ : HasDerivAt ψ ((-I / (ħ : ℂ)) • (kinPlusV m V p) (ψ t)) t)
+    (hxψ : HasDerivAt (fun s => x (ψ s))
+      (x ((-I / (ħ : ℂ)) • (kinPlusV m V p) (ψ t))) t) :
+    HasDerivAt (fun s => Quantum.expect x (ψ s)) (Quantum.expect p (ψ t) / (m : ℂ)) t := by
+  have hcom : ⁅kinPlusV m V p, x⁆ = (-(I * ħ / m : ℂ)) • p := by
+    unfold kinPlusV
+    rw [br_add_left', br_smul_left', lie_pp_x hcomm, hVx, add_zero, smul_smul]
+    have hmc : (m : ℂ) ≠ 0 := by exact_mod_cast hm
+    congr 1
+    push_cast
+    field_simp <;> ring
+  have h := generalized_ehrenfest hħ hH ψ t hψ hxψ
+  rw [hcom] at h
+  convert h using 1
+  unfold Quantum.expect
+  rw [LinearMap.smul_apply, inner_smul_right]
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  have hmc : (m : ℂ) ≠ 0 := by exact_mod_cast hm
+  field_simp <;> simp [Complex.I_sq] <;> ring
+
 end OperatorAlgebra
 
 end Griffiths.Ch3
