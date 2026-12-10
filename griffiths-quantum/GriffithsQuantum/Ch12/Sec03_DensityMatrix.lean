@@ -68,12 +68,14 @@ def IsPureDM (ρ : Matrix ι ι ℂ) : Prop := ∃ ψ : ι → ℂ, Normalized �
 
 /-! ### Elementary facts about the bra-ket -/
 
+/-- Hermitian symmetry of the bra-ket: `⟨b|a⟩ = ⟨a|b⟩*`. -/
 theorem braket_conj (a b : ι → ℂ) : braket b a = conj (braket a b) := by
   unfold braket
   rw [map_sum]
   refine Finset.sum_congr rfl fun i _ => ?_
   rw [map_mul, conj_conj, mul_comm]
 
+/-- `⟨eᵢ|v⟩ = vᵢ` for a standard basis vector. -/
 theorem braket_basisVec (i : ι) (v : ι → ℂ) : braket (basisVec i) v = v i := by
   unfold braket basisVec
   simp [Pi.single_apply]
@@ -177,9 +179,11 @@ theorem pureDM_schrodinger {H : Matrix ι ι ℂ} (hH : H.IsHermitian) {ħ : ℝ
 /-- The number `1/√2` as a complex number. -/
 def s2 : ℂ := (Real.sqrt 2 : ℂ)⁻¹
 
+/-- `1/√2` is real, so its complex conjugate is itself. -/
 private lemma s2_conj : conj s2 = s2 := by
   simp [s2]
 
+/-- `(1/√2)² = 1/2`. -/
 private lemma s2_mul_self : s2 * s2 = 1 / 2 := by
   have h : ((Real.sqrt 2 : ℝ) : ℂ) * ((Real.sqrt 2 : ℝ) : ℂ) = 2 := by
     rw [← Complex.ofReal_mul, Real.mul_self_sqrt (by norm_num)]
