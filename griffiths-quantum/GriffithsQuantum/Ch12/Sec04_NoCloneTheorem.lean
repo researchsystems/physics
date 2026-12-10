@@ -72,6 +72,16 @@ lemma superposition_tmul (α β : ℂ) (a b : H) :
   simp only [TensorProduct.add_tmul, TensorProduct.tmul_add, smul_tmul_smul_eq]
   module
 
+/-- Griffiths Eq. (12.44): a linear device that clones `ψ₁` and `ψ₂` (Eqs. 12.42–12.43)
+outputs, for the superposition `ψ = α ψ₁ + β ψ₂`, the state `α |ψ₁⟩|ψ₁⟩ + β |ψ₂⟩|ψ₂⟩`,
+not `|ψ⟩|ψ⟩`. -/
+lemma cloner_on_superposition (ψ₁ ψ₂ : H) (L : H ⊗[ℂ] H →ₗ[ℂ] H ⊗[ℂ] H) (X : H)
+    (hL₁ : ClonesState L X ψ₁) (hL₂ : ClonesState L X ψ₂) (α β : ℂ) :
+    L ((α • ψ₁ + β • ψ₂) ⊗ₜ[ℂ] X) = α • (ψ₁ ⊗ₜ[ℂ] ψ₁) + β • (ψ₂ ⊗ₜ[ℂ] ψ₂) := by
+  rw [add_smul_tmul_left, map_add, map_smul, map_smul]
+  unfold ClonesState at hL₁ hL₂
+  rw [hL₁, hL₂]
+
 /-- The linear functional `a ⊗ b ↦ ⟨ψ₂|a⟩ ⟨ψ₁|b⟩` on `H ⊗ H`; a probe used in the proof of the
 no-clone theorem (it detects the cross terms `|ψ₁ψ₂⟩`, `|ψ₂ψ₁⟩`). -/
 def probe (ψ₁ ψ₂ : H) : H ⊗[ℂ] H →ₗ[ℂ] ℂ :=
@@ -96,11 +106,7 @@ theorem no_clone_superposition (ψ₁ ψ₂ : H)
     (α β : ℂ) (hαβ : α * β ≠ 0) :
     ¬ ClonesState L X (α • ψ₁ + β • ψ₂) := by
   intro h
-  -- Griffiths Eq. (12.44): by linearity, the device outputs `α |ψ₁ψ₁⟩ + β |ψ₂ψ₂⟩`.
-  have hlin : L ((α • ψ₁ + β • ψ₂) ⊗ₜ[ℂ] X) = α • (ψ₁ ⊗ₜ[ℂ] ψ₁) + β • (ψ₂ ⊗ₜ[ℂ] ψ₂) := by
-    rw [add_smul_tmul_left, map_add, map_smul, map_smul]
-    unfold ClonesState at hL₁ hL₂
-    rw [hL₁, hL₂]
+  have hlin := cloner_on_superposition ψ₁ ψ₂ L X hL₁ hL₂ α β
   unfold ClonesState at h
   have key := congrArg (probe ψ₁ ψ₂) (hlin.symm.trans h)
   simp only [map_add, map_smul, probe_tmul, inner_add_right, inner_smul_right,
