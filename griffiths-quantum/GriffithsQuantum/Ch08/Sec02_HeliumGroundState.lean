@@ -10,16 +10,22 @@ Conventions. `k := e²/(4πε₀)` is a positive real constant, the Bohr radius 
 real parameter, and `E₁ = −k/(2a)` (Griffiths Eq. 5.42). The electron positions are vectors
 in `E3 := EuclideanSpace ℝ (Fin 3)`, and `‖x‖` is the distance from the nucleus.
 
-Status.
-* Algebraic identities, one-dimensional integrals, the spherical-coordinate reduction of
-  radial integrals (`integral_radial`), the law of cosines, the angular integral of
-  Eq. (8.24), and the variational minimisation are proved in full.
-* The electron–electron integral (Eqs. 8.21–8.26) reduces to an iterated radial integral; the
-  one step that is not reduced inside Lean (the spherical-coordinate reduction of the
-  `r₂`-integral with respect to a fixed polar axis, Eq. 8.23) is stated as a proposition
-  `polarR2_statement` and used as an explicit hypothesis.
-* The Schrödinger-equation statements (Eqs. 8.19–8.20, the expansion Eq. 8.29) are stated
-  as `_statement` propositions.
+Status (book items in `Griffiths Sec. 8.2`, with Problems 8.7 and 8.8).
+* Proved in full: the trial function and its normalisation (Eqs. 8.18, 8.28), `⟨1/r⟩ = Z/a`
+  (Eq. 8.31), the law of cosines (Eq. 8.22), the angular integral (Eq. 8.24), the closed form of
+  the `r₂`-integral (Eq. 8.25), `⟨Vee⟩ = 5Zk/(8a)` (Eqs. 8.26, 8.32; `⟨Vee⟩ = −(5/2)E₁` for
+  `Z = 2`), the energy algebra (Eqs. 8.27, 8.33–8.35), and Problems 8.7 and 8.8 (ionisation energy,
+  and the variational charges and bounds for H⁻ and Li⁺; the general minimisation for any `N`).
+* Conditional: `Vee_expectation` / `eq_8_26` / `eq_8_32_E1` depend on `polarR2_statement` (the
+  spherical-coordinate reduction of the `r₂`-integral, Eq. 8.23), which is stated but not proved
+  because Mathlib has no spherical-coordinate change of variables on `EuclideanSpace ℝ (Fin 3)`.
+  `eq_8_30` takes the hydrogenic expectation `Tz`, `W = ⟨1/r₁+1/r₂⟩` and `⟨Vee⟩` as inputs.
+* Statement only: the hydrogen and helium Schrödinger equations, Eqs. 8.19–8.20
+  (`hydrogen_TISE_statement`, `eq_8_19_statement`, `eq_8_20_statement`), and the experimental
+  value Eq. 8.16 (recorded as a constant, `Egs_experimental_eV`).
+* Discursive or numerical items skipped: the comments in Problem 8.8 about the H⁻ bound state
+  (they refer to Problem 8.25), footnotes 7–13, and the remark in footnote 9 on perturbation
+  theory.
 -/
 
 noncomputable section
@@ -381,4 +387,350 @@ theorem eq_8_25 (a r1 : ℝ) (ha : 0 < a) (hr1 : 0 < r1) :
   field_simp
   ring
 
+/-! ### 5. Potentials and the electron–electron expectation value (Eqs. 8.15–8.17, 8.21, 8.26, 8.32) -/
+
+/-- Griffiths Eq. (8.17): the electron–electron repulsion `Vee = (e²/4πε₀)/|r₁ − r₂|`,
+with `k := e²/(4πε₀)`. -/
+def coulombVee (k : ℝ) (x1 x2 : E3) : ℝ := k / ‖x1 - x2‖
+
+/-- Griffiths Eq. (8.15), potential part: `V = −k(2/r₁ + 2/r₂) + Vee` (nuclear charge 2). The
+kinetic part is `−(ħ²/2m)(∇₁² + ∇₂²)`, with `ħ²/m = a k` for Bohr radius `a`. -/
+def heliumPotential (k : ℝ) (x1 x2 : E3) : ℝ := -k * (2 / ‖x1‖ + 2 / ‖x2‖) + k / ‖x1 - x2‖
+
+/-- The helium energy scale `E₁ = −k/(2a)` (Griffiths Eq. 5.42, `k = e²/4πε₀`). -/
+def E1 (k a : ℝ) : ℝ := -k / (2 * a)
+
+/-- Griffiths Eq. (8.16): the measured ground-state energy of helium (eV). A measured
+constant, not a mathematical claim; it is recorded for reference only. -/
+def Egs_experimental_eV : ℝ := -78.975
+
+/-- Griffiths Eq. (8.29) (potential part): the rewriting
+`V = −kZ(1/r₁ + 1/r₂) + k(Z−2)(1/r₁ + 1/r₂) + Vee`, valid for every `Z`. -/
+theorem heliumPotential_eq_8_29 (k Z : ℝ) (x1 x2 : E3) :
+    heliumPotential k x1 x2
+      = (-k * (Z / ‖x1‖ + Z / ‖x2‖) + k * ((Z - 2) / ‖x1‖ + (Z - 2) / ‖x2‖))
+        + coulombVee k x1 x2 := by
+  unfold heliumPotential coulombVee
+  ring
+
+/-- Expectation value `⟨Vee⟩` in the trial state `ψ₁` of charge `Z` (Griffiths Eqs. 8.21, 8.28). -/
+def expectVee (Z a k : ℝ) : ℝ :=
+  ∫ x1 : E3, ∫ x2 : E3, ‖psi1 Z a x1 x2‖ ^ 2 * coulombVee k x1 x2
+
+/-- `|ψ₁|²` for the product trial function. -/
+theorem norm_psi100_sq (Z a : ℝ) (x : E3) : ‖psi100 Z a x‖ ^ 2 = hydroR Z a ‖x‖ ^ 2 := by
+  simp [psi100, Complex.norm_real, Real.norm_eq_abs, sq_abs]
+
+theorem norm_psi1_sq (Z a : ℝ) (hZ : 0 ≤ Z) (ha : 0 < a) (x1 x2 : E3) :
+    ‖psi1 Z a x1 x2‖ ^ 2 = (Z ^ 3 / (π * a ^ 3)) ^ 2 *
+      (Real.exp (-((2 * Z / a) * ‖x1‖)) * Real.exp (-((2 * Z / a) * ‖x2‖))) := by
+  unfold psi1
+  rw [norm_mul, mul_pow, norm_psi100_sq, norm_psi100_sq, hydroR_sq Z a hZ ha,
+    hydroR_sq Z a hZ ha]
+  ring
+
+/-- `|ψ₀|² = (8/πa³)² e^{-4(r₁+r₂)/a}` (Griffiths Eq. 8.18 squared). -/
+theorem norm_psi0_sq (a : ℝ) (ha : 0 < a) (x1 x2 : E3) :
+    ‖psi0 a x1 x2‖ ^ 2 = (8 / (π * a ^ 3)) ^ 2 * Real.exp (-(4 * (‖x1‖ + ‖x2‖) / a)) := by
+  have hsq : ∀ u : ℝ, Real.exp u ^ 2 = Real.exp (2 * u) := fun u => by
+    rw [← Real.exp_nat_mul]; norm_num
+  rw [psi0_eq a ha, Complex.norm_real, Real.norm_eq_abs, sq_abs, mul_pow, hsq]
+  congr 1
+  congr 1
+  ring
+
+/-- Griffiths Eq. (8.21): `⟨Vee⟩ = ∫∫ |ψ₀|² Vee` with `|ψ₀|²` given by Eq. (8.18), i.e.
+`⟨Vee⟩ = (e²/4πε₀)(8/πa³)² ∫∫ e^{-4(r₁+r₂)/a}/|r₁−r₂| d³r₁ d³r₂`. -/
+theorem eq_8_21 (a k : ℝ) (ha : 0 < a) :
+    (∫ x1 : E3, ∫ x2 : E3, ‖psi0 a x1 x2‖ ^ 2 * coulombVee k x1 x2)
+      = ∫ x1 : E3, ∫ x2 : E3,
+          k * (8 / (π * a ^ 3)) ^ 2 * (Real.exp (-(4 * (‖x1‖ + ‖x2‖) / a)) / ‖x1 - x2‖) := by
+  congr 1
+  funext x1
+  congr 1
+  funext x2
+  rw [norm_psi0_sq a ha, coulombVee]
+  ring
+
+/-- The weighted radial integral that closes Eq. (8.26) and Eq. (8.32):
+`∫₀^∞ r e^{-cr}(1 − (1 + cr/2) e^{-cr}) dr = 5/(8c²)`. -/
+theorem radial_weight_integral (c : ℝ) (hc : 0 < c) :
+    ∫ r in Ioi (0:ℝ), r * Real.exp (-(c * r)) * (1 - (1 + c * r / 2) * Real.exp (-(c * r)))
+      = 5 / (8 * c ^ 2) := by
+  have h2c : (0:ℝ) < 2 * c := by linarith
+  have hc0 : c ≠ 0 := hc.ne'
+  have hpt : ∀ r : ℝ, r * Real.exp (-(c * r)) * (1 - (1 + c * r / 2) * Real.exp (-(c * r)))
+      = r * Real.exp (-(c * r))
+        - (r * Real.exp (-((2 * c) * r)) + c / 2 * (r ^ 2 * Real.exp (-((2 * c) * r)))) := by
+    intro r
+    have he : Real.exp (-((2 * c) * r)) = Real.exp (-(c * r)) * Real.exp (-(c * r)) := by
+      rw [← Real.exp_add]; congr 1; ring
+    rw [he]
+    ring
+  rw [setIntegral_congr_fun measurableSet_Ioi (fun r _ => hpt r)]
+  have i1 : IntegrableOn (fun r : ℝ => r * Real.exp (-(c * r))) (Ioi 0) := by
+    simpa using integrableOn_pow_mul_exp 1 hc
+  have i2 : IntegrableOn (fun r : ℝ => r * Real.exp (-((2 * c) * r))) (Ioi 0) := by
+    simpa using integrableOn_pow_mul_exp 1 h2c
+  have i3 : IntegrableOn (fun r : ℝ => r ^ 2 * Real.exp (-((2 * c) * r))) (Ioi 0) :=
+    integrableOn_pow_mul_exp 2 h2c
+  have v1 : ∫ r in Ioi (0:ℝ), r * Real.exp (-(c * r)) = 1 / c ^ 2 := by
+    simpa using integral_pow_mul_exp_Ioi 1 hc
+  have v2 : ∫ r in Ioi (0:ℝ), r * Real.exp (-((2 * c) * r)) = 1 / (2 * c) ^ 2 := by
+    simpa using integral_pow_mul_exp_Ioi 1 h2c
+  have v3 : ∫ r in Ioi (0:ℝ), r ^ 2 * Real.exp (-((2 * c) * r)) = 2 / (2 * c) ^ 3 := by
+    simpa using integral_pow_mul_exp_Ioi 2 h2c
+  have i4 : IntegrableOn (fun r : ℝ => r * Real.exp (-((2 * c) * r))
+      + c / 2 * (r ^ 2 * Real.exp (-((2 * c) * r)))) (Ioi 0) := i2.add (i3.const_mul (c / 2))
+  rw [integral_sub i1 i4, integral_add i2 (i3.const_mul (c / 2)), integral_const_mul, v1, v2, v3]
+  field_simp
+  ring
+
+/-- Griffiths Eq. (8.23) (statement only; not proved in Lean). Spherical coordinates for the
+`r₂`-integral with polar axis along `r₁`: the integrand `e^{-c|r₂|}/|r₁ − r₂|` depends on `r₂`
+only through `|r₂|` and the angle to `r₁`, so `∫_{ℝ³} e^{-c|r₂|}/|r₁−r₂| d³r₂ =
+2π ∫₀^∞ r₂² e^{-cr₂} (∫₀^π sinθ dθ/|r₁−r₂|) dr₂`. Mathlib has no spherical-coordinate
+change of variables on `EuclideanSpace ℝ (Fin 3)`, so this is kept as a hypothesis. -/
+def polarR2_statement (c : ℝ) : Prop :=
+  ∀ x1 : E3, ∫ x2 : E3, Real.exp (-(c * ‖x2‖)) / ‖x1 - x2‖ = 2 * π * radialAngular c ‖x1‖
+
+/-- The outer radial integrand of Eq. (8.26)/(8.32): `N² k e^{-c r₁} · 2π · radialAngular c r₁`,
+with `N = Z³/(πa³)` and `c = 2Z/a`. -/
+def outerF (Z a k r : ℝ) : ℝ :=
+  (Z ^ 3 / (π * a ^ 3)) ^ 2 * k * Real.exp (-((2 * Z / a) * r))
+    * (2 * π * radialAngular (2 * Z / a) r)
+
+/-- Griffiths Eq. (8.32) (general charge `Z`, with `⟨Vee⟩ = 5Z k/(8a)` for the trial function
+`ψ₁`; `Z = 2` gives Eq. 8.26). Proved from the closed form of the `r₂`-integral (Eq. 8.25),
+conditional on the spherical-coordinate reduction `polarR2_statement (2Z/a)` (Eq. 8.23). -/
+theorem Vee_expectation (Z a k : ℝ) (hZ : 0 < Z) (ha : 0 < a)
+    (hpolar : polarR2_statement (2 * Z / a)) :
+    expectVee Z a k = 5 * Z * k / (8 * a) := by
+  have hc : (0:ℝ) < 2 * Z / a := div_pos (by linarith) ha
+  have hZ0 : Z ≠ 0 := hZ.ne'
+  have ha0 : a ≠ 0 := ha.ne'
+  have hpi : π ≠ 0 := pi_pos.ne'
+  unfold expectVee
+  have hinner : ∀ x1 : E3, ∫ x2 : E3, ‖psi1 Z a x1 x2‖ ^ 2 * coulombVee k x1 x2
+      = outerF Z a k ‖x1‖ := by
+    intro x1
+    have hfun : (fun x2 : E3 => ‖psi1 Z a x1 x2‖ ^ 2 * coulombVee k x1 x2)
+        = fun x2 : E3 => ((Z ^ 3 / (π * a ^ 3)) ^ 2 * k * Real.exp (-((2 * Z / a) * ‖x1‖)))
+            * (Real.exp (-((2 * Z / a) * ‖x2‖)) / ‖x1 - x2‖) := by
+      funext x2
+      rw [norm_psi1_sq Z a hZ.le ha, coulombVee]
+      ring
+    rw [hfun, integral_const_mul, hpolar x1]
+    unfold outerF
+    ring
+  rw [show (∫ x1 : E3, ∫ x2 : E3, ‖psi1 Z a x1 x2‖ ^ 2 * coulombVee k x1 x2)
+      = ∫ x1 : E3, outerF Z a k ‖x1‖ from by
+        congr 1
+        funext x1
+        exact hinner x1]
+  rw [integral_radial (outerF Z a k), smul_eq_mul]
+  have hpt : ∀ r ∈ Ioi (0:ℝ), r ^ 2 • outerF Z a k r
+      = (4 * π * 0 + (Z ^ 3 / (π * a ^ 3)) ^ 2 * k * 2 * π * 4 / (2 * Z / a) ^ 3)
+        * (r * Real.exp (-((2 * Z / a) * r))
+          * (1 - (1 + (2 * Z / a) * r / 2) * Real.exp (-((2 * Z / a) * r)))) := by
+    intro r hr
+    have hr0 : r ≠ 0 := (mem_Ioi.mp hr).ne'
+    rw [smul_eq_mul]
+    unfold outerF
+    rw [radialAngular_closed (2 * Z / a) r hc (mem_Ioi.mp hr)]
+    field_simp
+    ring
+  rw [setIntegral_congr_fun measurableSet_Ioi hpt, integral_const_mul,
+    radial_weight_integral (2 * Z / a) hc]
+  field_simp
+  ring
+
+/-- Griffiths Eq. (8.26): for the unperturbed trial function `ψ₀` (`Z = 2`),
+`⟨Vee⟩ = 5k/(4a)` (`= −(5/2)E₁`), conditional on `polarR2_statement (4/a)` (Eq. 8.23). -/
+theorem eq_8_26 (a k : ℝ) (ha : 0 < a) (hpolar : polarR2_statement (4 / a)) :
+    (∫ x1 : E3, ∫ x2 : E3, ‖psi0 a x1 x2‖ ^ 2 * coulombVee k x1 x2) = 5 * k / (4 * a) := by
+  have hp : polarR2_statement (2 * 2 / a) := by
+    rw [show (2:ℝ) * 2 / a = 4 / a by norm_num]
+    exact hpolar
+  show expectVee 2 a k = 5 * k / (4 * a)
+  rw [Vee_expectation 2 a k (by norm_num) ha hp]
+  ring
+
+/-! ### 6. Variational algebra (Eqs. 8.27–8.35) -/
+
+/-- Griffiths Eq. (8.27): `⟨H⟩ = 8E₁ + ⟨Vee⟩ = 8E₁ − (5/2)E₁ = (11/2)E₁`, where `⟨Vee⟩ = −(5/2)E₁`
+is Eq. (8.26). -/
+theorem eq_8_27 (k a : ℝ) (ha : 0 < a) :
+    8 * E1 k a + (-(5 / 2) * E1 k a) = 11 / 2 * E1 k a := by
+  ring
+
+/-- Griffiths Eq. (8.27), numerical: with `E₁ = −13.6 eV`, `⟨H⟩ = −74.8 eV` (the book rounds to −75 eV). -/
+theorem eq_8_27_numeric : (8 * (-13.6 : ℝ)) + (-(5 / 2) * (-13.6 : ℝ)) = -74.8 := by
+  norm_num
+
+/-- Griffiths Eq. (8.33) for a general nuclear charge `N` (the trial function of Eq. 8.28 with
+`Z` as variational parameter): `⟨H⟩(Z) = 2Z²E₁ + 2(Z−N)k⟨1/r⟩ + ⟨Vee⟩` with `⟨1/r⟩ = Z/a` (Eq.
+8.31) and `⟨Vee⟩ = 5Zk/(8a)` (Eq. 8.32) simplifies to `(−2Z² + (4N − 5/4)Z) E₁`. -/
+theorem expH_general (N Z k a : ℝ) (ha : 0 < a) :
+    2 * Z ^ 2 * E1 k a + 2 * (Z - N) * (k * (Z / a)) + 5 * Z * k / (8 * a)
+      = (-2 * Z ^ 2 + (4 * N - 5 / 4) * Z) * E1 k a := by
+  unfold E1
+  field_simp
+  ring
+
+/-- Griffiths Eq. (8.33): for helium (`N = 2`), `⟨H⟩ = (−2Z² + (27/4)Z)E₁`. -/
+theorem eq_8_33 (Z k a : ℝ) (ha : 0 < a) :
+    2 * Z ^ 2 * E1 k a + 2 * (Z - 2) * (k * (Z / a)) + 5 * Z * k / (8 * a)
+      = (-2 * Z ^ 2 + 27 / 4 * Z) * E1 k a := by
+  rw [expH_general 2 Z k a ha]
+  norm_num
+
+/-- Variational minimisation of the quadratic `⟨H⟩(Z) = (−2Z² + (4N − 5/4)Z)E₁` over `Z`
+(Griffiths Eqs. 8.34–8.35), for `E₁ < 0`. The minimiser is `Z₀ = N − 5/16` and the minimum value is
+`2 Z₀² E₁`; the minimum is attained exactly at `Z₀`. -/
+theorem variational_min (N E1v : ℝ) (hE : E1v < 0) (Z : ℝ) :
+    2 * (N - 5 / 16) ^ 2 * E1v ≤ (-2 * Z ^ 2 + (4 * N - 5 / 4) * Z) * E1v ∧
+      ((-2 * Z ^ 2 + (4 * N - 5 / 4) * Z) * E1v = 2 * (N - 5 / 16) ^ 2 * E1v ↔
+        Z = N - 5 / 16) := by
+  have key : (-2 * Z ^ 2 + (4 * N - 5 / 4) * Z) * E1v
+      = 2 * (N - 5 / 16) ^ 2 * E1v + (-2 * E1v) * (Z - (N - 5 / 16)) ^ 2 := by ring
+  have hnn : 0 ≤ (-2 * E1v) * (Z - (N - 5 / 16)) ^ 2 :=
+    mul_nonneg (by linarith) (sq_nonneg _)
+  refine ⟨by linarith, ⟨fun h => ?_, fun h => ?_⟩⟩
+  · have h0 : (-2 * E1v) * (Z - (N - 5 / 16)) ^ 2 = 0 := by linarith
+    rcases mul_eq_zero.mp h0 with h1 | h1
+    · linarith
+    · have := pow_eq_zero_iff (two_ne_zero) |>.mp h1
+      linarith
+  · rw [key, h]
+    ring
+
+/-- Griffiths Eq. (8.34)–(8.35): for helium, the optimal charge is `Z = 27/16 = 1.69` and
+`⟨H⟩ = (1/2)(3/2)⁶ E₁ = (729/128) E₁`, which is `−77.5 eV` for `E₁ = −13.6 eV`. -/
+theorem eq_8_34_8_35 (k a : ℝ) :
+    (27 / 16 : ℝ) = 2 - 5 / 16
+    ∧ 2 * (2 - 5 / 16 : ℝ) ^ 2 * E1 k a = 1 / 2 * (3 / 2) ^ 6 * E1 k a
+    ∧ (-2 * ((27 / 16 : ℝ)) ^ 2 + 27 / 4 * (27 / 16)) * E1 k a = 1 / 2 * (3 / 2) ^ 6 * E1 k a
+    ∧ (1 / 2 * (3 / 2 : ℝ) ^ 6 * (-13.6 : ℝ)) = -77.45625 := by
+  refine ⟨by norm_num, by ring, by ring, by norm_num⟩
+
+/-! ### 7. Statement-only items (Schrödinger equation inputs, Eqs. 8.19–8.20) -/
+
+/-- Laplacian on `ℝ³` (sum of second partial derivatives along an orthonormal basis). -/
+def lap3 (f : E3 → ℂ) (x : E3) : ℂ :=
+  ∑ i : Fin 3, fderiv ℝ (fderiv ℝ f) x (EuclideanSpace.single i 1) (EuclideanSpace.single i 1)
+
+/-- Griffiths Eq. (4.80)/(8.19) input (statement only): the hydrogenic ground state of charge `Z`
+satisfies `(−(ak/2)∇² − Zk/r) ψ₁₀₀ = Z² E₁ ψ₁₀₀` for `x ≠ 0` (uses `ħ²/m = ak`). -/
+def hydrogen_TISE_statement (Z a k : ℝ) : Prop :=
+  ∀ x : E3, x ≠ 0 →
+    -(a * k / 2) * lap3 (psi100 Z a) x - (Z * k / ‖x‖ : ℝ) * psi100 Z a x
+      = (Z ^ 2 * E1 k a : ℝ) * psi100 Z a x
+
+/-- Griffiths Eq. (8.19) (statement only): `H ψ₀ = (8E₁ + Vee) ψ₀` at points with `r₁, r₂ ≠ 0`,
+`r₁ ≠ r₂`, where `H = −(ħ²/2m)(∇₁² + ∇₂²) + V` (Eq. 8.15). -/
+def eq_8_19_statement (a k : ℝ) : Prop :=
+  ∀ x1 x2 : E3, x1 ≠ 0 → x2 ≠ 0 → x1 ≠ x2 →
+    -(a * k / 2) * (lap3 (fun y => psi0 a y x2) x1 + lap3 (fun y => psi0 a x1 y) x2)
+      + (heliumPotential k x1 x2 : ℂ) * psi0 a x1 x2
+      = ((8 * E1 k a + coulombVee k x1 x2 : ℝ) : ℂ) * psi0 a x1 x2
+
+/-! ### 8. Ionisation energy and the H⁻, Li⁺ ions (Problems 8.7 and 8.8) -/
+
+/-- Griffiths Eq. (8.26) in terms of `E₁`: `⟨Vee⟩ = −(5/2) E₁ = 34 eV` (conditional on Eq. 8.23,
+see `eq_8_26`). -/
+theorem eq_8_26_E1 (a k : ℝ) (ha : 0 < a) (hpolar : polarR2_statement (4 / a)) :
+    (∫ x1 : E3, ∫ x2 : E3, ‖psi0 a x1 x2‖ ^ 2 * coulombVee k x1 x2) = -(5 / 2) * E1 k a := by
+  rw [eq_8_26 a k ha hpolar, E1]
+  field_simp
+  ring
+
+/-- Griffiths Eq. (8.32) in terms of `E₁`: `⟨Vee⟩ = 5Zk/(8a) = −(5Z/4) E₁` for the trial
+function `ψ₁` of charge `Z` (conditional on Eq. 8.23, see `Vee_expectation`). -/
+theorem eq_8_32_E1 (Z a k : ℝ) (hZ : 0 < Z) (ha : 0 < a)
+    (hpolar : polarR2_statement (2 * Z / a)) :
+    expectVee Z a k = -(5 * Z / 4) * E1 k a := by
+  rw [Vee_expectation Z a k hZ ha hpolar, E1]
+  field_simp
+  ring
+
+/-- Griffiths Eq. (8.30): `⟨H⟩ = 2Z²E₁ + 2(Z−2)·k⟨1/r⟩ + ⟨Vee⟩` for the trial function `ψ₁`.
+The three ingredients are taken as hypotheses: `Tz` is the expectation of the hydrogenic part
+`−(ħ²/2m)(∇₁²+∇₂²) − (Zk)(1/r₁+1/r₂)` (equal to `2Z²E₁` by the hydrogen eigen-equation, Eq.
+4.80 scaled, i.e. `hydrogen_TISE_statement`), `W = ⟨1/r₁ + 1/r₂⟩ = 2Z/a` (Eq. 8.31 per electron),
+and `V = ⟨Vee⟩ = 5Zk/(8a)` (Eq. 8.32). Given these, the algebra of Eq. (8.30)–(8.33) follows. -/
+theorem eq_8_30 (Z k a Tz W V : ℝ) (ha : 0 < a)
+    (hT : Tz = 2 * Z ^ 2 * E1 k a) (hW : W = 2 * (Z / a)) (hV : V = 5 * Z * k / (8 * a)) :
+    Tz + k * (Z - 2) * W + V = (-2 * Z ^ 2 + 27 / 4 * Z) * E1 k a := by
+  rw [hT, hW, hV, ← eq_8_33 Z k a ha]
+  ring
+
+/-- Griffiths Eq. (8.20) (statement only): with the Eq. (8.19) action `Hψ₀ = (−(ak/2)(∇₁²+∇₂²) +
+V)ψ₀` and normalised `ψ₀`, `⟨H⟩ = ∫∫ ψ₀* Hψ₀ = 8E₁ + ⟨Vee⟩`. Not proved in Lean (needs the
+Eq. 8.19 eigen-equation and Fubini for `∫∫|ψ₀|² = 1`). -/
+def eq_8_20_statement (a k : ℝ) : Prop :=
+  (∫ x1 : E3, ∫ x2 : E3,
+      starRingEnd ℂ (psi0 a x1 x2) *
+        (-(a * k / 2) * (lap3 (fun y => psi0 a y x2) x1 + lap3 (fun y => psi0 a x1 y) x2)
+          + (heliumPotential k x1 x2 : ℂ) * psi0 a x1 x2))
+    = ((8 * E1 k a + ∫ x1 : E3, ∫ x2 : E3, ‖psi0 a x1 x2‖ ^ 2 * coulombVee k x1 x2 : ℝ) : ℂ)
+
 end Griffiths.Ch8
+
+namespace Griffiths.Ch8.Problem8_7
+
+open Griffiths.Ch8
+
+/-- Griffiths Problem 8.7: the ionisation energy `E_ion = E(He⁺) − E_gs`, where the helium-ion
+ground state has energy `Z² E₁` with `Z = 2` (Eq. 4.80 scaling). Here `E_ion` is expressed
+with `E₁` and the helium ground-state energy `Egs`. -/
+def ionizationEnergy (E1v Egs : ℝ) : ℝ := (2 : ℝ) ^ 2 * E1v - Egs
+
+/-- Griffiths Problem 8.7, numerical: with `E_gs = −79.0 eV` and `E₁ = −13.6 eV`,
+`E_ion = −54.4 eV − (−79.0 eV) = 24.6 eV`. -/
+theorem ionization_energy_numeric : ionizationEnergy (-13.6) (-79.0) = 24.6 := by
+  unfold ionizationEnergy
+  norm_num
+
+/-- Griffiths Problem 8.7, general form: `E_ion = 4E₁ − E_gs`. -/
+theorem ionization_energy_formula (E1v Egs : ℝ) : ionizationEnergy E1v Egs = 4 * E1v - Egs := by
+  unfold ionizationEnergy
+  norm_num
+
+end Griffiths.Ch8.Problem8_7
+
+namespace Griffiths.Ch8.Problem8_8
+
+open Griffiths.Ch8
+
+/-- Griffiths Problem 8.8: for an ion of nuclear charge `N` (two electrons), the variational
+energy with trial charge `Z` is `(−2Z² + (4N − 5/4)Z)E₁`, by the same algebra as Eq. (8.33). -/
+theorem trial_energy (N Z k a : ℝ) (ha : 0 < a) :
+    2 * Z ^ 2 * E1 k a + 2 * (Z - N) * (k * (Z / a)) + 5 * Z * k / (8 * a)
+      = (-2 * Z ^ 2 + (4 * N - 5 / 4) * Z) * E1 k a :=
+  expH_general N Z k a ha
+
+/-- Griffiths Problem 8.8, effective nuclear charge and best bound: for an ion of nuclear charge
+`N`, the optimal screened charge is `Z = N − 5/16`, giving `⟨H⟩ = 2(N − 5/16)² E₁`. -/
+theorem best_bound (N E1v : ℝ) (hE : E1v < 0) :
+    ∀ Z : ℝ, 2 * (N - 5 / 16) ^ 2 * E1v ≤ (-2 * Z ^ 2 + (4 * N - 5 / 4) * Z) * E1v :=
+  fun Z => (variational_min N E1v hE Z).1
+
+/-- Griffiths Problem 8.8, H⁻ (`N = 1`): the optimal charge is `Z = 11/16` and the bound is
+`⟨H⟩ = (121/128) E₁`, which is `−12.86 eV` for `E₁ = −13.6 eV`; in particular `⟨H⟩ > −13.6 eV`,
+the book's observation that this trial function alone does not show a bound state. -/
+theorem Hminus_bound :
+    (1 - 5 / 16 : ℝ) = 11 / 16
+    ∧ 2 * ((11 : ℝ) / 16) ^ 2 * (-13.6 : ℝ) = -12.85625
+    ∧ 2 * ((11 : ℝ) / 16) ^ 2 * (-13.6 : ℝ) > -13.6 := by
+  refine ⟨by norm_num, by norm_num, by norm_num⟩
+
+/-- Griffiths Problem 8.8, Li⁺ (`N = 3`): the optimal charge is `Z = 43/16` and the bound is
+`⟨H⟩ = 2(43/16)² E₁ = (1849/128) E₁`, which is `−196.4 eV` for `E₁ = −13.6 eV`. -/
+theorem Liplus_bound :
+    (3 - 5 / 16 : ℝ) = 43 / 16
+    ∧ 2 * ((43 : ℝ) / 16) ^ 2 * (-13.6 : ℝ) = -196.45625 := by
+  refine ⟨by norm_num, ?_⟩
+  norm_num
+
+end Griffiths.Ch8.Problem8_8
