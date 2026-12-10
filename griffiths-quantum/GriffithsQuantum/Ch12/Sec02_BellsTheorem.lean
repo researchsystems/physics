@@ -518,4 +518,103 @@ theorem part_b (η : ℝ) (hη : |η| ≤ π) :
   field_simp
   ring
 
+
+/-! ### Problem 12.3(c): agreement with the quantum prediction -/
+
+/-- The quantum prediction for `a = x̂`, `b = dirB η`: `P(a,b) = −a·b = −cos η` (Eq. 12.4). -/
+theorem qmP_dirA_dirB (η : ℝ) : qmP dirA (dirB η) = -Real.cos η := by
+  unfold qmP
+  rw [inner3]
+  simp [dirA, dirB]
+
+/-- Strict Jordan-type bound: `cos z > 1 − 2z/π` for `0 < z < π/2`. -/
+lemma jordan_strict {z : ℝ} (h0 : 0 < z) (h1 : z < π / 2) : 1 - 2 * z / π < Real.cos z := by
+  have hπ := Real.pi_pos
+  have h := Real.mul_lt_sin (x := π / 2 - z) (by linarith) (by linarith)
+  rw [Real.sin_pi_div_two_sub] at h
+  have e : 2 / π * (π / 2 - z) = 1 - 2 * z / π := by
+    field_simp
+  have e' : 2 * z / π = 2 / π * z := by ring
+  linarith
+
+/-- Solutions of `2x/π − 1 = −cos x` on `[0, π]`: exactly `x = 0, π/2, π`. -/
+lemma agree_key (x : ℝ) (h0 : 0 ≤ x) (hπ' : x ≤ π) :
+    2 * x / π - 1 = -Real.cos x ↔ x = 0 ∨ x = π / 2 ∨ x = π := by
+  have hπ := Real.pi_pos
+  constructor
+  · intro h
+    rcases lt_trichotomy x (π / 2) with hlt | heq | hgt
+    · rcases eq_or_lt_of_le h0 with h0' | hpos
+      · exact Or.inl h0'.symm
+      · exfalso
+        have hj := jordan_strict hpos hlt
+        linarith
+    · exact Or.inr (Or.inl heq)
+    · rcases eq_or_lt_of_le hπ' with hpi | hlt'
+      · exact Or.inr (Or.inr hpi)
+      · exfalso
+        have hy := jordan_strict (z := π - x) (by linarith) (by linarith)
+        have hc : Real.cos (π - x) = -Real.cos x := Real.cos_pi_sub x
+        rw [hc] at hy
+        have e : 2 * (π - x) / π = 2 - 2 * x / π := by
+          field_simp
+        linarith
+  · rintro (rfl | rfl | rfl)
+    · norm_num
+    · have e : 2 * (π / 2) / π = 1 := by field_simp
+      norm_num [e]
+    · norm_num [Real.pi_ne_zero]
+
+/-- Griffiths Problem 12.3(c) (the agreement set; the sketch of the graph is not formalised):
+the hidden-variable prediction `2|η|/π − 1` agrees with the quantum prediction `−cos η` for
+`|η| ≤ π` exactly when `η ∈ {0, ±π/2, ±π}`. -/
+theorem part_c (η : ℝ) (hη : |η| ≤ π) :
+    2 * |η| / π - 1 = -Real.cos η ↔
+      η = 0 ∨ η = π / 2 ∨ η = -(π / 2) ∨ η = π ∨ η = -π := by
+  have hπ := Real.pi_pos
+  rw [← Real.cos_abs η, agree_key |η| (abs_nonneg η) hη]
+  constructor
+  · rintro (h | h | h)
+    · exact Or.inl (abs_eq_zero.mp h)
+    · rcases (abs_eq (show (0:ℝ) ≤ π / 2 by linarith)).mp h with h' | h'
+      · exact Or.inr (Or.inl h')
+      · exact Or.inr (Or.inr (Or.inl h'))
+    · rcases (abs_eq (show (0:ℝ) ≤ π by linarith)).mp h with h' | h'
+      · exact Or.inr (Or.inr (Or.inr (Or.inl h')))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr h')))
+  · rintro (h | h | h | h | h)
+    · exact Or.inl (by rw [h, abs_zero])
+    · exact Or.inr (Or.inl (by rw [h, abs_of_pos (show (0:ℝ) < π / 2 by linarith)]))
+    · exact Or.inr (Or.inl (by
+        rw [h, abs_neg, abs_of_pos (show (0:ℝ) < π / 2 by linarith)]))
+    · exact Or.inr (Or.inr (by rw [h, abs_of_pos (show (0:ℝ) < π by linarith)]))
+    · exact Or.inr (Or.inr (by
+        rw [h, abs_neg, abs_of_pos (show (0:ℝ) < π by linarith)]))
+
+/-! ### Problem 12.3(d): the Bell inequality is the triangle inequality on the sphere -/
+
+/-- The hidden-variable prediction written in terms of the angle `∠(a,b)` between the unit
+vectors: `P(a,b) = 2∠(a,b)/π − 1` (Problem 12.3(b) with `|η| = ∠(a,b)`). -/
+def hvAnglePred (a b : Vec3) : ℝ := 2 * InnerProductGeometry.angle a b / π - 1
+
+/-- Griffiths Problem 12.3(d): for any three vectors (in particular unit vectors `a`, `b`, `c`
+on the sphere), the Bell inequality `|P(a,b) − P(a,c)| ≤ 1 + P(b,c)` holds for the
+hidden-variable prediction of part (b). It reduces to the triangle inequality for the
+angular distance `∠` on the sphere, `∠(a,c) ≤ ∠(a,b) + ∠(b,c)`. -/
+theorem part_d (a b c : Vec3) :
+    |hvAnglePred a b - hvAnglePred a c| ≤ 1 + hvAnglePred b c := by
+  have hπ := Real.pi_pos
+  have h1 := InnerProductGeometry.angle_le_angle_add_angle a b c
+  have h2 := InnerProductGeometry.angle_le_angle_add_angle a c b
+  rw [InnerProductGeometry.angle_comm c b] at h2
+  have hk0 : (0:ℝ) ≤ 2 / π := by positivity
+  have e : ∀ x : ℝ, 2 * x / π = 2 / π * x := fun x => by ring
+  have m1 := mul_le_mul_of_nonneg_left h1 hk0
+  have m2 := mul_le_mul_of_nonneg_left h2 hk0
+  rw [mul_add] at m1 m2
+  unfold hvAnglePred
+  simp only [e]
+  rw [abs_le]
+  constructor <;> linarith
+
 end Griffiths.Ch12.Problem12_3
