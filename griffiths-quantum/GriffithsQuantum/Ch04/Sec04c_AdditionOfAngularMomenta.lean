@@ -507,4 +507,83 @@ theorem cg_example_32x1_normalised :
   rw [neg_sq, Real.sq_sqrt (by norm_num), Real.sq_sqrt (by norm_num), Real.sq_sqrt (by norm_num)]
   norm_num
 
+/-! ## Problem 4.36: electron in an oscillating field `B = B₀ cos(ωt) k̂` -/
+
+namespace Problem4_36
+
+/-- The Hamiltonian `H = −γ S·B` (Griffiths §4.4.2) for `B = B₀ cos(ωt) k̂`, with `S = (ħ/2)σ`;
+since only `B_z` is nonzero this is `−γ B₀ cos(ωt) S_z`. Problem 4.36(a). -/
+def hamiltonian (γ B0 ω ħ t : ℝ) : SpinHalfMat :=
+  (-(γ * B0 * Real.cos (ω * t)) : ℂ) • szM ħ
+
+/-- Problem 4.36(a): the Hamiltonian matrix,
+`H = [[−γB₀cos(ωt) ħ/2, 0], [0, γB₀cos(ωt) ħ/2]]`. -/
+theorem hamiltonian_matrix (γ B0 ω ħ t : ℝ) :
+    hamiltonian γ B0 ω ħ t =
+      !![-((γ * B0 * Real.cos (ω * t) * ħ / 2 : ℝ) : ℂ), 0;
+         0, ((γ * B0 * Real.cos (ω * t) * ħ / 2 : ℝ) : ℂ)] := by
+  unfold hamiltonian szM
+  ext i j
+  fin_cases i <;> fin_cases j <;> simp <;> push_cast <;> ring
+
+/-- The phase `α(t) = γB₀ sin(ωt)/(2ω)` appearing in the solution of Problem 4.36(b). -/
+def alpha (γ B0 ω t : ℝ) : ℝ := γ * B0 * Real.sin (ω * t) / (2 * ω)
+
+/-- The solution `χ(t) = (e^{iα} χ₊^{(x)}-like phase) …`: explicitly
+`χ(t) = (e^{iα(t)}/√2, e^{−iα(t)}/√2)ᵀ` (Problem 4.36(b)). -/
+def chi (γ B0 ω t : ℝ) : SpinHalfVec :=
+  ![Complex.exp (I * (alpha γ B0 ω t : ℂ)) * invSqrtTwo,
+    Complex.exp (-I * (alpha γ B0 ω t : ℂ)) * invSqrtTwo]
+
+/-- The spin-up state along `x`, `χ₊^{(x)} = (1, 1)ᵀ/√2` (Griffiths Eq. (4.150)-type normalisation). -/
+def xUp : SpinHalfVec := ![invSqrtTwo, invSqrtTwo]
+
+/-- The spin-down state along `x`, `χ₋^{(x)} = (1, −1)ᵀ/√2`. -/
+def xDown : SpinHalfVec := ![invSqrtTwo, -invSqrtTwo]
+
+/-- Problem 4.36(b): the initial condition `χ(0) = χ₊^{(x)}`. -/
+theorem chi_zero (γ B0 ω : ℝ) : chi γ B0 ω 0 = xUp := by
+  funext k
+  fin_cases k <;> simp [chi, xUp, alpha]
+
+lemma alpha_hasDerivAt (γ B0 ω : ℝ) (hω : ω ≠ 0) (t : ℝ) :
+    HasDerivAt (fun τ => alpha γ B0 ω τ) (γ * B0 * Real.cos (ω * t) / 2) t := by
+  have h1 : HasDerivAt (fun τ => Real.sin (ω * τ)) (Real.cos (ω * t) * ω) t := by
+    have := ((hasDerivAt_id t).const_mul ω).sin
+    simpa using this
+  have h2 := (h1.const_mul (γ * B0)).div_const (2 * ω)
+  convert h2 using 1
+  · funext τ
+    unfold alpha
+    ring
+  · field_simp
+
+/-- Problem 4.36(b): `χ(t)` solves the time-dependent Schrödinger equation
+`iħ ∂χ/∂t = H(t) χ` for the Hamiltonian of part (a). Stated componentwise: each component has a
+derivative `d` with `iħ d = (H χ)ₖ`. -/
+theorem chi_solves_tdse (γ B0 ω ħ t : ℝ) (hω : ω ≠ 0) (k : Fin 2) :
+    ∃ d : ℂ, HasDerivAt (fun τ => chi γ B0 ω τ k) d t ∧
+      I * (ħ : ℂ) * d = (hamiltonian γ B0 ω ħ t *ᵥ chi γ B0 ω t) k := by
+  have hα := alpha_hasDerivAt γ B0 ω hω t
+  have hα' := hα.ofReal_comp
+  fin_cases k
+  · refine ⟨Complex.exp (I * (alpha γ B0 ω t : ℂ)) * (I * ((γ * B0 * Real.cos (ω * t) / 2 : ℝ) : ℂ))
+        * invSqrtTwo, ?_, ?_⟩
+    · exact (((hα'.const_mul I).cexp).mul_const invSqrtTwo)
+    · simp [hamiltonian, szM, chi, Matrix.mulVec, dotProduct, Fin.sum_univ_two]
+      push_cast
+      ring_nf
+      simp only [Complex.I_sq]
+      ring
+  · refine ⟨Complex.exp (-I * (alpha γ B0 ω t : ℂ)) * (-I * ((γ * B0 * Real.cos (ω * t) / 2 : ℝ) : ℂ))
+        * invSqrtTwo, ?_, ?_⟩
+    · exact (((hα'.const_mul (-I)).cexp).mul_const invSqrtTwo)
+    · simp [hamiltonian, szM, chi, Matrix.mulVec, dotProduct, Fin.sum_univ_two]
+      push_cast
+      ring_nf
+      simp only [Complex.I_sq]
+      ring
+
+end Problem4_36
+
 end Griffiths.Ch4.AddAM
