@@ -406,4 +406,337 @@ theorem energy_of_K (ħ ω E : ℝ) (hħ : 0 < ħ) (hω : 0 < ω) (n : ℕ) :
   · intro h
     linear_combination 2 * h
 
+/-! ## Hermite polynomials from the Rodrigues formula (Eqs. 2.86–2.89; Problems 2.15–2.16) -/
+
+open scoped ContDiff
+
+/-- Smoothness of `ξ ↦ (ξ : ℂ)`. -/
+theorem contDiff_ofR : ContDiff ℝ ∞ (fun y : ℝ => (y : ℂ)) := Complex.ofRealCLM.contDiff
+
+/-- The Gaussian `e^{−ξ²}` of the Rodrigues formula (Griffiths Eq. 2.87). -/
+def gR (ξ : ℝ) : ℂ := Complex.exp ((-1 : ℂ) * (ξ : ℂ) ^ 2)
+
+theorem contDiff_gR : ContDiff ℝ ∞ gR :=
+  Complex.contDiff_exp.comp (contDiff_const.mul (contDiff_ofR.pow 2))
+
+theorem contDiff_iter (n : ℕ) : ContDiff ℝ ∞ (deriv^[n] gR) :=
+  ContDiff.iterate_deriv n contDiff_gR
+
+/-- `d/dx (dᵐ G) = dᵐ⁺¹ G` at every point, for the iterated derivatives `G = e^{−ξ²}`. -/
+theorem hasDerivAt_iter' (m : ℕ) (x : ℝ) :
+    HasDerivAt (deriv^[m] gR) (deriv^[m + 1] gR x) x := by
+  have e : deriv^[m + 1] gR = deriv (deriv^[m] gR) := Function.iterate_succ_apply' deriv m gR
+  rw [e]
+  exact (((contDiff_iter m).differentiable (by simp)) x).hasDerivAt
+
+/-- Derivative of `e^{−ξ²}`: `(e^{−ξ²})' = −2ξ e^{−ξ²}`. -/
+theorem hasDerivAt_gR (x : ℝ) : HasDerivAt gR (-2 * (x : ℂ) * gR x) x := by
+  have h := hasDerivAt_expSq (-1) x
+  unfold gR
+  convert h using 1
+  ring
+
+theorem deriv_gR : deriv gR = fun x : ℝ => -2 * (x : ℂ) * gR x :=
+  funext fun x => (hasDerivAt_gR x).deriv
+
+/-- The product `e^{ξ²} · e^{−ξ²}` is `1`. -/
+theorem exp_mul_gR (ξ : ℝ) : Complex.exp ((ξ : ℂ) ^ 2) * gR ξ = 1 := by
+  unfold gR
+  rw [← Complex.exp_add, show (ξ : ℂ) ^ 2 + (-1 : ℂ) * (ξ : ℂ) ^ 2 = 0 by ring, Complex.exp_zero]
+
+/-- The Rodrigues-formula Hermite polynomial (Griffiths Eq. 2.87):
+`H_n(ξ) = (−1)ⁿ e^{ξ²} (dⁿ/dξⁿ) e^{−ξ²}`. -/
+def hermiteRod (n : ℕ) (ξ : ℝ) : ℂ :=
+  (-1 : ℂ) ^ n * Complex.exp ((ξ : ℂ) ^ 2) * deriv^[n] gR ξ
+
+theorem contDiff_hermiteRod (m : ℕ) : ContDiff ℝ ∞ (hermiteRod m) :=
+  (contDiff_const.mul (Complex.contDiff_exp.comp (contDiff_ofR.pow 2))).mul (contDiff_iter m)
+
+theorem hermiteRod_hasDerivAt (m : ℕ) (ξ : ℝ) :
+    HasDerivAt (hermiteRod m) (deriv (hermiteRod m) ξ) ξ :=
+  (((contDiff_hermiteRod m).differentiable (by simp)) ξ).hasDerivAt
+
+/-- Leibniz-type recursion for the derivatives of `e^{−ξ²}` (the identity behind Eqs. 2.87–2.88):
+`dⁿ⁺²G = −2ξ dⁿ⁺¹G − 2(n+1) dⁿG`, `G = e^{−ξ²}`. -/
+theorem iter_rel_pt (n : ℕ) (x : ℝ) :
+    deriv^[n + 2] gR x
+      = -2 * (x : ℂ) * deriv^[n + 1] gR x - 2 * ((n : ℂ) + 1) * deriv^[n] gR x := by
+  induction n generalizing x with
+  | zero =>
+    have e1 : deriv^[1] gR = fun y : ℝ => -2 * (y : ℂ) * gR y := by
+      rw [Function.iterate_one, deriv_gR]
+    have hd2 : ∀ y : ℝ, HasDerivAt (fun z : ℝ => -2 * (z : ℂ) * gR z)
+        (-2 * 1 * gR y + -2 * (y : ℂ) * (-2 * (y : ℂ) * gR y)) y := by
+      intro y
+      have hx : HasDerivAt (fun z : ℝ => (z : ℂ)) 1 y := by
+        simpa using (hasDerivAt_id y).ofReal_comp
+      exact (hx.const_mul (-2)).mul (hasDerivAt_gR y)
+    have e2 : deriv^[2] gR = fun y : ℝ => -2 * (y : ℂ) * (-2 * (y : ℂ) * gR y) - 2 * 1 * gR y := by
+      show deriv (deriv gR) = _
+      rw [deriv_gR]
+      funext y
+      rw [(hd2 y).deriv]
+      ring
+    have e3 : deriv^[0 + 2] gR x = deriv^[2] gR x := rfl
+    rw [e3, e2, e1]
+    simp only [Function.iterate_zero_apply, Nat.cast_zero, zero_add]
+  | succ n ih =>
+    have e : deriv^[n + 1 + 2] gR = deriv (deriv^[n + 2] gR) :=
+      Function.iterate_succ_apply' deriv (n + 2) gR
+    have ih' : deriv^[n + 2] gR
+        = fun y : ℝ => -2 * (y : ℂ) * deriv^[n + 1] gR y - 2 * ((n : ℂ) + 1) * deriv^[n] gR y :=
+      funext ih
+    have hF1 := hasDerivAt_iter' (n + 1) x
+    have hF0 := hasDerivAt_iter' n x
+    have hx : HasDerivAt (fun z : ℝ => (z : ℂ)) 1 x := by
+      simpa using (hasDerivAt_id x).ofReal_comp
+    have hA : HasDerivAt (fun y : ℝ => -2 * (y : ℂ) * deriv^[n + 1] gR y
+        - 2 * ((n : ℂ) + 1) * deriv^[n] gR y)
+        (-2 * 1 * deriv^[n + 1] gR x + -2 * (x : ℂ) * deriv^[n + 1 + 1] gR x
+          - 2 * ((n : ℂ) + 1) * deriv^[n + 1] gR x) x :=
+      ((hx.const_mul (-2)).mul hF1).sub (hF0.const_mul (2 * ((n : ℂ) + 1)))
+    conv_lhs => rw [e, ih']
+    rw [hA.deriv]
+    push_cast
+    ring
+
+/-- Recursion (Griffiths Eq. 2.88): `H_{n+2} = 2ξ H_{n+1} − 2(n+1) H_n` (from the Rodrigues formula).
+Stated for `n+2`; with `n = 0` it gives `H₂` from `H₁`, `H₀`. -/
+theorem hermiteRod_rec (n : ℕ) (ξ : ℝ) :
+    hermiteRod (n + 2) ξ = 2 * (ξ : ℂ) * hermiteRod (n + 1) ξ - 2 * ((n : ℂ) + 1) * hermiteRod n ξ := by
+  unfold hermiteRod
+  rw [iter_rel_pt n ξ]
+  ring
+
+theorem hermiteRod_zero (ξ : ℝ) : hermiteRod 0 ξ = 1 := by
+  unfold hermiteRod
+  rw [pow_zero, one_mul, Function.iterate_zero_apply]
+  exact exp_mul_gR ξ
+
+/-- Griffiths Table 2.1: `H₁(ξ) = 2ξ`. -/
+theorem hermiteRod_one (ξ : ℝ) : hermiteRod 1 ξ = 2 * (ξ : ℂ) := by
+  unfold hermiteRod
+  rw [pow_one, Function.iterate_one, deriv_gR]
+  beta_reduce
+  linear_combination (2 * (ξ : ℂ)) * exp_mul_gR ξ
+
+/-- Griffiths Eq. (2.89): `dH_{n+1}/dξ = 2(n+1) H_n`. -/
+theorem hermite_deriv (n : ℕ) (ξ : ℝ) :
+    deriv (hermiteRod (n + 1)) ξ = 2 * ((n : ℂ) + 1) * hermiteRod n ξ := by
+  have hE : HasDerivAt (fun y : ℝ => Complex.exp ((y : ℂ) ^ 2))
+      (Complex.exp ((ξ : ℂ) ^ 2) * (2 * (ξ : ℂ))) ξ := by
+    have h := hasDerivAt_expSq 1 ξ
+    simp only [one_mul, mul_one] at h
+    exact h
+  have hG : hermiteRod (n + 1)
+      = fun y : ℝ => (-1 : ℂ) ^ (n + 1) * (Complex.exp ((y : ℂ) ^ 2) * deriv^[n + 1] gR y) := by
+    funext y
+    unfold hermiteRod
+    ring
+  have hP : HasDerivAt (fun y : ℝ => (-1 : ℂ) ^ (n + 1) * (Complex.exp ((y : ℂ) ^ 2) * deriv^[n + 1] gR y))
+      ((-1 : ℂ) ^ (n + 1) * (Complex.exp ((ξ : ℂ) ^ 2) * (2 * (ξ : ℂ)) * deriv^[n + 1] gR ξ
+        + Complex.exp ((ξ : ℂ) ^ 2) * deriv^[n + 1 + 1] gR ξ)) ξ :=
+    ((hE.mul (hasDerivAt_iter' (n + 1) ξ)).const_mul ((-1 : ℂ) ^ (n + 1)))
+  rw [hG, hP.deriv, iter_rel_pt n ξ]
+  unfold hermiteRod
+  ring
+
+/-- Griffiths Eq. (2.79)-type Hermite equation: `h'' − 2ξh' + 2n h = 0` for `h = H_n`. -/
+theorem hermite_ode (n : ℕ) (ξ : ℝ) :
+    deriv (deriv (hermiteRod n)) ξ - 2 * (ξ : ℂ) * deriv (hermiteRod n) ξ
+      + 2 * (n : ℂ) * hermiteRod n ξ = 0 := by
+  match n with
+  | 0 =>
+    have h0 : hermiteRod 0 = fun _ : ℝ => 1 := funext hermiteRod_zero
+    rw [h0]
+    simp
+  | 1 =>
+    have h1 : hermiteRod 1 = fun y : ℝ => 2 * (y : ℂ) := funext hermiteRod_one
+    have hd : deriv (hermiteRod 1) = fun _ : ℝ => 2 := by
+      rw [h1]
+      funext y
+      have hx : HasDerivAt (fun z : ℝ => (z : ℂ)) 1 y := by
+        simpa using (hasDerivAt_id y).ofReal_comp
+      rw [((hx.const_mul 2).deriv)]
+      ring
+    rw [hd, h1]
+    simp only [deriv_const, Nat.cast_one]
+    ring
+  | m + 2 =>
+    have hd : deriv (hermiteRod (m + 2))
+        = fun x : ℝ => 2 * (((m + 1 : ℕ) : ℂ) + 1) * hermiteRod (m + 1) x :=
+      funext fun x => hermite_deriv (m + 1) x
+    have hdd : deriv (deriv (hermiteRod (m + 2))) ξ
+        = 2 * (((m + 1 : ℕ) : ℂ) + 1) * (2 * ((m : ℂ) + 1)) * hermiteRod m ξ := by
+      rw [hd, ((hermiteRod_hasDerivAt (m + 1) ξ).const_mul (2 * (((m + 1 : ℕ) : ℂ) + 1))).deriv,
+        hermite_deriv m ξ]
+      ring
+    have h1 : deriv (hermiteRod (m + 2)) ξ = 2 * (((m + 1 : ℕ) : ℂ) + 1) * hermiteRod (m + 1) ξ :=
+      hermite_deriv (m + 1) ξ
+    have h2 : hermiteRod (m + 2) ξ
+        = 2 * (ξ : ℂ) * hermiteRod (m + 1) ξ - 2 * ((m : ℂ) + 1) * hermiteRod m ξ :=
+      hermiteRod_rec m ξ
+    rw [hdd, h1, h2]
+    push_cast
+    ring
+
+/-- The Rodrigues Hermite functions satisfy `C¹`/`C^∞` regularity needed for calculus. -/
+theorem differentiable_hermiteRod (m : ℕ) : Differentiable ℝ (hermiteRod m) :=
+  (contDiff_hermiteRod m).differentiable (by simp)
+
+/-- Griffiths Eq. (2.78)–(2.79) and Eq. (2.84): the normalisable stationary-state candidate
+`ψₙ = H_n(ξ) e^{−ξ²/2}` solves `ψ'' = (ξ² − (2n+1))ψ`. -/
+theorem hermite_dimless (n : ℕ) (ξ : ℝ) :
+    deriv (deriv (fun y : ℝ => hermiteRod n y * gaussE y)) ξ
+      = ((ξ : ℂ) ^ 2 - (2 * (n : ℂ) + 1)) * (hermiteRod n ξ * gaussE ξ) := by
+  have hh : Differentiable ℝ (hermiteRod n) := differentiable_hermiteRod n
+  have hh' : Differentiable ℝ (deriv (hermiteRod n)) :=
+    ContDiff.differentiable (ContDiff.iterate_deriv 1 (contDiff_hermiteRod n)) (by simp)
+  have P := (peel_iff hh hh' (2 * (n : ℂ) + 1)).2 (fun x => by linear_combination hermite_ode n x)
+  exact P ξ
+
+/-- Griffiths Eq. (2.84) and (2.86): with `E_n = (n + ½) ħω`, the function
+`ψₙ(x) = H_n(ξ(x)) e^{−ξ²/2}` solves the time-independent Schrödinger equation (up to the
+normalisation constant of Eq. 2.86, which is linear and does not affect the equation). -/
+theorem hermite_TISE (ħ m w : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < w) (n : ℕ) :
+    Quantum.TISE ħ m (hoPot m w)
+      (fun x => hermiteRod n (xiOf ħ m w x) * gaussE (xiOf ħ m w x))
+      (((n : ℝ) + 1 / 2) * ħ * w) := by
+  have hK : Kof ħ w (((n : ℝ) + 1 / 2) * ħ * w) = 2 * (n : ℝ) + 1 :=
+    (energy_of_K ħ w _ hħ hω n).2 rfl
+  have hgE : ContDiff ℝ ∞ gaussE :=
+    Complex.contDiff_exp.comp (contDiff_const.mul (contDiff_ofR.pow 2))
+  have hφc : ContDiff ℝ ∞ (fun y : ℝ => hermiteRod n y * gaussE y) :=
+    (contDiff_hermiteRod n).mul hgE
+  have hφ : Differentiable ℝ (fun y : ℝ => hermiteRod n y * gaussE y) :=
+    hφc.differentiable (by simp)
+  have hφ' : Differentiable ℝ (deriv (fun y : ℝ => hermiteRod n y * gaussE y)) :=
+    ContDiff.differentiable (ContDiff.iterate_deriv 1 hφc) (by simp)
+  apply (tise_iff_dimless hħ hm hω (φ := fun y : ℝ => hermiteRod n y * gaussE y) hφ hφ').2
+  unfold DimlessSE
+  intro ξ
+  rw [hK]
+  push_cast
+  exact hermite_dimless n ξ
+
+/-- Griffiths Table 2.1 and Eq. (2.88): `H₂(ξ) = 4ξ² − 2`. -/
+theorem hermite_two (ξ : ℝ) : hermiteRod 2 ξ = 4 * (ξ : ℂ) ^ 2 - 2 := by
+  have h : hermiteRod 2 ξ = 2 * (ξ : ℂ) * hermiteRod 1 ξ - 2 * (((0 : ℕ) : ℂ) + 1) * hermiteRod 0 ξ :=
+    hermiteRod_rec 0 ξ
+  rw [h, hermiteRod_one, hermiteRod_zero]
+  push_cast
+  ring
+
+/-- Griffiths Table 2.1: `H₃(ξ) = 8ξ³ − 12ξ`. -/
+theorem hermite_three (ξ : ℝ) : hermiteRod 3 ξ = 8 * (ξ : ℂ) ^ 3 - 12 * (ξ : ℂ) := by
+  have h : hermiteRod 3 ξ = 2 * (ξ : ℂ) * hermiteRod 2 ξ - 2 * (((1 : ℕ) : ℂ) + 1) * hermiteRod 1 ξ :=
+    hermiteRod_rec 1 ξ
+  rw [h, hermite_two, hermiteRod_one]
+  push_cast
+  ring
+
+/-- Griffiths Table 2.1: `H₄(ξ) = 16ξ⁴ − 48ξ² + 12`. -/
+theorem hermite_four (ξ : ℝ) : hermiteRod 4 ξ = 16 * (ξ : ℂ) ^ 4 - 48 * (ξ : ℂ) ^ 2 + 12 := by
+  have h : hermiteRod 4 ξ = 2 * (ξ : ℂ) * hermiteRod 3 ξ - 2 * (((2 : ℕ) : ℂ) + 1) * hermiteRod 2 ξ :=
+    hermiteRod_rec 2 ξ
+  rw [h, hermite_three, hermite_two]
+  push_cast
+  ring
+
+/-- Griffiths Table 2.1: `H₅(ξ) = 32ξ⁵ − 160ξ³ + 120ξ`. -/
+theorem hermite_five (ξ : ℝ) :
+    hermiteRod 5 ξ = 32 * (ξ : ℂ) ^ 5 - 160 * (ξ : ℂ) ^ 3 + 120 * (ξ : ℂ) := by
+  have h : hermiteRod 5 ξ = 2 * (ξ : ℂ) * hermiteRod 4 ξ - 2 * (((3 : ℕ) : ℂ) + 1) * hermiteRod 3 ξ :=
+    hermiteRod_rec 3 ξ
+  rw [h, hermite_four, hermite_three]
+  push_cast
+  ring
+
+/-- Griffiths Table 2.1: `H₆(ξ) = 64ξ⁶ − 480ξ⁴ + 720ξ² − 120`. -/
+theorem hermite_six (ξ : ℝ) :
+    hermiteRod 6 ξ = 64 * (ξ : ℂ) ^ 6 - 480 * (ξ : ℂ) ^ 4 + 720 * (ξ : ℂ) ^ 2 - 120 := by
+  have h : hermiteRod 6 ξ = 2 * (ξ : ℂ) * hermiteRod 5 ξ - 2 * (((4 : ℕ) : ℂ) + 1) * hermiteRod 4 ξ :=
+    hermiteRod_rec 4 ξ
+  rw [h, hermite_five, hermite_four]
+  push_cast
+  ring
+
+/-- Griffiths Eq. (2.89) at `n = 4, 5`, checked against Table 2.1: `dH₅/dξ = 10 H₄`. -/
+theorem hermite_five_deriv (ξ : ℝ) : deriv (hermiteRod 5) ξ = 10 * hermiteRod 4 ξ := by
+  rw [hermite_deriv 4 ξ]
+  push_cast
+  ring
+
+/-- Griffiths Eq. (2.89) at `n = 5`: `dH₆/dξ = 12 H₅`. -/
+theorem hermite_six_deriv (ξ : ℝ) : deriv (hermiteRod 6) ξ = 12 * hermiteRod 5 ξ := by
+  rw [hermite_deriv 5 ξ]
+  push_cast
+  ring
+
+/-- Coefficient `a₆` of the recursion (Griffiths Eq. 2.82): `a₆ = (9−K)(5−K)(1−K)/720 · a₀`. -/
+theorem recSeq_six (K a0 a1 : ℂ) : recSeq K a0 a1 6 = (9 - K) * (5 - K) * (1 - K) / 720 * a0 := by
+  show recCoef K 4 * recSeq K a0 a1 4 = _
+  rw [recSeq_four]
+  unfold recCoef
+  push_cast
+  ring
+
 end Griffiths.Ch2
+
+/-! ## Problem 2.15 and Problem 2.16(a)–(c)
+
+Problem 2.15 (use the recursion (2.85) to get `H₅`, `H₆`), Problem 2.16(a) (Rodrigues formula gives
+`H₃`, `H₄`), (b) (recursion (2.88) gives `H₅`, `H₆`), (c) (check `dH_n/dξ = 2n H_{n−1}`). -/
+
+namespace Griffiths.Ch2.Problem2_15
+
+open Griffiths.Ch2
+
+/-- Problem 2.15: with `K = 11` (`n = 5`) and the odd-series constant `a₁ = 120`, the recursion
+(2.85) generates the coefficients of `H₅`: `a₁ = 120, a₃ = −160, a₅ = 32`, and
+`∑ aⱼ ξʲ = H₅(ξ) = 32ξ⁵ − 160ξ³ + 120ξ`. -/
+theorem H5_from_recursion (ξ : ℝ) :
+    ∑ j ∈ Finset.range 6, recSeq 11 0 120 j * (ξ : ℂ) ^ j
+      = 32 * (ξ : ℂ) ^ 5 - 160 * (ξ : ℂ) ^ 3 + 120 * (ξ : ℂ) := by
+  simp only [Finset.sum_range_succ, Finset.sum_range_zero]
+  rw [show recSeq 11 0 120 0 = 0 from rfl, show recSeq 11 0 120 1 = 120 from rfl,
+    recSeq_two, recSeq_three, recSeq_four, recSeq_five]
+  norm_num
+  ring
+
+/-- Problem 2.15: with `K = 13` (`n = 6`) and the even-series constant `a₀ = −120`, the recursion
+(2.85) generates the coefficients of `H₆`: `a₀ = −120, a₂ = 720, a₄ = −480, a₆ = 64`. -/
+theorem H6_from_recursion (ξ : ℝ) :
+    ∑ j ∈ Finset.range 7, recSeq 13 (-120) 0 j * (ξ : ℂ) ^ j
+      = 64 * (ξ : ℂ) ^ 6 - 480 * (ξ : ℂ) ^ 4 + 720 * (ξ : ℂ) ^ 2 - 120 := by
+  simp only [Finset.sum_range_succ, Finset.sum_range_zero]
+  rw [show recSeq 13 (-120) 0 0 = -120 from rfl, show recSeq 13 (-120) 0 1 = 0 from rfl,
+    recSeq_two, recSeq_three, recSeq_four, recSeq_five, recSeq_six]
+  norm_num
+  ring
+
+end Griffiths.Ch2.Problem2_15
+
+namespace Griffiths.Ch2.Problem2_16
+
+open Griffiths.Ch2
+
+/-- Problem 2.16(a): the Rodrigues formula (Eq. 2.87) gives `H₃` and `H₄`; both follow from the
+recursion (2.88), which is itself derived from the Rodrigues formula in `hermiteRod_rec`. -/
+theorem H3_H4 (ξ : ℝ) :
+    hermiteRod 3 ξ = 8 * (ξ : ℂ) ^ 3 - 12 * (ξ : ℂ) ∧
+      hermiteRod 4 ξ = 16 * (ξ : ℂ) ^ 4 - 48 * (ξ : ℂ) ^ 2 + 12 :=
+  ⟨hermite_three ξ, hermite_four ξ⟩
+
+/-- Problem 2.16(b): the recursion (2.88) `H_{n+1} = 2ξH_n − 2nH_{n−1}` gives `H₅`, `H₆`. -/
+theorem H5_H6_recursion (ξ : ℝ) :
+    hermiteRod 5 ξ = 32 * (ξ : ℂ) ^ 5 - 160 * (ξ : ℂ) ^ 3 + 120 * (ξ : ℂ) ∧
+      hermiteRod 6 ξ = 64 * (ξ : ℂ) ^ 6 - 480 * (ξ : ℂ) ^ 4 + 720 * (ξ : ℂ) ^ 2 - 120 :=
+  ⟨hermite_five ξ, hermite_six ξ⟩
+
+/-- Problem 2.16(c): `dH_n/dξ = 2n H_{n−1}` (Eq. 2.89), checked for `H₅` and `H₆`. -/
+theorem deriv_H5_H6 (ξ : ℝ) :
+    deriv (hermiteRod 5) ξ = 10 * hermiteRod 4 ξ ∧ deriv (hermiteRod 6) ξ = 12 * hermiteRod 5 ξ :=
+  ⟨hermite_five_deriv ξ, hermite_six_deriv ξ⟩
+
+end Griffiths.Ch2.Problem2_16
