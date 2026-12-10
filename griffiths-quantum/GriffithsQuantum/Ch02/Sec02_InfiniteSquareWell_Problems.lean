@@ -752,4 +752,82 @@ theorem mean_p {ħ m a : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (ha : 0 < a) (t : 
   linear_combination (-(ħ : ℂ) * ((8 / (3 * a) : ℝ) : ℂ)
     * ((Real.sin (3 * omega ħ m a * t) : ℝ) : ℂ)) * Complex.I_mul_I
 
+/-- The expansion coefficients of `Ψ(x,0) = A[ψ₁ + ψ₂]`: `cₙ = ∫ ψₙ* Ψ(x,0) dx` (Eq. 2.40). -/
+theorem coeff_psi0 {a : ℝ} (ha : 0 < a) (A : ℂ) {n : ℕ} (hn : 0 < n) :
+    ∫ x in (0 : ℝ)..a, conj (wellState a n x) * psi0 A a x
+      = (if n = 1 then A else 0) + (if n = 2 then A else 0) := by
+  have hf : ∀ x : ℝ, conj (wellState a n x) * psi0 A a x
+      = A * ((sn a n x * sn a 1 x : ℝ) : ℂ) + A * ((sn a n x * sn a 2 x : ℝ) : ℂ) := by
+    intro x
+    unfold psi0 wellState
+    simp only [Complex.conj_ofReal]
+    push_cast
+    ring
+  rw [intervalIntegral.integral_congr (fun x _ => hf x)]
+  have k1 : Continuous fun x => sn a n x * sn a 1 x := by unfold sn; fun_prop
+  have k2 : Continuous fun x => sn a n x * sn a 2 x := by unfold sn; fun_prop
+  have i1 : IntervalIntegrable (fun x => A * ((sn a n x * sn a 1 x : ℝ) : ℂ)) volume 0 a :=
+    (continuous_const.mul (Complex.continuous_ofReal.comp k1)).intervalIntegrable 0 a
+  have i2 : IntervalIntegrable (fun x => A * ((sn a n x * sn a 2 x : ℝ) : ℂ)) volume 0 a :=
+    (continuous_const.mul (Complex.continuous_ofReal.comp k2)).intervalIntegrable 0 a
+  rw [intervalIntegral.integral_add i1 i2]
+  simp only [intervalIntegral.integral_const_mul, intervalIntegral.integral_ofReal]
+  rw [integral_sn_mul_sn ha hn one_pos, integral_sn_mul_sn ha hn two_pos]
+  split_ifs <;> simp
+
+/-- The coefficient `cₙ` of Problem 2.5(e) as a function of `n`. -/
+def coeffPsi0 (a : ℝ) (A : ℂ) (n : ℕ) : ℂ :=
+  ∫ x in (0 : ℝ)..a, conj (wellState a n x) * psi0 A a x
+
+/-- Problem 2.5(e): `⟨H⟩ = Σₙ |cₙ|² Eₙ = |A|²(E₁ + E₂)` (Eq. 2.21, with `cₙ = 0` for `n ≠ 1, 2`). -/
+theorem energy_expectation {ħ m a : ℝ} (ha : 0 < a) (A : ℂ) :
+    ∑' n : ℕ, Complex.normSq (coeffPsi0 a A n) * energyLevel ħ m a n
+      = Complex.normSq A * (energyLevel ħ m a 1 + energyLevel ħ m a 2) := by
+  have hzero : ∀ n ∉ ({1, 2} : Finset ℕ),
+      Complex.normSq (coeffPsi0 a A n) * energyLevel ħ m a n = 0 := by
+    intro n hn
+    by_cases h0 : n = 0
+    · subst h0
+      simp [energyLevel]
+    · have h1 : n ≠ 1 := fun h => hn (by simp [h])
+      have h2 : n ≠ 2 := fun h => hn (by simp [h])
+      unfold coeffPsi0
+      rw [coeff_psi0 ha A (Nat.pos_of_ne_zero h0), if_neg h1, if_neg h2]
+      simp
+  rw [tsum_eq_sum hzero, Finset.sum_pair (by norm_num)]
+  have c1 : coeffPsi0 a A 1 = A := by
+    unfold coeffPsi0
+    rw [coeff_psi0 ha A one_pos]
+    simp
+  have c2 : coeffPsi0 a A 2 = A := by
+    unfold coeffPsi0
+    rw [coeff_psi0 ha A two_pos]
+    simp
+  rw [c1, c2]
+  ring
+
+/-- Problem 2.5(e), numerical content: with `A = 1/√2`, the probabilities of `E₁` and `E₂` are
+both `1/2`, and `⟨H⟩ = 5π²ħ²/(4ma²)` lies strictly between `E₁` and `E₂`. -/
+theorem problem2_5e {ħ m a : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (ha : 0 < a) :
+    (∑' n : ℕ, Complex.normSq (coeffPsi0 a (((Real.sqrt 2)⁻¹ : ℝ) : ℂ) n) * energyLevel ħ m a n
+        = 5 * π ^ 2 * ħ ^ 2 / (4 * m * a ^ 2))
+      ∧ energyLevel ħ m a 1 < 5 * π ^ 2 * ħ ^ 2 / (4 * m * a ^ 2)
+      ∧ 5 * π ^ 2 * ħ ^ 2 / (4 * m * a ^ 2) < energyLevel ħ m a 2 := by
+  have hP : 0 < π ^ 2 * ħ ^ 2 / (2 * m * a ^ 2) := by positivity
+  have hE1 : energyLevel ħ m a 1 = π ^ 2 * ħ ^ 2 / (2 * m * a ^ 2) := by
+    unfold energyLevel; push_cast; ring
+  have hE2 : energyLevel ħ m a 2 = 4 * (π ^ 2 * ħ ^ 2 / (2 * m * a ^ 2)) := by
+    unfold energyLevel; push_cast; ring
+  have havg : 5 * π ^ 2 * ħ ^ 2 / (4 * m * a ^ 2)
+      = 5 / 2 * (π ^ 2 * ħ ^ 2 / (2 * m * a ^ 2)) := by
+    field_simp
+    ring
+  refine ⟨?_, ?_, ?_⟩
+  · rw [energy_expectation ha, normSq_sqrt_two_inv, hE1, hE2, havg]
+    ring
+  · rw [hE1, havg]
+    linarith
+  · rw [hE2, havg]
+    linarith
+
 end Griffiths.Ch2.Problem2_5
