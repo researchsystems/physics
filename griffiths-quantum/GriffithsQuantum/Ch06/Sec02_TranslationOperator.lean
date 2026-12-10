@@ -495,7 +495,7 @@ skew-adjoint element of a Banach `*`-algebra is unitary (Mathlib). The book's hi
 theorem unitary_exp_iQ {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
     [CompleteSpace H] (Q : H →L[ℂ] H) (hQ : IsSelfAdjoint Q) :
     NormedSpace.exp (I • Q) ∈ unitary (H →L[ℂ] H) := by
-  letI : NormedAlgebra ℚ (H →L[ℂ] H) := NormedAlgebra.restrictScalars ℚ ℂ (H →L[ℂ] H)
+  let : NormedAlgebra ℚ (H →L[ℂ] H) := NormedAlgebra.restrictScalars ℚ ℂ (H →L[ℂ] H)
   apply NormedSpace.exp_mem_unitary_of_mem_skewAdjoint
   rw [skewAdjoint.mem_iff, star_smul, hQ.star_eq]
   simp
@@ -538,5 +538,67 @@ numerical content of `lim_{N→∞} (1 − i a p̂/(Nħ))^N = exp(−i a p̂/ħ)
 theorem tendsto_one_add_div_pow_exp_scalar (c : ℂ) :
     Tendsto (fun N : ℕ => (1 + c / (N : ℂ)) ^ N) atTop (𝓝 (Complex.exp c)) :=
   Complex.tendsto_one_add_div_pow_exp c
+
+/-! ## Transformed operators on a Hilbert space (Eqs. 6.5–6.6) -/
+
+/-- Griffiths Eq. (6.5): `⟨ψ|T̂† Q̂ T̂|ψ⟩ = ⟨T̂ψ|Q̂|T̂ψ⟩`, using `T̂ |f⟩ = |Tf⟩ ⇒ ⟨Tf| = ⟨f|T̂†`. -/
+theorem eq65_adjoint_expect {K : Type*} [NormedAddCommGroup K] [InnerProductSpace ℂ K]
+    [CompleteSpace K] (T Q : K →L[ℂ] K) (ψ : K) :
+    ⟪ψ, (ContinuousLinearMap.adjoint T ∘L Q ∘L T) ψ⟫_ℂ = ⟪T ψ, Q (T ψ)⟫_ℂ := by
+  simp [ContinuousLinearMap.adjoint_inner_right]
+
+/-- Griffiths Eq. (6.6): if the transformed operator `Q̂'` has the same expectation values as
+`T̂† Q̂ T̂` in every state `ψ` (the defining property of the transformed operator), then
+`Q̂' = T̂† Q̂ T̂`. Proof by polarization. -/
+theorem transformed_eq_adjoint {K : Type*} [NormedAddCommGroup K] [InnerProductSpace ℂ K]
+    [CompleteSpace K] (T Q Q' : K →L[ℂ] K)
+    (h : ∀ ψ : K, ⟪ψ, Q' ψ⟫_ℂ = ⟪ψ, (ContinuousLinearMap.adjoint T ∘L Q ∘L T) ψ⟫_ℂ) :
+    Q' = ContinuousLinearMap.adjoint T ∘L Q ∘L T := by
+  have hL : (Q' : K →ₗ[ℂ] K)
+      = ((ContinuousLinearMap.adjoint T ∘L Q ∘L T : K →L[ℂ] K) : K →ₗ[ℂ] K) := by
+    apply (ext_inner_map _ _).mp
+    intro x
+    have h1 := congrArg (starRingEnd ℂ) (h x)
+    simpa [inner_conj_symm] using h1
+  exact ContinuousLinearMap.coe_injective hL
+
+/-! ## Problem 6.7 (statements) and footnote 9 (operator limit) -/
+
+/-- Auxiliary: the operator `∂₁ + ∂₂` on two-particle wave functions `Ψ(x₁, x₂)`. -/
+def sumDeriv (Ψ : ℝ → ℝ → ℂ) : ℝ → ℝ → ℂ :=
+  fun x₁ x₂ => deriv (fun y => Ψ y x₂) x₁ + deriv (fun y => Ψ x₁ y) x₂
+
+/-- Griffiths Problem 6.7(a) (statement only). For two-particle wave functions that are
+polynomials in `(x₁, x₂)`, the joint translation `Ψ(x₁ − a, x₂ − a)` equals the terminating
+series `exp(−i a P̂/ħ) Ψ` with `P̂ = p̂₁ + p̂₂ = −iħ(∂₁ + ∂₂)`. A proof needs the two-variable
+analogue of Eq. (6.2) (not formalised). -/
+def twoParticle_translation_statement : Prop :=
+  ∀ (P : MvPolynomial (Fin 2) ℂ) (ħ a x₁ x₂ : ℝ), ħ ≠ 0 →
+    HasSum (fun n : ℕ => (1 / (n.factorial : ℂ)) *
+        ((-I * (a : ℂ) / (ħ : ℂ)) ^ n *
+          ((-I * (ħ : ℂ)) ^ n * (sumDeriv^[n] (fun y z => MvPolynomial.eval ![(y : ℂ), (z : ℂ)] P))
+            x₁ x₂)))
+      (MvPolynomial.eval ![((x₁ - a : ℝ) : ℂ), ((x₂ - a : ℝ) : ℂ)] P)
+
+/-- Griffiths Problem 6.7(b) (statement only). The total momentum `P̂ = −iħ(∂₁ + ∂₂)` commutes
+with the two-particle Hamiltonian on smooth wave functions, so `⟨P̂⟩` is conserved (Eq. 3.73).
+Key input (proved above as `hamTwo_translation_invariant`): the potential depends only on
+`x₁ − x₂`, which is unchanged by a joint shift. -/
+def twoParticle_momentum_commutes_statement : Prop :=
+  ∀ (ħ m₁ m₂ : ℝ) (V : ℝ → ℝ) (Ψ : ℝ → ℝ → ℂ), ContDiff ℝ ⊤ (fun p : ℝ × ℝ => Ψ p.1 p.2) →
+    ∀ x₁ x₂ : ℝ,
+      sumDeriv (hamTwo ħ m₁ m₂ V Ψ) x₁ x₂ = hamTwo ħ m₁ m₂ V (sumDeriv Ψ) x₁ x₂
+
+/-- One step of `1 − i a p̂/(N ħ)` acting on a wave function (Griffiths §6.2.2, footnote 9). -/
+def oneMinusStep (ħ a : ℝ) (N : ℕ) (ψ : ℝ → ℂ) : ℝ → ℂ :=
+  fun x => ψ x + (-I * (a : ℂ) / ((N : ℂ) * (ħ : ℂ))) * Quantum.pOp ħ ψ x
+
+/-- Griffiths §6.2.2, footnote 9 (statement only): `lim_{N→∞} (1 − i a p̂/(Nħ))^N ψ = exp(−i a p̂/ħ) ψ`,
+checked pointwise for polynomial wave functions, where the right-hand side is `ψ(x − a)` by
+Eq. (6.3). The scalar case is `tendsto_one_add_div_pow_exp_scalar` above. -/
+def translation_limit_statement : Prop :=
+  ∀ (ħ : ℝ), ħ ≠ 0 → ∀ (p : Polynomial ℂ) (a x : ℝ),
+    Tendsto (fun N : ℕ => (oneMinusStep ħ a N)^[N] (polyFn p) x) atTop
+      (𝓝 (polyFn p (x - a)))
 
 end Griffiths.Ch6
