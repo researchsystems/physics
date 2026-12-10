@@ -714,4 +714,159 @@ theorem psiN_gaussPoly {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω
   | zero => rw [psiN_zero]; exact psi0_gaussPoly ħ m ω
   | succ k ih => rw [psiN_succ]; exact gaussPoly_aPlus hħ hm hω ih
 
+/-! ## The adjoint relations (Eqs. 2.64–2.65) -/
+
+theorem ladderC_conj (ħ m ω : ℝ) : (starRingEnd ℂ) (ladderC ħ m ω) = ladderC ħ m ω := by
+  rw [ladderC_eq_ofReal]
+  exact Complex.conj_ofReal _
+
+/-- Linearity of the integral for two integrable summands. -/
+theorem integral_lin {A B : ℝ → ℂ} (hA : Integrable A) (hB : Integrable B) (α β : ℂ) :
+    ∫ x, (α * A x + β * B x) = α * (∫ x, A x) + β * (∫ x, B x) := by
+  rw [integral_add (hA.const_mul α) (hB.const_mul β), integral_const_mul α A,
+    integral_const_mul β B]
+
+/-- Griffiths Eq. (2.65) for `â₊` (the adjoint identity, with the integrals assumed to exist as
+in footnote 29): `∫ f* (â₊g) dx = ∫ (â₋f)* g dx`. The hypotheses are the existence of the
+integrals appearing in the integration by parts. -/
+theorem adjoint_aPlus {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω)
+    {f g : ℝ → ℂ} (hf : ContDiff ℝ ∞ f) (hg : ContDiff ℝ ∞ g)
+    (h1 : Integrable (fun x => (starRingEnd ℂ) (f x) * deriv g x))
+    (h2 : Integrable (fun x => (starRingEnd ℂ) (deriv f x) * g x))
+    (h3 : Integrable (fun x => ((x : ℝ) : ℂ) * ((starRingEnd ℂ) (f x) * g x)))
+    (h4 : Integrable (fun x => (starRingEnd ℂ) (f x) * g x)) :
+    ∫ x, (starRingEnd ℂ) (f x) * aPlus ħ m ω g x
+      = ∫ x, (starRingEnd ℂ) (aMinus ħ m ω f x) * g x := by
+  have hfd : Differentiable ℝ f := hf.differentiable (by simp)
+  have hgd : Differentiable ℝ g := hg.differentiable (by simp)
+  have hu : ∀ x ∈ tsupport g, HasDerivAt (fun y => (starRingEnd ℂ) (f y))
+      ((starRingEnd ℂ) (deriv f x)) x := fun x _ => (hfd x).hasDerivAt.star
+  have hv : ∀ x ∈ tsupport (fun y => (starRingEnd ℂ) (f y)), HasDerivAt g (deriv g x) x :=
+    fun x _ => (hgd x).hasDerivAt
+  have IBP : ∫ x, (starRingEnd ℂ) (f x) * deriv g x
+      = -∫ x, (starRingEnd ℂ) (deriv f x) * g x :=
+    integral_mul_deriv_eq_deriv_mul_of_integrable hu hv h1 h2 h4
+  have hL := ladderC_conj ħ m ω
+  have e1 : ∫ x, (starRingEnd ℂ) (f x) * aPlus ħ m ω g x
+      = ∫ x, ((ladderC ħ m ω * (-(ħ : ℂ))) * ((starRingEnd ℂ) (f x) * deriv g x)
+          + (ladderC ħ m ω * ((m * ω : ℝ) : ℂ)) * (((x : ℝ) : ℂ) * ((starRingEnd ℂ) (f x) * g x))) := by
+    congr 1
+    funext x
+    rw [aPlus_eq]
+    push_cast
+    ring
+  have e2 : ∫ x, (starRingEnd ℂ) (aMinus ħ m ω f x) * g x
+      = ∫ x, ((ladderC ħ m ω * (ħ : ℂ)) * ((starRingEnd ℂ) (deriv f x) * g x)
+          + (ladderC ħ m ω * ((m * ω : ℝ) : ℂ)) * (((x : ℝ) : ℂ) * ((starRingEnd ℂ) (f x) * g x))) := by
+    congr 1
+    funext x
+    rw [aMinus_eq]
+    simp only [map_mul, map_add, hL, Complex.conj_ofReal]
+    push_cast
+    ring
+  rw [e1, e2, integral_lin h1 h3, integral_lin h2 h3]
+  linear_combination (-(ladderC ħ m ω * (ħ : ℂ))) * IBP
+
+/-- Griffiths Eq. (2.65) for `â₋`: `∫ f* (â₋g) dx = ∫ (â₊f)* g dx` (same integrability
+hypotheses as `adjoint_aPlus`). -/
+theorem adjoint_aMinus {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω)
+    {f g : ℝ → ℂ} (hf : ContDiff ℝ ∞ f) (hg : ContDiff ℝ ∞ g)
+    (h1 : Integrable (fun x => (starRingEnd ℂ) (f x) * deriv g x))
+    (h2 : Integrable (fun x => (starRingEnd ℂ) (deriv f x) * g x))
+    (h3 : Integrable (fun x => ((x : ℝ) : ℂ) * ((starRingEnd ℂ) (f x) * g x)))
+    (h4 : Integrable (fun x => (starRingEnd ℂ) (f x) * g x)) :
+    ∫ x, (starRingEnd ℂ) (f x) * aMinus ħ m ω g x
+      = ∫ x, (starRingEnd ℂ) (aPlus ħ m ω f x) * g x := by
+  have hfd : Differentiable ℝ f := hf.differentiable (by simp)
+  have hgd : Differentiable ℝ g := hg.differentiable (by simp)
+  have hu : ∀ x ∈ tsupport g, HasDerivAt (fun y => (starRingEnd ℂ) (f y))
+      ((starRingEnd ℂ) (deriv f x)) x := fun x _ => (hfd x).hasDerivAt.star
+  have hv : ∀ x ∈ tsupport (fun y => (starRingEnd ℂ) (f y)), HasDerivAt g (deriv g x) x :=
+    fun x _ => (hgd x).hasDerivAt
+  have IBP : ∫ x, (starRingEnd ℂ) (f x) * deriv g x
+      = -∫ x, (starRingEnd ℂ) (deriv f x) * g x :=
+    integral_mul_deriv_eq_deriv_mul_of_integrable hu hv h1 h2 h4
+  have hL := ladderC_conj ħ m ω
+  have e1 : ∫ x, (starRingEnd ℂ) (f x) * aMinus ħ m ω g x
+      = ∫ x, ((ladderC ħ m ω * (ħ : ℂ)) * ((starRingEnd ℂ) (f x) * deriv g x)
+          + (ladderC ħ m ω * ((m * ω : ℝ) : ℂ)) * (((x : ℝ) : ℂ) * ((starRingEnd ℂ) (f x) * g x))) := by
+    congr 1
+    funext x
+    rw [aMinus_eq]
+    push_cast
+    ring
+  have e2 : ∫ x, (starRingEnd ℂ) (aPlus ħ m ω f x) * g x
+      = ∫ x, ((ladderC ħ m ω * (-(ħ : ℂ))) * ((starRingEnd ℂ) (deriv f x) * g x)
+          + (ladderC ħ m ω * ((m * ω : ℝ) : ℂ)) * (((x : ℝ) : ℂ) * ((starRingEnd ℂ) (f x) * g x))) := by
+    congr 1
+    funext x
+    rw [aPlus_eq]
+    simp only [map_mul, map_add, map_neg, hL, Complex.conj_ofReal]
+    push_cast
+    ring
+  rw [e1, e2, integral_lin h1 h3, integral_lin h2 h3]
+  linear_combination (ladderC ħ m ω * (ħ : ℂ)) * IBP
+
+/-- Griffiths footnote 29 regularity: a Gaussian-polynomial function is smooth. -/
+theorem polyEval_contDiff (P : Polynomial ℝ) : ContDiff ℝ ∞ (fun x : ℝ => P.eval x) := by
+  induction P using Polynomial.induction_on' with
+  | add p q hp hq =>
+    simp only [Polynomial.eval_add]
+    exact hp.add hq
+  | monomial n a =>
+    simp only [Polynomial.eval_monomial]
+    exact contDiff_const.mul (contDiff_id.pow n)
+
+theorem gaussPoly_contDiff {c : ℝ} {f : ℝ → ℂ} (hf : GaussPoly c f) : ContDiff ℝ ∞ f := by
+  obtain ⟨P, hP⟩ := hf
+  have hfun : f = fun x : ℝ => ((P.eval x * Real.exp (-c * x ^ 2) : ℝ) : ℂ) := funext hP
+  rw [hfun]
+  have he : ContDiff ℝ ∞ (fun x : ℝ => Real.exp (-c * x ^ 2)) := by fun_prop
+  exact Complex.ofRealCLM.contDiff.comp ((polyEval_contDiff P).mul he)
+
+/-- Integrability of `A(x) · f*(x) g(x)` for Gaussian-polynomial `f, g` and a polynomial
+weight `A`. -/
+theorem integrable_gauss_pair {c : ℝ} (hc : 0 < c) {F G : ℝ → ℂ} (hF : GaussPoly c F)
+    (hG : GaussPoly c G) (A : Polynomial ℝ) :
+    Integrable (fun x => ((A.eval x : ℝ) : ℂ) * ((starRingEnd ℂ) (F x) * G x)) := by
+  obtain ⟨P, hP⟩ := hF
+  obtain ⟨Q, hQ⟩ := hG
+  have h : Integrable (fun x : ℝ => (((A.eval x * (P.eval x * Real.exp (-c * x ^ 2)))
+      * (Q.eval x * Real.exp (-c * x ^ 2)) : ℝ) : ℂ)) :=
+    (integrable_gauss_prod hc A P Q).ofReal
+  refine h.congr (Filter.Eventually.of_forall fun x => ?_)
+  simp only [hP, hQ, Complex.conj_ofReal]
+  push_cast
+  ring
+
+/-- Griffiths Eq. (2.65) for `â₊`, for Gaussian-polynomial states (where all the integrals
+exist): `∫ f* (â₊g) = ∫ (â₋f)* g`. -/
+theorem adjoint_aPlus_gauss {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω)
+    {f g : ℝ → ℂ} (hF : GaussPoly (m * ω / (2 * ħ)) f) (hG : GaussPoly (m * ω / (2 * ħ)) g) :
+    ∫ x, (starRingEnd ℂ) (f x) * aPlus ħ m ω g x
+      = ∫ x, (starRingEnd ℂ) (aMinus ħ m ω f x) * g x := by
+  have hc : 0 < m * ω / (2 * ħ) := by positivity
+  have hdg := gaussPoly_deriv hG
+  have hdf := gaussPoly_deriv hF
+  exact adjoint_aPlus hħ hm hω (gaussPoly_contDiff hF) (gaussPoly_contDiff hG)
+    (by simpa using integrable_gauss_pair hc hF hdg (1 : Polynomial ℝ))
+    (by simpa using integrable_gauss_pair hc hdf hG (1 : Polynomial ℝ))
+    (by simpa using integrable_gauss_pair hc hF hG (Polynomial.X : Polynomial ℝ))
+    (by simpa using integrable_gauss_pair hc hF hG (1 : Polynomial ℝ))
+
+/-- Griffiths Eq. (2.65) for `â₋`, for Gaussian-polynomial states:
+`∫ f* (â₋g) = ∫ (â₊f)* g`. -/
+theorem adjoint_aMinus_gauss {ħ m ω : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω)
+    {f g : ℝ → ℂ} (hF : GaussPoly (m * ω / (2 * ħ)) f) (hG : GaussPoly (m * ω / (2 * ħ)) g) :
+    ∫ x, (starRingEnd ℂ) (f x) * aMinus ħ m ω g x
+      = ∫ x, (starRingEnd ℂ) (aPlus ħ m ω f x) * g x := by
+  have hc : 0 < m * ω / (2 * ħ) := by positivity
+  have hdg := gaussPoly_deriv hG
+  have hdf := gaussPoly_deriv hF
+  exact adjoint_aMinus hħ hm hω (gaussPoly_contDiff hF) (gaussPoly_contDiff hG)
+    (by simpa using integrable_gauss_pair hc hF hdg (1 : Polynomial ℝ))
+    (by simpa using integrable_gauss_pair hc hdf hG (1 : Polynomial ℝ))
+    (by simpa using integrable_gauss_pair hc hF hG (Polynomial.X : Polynomial ℝ))
+    (by simpa using integrable_gauss_pair hc hF hG (1 : Polynomial ℝ))
+
 end Griffiths.Ch2
