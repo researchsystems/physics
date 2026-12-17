@@ -46,6 +46,7 @@ integral written as the iterated interval integral `∫ φ, ∫ θ, … sinθ`.
 noncomputable section
 
 open Real MeasureTheory Set
+open scoped Kronecker
 
 namespace Griffiths.Ch7
 
@@ -253,14 +254,39 @@ theorem hf_psi100_sq_zero {a : ℝ} (ha : 0 < a) : hfPsi100 a 0 ^ 2 = 1 / (π * 
   have h1 : Real.sqrt (π * a ^ 3) ^ 2 = π * a ^ 3 := Real.sq_sqrt hpos.le
   simp only [hfPsi100, neg_zero, zero_div, Real.exp_zero, mul_one, inv_pow, h1, one_div]
 
-/-- Griffiths Eq. (7.93): in the ground state the angular term vanishes (Problem 7.31; the
-hypothesis `h_ang : angular = 0` is that result) and `|ψ(0)|² = 1/(πa³)`, so
-`E¹_hf = μ0 g_p e²/(3π m_p m_e a³) ⟨S_p·S_e⟩`. -/
-theorem hf_eq_7_93 (μ0 gp e mp me a angular spin : ℝ) (ha : 0 < a) (h_ang : angular = 0) :
-    hfFirstOrder μ0 gp e mp me angular spin (hfPsi100 a 0 ^ 2)
+/-- The radial–angular expectation of the tensor term in (7.92) for a state with radial
+probability density `P r = |ψ(r)|²` and spin-expectation vectors `a, b` (rank-one tensor
+`a_i b_j`, see `hf_angular_bracket_integral_zero`):
+`∫₀^∞ P(r) (r²/r³) ∫₀^{2π} ∫₀^π (3(a·r̂)(b·r̂) − a·b) sinθ dθ dφ dr`.
+The angular integrals are the innermost ones (as in Problem 7.31); the radial integral
+is over `(0, ∞)` (Lebesgue set integral). -/
+def hfAngularExpect (P : ℝ → ℝ) (a b : Fin 3 → ℝ) : ℝ :=
+  ∫ r in Ioi (0:ℝ), ∫ φ in (0:ℝ)..2 * π, ∫ θ in (0:ℝ)..π,
+    P r * (r ^ 2 / r ^ 3) * ((3 * (hfAdotr a θ φ * hfAdotr b θ φ) - ∑ i, a i * b i) * sin θ)
+
+/-- Problem 7.31 applied to a spherically symmetric state: the radial–angular expectation of
+`(3(a·r̂)(b·r̂) − a·b)/r³` vanishes, because for each `r` the angular integral is zero
+(`hf_angular_bracket_integral_zero`) and the radial integrand is then identically zero. No
+integrability assumption on `P` is needed. -/
+theorem hf_angular_expect_zero (P : ℝ → ℝ) (a b : Fin 3 → ℝ) : hfAngularExpect P a b = 0 := by
+  unfold hfAngularExpect
+  have h : ∀ r : ℝ, ∫ φ in (0:ℝ)..2 * π, ∫ θ in (0:ℝ)..π,
+      P r * (r ^ 2 / r ^ 3) * ((3 * (hfAdotr a θ φ * hfAdotr b θ φ) - ∑ i, a i * b i) * sin θ)
+      = 0 := by
+    intro r
+    simp only [intervalIntegral.integral_const_mul, hf_angular_bracket_integral_zero, mul_zero]
+  simp only [h, integral_zero]
+
+/-- Griffiths Eq. (7.93): for the ground state (`ψ = ψ₁₀₀`, a spherically symmetric state whose
+angular expectation vanishes by Problem 7.31, `hf_angular_expect_zero`) and `|ψ(0)|² = 1/(πa³)`,
+`E¹_hf = μ0 g_p e²/(3π m_p m_e a³) ⟨S_p·S_e⟩`. The first term of (7.92) is discharged by
+`hf_angular_expect_zero`; no angular hypothesis is assumed. -/
+theorem hf_eq_7_93 (μ0 gp e mp me a : ℝ) (spin : ℝ) (aV bV : Fin 3 → ℝ) (ha : 0 < a) :
+    hfFirstOrder μ0 gp e mp me (hfAngularExpect (fun r => hfPsi100 a r ^ 2) aV bV) spin
+        (hfPsi100 a 0 ^ 2)
       = μ0 * gp * e ^ 2 / (3 * π * mp * me * a ^ 3) * spin := by
   unfold hfFirstOrder
-  rw [h_ang, hf_psi100_sq_zero ha]
+  rw [hf_angular_expect_zero, hf_psi100_sq_zero ha]
   ring
 
 /-- Griffiths Eq. (7.94): the total spin `S ≡ S_e + S_p`. -/
@@ -273,6 +299,37 @@ theorem hf_spin_dot_eq (Sp Se : A) (hc : Sp * Se = Se * Sp) :
   unfold hfTotalSpin
   have h : (Se + Sp) * (Se + Sp) = Se * Se + Se * Sp + Sp * Se + Sp * Sp := by noncomm_ring
   rw [h, hc]
+  module
+
+/-- Griffiths Eq. (7.95), vector form: for spin vector operators `S_p = (S_p,i)` and `S_e = (S_e,i)`
+whose components of different particles commute (`hcomm`), the dot products satisfy
+`S_p·S_e = ½(S·S − S_e·S_e − S_p·S_p)` with total spin `S_i = S_e,i + S_p,i` (Eq. 7.94). -/
+theorem hf_spin_dot_vec_eq (Sp Se : Fin 3 → A) (hcomm : ∀ i j, Sp i * Se j = Se j * Sp i) :
+    hfDot Sp Se = (1 / 2 : ℝ) • (hfDot (fun i => Se i + Sp i) (fun i => Se i + Sp i)
+      - hfDot Se Se - hfDot Sp Sp) := by
+  simp only [hfDot, ← Finset.sum_sub_distrib, Finset.smul_sum]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  exact hf_spin_dot_eq (Sp i) (Se i) (hcomm i i)
+
+/-- Griffiths Eq. (7.91), contact part: the `δ³(r)` term of `−μ_e·B` (Eq. 7.90 contact field
+`(2μ0/3)μ_p`, with `μ_p` from (7.89)) equals `μ0 g_p e²/(3 m_p m_e) · S_p·S_e` times `δ³(r)`.
+Here only the coefficient is formalised (the `δ³` factor is not), as a scalar operator identity
+on commuting spin components. -/
+theorem hf_contact_coeff (μ0 gp e mp me : ℝ) (Sp Se : Fin 3 → A)
+    (hcomm : ∀ i j, Sp i * Se j = Se j * Sp i) :
+    -(∑ i, hfElectronMoment e me (Se i) * hf_contact_field μ0 (hfProtonMoment gp e mp (Sp i)))
+      = (μ0 * gp * e ^ 2 / (3 * mp * me)) • hfDot Sp Se := by
+  have h : ∀ i, hfElectronMoment e me (Se i) * hf_contact_field μ0 (hfProtonMoment gp e mp (Sp i))
+      = (-(μ0 * gp * e ^ 2 / (3 * mp * me))) • (Se i * Sp i) := by
+    intro i
+    unfold hfElectronMoment hf_contact_field hfProtonMoment
+    rw [show (-(μ0 * gp * e ^ 2 / (3 * mp * me))) = (-(e / me)) * ((2 * μ0 / 3) * (gp * e / (2 * mp)))
+      by ring]
+    simp only [smul_mul_assoc, mul_smul_comm, smul_smul]
+    congr 1
+    ring
+  simp only [h, Fin.sum_univ_three, hfDot]
+  simp only [← hcomm]
   module
 
 /-- Griffiths Eq. (7.95) for definite total spin: with `S² = S2` and `S_e² = S_p² = (3/4)ħ²`
@@ -353,6 +410,112 @@ theorem hf_splitting_eq {μ0 ε0 c ħ e me mp gp a : ℝ} (hc : c ^ 2 * (μ0 * �
 def hfFrequency (ΔE h : ℝ) : ℝ := ΔE / h
 
 end Spin
+
+/-! ### Explicit spin-½ model for Eq. (7.96)
+
+Both particles have spin ½, `S = (ħ/2) σ`, acting on `ℂ² ⊗ ℂ²`, realised as functions on
+`Fin 2 × Fin 2`. The proton operators are `σ_i ⊗ 1` and the electron operators `1 ⊗ σ_i`,
+which commute between the two factors. The eigenvalues of `S_p·S_e` on the triplet and
+singlet vectors are then computed, not assumed. -/
+
+/-- The Pauli matrices `σ_x, σ_y, σ_z` (in the `σ` normalisation, so `S = (ħ/2)σ`). -/
+def pauliM : Fin 3 → Matrix (Fin 2) (Fin 2) ℂ :=
+  ![!![0, 1; 1, 0], !![0, -Complex.I; Complex.I, 0], !![1, 0; 0, -1]]
+
+/-- The product vector `u ⊗ v` on `ℂ² ⊗ ℂ²`, as a function on `Fin 2 × Fin 2`. -/
+def pvec (u v : Fin 2 → ℂ) : Fin 2 × Fin 2 → ℂ := fun p => u p.1 * v p.2
+
+/-- Spin-½ basis vectors `↑ = (1,0)` and `↓ = (0,1)`. -/
+def spinUp : Fin 2 → ℂ := ![1, 0]
+
+/-- Spin-½ basis vector `↓`. -/
+def spinDn : Fin 2 → ℂ := ![0, 1]
+
+/-- Proton spin operator component `S_p,i = (ħ/2) σ_i ⊗ 1` on the two-spin space. -/
+def hfSpinP (ħ : ℝ) (i : Fin 3) : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ :=
+  ((ħ : ℂ) / 2) • (pauliM i ⊗ₖ (1 : Matrix (Fin 2) (Fin 2) ℂ))
+
+/-- Electron spin operator component `S_e,i = (ħ/2) 1 ⊗ σ_i` on the two-spin space. -/
+def hfSpinE (ħ : ℝ) (i : Fin 3) : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ :=
+  ((ħ : ℂ) / 2) • ((1 : Matrix (Fin 2) (Fin 2) ℂ) ⊗ₖ pauliM i)
+
+/-- The two particles' spin components commute (they act on different tensor factors). -/
+theorem hfSpin_commute (ħ : ℝ) (i j : Fin 3) : hfSpinP ħ i * hfSpinE ħ j = hfSpinE ħ j * hfSpinP ħ i := by
+  unfold hfSpinP hfSpinE
+  simp only [smul_mul_smul_comm, ← Matrix.mul_kronecker_mul, Matrix.mul_one, Matrix.one_mul]
+
+/-- `S_p·S_e = (ħ²/4) Σ_i σ_i ⊗ σ_i` as an operator on `ℂ² ⊗ ℂ²`. -/
+theorem hf_spinDot_pauli_eq (ħ : ℝ) :
+    hfDot (hfSpinP ħ) (hfSpinE ħ) = ((ħ : ℂ) ^ 2 / 4) • ∑ i, (pauliM i ⊗ₖ pauliM i) := by
+  unfold hfDot
+  rw [Finset.smul_sum]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  unfold hfSpinP hfSpinE
+  simp only [smul_mul_smul_comm, ← Matrix.mul_kronecker_mul, Matrix.mul_one, Matrix.one_mul]
+  congr 1
+  ring
+
+/-- The triplet state `↑↑`. -/
+def tripletUU : Fin 2 × Fin 2 → ℂ := pvec spinUp spinUp
+
+/-- The triplet state `(↑↓ + ↓↑)` (unnormalised, the factor `1/√2` is irrelevant for eigenvectors). -/
+def tripletUD : Fin 2 × Fin 2 → ℂ := fun p => spinUp p.1 * spinDn p.2 + spinDn p.1 * spinUp p.2
+
+/-- The triplet state `↓↓`. -/
+def tripletDD : Fin 2 × Fin 2 → ℂ := pvec spinDn spinDn
+
+/-- The singlet state `(↑↓ − ↓↑)` (unnormalised). -/
+def singletV : Fin 2 × Fin 2 → ℂ := fun p => spinUp p.1 * spinDn p.2 - spinDn p.1 * spinUp p.2
+
+/-- Eq. (7.96), triplet `↑↑`: `S_p·S_e ↑↑ = (ħ²/4) ↑↑`, derived from the Pauli matrices. -/
+theorem hf_spinDot_eigen_UU (ħ : ℝ) :
+    Matrix.mulVec (hfDot (hfSpinP ħ) (hfSpinE ħ)) tripletUU = ((ħ : ℂ) ^ 2 / 4) • tripletUU := by
+  rw [hf_spinDot_pauli_eq]
+  ext ⟨i, j⟩
+  fin_cases i <;> fin_cases j <;>
+    simp [Matrix.mulVec, dotProduct, Fintype.sum_prod_type, Fin.sum_univ_three, Fin.sum_univ_two,
+      tripletUU, pvec, spinUp, spinDn, pauliM, Matrix.kronecker_apply, Matrix.sum_apply,
+      Matrix.smul_apply] <;> ring
+
+/-- Eq. (7.96), triplet mixed state: `S_p·S_e (↑↓+↓↑) = (ħ²/4)(↑↓+↓↑)`. -/
+theorem hf_spinDot_eigen_UD (ħ : ℝ) :
+    Matrix.mulVec (hfDot (hfSpinP ħ) (hfSpinE ħ)) tripletUD = ((ħ : ℂ) ^ 2 / 4) • tripletUD := by
+  rw [hf_spinDot_pauli_eq]
+  ext ⟨i, j⟩
+  fin_cases i <;> fin_cases j <;>
+    simp [Matrix.mulVec, dotProduct, Fintype.sum_prod_type, Fin.sum_univ_three, Fin.sum_univ_two,
+      tripletUD, spinUp, spinDn, pauliM, Matrix.kronecker_apply, Matrix.sum_apply,
+      Matrix.smul_apply] <;> ring
+
+/-- Eq. (7.96), triplet `↓↓`: `S_p·S_e ↓↓ = (ħ²/4) ↓↓`. -/
+theorem hf_spinDot_eigen_DD (ħ : ℝ) :
+    Matrix.mulVec (hfDot (hfSpinP ħ) (hfSpinE ħ)) tripletDD = ((ħ : ℂ) ^ 2 / 4) • tripletDD := by
+  rw [hf_spinDot_pauli_eq]
+  ext ⟨i, j⟩
+  fin_cases i <;> fin_cases j <;>
+    simp [Matrix.mulVec, dotProduct, Fintype.sum_prod_type, Fin.sum_univ_three, Fin.sum_univ_two,
+      tripletDD, pvec, spinUp, spinDn, pauliM, Matrix.kronecker_apply, Matrix.sum_apply,
+      Matrix.smul_apply] <;> ring
+
+/-- Eq. (7.96), singlet: `S_p·S_e (↑↓−↓↑) = (−3ħ²/4)(↑↓−↓↑)`. -/
+theorem hf_spinDot_eigen_singlet (ħ : ℝ) :
+    Matrix.mulVec (hfDot (hfSpinP ħ) (hfSpinE ħ)) singletV = (-3 * (ħ : ℂ) ^ 2 / 4) • singletV := by
+  rw [hf_spinDot_pauli_eq]
+  ext ⟨i, j⟩
+  fin_cases i <;> fin_cases j <;>
+    simp [Matrix.mulVec, dotProduct, Fintype.sum_prod_type, Fin.sum_univ_three, Fin.sum_univ_two,
+      singletV, spinUp, spinDn, pauliM, Matrix.kronecker_apply, Matrix.sum_apply,
+      Matrix.smul_apply] <;> ring
+
+/-- Consistency of Eq. (7.96) with the real-number formula `hfSpinDot`: the triplet value
+`hfSpinDot ħ (2ħ²) = ħ²/4` and the singlet value `hfSpinDot ħ 0 = −3ħ²/4` are the eigenvalues
+computed in `hf_spinDot_eigen_UU` and `hf_spinDot_eigen_singlet`. -/
+theorem hf_spinDot_matches_eigen (ħ : ℝ) :
+    ((hfSpinDot ħ (2 * ħ ^ 2) : ℝ) : ℂ) = (ħ : ℂ) ^ 2 / 4
+      ∧ ((hfSpinDot ħ 0 : ℝ) : ℂ) = -3 * (ħ : ℂ) ^ 2 / 4 := by
+  constructor
+  · unfold hfSpinDot; push_cast; ring
+  · unfold hfSpinDot; push_cast; ring
 
 /-! ## 4. Hyperfine splitting of exotic hydrogen-like atoms (Problem 7.32) -/
 
