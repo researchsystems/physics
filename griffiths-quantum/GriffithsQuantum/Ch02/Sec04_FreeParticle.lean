@@ -430,4 +430,294 @@ theorem ex26_phi_formula (a k : ℝ) (ha : 0 < a) (hk : k ≠ 0) :
   push_cast
   linear_combination (Complex.sin ((k : ℂ) * a) / (k : ℂ)) * hRc
 
+/-! ## Wave packets and group velocity (Eqs. 2.106–2.110) -/
+
+/-- Dispersion relation of the free particle `ω(k) = ħk²/2m` (Griffiths Eqs. 2.106, 2.109). -/
+def freqOmega (ħ m k : ℝ) : ℝ := ħ * k ^ 2 / (2 * m)
+
+/-- The linearised packet of Eq. (2.107): the dispersion relation inside the integral of
+Eq. (2.106) is replaced by its tangent line `ω(k) ≈ ω₀ + ω₀'(k − k₀)` at `k₀`. -/
+def linWavePacket (φ : ℝ → ℂ) (k0 ω0 dω0 : ℝ) (x t : ℝ) : ℂ :=
+  ((1 / √(2 * π) : ℝ) : ℂ) * ∫ k : ℝ,
+    φ k * exp (I * ((k * x - (ω0 + dω0 * (k - k0)) * t : ℝ) : ℂ))
+
+/-- Griffiths Eq. (2.107): after `k = k₀ + s`, the linearised packet is a ripple
+`e^{i(k₀x − ω₀t)}` times an envelope `∫ φ(k₀+s) e^{is(x − ω₀' t)} ds` which depends on
+`x` and `t` only through `x − ω₀' t`. (An exact identity for the linearised integrand.) -/
+theorem linWavePacket_eq (φ : ℝ → ℂ) (k0 ω0 dω0 x t : ℝ) :
+    linWavePacket φ k0 ω0 dω0 x t
+      = ((1 / √(2 * π) : ℝ) : ℂ) * (exp (I * ((k0 * x - ω0 * t : ℝ) : ℂ))
+        * ∫ s : ℝ, φ (s + k0) * exp (I * ((s * (x - dω0 * t) : ℝ) : ℂ))) := by
+  unfold linWavePacket
+  have hsub : ∫ k : ℝ, φ k * exp (I * ((k * x - (ω0 + dω0 * (k - k0)) * t : ℝ) : ℂ))
+      = ∫ s : ℝ, φ (s + k0)
+          * exp (I * (((s + k0) * x - (ω0 + dω0 * ((s + k0) - k0)) * t : ℝ) : ℂ)) :=
+    (integral_add_right_eq_self
+      (fun k : ℝ => φ k * exp (I * ((k * x - (ω0 + dω0 * (k - k0)) * t : ℝ) : ℂ))) k0).symm
+  rw [hsub]
+  have hpt : ∀ s : ℝ, φ (s + k0)
+      * exp (I * (((s + k0) * x - (ω0 + dω0 * ((s + k0) - k0)) * t : ℝ) : ℂ))
+      = exp (I * ((k0 * x - ω0 * t : ℝ) : ℂ))
+        * (φ (s + k0) * exp (I * ((s * (x - dω0 * t) : ℝ) : ℂ))) := by
+    intro s
+    have harg : I * (((s + k0) * x - (ω0 + dω0 * ((s + k0) - k0)) * t : ℝ) : ℂ)
+        = I * ((k0 * x - ω0 * t : ℝ) : ℂ) + I * ((s * (x - dω0 * t) : ℝ) : ℂ) := by
+      push_cast
+      ring
+    rw [harg, Complex.exp_add]
+    ring
+  simp_rw [hpt]
+  rw [integral_const_mul]
+
+/-- Griffiths Eq. (2.109): the group velocity `dω/dk = ħk/m` for `ω = ħk²/2m`. -/
+theorem vGroup_free (ħ m k : ℝ) : deriv (fun κ : ℝ => freqOmega ħ m κ) k = ħ * k / m := by
+  have h : HasDerivAt (fun κ : ℝ => ħ * κ ^ 2 / (2 * m)) (ħ * (2 * k) / (2 * m)) k := by
+    have := ((hasDerivAt_pow 2 k).const_mul ħ).div_const (2 * m)
+    convert this using 1
+    norm_num
+  show deriv (fun κ : ℝ => ħ * κ ^ 2 / (2 * m)) k = ħ * k / m
+  rw [h.deriv]
+  ring
+
+/-- Griffiths Eq. (2.108): the phase velocity `ω/k = ħk/2m` (for `k ≠ 0`). -/
+theorem vPhase_free {ħ m k : ℝ} (hk : k ≠ 0) (hm : m ≠ 0) :
+    freqOmega ħ m k / k = ħ * k / (2 * m) := by
+  unfold freqOmega
+  field_simp
+
+/-- Griffiths Eqs. (2.109)–(2.110): for `k > 0` the group velocity equals the classical speed
+`√(2E/m)` and is twice the phase velocity. -/
+theorem group_velocity_eq_classical {ħ m k : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hk : 0 < k) :
+    Real.sqrt (2 * freeE ħ m k / m) = deriv (fun κ : ℝ => freqOmega ħ m κ) k ∧
+      deriv (fun κ : ℝ => freqOmega ħ m κ) k = 2 * (freqOmega ħ m k / k) := by
+  constructor
+  · rw [vClassical_eq_two_vQuantum hħ hm, vGroup_free, abs_of_pos hk]
+    ring
+  · rw [vGroup_free, vPhase_free hk.ne' hm.ne']
+    ring
+
+/-! ## Problem 2.19: Fourier series and Plancherel (finite truncations) -/
+
+/-- The exponential basis `e^{inπx/a}` (Griffiths Problem 2.19(a)). -/
+def expBasis (a : ℝ) (n : ℤ) (x : ℝ) : ℂ :=
+  exp (I * ((((n : ℝ) * π * x / a) : ℝ) : ℂ))
+
+/-- Problem 2.19(a): the exponential coefficients `cₙ` (`n ∈ ℤ`) of
+`f(x) = Σ_{n≥0} [aₙ sin(nπx/a) + bₙ cos(nπx/a)]` (here `sA = a`, `cA = b`):
+`c₀ = b₀`, `cₙ = (bₙ − i aₙ)/2`, `c₋ₙ = (bₙ + i aₙ)/2` for `n > 0`. -/
+def fourierCoef (sA cA : ℕ → ℂ) (n : ℤ) : ℂ :=
+  if n = 0 then cA 0
+  else if 0 < n then (cA n.toNat - I * sA n.toNat) / 2
+  else (cA (-n).toNat + I * sA (-n).toNat) / 2
+
+/-- Problem 2.19(a), one pair of terms: `cₙ e^{inπx/a} + c₋ₙ e^{−inπx/a} = aₙ sin(nπx/a) + bₙ cos(nπx/a)`
+for `n ≥ 1`. -/
+theorem fourier_term_identity (sA cA : ℕ → ℂ) (a x : ℝ) (n : ℕ) (hn : 0 < n) :
+    fourierCoef sA cA (n : ℤ) * expBasis a (n : ℤ) x
+      + fourierCoef sA cA (-(n : ℤ)) * expBasis a (-(n : ℤ)) x
+      = sA n * Complex.sin ((((n : ℝ) * π * x / a) : ℝ) : ℂ)
+        + cA n * Complex.cos ((((n : ℝ) * π * x / a) : ℝ) : ℂ) := by
+  have hn0 : (n : ℤ) ≠ 0 := by omega
+  have hpos : 0 < (n : ℤ) := by exact_mod_cast hn
+  have hneg0 : -(n : ℤ) ≠ 0 := by omega
+  have hneg : ¬ (0 < -(n : ℤ)) := by omega
+  have hton1 : ((n : ℤ)).toNat = n := by simp
+  have hton2 : (-(-(n : ℤ))).toNat = n := by simp
+  have h1 : expBasis a (n : ℤ) x = Complex.cos ((((n : ℝ) * π * x / a) : ℝ) : ℂ)
+      + Complex.sin ((((n : ℝ) * π * x / a) : ℝ) : ℂ) * I := by
+    unfold expBasis
+    rw [← Complex.exp_mul_I]
+    congr 1
+    push_cast
+    ring
+  have h2 : expBasis a (-(n : ℤ)) x = Complex.cos ((((n : ℝ) * π * x / a) : ℝ) : ℂ)
+      - Complex.sin ((((n : ℝ) * π * x / a) : ℝ) : ℂ) * I := by
+    unfold expBasis
+    rw [show I * ((((-(n : ℤ) : ℤ) : ℝ) * π * x / a : ℝ) : ℂ)
+        = (-((((n : ℝ) * π * x / a) : ℝ) : ℂ)) * I by push_cast; ring,
+      Complex.exp_mul_I, Complex.cos_neg, Complex.sin_neg]
+    ring
+  unfold fourierCoef
+  rw [if_neg hn0, if_pos hpos, if_neg hneg0, if_neg hneg, hton1, hton2, h1, h2]
+  linear_combination (-sA n * Complex.sin ((((n : ℝ) * π * x / a) : ℝ) : ℂ)) * I_sq
+
+/-- The partial sum `Σ_{n=0}^{N} [aₙ sin(nπx/a) + bₙ cos(nπx/a)]` of Problem 2.19(a). -/
+def fourierPartial (sA cA : ℕ → ℂ) (a x : ℝ) (N : ℕ) : ℂ :=
+  ∑ n ∈ Finset.range (N + 1), (sA n * Complex.sin ((((n : ℝ) * π * x / a) : ℝ) : ℂ)
+    + cA n * Complex.cos ((((n : ℝ) * π * x / a) : ℝ) : ℂ))
+
+theorem fourierPartial_succ (sA cA : ℕ → ℂ) (a x : ℝ) (N : ℕ) :
+    fourierPartial sA cA a x (N + 1) = fourierPartial sA cA a x N
+      + (sA (N + 1) * Complex.sin ((((((N + 1 : ℕ) : ℝ)) * π * x / a) : ℝ) : ℂ)
+        + cA (N + 1) * Complex.cos ((((((N + 1 : ℕ) : ℝ)) * π * x / a) : ℝ) : ℂ)) := by
+  unfold fourierPartial
+  rw [Finset.sum_range_succ]
+
+/-- Problem 2.19(a), finite truncation: the sine–cosine partial sum equals the symmetric
+exponential partial sum `Σ_{n=−N}^{N} cₙ e^{inπx/a}`. (Convergence of the infinite series is
+not formalised.) -/
+theorem fourierPartial_eq_exp (sA cA : ℕ → ℂ) (a x : ℝ) (N : ℕ) :
+    fourierPartial sA cA a x N = ∑ n ∈ Finset.Icc (-(N : ℤ)) (N : ℤ),
+      fourierCoef sA cA n * expBasis a n x := by
+  induction N with
+  | zero => simp [fourierPartial, fourierCoef, expBasis]
+  | succ N ih =>
+    have hI : Finset.Icc (-((N + 1 : ℕ) : ℤ)) ((N + 1 : ℕ) : ℤ)
+        = insert (-((N : ℤ) + 1)) (insert ((N : ℤ) + 1) (Finset.Icc (-(N : ℤ)) (N : ℤ))) := by
+      ext j
+      simp only [Finset.mem_Icc, Finset.mem_insert]
+      push_cast
+      omega
+    have hn1 : -((N : ℤ) + 1) ∉ insert ((N : ℤ) + 1) (Finset.Icc (-(N : ℤ)) (N : ℤ)) := by
+      simp only [Finset.mem_insert, Finset.mem_Icc, not_or]
+      omega
+    have hn2 : ((N : ℤ) + 1) ∉ Finset.Icc (-(N : ℤ)) (N : ℤ) := by
+      simp only [Finset.mem_Icc, not_and, not_le]
+      omega
+    have term := fourier_term_identity sA cA a x (N + 1) (Nat.succ_pos N)
+    rw [fourierPartial_succ, hI, Finset.sum_insert hn1, Finset.sum_insert hn2, ← ih]
+    push_cast at term ⊢
+    linear_combination -term
+
+/-- Problem 2.19(a)/(b): orthogonality `∫_{−a}^{a} e^{inπx/a} dx = 2a δ_{n0}`. -/
+theorem expBasis_integral (a : ℝ) (ha : 0 < a) (n : ℤ) :
+    ∫ x in (-a)..a, expBasis a n x = if n = 0 then 2 * (a : ℂ) else 0 := by
+  have hfun : (fun x : ℝ => expBasis a n x)
+      = fun x : ℝ => exp ((I * (((n : ℝ) * π / a : ℝ) : ℂ)) * (x : ℂ)) := by
+    funext x
+    unfold expBasis
+    congr 1
+    push_cast
+    ring
+  rw [hfun]
+  split_ifs with hn
+  · subst hn
+    simp
+    ring
+  · have hne : (n : ℝ) * π / a ≠ 0 :=
+      div_ne_zero (mul_ne_zero (by exact_mod_cast hn) Real.pi_ne_zero) ha.ne'
+    have hc : I * (((n : ℝ) * π / a : ℝ) : ℂ) ≠ 0 :=
+      mul_ne_zero I_ne_zero (Complex.ofReal_ne_zero.mpr hne)
+    rw [integral_exp_mul_complex hc]
+    have hexp : exp (I * (((n : ℝ) * π / a : ℝ) : ℂ) * (a : ℂ))
+        = exp (I * (((n : ℝ) * π / a : ℝ) : ℂ) * ((-a : ℝ) : ℂ)) := by
+      rw [Complex.exp_eq_exp_iff_exists_int]
+      refine ⟨n, ?_⟩
+      have ha' : (a : ℂ) ≠ 0 := by exact_mod_cast ha.ne'
+      push_cast
+      field_simp
+      ring
+    rw [hexp, sub_self, zero_div]
+
+/-- Products of basis functions: `e^{inπx/a} e^{imπx/a} = e^{i(n+m)πx/a}`. -/
+theorem expBasis_mul (a : ℝ) (n m : ℤ) (x : ℝ) :
+    expBasis a n x * expBasis a m x = expBasis a (n + m) x := by
+  unfold expBasis
+  rw [← Complex.exp_add]
+  congr 1
+  push_cast
+  ring
+
+/-- Problem 2.19(b): for a finite exponential series `f(x) = Σ_{|n|≤N} cₙ e^{inπx/a}`, the
+coefficient formula `cₘ = (1/2a) ∫_{−a}^{a} f(x) e^{−imπx/a} dx` holds for `|m| ≤ N`. -/
+theorem fourierCoef_extract (a : ℝ) (ha : 0 < a) (c : ℤ → ℂ) (N : ℕ) (m : ℤ)
+    (hm : m ∈ Finset.Icc (-(N : ℤ)) (N : ℤ)) :
+    (1 / (2 * (a : ℂ))) * ∫ x in (-a)..a,
+      (∑ n ∈ Finset.Icc (-(N : ℤ)) (N : ℤ), c n * expBasis a n x) * expBasis a (-m) x = c m := by
+  have hcont : ∀ n : ℤ, Continuous (fun x : ℝ => expBasis a n x) := fun n => by
+    unfold expBasis
+    fun_prop
+  have hac : (a : ℂ) ≠ 0 := by exact_mod_cast ha.ne'
+  have hpt : ∀ n : ℤ, ∀ x : ℝ, c n * expBasis a n x * expBasis a (-m) x
+      = c n * expBasis a (n + -m) x := fun n x => by
+    rw [mul_assoc, expBasis_mul]
+  simp_rw [Finset.sum_mul, hpt]
+  rw [intervalIntegral.integral_finsetSum]
+  swap
+  · intro n _
+    exact ((hcont (n + -m)).const_mul (c n)).intervalIntegrable _ _
+  simp_rw [intervalIntegral.integral_const_mul, expBasis_integral a ha]
+  rw [Finset.sum_eq_single m]
+  · have hm0 : m + -m = 0 := by ring
+    simp only [hm0, if_true]
+    field_simp
+  · intro b _ hb
+    have hne : b + -m ≠ 0 := by
+      intro h
+      apply hb
+      omega
+    simp [hne]
+  · intro h
+    exact absurd hm h
+
+/-- Scalar identity behind Problem 2.19(c): `(1/√2π) · √(2/π) · π = 1`. -/
+theorem fourier_scalar_one : (1 / √(2 * π)) * √(2 / π) * π = 1 := by
+  have h1 : √(2 * π) = √2 * √π := Real.sqrt_mul (by norm_num) π
+  have h2 : √(2 / π) = √2 / √π := Real.sqrt_div (by norm_num) π
+  have hpi : √π * √π = π := Real.mul_self_sqrt pi_pos.le
+  have hp : 0 < √π := Real.sqrt_pos.mpr pi_pos
+  have h2p : 0 < √2 := Real.sqrt_pos.mpr (by norm_num)
+  rw [h1, h2, show (1 / (√2 * √π)) * (√2 / √π) * π = (√2 / √2) * (π / (√π * √π)) by ring,
+    hpi, div_self h2p.ne', div_self pi_pos.ne', one_mul]
+
+/-- Scalar identity behind Problem 2.19(c): `(1/√2π) · 2 = √(2/π)`. -/
+theorem fourier_scalar_two : (1 / √(2 * π)) * 2 = √(2 / π) := by
+  have h1 : √(2 * π) = √2 * √π := Real.sqrt_mul (by norm_num) π
+  have h2 : √(2 / π) = √2 / √π := Real.sqrt_div (by norm_num) π
+  have hs2 : √2 * √2 = 2 := Real.mul_self_sqrt (by norm_num)
+  have hp : 0 < √π := Real.sqrt_pos.mpr pi_pos
+  have h2p : 0 < √2 := Real.sqrt_pos.mpr (by norm_num)
+  rw [h1, h2, div_mul_eq_mul_div, one_mul, div_eq_div_iff (mul_pos h2p hp).ne' hp.ne', ← mul_assoc, hs2]
+
+/-- Problem 2.19(c), finite form: with `kₙ = nπ/a`, `Δk = π/a` and `F(kₙ) = √(2/π) a cₙ`,
+`(1/√2π) Σ_n F(kₙ) e^{ikₙx} Δk = Σ_n cₙ e^{inπx/a}`. -/
+theorem problem2_19c_sum (a : ℝ) (ha : 0 < a) (c : ℤ → ℂ) (S : Finset ℤ) (x : ℝ) :
+    ((1 / √(2 * π) : ℝ) : ℂ) * ∑ n ∈ S,
+        ((√(2 / π) : ℝ) : ℂ) * (a : ℂ) * c n * expBasis a n x * ((π : ℂ) / (a : ℂ))
+      = ∑ n ∈ S, c n * expBasis a n x := by
+  have hac : (a : ℂ) ≠ 0 := by exact_mod_cast ha.ne'
+  have hK : (a : ℂ) * ((π : ℂ) / (a : ℂ)) = π := by field_simp
+  have hsC : ((1 / √(2 * π) : ℝ) : ℂ) * ((√(2 / π) : ℝ) : ℂ) * (π : ℂ) = 1 := by
+    have := congrArg (fun r : ℝ => (r : ℂ)) fourier_scalar_one
+    push_cast at this ⊢
+    linear_combination this
+  rw [Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro n _
+  push_cast at hsC ⊢
+  linear_combination (c n * expBasis a n x * (1 / ((√(2 * π) : ℝ) : ℂ))
+      * ((√(2 / π) : ℝ) : ℂ)) * hK + (c n * expBasis a n x) * hsC
+
+/-- Problem 2.19(c), finite form: `F(kₘ) = (1/√2π) ∫_{−a}^{a} f(x) e^{−ikₘx} dx`, with
+`F(kₘ) = √(2/π) a cₘ`, for `f = Σ_{|n|≤N} cₙ e^{inπx/a}`. -/
+theorem problem2_19c_transform (a : ℝ) (ha : 0 < a) (c : ℤ → ℂ) (N : ℕ) (m : ℤ)
+    (hm : m ∈ Finset.Icc (-(N : ℤ)) (N : ℤ)) :
+    ((1 / √(2 * π) : ℝ) : ℂ) * ∫ x in (-a)..a,
+        (∑ n ∈ Finset.Icc (-(N : ℤ)) (N : ℤ), c n * expBasis a n x) * expBasis a (-m) x
+      = ((√(2 / π) : ℝ) : ℂ) * (a : ℂ) * c m := by
+  have hext := fourierCoef_extract a ha c N m hm
+  have hac : (a : ℂ) ≠ 0 := by exact_mod_cast ha.ne'
+  have hsC : ((1 / √(2 * π) : ℝ) : ℂ) * 2 = ((√(2 / π) : ℝ) : ℂ) := by
+    have := congrArg (fun r : ℝ => (r : ℂ)) fourier_scalar_two
+    push_cast at this ⊢
+    linear_combination this
+  have hI : ∫ x in (-a)..a,
+        (∑ n ∈ Finset.Icc (-(N : ℤ)) (N : ℤ), c n * expBasis a n x) * expBasis a (-m) x
+      = 2 * (a : ℂ) * c m := by
+    rw [← hext]
+    field_simp
+  rw [hI]
+  push_cast at hsC ⊢
+  linear_combination ((a : ℂ) * c m) * hsC
+
+/-- Problem 2.19(d): Plancherel's theorem in the form `∫|F|² dk = ∫|f|² dx` for the transform
+`F(k) = (1/√2π) ∫ f(x) e^{−ikx} dx`, for `f` integrable and square integrable.
+STATEMENT ONLY: obtaining it as the limit `a → ∞` of the finite-interval identities needs a
+Riemann-sum convergence argument not formalised here (Mathlib's L² Plancherel uses a different
+normalisation of the Fourier transform). -/
+def plancherel_statement : Prop :=
+  ∀ f : ℝ → ℂ, Integrable f → Integrable (fun x => normSq (f x)) →
+    ∫ k : ℝ, normSq (((1 / √(2 * π) : ℝ) : ℂ) * ∫ x : ℝ, f x * exp (-(I * (k : ℂ)) * (x : ℂ)))
+      = ∫ x : ℝ, normSq (f x)
+
 end Griffiths.Ch2
