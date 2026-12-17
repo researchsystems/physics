@@ -108,10 +108,24 @@ theorem zeeman_eq_7_79 (e ħ m B g mj : ℝ) :
   unfold bohrMagneton
   ring
 
-/-- Griffiths Eq. (7.80): `μ_B = eħ/2m` (the numerical value
-`5.788 × 10⁻⁵ eV/T` is a unit conversion of the SI value and is not formalised
-here; the symbolic definition is `bohrMagneton`). -/
+/-- Griffiths Eq. (7.80): `μ_B = eħ/2m` (symbolic definition). -/
 theorem bohrMagneton_def (e ħ m : ℝ) : bohrMagneton e ħ m = e * ħ / (2 * m) := rfl
+
+/-- Griffiths Eq. (7.80), numerical value `μ_B = 5.788 × 10⁻⁵ eV/T`: in SI units, with
+`ħ = 1.054571817 × 10⁻³⁴ J s` and `m_e = 9.1093837015 × 10⁻³¹ kg`, the quotient `μ_B / e`
+(joules to electron-volts) equals `ħ/2m_e`, which lies in `(5.787, 5.789) × 10⁻⁵`. -/
+theorem bohrMagneton_numeric (e : ℝ) (he : e ≠ 0) :
+    bohrMagneton e (1.054571817e-34 : ℝ) (9.1093837015e-31 : ℝ) / e
+        = (1.054571817e-34 : ℝ) / (2 * (9.1093837015e-31 : ℝ)) ∧
+    (5.787e-5 : ℝ) < (1.054571817e-34 : ℝ) / (2 * (9.1093837015e-31 : ℝ)) ∧
+    (1.054571817e-34 : ℝ) / (2 * (9.1093837015e-31 : ℝ)) < (5.789e-5 : ℝ) := by
+  refine ⟨?_, ?_, ?_⟩
+  · unfold bohrMagneton
+    field_simp
+  · rw [lt_div_iff₀ (by norm_num)]
+    norm_num
+  · rw [div_lt_iff₀ (by norm_num)]
+    norm_num
 
 /-! ## 3. Vector algebra of the spin–orbit scalar product (Eqs. 7.75–7.76) -/
 
@@ -125,8 +139,10 @@ theorem spin_dot_total_vec {V : Type*} [NormedAddCommGroup V] [InnerProductSpace
   have hc : inner ℝ S J = inner ℝ J S := real_inner_comm J S
   linarith
 
-/-- Griffiths Eq. (7.76), quantum form: with `J² = ħ²j(j+1)`, `S² = ħ²s(s+1)`,
-`L² = ħ²ℓ(ℓ+1)`, `S·J = (ħ²/2)[j(j+1) + s(s+1) − ℓ(ℓ+1)]`. -/
+/-- Griffiths Eq. (7.76), with the squared norms replaced by the eigenvalue formulas: for real
+vectors `J`, `S`, `L` in an inner-product space (classical vectors, not operators) with
+`J² = ħ²j(j+1)`, `S² = ħ²s(s+1)`, `L² = ħ²ℓ(ℓ+1)`, `S·J = (ħ²/2)[j(j+1) + s(s+1) − ℓ(ℓ+1)]`.
+This is the algebraic core of the operator identity; the operator identity itself is not proved. -/
 theorem spin_dot_total_eq_7_76 {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
     (ħ j s ℓ : ℝ) (L S J : V) (hLJS : L = J - S)
     (hJ : ‖J‖ ^ 2 = ħ ^ 2 * (j * (j + 1)))
@@ -136,15 +152,21 @@ theorem spin_dot_total_eq_7_76 {V : Type*} [NormedAddCommGroup V] [InnerProductS
   rw [spin_dot_total_vec L S J hLJS, hJ, hS, hL]
   ring
 
-/-- Griffiths Eq. (7.75): the time average of `S` over the precession about the
-fixed `J` is its projection, `⟨S⟩ = (S·J / J²) J`. The projection is parallel to
-`J`, and its dot product with `J` reproduces `S·J`. -/
+/-- Griffiths Eq. (7.75), projection identity (the time average over the precession about `J`
+is not formalised; this is the algebra of the projection). With `P = (S·J / J²) J`:
+(i) `P` is parallel to `J` and `P·J = S·J`, and (ii) the remainder `S − P` is orthogonal to `J`,
+so the component of `S` perpendicular to `J` is the part that averages to zero. -/
 theorem avg_spin_eq_7_75 {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
     (S J : V) (hJ : J ≠ 0) :
-    inner ℝ ((inner ℝ S J / ‖J‖ ^ 2) • J) J = inner ℝ S J := by
+    inner ℝ ((inner ℝ S J / ‖J‖ ^ 2) • J) J = inner ℝ S J ∧
+    inner ℝ (S - (inner ℝ S J / ‖J‖ ^ 2) • J) J = 0 := by
   have hn : ‖J‖ ≠ 0 := norm_ne_zero_iff.mpr hJ
-  rw [real_inner_smul_left, real_inner_self_eq_norm_sq]
-  field_simp
+  constructor
+  · rw [real_inner_smul_left, real_inner_self_eq_norm_sq]
+    field_simp
+  · rw [inner_sub_left, real_inner_smul_left, real_inner_self_eq_norm_sq]
+    field_simp
+    ring
 
 /-- Griffiths Eq. (7.78): with `⟨L + 2S⟩ = (1 + S·J/J²) ⟨J⟩` (because `L + 2S = J + S`),
 the coefficient `1 + S·J/J²` equals the Landé factor `g_J`, using Eq. (7.76) for `S·J`
@@ -559,8 +581,30 @@ theorem problem7_29_W_matrix_gen (β γ a b : ℝ) (ha2 : a ^ 2 = 2 / 3) (hb2 : 
       | (linear_combination (-β) * ha2)
       | (linear_combination β * hb2)
       | (linear_combination (-β) * hb2)
-      | (linear_combination β * (ha2 - hb2))
-      | (linear_combination (-β) * (ha2 - hb2))
+
+/-- Griffiths Problem 7.27 (counting): with fine structure ignored, the eight `n = 2` product
+states have exactly five distinct Zeeman values `m_ℓ + 2m_s ∈ {2, 1, 0, −1, −2}` (the levels
+`E₂ + μ_B B(m_ℓ+2m_s)`, degeneracies `1, 2, 2, 2, 1`). -/
+theorem problem7_27_levels :
+    (Finset.univ.image zeemanDiag : Finset ℝ) = {2, 1, 0, -1, -2} := by
+  ext x
+  simp only [Finset.mem_image, Finset.mem_univ, true_and, Finset.mem_insert,
+    Finset.mem_singleton]
+  constructor
+  · rintro ⟨i, rfl⟩
+    fin_cases i <;> norm_num [zeemanDiag]
+  · rintro (rfl | rfl | rfl | rfl | rfl)
+    · exact ⟨2, by norm_num [zeemanDiag]⟩
+    · exact ⟨0, by norm_num [zeemanDiag]⟩
+    · exact ⟨3, by norm_num [zeemanDiag]⟩
+    · exact ⟨1, by norm_num [zeemanDiag]⟩
+    · exact ⟨7, by norm_num [zeemanDiag]⟩
+
+/-- Problem 7.27: there are exactly five distinct Zeeman levels for `n = 2` when fine structure is
+ignored. -/
+theorem problem7_27_card : (Finset.univ.image zeemanDiag : Finset ℝ).card = 5 := by
+  rw [problem7_27_levels]
+  norm_num
 
 /-- Griffiths Problem 7.29: the printed matrix `−W` of §7.4.3 is `−(H'_Z + H'_fs)` in the
 `ψ₁…ψ₈` basis, with `H'_Z` and `H'_fs` as in `problem7_29_W_matrix_gen` and `a = √(2/3)`,
