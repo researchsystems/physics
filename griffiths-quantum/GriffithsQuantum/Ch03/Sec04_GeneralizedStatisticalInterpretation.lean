@@ -141,15 +141,62 @@ theorem continuousProb_nonneg (c : ℝ → ℂ) {a b : ℝ} (hab : a ≤ b) :
     0 ≤ continuousProb c a b :=
   intervalIntegral.integral_nonneg hab fun _ _ => by positivity
 
-/-- Griffiths Eq. (3.52) (statement only). The position coefficient
+/-- Griffiths Eq. (3.52). The position coefficient
 `c(y) = ⟨g_y|Ψ⟩ = ∫ δ(x − y) Ψ(x,t) dx = Ψ(y,t)` follows from the sifting property of the
 Dirac delta. A `δ` is not a function in Mathlib, so the sifting property is stated as the
-limit of the normalised Gaussian kernels `δ_ε(u) = exp(−u²/ε²)/(ε√π)` for continuous
-integrable `Ψ`. -/
+limit of the normalised Gaussian kernels `δ_ε(u) = exp(−u²/ε²)/(ε√π)` (which integrate to one)
+for continuous integrable `Ψ`; this is the approximate-identity form of the sifting property. -/
 def positionCoeff_statement : Prop :=
   ∀ Ψ : ℝ → ℂ, Continuous Ψ → Integrable Ψ → ∀ y : ℝ,
     Tendsto (fun ε : ℝ => ∫ x : ℝ, ((Real.exp (-((x - y) / ε) ^ 2) / (ε * Real.sqrt Real.pi) : ℝ) : ℂ) * Ψ x)
       (𝓝[>] 0) (𝓝 (Ψ y))
+
+/-- Griffiths Eq. (3.52): proof of `positionCoeff_statement`. The Gaussian kernel with
+`c = 1/(π²ε²)` is the normalised Gaussian `(πc)^{1/2} e^{−π²c u²}` of Mathlib's Fourier-inversion
+approximate identity `Real.tendsto_integral_gaussian_smul'`, which applies to every integrable
+`Ψ` continuous at `y`. -/
+theorem positionCoeff_holds : positionCoeff_statement := by
+  intro Ψ hΨc hΨi y
+  have key := Real.tendsto_integral_gaussian_smul' (V := ℝ) (f := Ψ) hΨi (v := y) hΨc.continuousAt
+  have hA : Tendsto (fun ε : ℝ => Real.pi ^ 2 * ε ^ 2) (𝓝[>] (0 : ℝ)) (𝓝[>] (0 : ℝ)) := by
+    refine tendsto_nhdsWithin_iff.mpr ⟨?_, ?_⟩
+    · have hc : Continuous (fun ε : ℝ => Real.pi ^ 2 * ε ^ 2) := by fun_prop
+      have h0 : Tendsto (fun ε : ℝ => Real.pi ^ 2 * ε ^ 2) (𝓝 (0 : ℝ)) (𝓝 0) := by
+        simpa using hc.tendsto 0
+      exact h0.mono_left nhdsWithin_le_nhds
+    · filter_upwards [self_mem_nhdsWithin] with ε hε
+      exact mul_pos (pow_pos Real.pi_pos 2) (pow_pos hε 2)
+  have hc : Tendsto (fun ε : ℝ => (Real.pi ^ 2 * ε ^ 2)⁻¹) (𝓝[>] (0 : ℝ)) atTop :=
+    hA.inv_tendsto_nhdsGT_zero
+  refine (key.comp hc).congr' ?_
+  filter_upwards [self_mem_nhdsWithin] with ε hε
+  have hε' : 0 < ε := hε
+  simp only [Function.comp_def]
+  congr 1
+  funext x
+  simp only [Module.finrank_self, Nat.cast_one, smul_eq_mul]
+  have hpos : 0 ≤ Real.pi * (Real.pi ^ 2 * ε ^ 2)⁻¹ := by positivity
+  have hsqrt : Real.pi * (Real.pi ^ 2 * ε ^ 2)⁻¹ = (1 / (ε * Real.sqrt Real.pi)) ^ 2 := by
+    rw [div_pow, one_pow, mul_pow, Real.sq_sqrt Real.pi_pos.le]
+    field_simp
+  have hP : ((Real.pi : ℂ) * (((Real.pi ^ 2 * ε ^ 2)⁻¹ : ℝ) : ℂ)) ^ ((1 : ℂ) / 2)
+      = ((1 / (ε * Real.sqrt Real.pi) : ℝ) : ℂ) := by
+    have e : ((Real.pi : ℂ) * (((Real.pi ^ 2 * ε ^ 2)⁻¹ : ℝ) : ℂ))
+        = (((Real.pi * (Real.pi ^ 2 * ε ^ 2)⁻¹ : ℝ)) : ℂ) := by push_cast; ring
+    rw [e, show ((1 : ℂ) / 2) = ((1 / 2 : ℝ) : ℂ) by norm_num, ← Complex.ofReal_cpow hpos,
+      ← Real.sqrt_eq_rpow, hsqrt, Real.sqrt_sq (by positivity)]
+  have hE : -(Real.pi : ℂ) ^ 2 * (((Real.pi ^ 2 * ε ^ 2)⁻¹ : ℝ) : ℂ) * ((‖y - x‖ : ℝ) : ℂ) ^ 2
+      = ((-((x - y) / ε) ^ 2 : ℝ) : ℂ) := by
+    have habs : ((|y - x| : ℝ) : ℂ) ^ 2 = (((x - y) ^ 2 : ℝ) : ℂ) := by
+      rw [← Complex.ofReal_pow, sq_abs]; push_cast; ring
+    rw [Real.norm_eq_abs, habs]
+    push_cast
+    field_simp
+  have hR : ((Real.exp (-((x - y) / ε) ^ 2) / (ε * Real.sqrt Real.pi) : ℝ) : ℂ)
+      = ((1 / (ε * Real.sqrt Real.pi) : ℝ) : ℂ) * cexp ((-((x - y) / ε) ^ 2 : ℝ) : ℂ) := by
+    push_cast
+    ring
+  rw [hR, ← hE, ← hP]
 
 /-! ## 3. Momentum-space wave function: Eqs. (3.53)–(3.56) -/
 
