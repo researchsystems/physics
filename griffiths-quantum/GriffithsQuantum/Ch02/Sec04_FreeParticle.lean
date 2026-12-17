@@ -720,4 +720,122 @@ def plancherel_statement : Prop :=
     ∫ k : ℝ, normSq (((1 / √(2 * π) : ℝ) : ℂ) * ∫ x : ℝ, f x * exp (-(I * (k : ℂ)) * (x : ℂ)))
       = ∫ x : ℝ, normSq (f x)
 
+/-! ## The general solution and Eq. (2.105) -/
+
+/-- Griffiths Eq. (2.101): the general solution `Ψ(x,t) = (1/√2π) ∫ φ(k) e^{i(kx − ħk²t/2m)} dk`
+(a definition; the integral is the Lebesgue integral over `k ∈ ℝ`). -/
+def generalSolution (ħ m : ℝ) (φ : ℝ → ℂ) (x t : ℝ) : ℂ :=
+  ((1 / √(2 * π) : ℝ) : ℂ) * ∫ k : ℝ, φ k * exp (I * ((k * x - ħ * k ^ 2 * t / (2 * m) : ℝ) : ℂ))
+
+/-- Scalar identity behind Eq. (2.105): `(1/√2π)(1/√(πa)) = 1/(π√(2a))`. -/
+theorem scalar_two_pi_pi_a {a : ℝ} (ha : 0 < a) :
+    (1 / √(2 * π)) * (1 / √(π * a)) = 1 / (π * √(2 * a)) := by
+  have hm : √(2 * π) * √(π * a) = π * √(2 * a) := by
+    rw [← Real.sqrt_mul (by positivity), show 2 * π * (π * a) = (π * √(2 * a)) ^ 2 by
+      rw [mul_pow, Real.sq_sqrt (by positivity)]; ring, Real.sqrt_sq (by positivity)]
+  rw [div_mul_div_comm, one_mul, hm]
+
+/-- Griffiths Eq. (2.105): for the box of Example 2.6 (with `A = 1/√2a`), the general solution
+is `Ψ(x,t) = (1/π√2a) ∫ [sin(ka)/k] e^{i(kx − ħk²t/2m)} dk`. The integrand is written as
+`sin(ka)/k` for every `k` (at `k = 0` it is a null set, so the value is irrelevant). -/
+theorem ex26_eq_2_105 {ħ m a : ℝ} (ha : 0 < a) (x t : ℝ) :
+    generalSolution ħ m (ex26Phi a) x t
+      = ((1 / (π * √(2 * a)) : ℝ) : ℂ) * ∫ k : ℝ,
+          ((Real.sin (k * a) / k : ℝ) : ℂ) * exp (I * ((k * x - ħ * k ^ 2 * t / (2 * m) : ℝ) : ℂ)) := by
+  have hae : ∀ᵐ k ∂(volume : Measure ℝ), k ≠ 0 := compl_mem_ae_iff.mpr (measure_singleton 0)
+  unfold generalSolution
+  rw [← integral_const_mul, ← integral_const_mul]
+  apply integral_congr_ae
+  filter_upwards [hae] with k hk
+  rw [ex26_phi_formula a k ha hk]
+  have hreal : (1 / √(2 * π)) * (Real.sin (k * a) / (k * √(π * a)))
+      = (1 / (π * √(2 * a))) * (Real.sin (k * a) / k) := by
+    rw [← scalar_two_pi_pi_a ha]
+    ring
+  have hr : ((1 / √(2 * π) : ℝ) : ℂ) * ((Real.sin (k * a) / (k * √(π * a)) : ℝ) : ℂ)
+      = ((1 / (π * √(2 * a)) : ℝ) : ℂ) * ((Real.sin (k * a) / k : ℝ) : ℂ) := by
+    exact_mod_cast hreal
+  linear_combination (exp (I * ((k * x - ħ * k ^ 2 * t / (2 * m) : ℝ) : ℂ))) * hr
+
+/-! ## Problem 2.21: the Gaussian wave packet (ħ = 1, as in Eq. 2.111) -/
+
+/-- The fourth root `(2a/π)^{1/4}` written as `√(√(2a/π))`. -/
+def quarterRoot (c : ℝ) : ℝ := √(√c)
+
+/-- Gaussian initial wave function `Ψ(x,0) = A e^{−ax²}` (Griffiths Problem 2.21). -/
+def gaussInit (a : ℝ) (A : ℂ) (x : ℝ) : ℂ := A * ((Real.exp (-a * x ^ 2) : ℝ) : ℂ)
+
+/-- Griffiths Problem 2.21(a), integral: `∫|A e^{−ax²}|² dx = |A|² √(π/2a)`. -/
+theorem problem2_21a_integral {a : ℝ} (ha : 0 < a) (A : ℂ) :
+    ∫ x : ℝ, normSq (gaussInit a A x) = normSq A * √(π / (2 * a)) := by
+  have h : ∀ x : ℝ, normSq (gaussInit a A x) = normSq A * Real.exp (-(2 * a) * x ^ 2) := by
+    intro x
+    unfold gaussInit
+    rw [Complex.normSq_mul, Complex.normSq_ofReal, ← Real.exp_add,
+      show -a * x ^ 2 + -a * x ^ 2 = -(2 * a) * x ^ 2 by ring]
+  simp only [h]
+  rw [integral_const_mul, integral_gaussian]
+
+/-- Griffiths Problem 2.21(a): with `A = (2a/π)^{1/4}` the packet is normalized. -/
+theorem problem2_21a_normalized {a : ℝ} (ha : 0 < a) :
+    ∫ x : ℝ, normSq (gaussInit a ((quarterRoot (2 * a / π) : ℝ) : ℂ) x) = 1 := by
+  rw [problem2_21a_integral ha, Complex.normSq_ofReal]
+  have hq : quarterRoot (2 * a / π) * quarterRoot (2 * a / π) = √(2 * a / π) :=
+    Real.mul_self_sqrt (Real.sqrt_nonneg _)
+  rw [hq, ← Real.sqrt_mul (by positivity), show 2 * a / π * (π / (2 * a)) = 1 by
+    field_simp, Real.sqrt_one]
+
+/-- Griffiths Eq. (2.111): `γ = √(1 + 2iat/m)` (principal branch, `ħ = 1`). -/
+def gammaPacket (a m t : ℝ) : ℂ := (1 + I * ((2 * a * t / m : ℝ) : ℂ)) ^ (1 / 2 : ℂ)
+
+/-- Griffiths Eq. (2.111): `Ψ(x,t) = (2a/π)^{1/4} (1/γ) e^{−ax²/γ²}` (`ħ = 1`). -/
+def gaussPacket (a m : ℝ) (x t : ℝ) : ℂ :=
+  ((quarterRoot (2 * a / π) : ℝ) : ℂ) * (gammaPacket a m t)⁻¹
+    * exp (-(a : ℂ) * (x : ℂ) ^ 2 * ((gammaPacket a m t) ^ 2)⁻¹)
+
+/-- `γ² = 1 + 2iat/m` (Griffiths Eq. 2.111). -/
+theorem gammaPacket_sq (a m t : ℝ) :
+    gammaPacket a m t ^ 2 = 1 + I * ((2 * a * t / m : ℝ) : ℂ) := by
+  unfold gammaPacket
+  have h2 : (1 / 2 : ℂ) = ((2 : ℕ) : ℂ)⁻¹ := by norm_num
+  rw [h2, Complex.cpow_nat_inv_pow _ (by norm_num)]
+
+/-- `γ ≠ 0`, since `Re(γ²) = 1`. -/
+theorem gammaPacket_ne_zero (a m t : ℝ) : gammaPacket a m t ≠ 0 := by
+  intro h
+  have h2 := gammaPacket_sq a m t
+  rw [h] at h2
+  have hre := congrArg Complex.re h2
+  simp at hre
+
+set_option maxHeartbeats 400000 in
+/-- The derivative `dγ/dt = ia/(mγ)`, from `γ² = 1 + 2iat/m` (Griffiths Eq. 2.111). -/
+theorem gammaPacket_hasDerivAt (a m t : ℝ) :
+    HasDerivAt (fun s : ℝ => gammaPacket a m s) (I * a / (m * gammaPacket a m t)) t := by
+  have hu : HasDerivAt (fun s : ℝ => 1 + I * ((2 * a * s / m : ℝ) : ℂ)) (I * ((2 * a / m : ℝ) : ℂ)) t := by
+    have h1 : HasDerivAt (fun s : ℝ => (2 * a * s / m : ℝ)) (2 * a / m) t :=
+      (((hasDerivAt_id t).const_mul (2 * a)).div_const m).congr_deriv (by simp)
+    have h2 : HasDerivAt (fun s : ℝ => ((2 * a * s / m : ℝ) : ℂ)) ((2 * a / m : ℝ) : ℂ) t :=
+      h1.ofReal_comp
+    exact ((h2.const_mul I).const_add 1)
+  have hslit : (1 + I * ((2 * a * t / m : ℝ) : ℂ)) ∈ Complex.slitPlane := by
+    rw [Complex.mem_slitPlane_iff]
+    left
+    simp
+  have hd := (Complex.hasStrictDerivAt_cpow_const (c := (1 / 2 : ℂ)) hslit).hasDerivAt.comp t hu
+  have hγ0 := gammaPacket_ne_zero a m t
+  have hsq := gammaPacket_sq a m t
+  have hgam : (1 + I * ((2 * a * t / m : ℝ) : ℂ)) ^ (1 / 2 : ℂ) = gammaPacket a m t := rfl
+  have hu0 : (1 + I * ((2 * a * t / m : ℝ) : ℂ)) ≠ 0 := by
+    rw [← hsq]
+    exact pow_ne_zero 2 hγ0
+  have hfun : (fun s : ℝ => gammaPacket a m s)
+      = (fun z : ℂ => z ^ (1 / 2 : ℂ)) ∘ (fun s : ℝ => 1 + I * ((2 * a * s / m : ℝ) : ℂ)) := rfl
+  rw [hfun]
+  refine hd.congr_deriv ?_
+  try dsimp only
+  rw [Complex.cpow_sub _ _ hu0, Complex.cpow_one, hgam, ← hsq]
+  push_cast
+  field_simp
+
 end Griffiths.Ch2
