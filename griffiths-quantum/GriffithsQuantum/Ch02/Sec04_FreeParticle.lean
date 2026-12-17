@@ -911,6 +911,18 @@ theorem normSq_exp_eq (z : ℂ) : normSq (exp z) = Real.exp (2 * z.re) := by
   rw [Complex.normSq_eq_norm_sq, Complex.norm_exp, sq, ← Real.exp_add]
   ring_nf
 
+/-- Griffiths Eq. (2.111) at `t = 0`: the packet reduces to the initial wave function
+`(2a/π)^{1/4} e^{−ax²}` of Problem 2.21 (since `γ(0) = 1`). -/
+theorem gaussPacket_initial (a m x : ℝ) :
+    gaussPacket a m x 0 = gaussInit a ((quarterRoot (2 * a / π) : ℝ) : ℂ) x := by
+  have h1 : gammaPacket a m 0 = 1 := by
+    unfold gammaPacket
+    simp
+  unfold gaussPacket gaussInit
+  rw [h1]
+  simp [Complex.ofReal_exp]
+
+
 /-- Griffiths Problem 2.21(c): `|Ψ(x,t)|² = √(2w/π) e^{−2wx²}` with
 `w = a/(1 + (2at/m)²)` (proved below, with this `w`).
 
