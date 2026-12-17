@@ -589,6 +589,81 @@ lemma hasDerivAt_P2 (t : ℝ) : HasDerivAt (fun t : ℝ => (3 * t ^ 2 - 1) / 2) 
   convert h3 using 1
   ring
 
+/-! ### Table 4.1: `P₃`, `P₄` via polynomial iterated derivatives; `P₅` statement only -/
+
+section LegendrePolynomials
+
+open Polynomial
+
+lemma iter_deriv_poly_aux (k : ℕ) : ∀ Q : ℝ[X],
+    deriv^[k] (fun s : ℝ => Q.eval s) = fun t => (derivative^[k] Q).eval t := by
+  induction k with
+  | zero => intro Q; simp
+  | succ k ih =>
+    intro Q
+    rw [Function.iterate_succ_apply, Function.iterate_succ_apply]
+    have h1 : deriv (fun s : ℝ => Q.eval s) = fun t => (derivative Q).eval t :=
+      funext fun t => Polynomial.deriv Q
+    rw [h1]
+    exact ih (derivative Q)
+
+lemma iteratedDeriv_poly_eval (k : ℕ) (Q : ℝ[X]) (x : ℝ) :
+    iteratedDeriv k (fun s : ℝ => Q.eval s) x = (derivative^[k] Q).eval x := by
+  rw [iteratedDeriv_eq_iterate, iter_deriv_poly_aux]
+
+/-- Table 4.1: `P₃(x) = (5x³ − 3x)/2`. -/
+theorem legendreP_three (x : ℝ) : legendreP 3 x = (5 * x ^ 3 - 3 * x) / 2 := by
+  have hP : (fun t : ℝ => (t ^ 2 - 1) ^ 3)
+      = fun t : ℝ => (X ^ 6 - 3 * X ^ 4 + 3 * X ^ 2 - 1 : ℝ[X]).eval t := by
+    funext t; simp only [eval_sub, eval_add, eval_mul, eval_pow, eval_X, eval_ofNat, eval_one]; ring
+  have hd : derivative^[3] (X ^ 6 - 3 * X ^ 4 + 3 * X ^ 2 - 1 : ℝ[X])
+      = 120 * X ^ 3 - 72 * X := by
+    simp only [Function.iterate_succ, Function.iterate_zero, Function.comp_apply, id,
+      derivative_sub, derivative_add, derivative_mul, derivative_X_pow, derivative_one,
+      derivative_ofNat, map_natCast]
+    norm_num
+    ring
+  unfold legendreP
+  rw [hP, iteratedDeriv_poly_eval, hd]
+  norm_num [Nat.factorial]
+  ring
+
+/-- Table 4.1: `P₄(x) = (35x⁴ − 30x² + 3)/8`. -/
+theorem legendreP_four (x : ℝ) : legendreP 4 x = (35 * x ^ 4 - 30 * x ^ 2 + 3) / 8 := by
+  have hP : (fun t : ℝ => (t ^ 2 - 1) ^ 4)
+      = fun t : ℝ => (X ^ 8 - 4 * X ^ 6 + 6 * X ^ 4 - 4 * X ^ 2 + 1 : ℝ[X]).eval t := by
+    funext t; simp only [eval_sub, eval_add, eval_mul, eval_pow, eval_X, eval_ofNat, eval_one]; ring
+  have hd : derivative^[4] (X ^ 8 - 4 * X ^ 6 + 6 * X ^ 4 - 4 * X ^ 2 + 1 : ℝ[X])
+      = 1680 * X ^ 4 - 1440 * X ^ 2 + 144 := by
+    simp only [Function.iterate_succ, Function.iterate_zero, Function.comp_apply, id,
+      derivative_sub, derivative_add, derivative_mul, derivative_X_pow, derivative_one,
+      derivative_ofNat, map_natCast]
+    norm_num
+    ring
+  unfold legendreP
+  rw [hP, iteratedDeriv_poly_eval, hd]
+  norm_num [Nat.factorial]
+  ring
+
+/-- Table 4.1: `P₅(x) = (63x⁵ − 70x³ + 15x)/8`, statement only. The explicit fifth derivative
+`(d/dx)⁵ (x²−1)⁵ = 30240x⁵ − 33600x³ + 7200x` is correct, but the kernel check of the
+`ℝ[X]`-polynomial computation times out at the default limits, so the proof is not included. -/
+def legendreP_five_statement : Prop :=
+  ∀ x : ℝ, legendreP 5 x = (63 * x ^ 5 - 70 * x ^ 3 + 15 * x) / 8
+
+end LegendrePolynomials
+
+/-- Parity of the Legendre polynomials `P₀,…,P₄` (checked from the closed forms in Table 4.1):
+`P_ℓ(−x) = (−1)^ℓ P_ℓ(x)`. The general case needs the Rodrigues formula and is not formalised. -/
+theorem legendreP_parity_le_four (ℓ : ℕ) (hℓ : ℓ ≤ 4) (x : ℝ) :
+    legendreP ℓ (-x) = (-1) ^ ℓ * legendreP ℓ x := by
+  interval_cases ℓ
+  · simp [legendreP_zero]
+  · simp [legendreP_one]
+  · rw [legendreP_two, legendreP_two]; ring
+  · rw [legendreP_three, legendreP_three]; ring
+  · rw [legendreP_four, legendreP_four]; ring
+
 /-- Table 4.2 entry: `P₂¹(x) = −3x√(1 − x²)` (from Eq. 4.27 and `P₂` above). -/
 theorem assocLegendre_two_one (x : ℝ) :
     assocLegendre 2 1 x = -3 * x * Real.sqrt (1 - x ^ 2) := by
