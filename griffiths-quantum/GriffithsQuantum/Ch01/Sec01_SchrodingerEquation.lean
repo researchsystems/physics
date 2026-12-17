@@ -36,10 +36,17 @@ namespace Griffiths.Ch1
 
 /-- Griffiths Eq. (1.1): the time-dependent Schrödinger equation
 `iħ ∂Ψ/∂t = −(ħ²/2m) ∂²Ψ/∂x² + V Ψ` for a potential `V(x)` that does not
-depend on time. (This is `Quantum.SchrodingerEq` with `V(x,t) = V(x)`.)
+depend on time. (This is `Quantum.SchrodingerEq` with `V(x,t) = V(x)`; the book's
+general Eq. (1.1) allows `V(x,t)`, see `SchrodingerEq_superpose`.)
 The parameters `ħ` and `m` are not assumed positive in this predicate; the
 physical positivity hypotheses `0 < ħ`, `0 < m` should be added by any downstream
-result that uses the physical constants. -/
+result that uses the physical constants.
+
+Warning: `∂Ψ/∂t` and `∂²Ψ/∂x²` are Lean's `deriv`, which returns `0` where a function is
+not differentiable. So `TDSE` alone accepts junk "solutions" (e.g. with `V = 0`,
+`Ψ(x,t) = 1_ℚ(x) · 1_ℚ(t)` satisfies it). The predicate is meaningful only together
+with differentiability hypotheses (in `t`, and twice in `x`), which downstream results
+must state explicitly. -/
 def TDSE (ħ m : ℝ) (V : ℝ → ℝ) (Ψ : ℝ → ℝ → ℂ) : Prop :=
   SchrodingerEq ħ m (fun x _ => V x) Ψ
 
@@ -49,9 +56,9 @@ theorem TDSE_iff (ħ m : ℝ) (V : ℝ → ℝ) (Ψ : ℝ → ℝ → ℂ) :
       + (V x : ℂ) * Ψ x t :=
   Iff.rfl
 
-/-- Linearity of `∂/∂x` on a superposition `a Ψ₁ + b Ψ₂` (Griffiths §1.1; used
-for the superposition principle of Example 1.1). Differentiability in `x` is
-a standing regularity hypothesis. -/
+/-- Linearity of `∂/∂x` on a superposition `a Ψ₁ + b Ψ₂`. Supporting lemma (not stated in
+§1.1–1.2): Eq. (1.1) is linear, which underlies the interference of Example 1.1; used
+explicitly in §2.1. Differentiability in `x` is a standing regularity hypothesis. -/
 theorem pdx_superpose (Ψ₁ Ψ₂ : ℝ → ℝ → ℂ) (a b : ℂ) (t : ℝ)
     (h₁ : Differentiable ℝ (fun y => Ψ₁ y t)) (h₂ : Differentiable ℝ (fun y => Ψ₂ y t)) :
     (fun y => pdx (fun y s => a * Ψ₁ y s + b * Ψ₂ y s) y t) =
@@ -65,7 +72,8 @@ theorem pdx_superpose (Ψ₁ Ψ₂ : ℝ → ℝ → ℂ) (a b : ℂ) (t : ℝ)
   · exact hA
   · exact hB
 
-/-- Linearity of `∂/∂t` on a superposition (Griffiths §1.1). -/
+/-- Linearity of `∂/∂t` on a superposition. Supporting lemma (not stated in §1.1–1.2);
+see `pdx_superpose`. -/
 theorem pdt_superpose (Ψ₁ Ψ₂ : ℝ → ℝ → ℂ) (a b : ℂ) (x t : ℝ)
     (h₁ : Differentiable ℝ (fun s => Ψ₁ x s)) (h₂ : Differentiable ℝ (fun s => Ψ₂ x s)) :
     pdt (fun y s => a * Ψ₁ y s + b * Ψ₂ y s) x t = a * pdt Ψ₁ x t + b * pdt Ψ₂ x t := by
@@ -77,7 +85,8 @@ theorem pdt_superpose (Ψ₁ Ψ₂ : ℝ → ℝ → ℂ) (a b : ℂ) (x t : ℝ
   · exact hA
   · exact hB
 
-/-- Linearity of `∂²/∂x²` on a superposition (Griffiths §1.1). -/
+/-- Linearity of `∂²/∂x²` on a superposition. Supporting lemma (not stated in §1.1–1.2);
+see `pdx_superpose`. -/
 theorem pdx2_superpose (Ψ₁ Ψ₂ : ℝ → ℝ → ℂ) (a b : ℂ) (x t : ℝ)
     (h₁ : Differentiable ℝ (fun y => Ψ₁ y t)) (h₂ : Differentiable ℝ (fun y => Ψ₂ y t))
     (h₁' : Differentiable ℝ (fun y => pdx Ψ₁ y t))
@@ -91,10 +100,30 @@ theorem pdx2_superpose (Ψ₁ Ψ₂ : ℝ → ℝ → ℂ) (a b : ℂ) (x t : �
   · exact hA
   · exact hB
 
-/-- Griffiths §1.1 (superposition principle for Eq. 1.1): if `Ψ₁` and `Ψ₂` solve the
-time-dependent Schrödinger equation with the same potential, so does any linear
-combination `a Ψ₁ + b Ψ₂`. Standing regularity hypotheses: `Ψ_i` is differentiable in
-`t` for each `x`, and in `x` (together with `∂Ψ_i/∂x`) for each `t`. -/
+/-- Griffiths Eq. (1.1) superposition, for the general potential `V(x,t)` of the book's
+Eq. (1.1) (Core `SchrodingerEq`): if `Ψ₁` and `Ψ₂` solve the time-dependent Schrödinger
+equation with the same potential, so does any linear combination `a Ψ₁ + b Ψ₂`.
+Supporting lemma (not stated in §1.1–1.2; the linearity underlies Example 1.1 and is used
+explicitly in §2.1). Standing regularity hypotheses: `Ψ_i` is differentiable in `t` for
+each `x`, and in `x` (together with `∂Ψ_i/∂x`) for each `t`. -/
+theorem SchrodingerEq_superpose {ħ m : ℝ} {V : ℝ → ℝ → ℝ} (Ψ₁ Ψ₂ : ℝ → ℝ → ℂ) (a b : ℂ)
+    (h₁ : SchrodingerEq ħ m V Ψ₁) (h₂ : SchrodingerEq ħ m V Ψ₂)
+    (ht₁ : ∀ x, Differentiable ℝ (fun s => Ψ₁ x s))
+    (ht₂ : ∀ x, Differentiable ℝ (fun s => Ψ₂ x s))
+    (hx₁ : ∀ t, Differentiable ℝ (fun y => Ψ₁ y t))
+    (hx₂ : ∀ t, Differentiable ℝ (fun y => Ψ₂ y t))
+    (hxx₁ : ∀ t, Differentiable ℝ (fun y => pdx Ψ₁ y t))
+    (hxx₂ : ∀ t, Differentiable ℝ (fun y => pdx Ψ₂ y t)) :
+    SchrodingerEq ħ m V (fun y s => a * Ψ₁ y s + b * Ψ₂ y s) := by
+  intro x t
+  rw [pdt_superpose Ψ₁ Ψ₂ a b x t (ht₁ x) (ht₂ x),
+    pdx2_superpose Ψ₁ Ψ₂ a b x t (hx₁ t) (hx₂ t) (hxx₁ t) (hxx₂ t)]
+  have e₁ := h₁ x t
+  have e₂ := h₂ x t
+  linear_combination a * e₁ + b * e₂
+
+/-- Griffiths Eq. (1.1) superposition for the time-independent potential `V(x)`
+(the `TDSE` special case of `SchrodingerEq_superpose`). Same regularity hypotheses. -/
 theorem TDSE_superpose {ħ m : ℝ} {V : ℝ → ℝ} (Ψ₁ Ψ₂ : ℝ → ℝ → ℂ) (a b : ℂ)
     (h₁ : TDSE ħ m V Ψ₁) (h₂ : TDSE ħ m V Ψ₂)
     (ht₁ : ∀ x, Differentiable ℝ (fun s => Ψ₁ x s))
@@ -103,14 +132,8 @@ theorem TDSE_superpose {ħ m : ℝ} {V : ℝ → ℝ} (Ψ₁ Ψ₂ : ℝ → ℝ
     (hx₂ : ∀ t, Differentiable ℝ (fun y => Ψ₂ y t))
     (hxx₁ : ∀ t, Differentiable ℝ (fun y => pdx Ψ₁ y t))
     (hxx₂ : ∀ t, Differentiable ℝ (fun y => pdx Ψ₂ y t)) :
-    TDSE ħ m V (fun y s => a * Ψ₁ y s + b * Ψ₂ y s) := by
-  dsimp only [TDSE, SchrodingerEq] at h₁ h₂ ⊢
-  intro x t
-  rw [pdt_superpose Ψ₁ Ψ₂ a b x t (ht₁ x) (ht₂ x),
-    pdx2_superpose Ψ₁ Ψ₂ a b x t (hx₁ t) (hx₂ t) (hxx₁ t) (hxx₂ t)]
-  have e₁ := h₁ x t
-  have e₂ := h₂ x t
-  linear_combination a * e₁ + b * e₂
+    TDSE ħ m V (fun y s => a * Ψ₁ y s + b * Ψ₂ y s) :=
+  SchrodingerEq_superpose (V := fun x _ => V x) Ψ₁ Ψ₂ a b h₁ h₂ ht₁ ht₂ hx₁ hx₂ hxx₁ hxx₂
 
 /-- Griffiths Eq. (1.2): `ħ = h / 2π`, with `h` Planck's (original) constant. -/
 def reducedPlanck (h : ℝ) : ℝ := h / (2 * Real.pi)
@@ -122,8 +145,9 @@ theorem reducedPlanck_mul_two_pi (h : ℝ) : reducedPlanck h * (2 * Real.pi) = h
 
 /-- Griffiths Eq. (1.2), numerical value. With the SI value `h = 6.62607015 × 10⁻³⁴ J s`,
 `h/2π` agrees with the printed `ħ = 1.054573 × 10⁻³⁴ J s` to within `2 × 10⁻⁴⁰ J s`
-(a relative difference of about `1.7 × 10⁻⁷`, i.e. the seventh significant figure;
-the printed value appears to be a stale CODATA figure). -/
+(`|Δ| ≈ 1.2 × 10⁻⁴⁰ J s`, a relative difference of about `1.1 × 10⁻⁶`, i.e. the last
+printed digit is off by one; the printed value matches CODATA 1986, `1.05457266 × 10⁻³⁴`,
+and appears to be a stale constant). -/
 theorem reducedPlanck_numerical :
     |reducedPlanck 6.62607015e-34 - 1.054573e-34| < 2e-40 := by
   have hpos : (0 : ℝ) < 2 * Real.pi := by positivity
@@ -178,6 +202,21 @@ theorem energy_conserved {m : ℝ} {F : ℝ → ℝ → ℝ} {V : ℝ → ℝ} {
     fun t => (hderiv t).differentiableAt
   intro s t
   exact is_const_of_deriv_eq_zero hdiff (fun u => by rw [(hderiv u).deriv, hzero u]) s t
+
+/-- Griffiths §1.1 (statement only; the proof needs ODE uniqueness for the first-order system
+`(x, ẋ)' = (ẋ, −V'(x)/m)` via Mathlib's `ODE_solution_unique`, not carried out here): Newton's
+law with a Lipschitz force, together with the initial position and velocity at `t = 0`,
+determines the trajectory for all `t`. Two twice-differentiable solutions with the same
+`x(0)` and `ẋ(0)` coincide. The hypotheses are `m ≠ 0`, `V'` Lipschitz, and differentiability
+of `x` and `ẋ`. -/
+def NewtonDeterminism_statement (m : ℝ) (V : ℝ → ℝ) : Prop :=
+  (m ≠ 0) → (∃ K : NNReal, LipschitzWith K (deriv V)) →
+    ∀ x₁ x₂ : ℝ → ℝ,
+      NewtonLaw m (fun x _ => -deriv V x) x₁ → NewtonLaw m (fun x _ => -deriv V x) x₂ →
+      Differentiable ℝ x₁ → Differentiable ℝ x₂ →
+      Differentiable ℝ (deriv x₁) → Differentiable ℝ (deriv x₂) →
+      x₁ 0 = x₂ 0 → deriv x₁ 0 = deriv x₂ 0 →
+      ∀ t, x₁ t = x₂ t
 
 /-! ## §1.2 The statistical interpretation -/
 
