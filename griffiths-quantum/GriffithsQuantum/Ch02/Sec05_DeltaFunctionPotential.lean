@@ -484,4 +484,357 @@ theorem barrier_same_coefficients (β : ℝ) :
     (-β) ^ 2 / (1 + (-β) ^ 2) = β ^ 2 / (1 + β ^ 2) := by
   rw [neg_sq]
 
+/-! ## Problem 2.25: the bound state is orthogonal to the scattering states -/
+
+namespace Problem2_25
+
+/-- Griffiths Problem 2.25: the bound state `ψ_b(x) = B e^{−κ|x|}` (`κ = mα/ħ²`, Eq. 2.132)
+is orthogonal to every scattering state `ψ_s` satisfying the matching conditions (Eqs. 2.136
+and 2.138): `∫ ψ_b* ψ_s dx = 0`. Stated for `κ, k > 0` with `βk = κ` (so `β = mα/(ħ²k)`). -/
+theorem bound_orthogonal_scattering (κ k β Bb : ℝ) (hκ : 0 < κ) (hk : 0 < k) (hβ : β * k = κ)
+    (A B F G : ℂ) (hcont : F + G = A + B)
+    (hjump : F - G = A * (1 + 2 * I * (β : ℂ)) - B * (1 - 2 * I * (β : ℂ))) :
+    ∫ x, (starRingEnd ℂ) (boundPsi Bb κ x) * scatPsi A B F G k x = 0 := by
+  have hβC : (β : ℂ) * (k : ℂ) = (κ : ℂ) := by exact_mod_cast hβ
+  have hE : (A + G) * ((κ : ℂ) - I * (k : ℂ)) + (B + F) * ((κ : ℂ) + I * (k : ℂ)) = 0 := by
+    linear_combination ((k : ℂ) * (β : ℂ)) * hcont + (I * (k : ℂ)) * hjump
+      + (-(A + B + F + G)) * hβC + (2 * (k : ℂ) * (β : ℂ) * (A + B)) * Complex.I_sq
+  have ha1 : (κ : ℂ) + I * (k : ℂ) ≠ 0 :=
+    fun h => hκ.ne' (by have := congrArg Complex.re h; simpa using this)
+  have ha2 : (κ : ℂ) - I * (k : ℂ) ≠ 0 :=
+    fun h => hκ.ne' (by have := congrArg Complex.re h; simpa using this)
+  have hb1 : -(κ : ℂ) + I * (k : ℂ) ≠ 0 :=
+    fun h => hκ.ne' (by have := congrArg Complex.re h; simp at this; linarith)
+  have hb2 : -(κ : ℂ) - I * (k : ℂ) ≠ 0 :=
+    fun h => hκ.ne' (by have := congrArg Complex.re h; simp at this; linarith)
+  have hre1 : 0 < ((κ : ℂ) + I * (k : ℂ)).re := by simp [hκ]
+  have hre2 : 0 < ((κ : ℂ) - I * (k : ℂ)).re := by simp [hκ]
+  have hreb1 : (-(κ : ℂ) + I * (k : ℂ)).re < 0 := by simp; linarith
+  have hreb2 : (-(κ : ℂ) - I * (k : ℂ)).re < 0 := by simp; linarith
+  -- pointwise forms on each half line
+  have hpt1 : ∀ x : ℝ, x ≤ 0 → (starRingEnd ℂ) (boundPsi Bb κ x) * scatPsi A B F G k x
+      = (Bb : ℂ) * A * Complex.exp (((κ : ℂ) + I * (k : ℂ)) * (x : ℂ))
+        + (Bb : ℂ) * B * Complex.exp (((κ : ℂ) - I * (k : ℂ)) * (x : ℂ)) := by
+    intro x hx
+    have hc : (starRingEnd ℂ) (boundPsi Bb κ x) = (Bb : ℂ) * Complex.exp ((κ : ℂ) * (x : ℂ)) := by
+      rw [boundPsi, Complex.conj_ofReal, if_pos hx, Complex.ofReal_mul, Complex.ofReal_exp,
+        Complex.ofReal_mul]
+    have e1 : Complex.exp (((κ : ℂ) + I * (k : ℂ)) * (x : ℂ))
+        = Complex.exp ((κ : ℂ) * (x : ℂ)) * Complex.exp (I * (k : ℂ) * (x : ℂ)) := by
+      rw [← Complex.exp_add]
+      congr 1
+      ring
+    have e2 : Complex.exp (((κ : ℂ) - I * (k : ℂ)) * (x : ℂ))
+        = Complex.exp ((κ : ℂ) * (x : ℂ)) * Complex.exp (-(I * (k : ℂ)) * (x : ℂ)) := by
+      rw [← Complex.exp_add]
+      congr 1
+      ring
+    rw [hc, e1, e2, scatPsi, if_pos hx, planeWaves]
+    ring
+  have hpt2 : ∀ x : ℝ, 0 < x → (starRingEnd ℂ) (boundPsi Bb κ x) * scatPsi A B F G k x
+      = (Bb : ℂ) * F * Complex.exp ((-(κ : ℂ) + I * (k : ℂ)) * (x : ℂ))
+        + (Bb : ℂ) * G * Complex.exp ((-(κ : ℂ) - I * (k : ℂ)) * (x : ℂ)) := by
+    intro x hx
+    have hx' : ¬ x ≤ 0 := not_le.mpr hx
+    have hc : (starRingEnd ℂ) (boundPsi Bb κ x) = (Bb : ℂ) * Complex.exp (-(κ : ℂ) * (x : ℂ)) := by
+      rw [boundPsi, Complex.conj_ofReal, if_neg hx', Complex.ofReal_mul, Complex.ofReal_exp,
+        Complex.ofReal_mul, Complex.ofReal_neg]
+    have e1 : Complex.exp ((-(κ : ℂ) + I * (k : ℂ)) * (x : ℂ))
+        = Complex.exp (-(κ : ℂ) * (x : ℂ)) * Complex.exp (I * (k : ℂ) * (x : ℂ)) := by
+      rw [← Complex.exp_add]
+      congr 1
+      ring
+    have e2 : Complex.exp ((-(κ : ℂ) - I * (k : ℂ)) * (x : ℂ))
+        = Complex.exp (-(κ : ℂ) * (x : ℂ)) * Complex.exp (-(I * (k : ℂ)) * (x : ℂ)) := by
+      rw [← Complex.exp_add]
+      congr 1
+      ring
+    rw [hc, e1, e2, scatPsi, if_neg hx', planeWaves]
+    ring
+  have hI1 : MeasureTheory.IntegrableOn (fun x : ℝ => (Bb : ℂ) * A
+      * Complex.exp (((κ : ℂ) + I * (k : ℂ)) * (x : ℂ))
+      + (Bb : ℂ) * B * Complex.exp (((κ : ℂ) - I * (k : ℂ)) * (x : ℂ))) (Set.Iic 0) :=
+    ((integrableOn_exp_mul_complex_Iic hre1 0).const_mul ((Bb : ℂ) * A)).add
+      ((integrableOn_exp_mul_complex_Iic hre2 0).const_mul ((Bb : ℂ) * B))
+  have hI2 : MeasureTheory.IntegrableOn (fun x : ℝ => (Bb : ℂ) * F
+      * Complex.exp ((-(κ : ℂ) + I * (k : ℂ)) * (x : ℂ))
+      + (Bb : ℂ) * G * Complex.exp ((-(κ : ℂ) - I * (k : ℂ)) * (x : ℂ))) (Set.Ioi 0) :=
+    ((integrableOn_exp_mul_complex_Ioi hreb1 0).const_mul ((Bb : ℂ) * F)).add
+      ((integrableOn_exp_mul_complex_Ioi hreb2 0).const_mul ((Bb : ℂ) * G))
+  have hint1 : MeasureTheory.IntegrableOn
+      (fun x : ℝ => (starRingEnd ℂ) (boundPsi Bb κ x) * scatPsi A B F G k x) (Set.Iic 0) :=
+    MeasureTheory.IntegrableOn.congr_fun hI1 (fun x (hx : x ≤ 0) => (hpt1 x hx).symm) measurableSet_Iic
+  have hint2 : MeasureTheory.IntegrableOn
+      (fun x : ℝ => (starRingEnd ℂ) (boundPsi Bb κ x) * scatPsi A B F G k x) (Set.Ioi 0) :=
+    MeasureTheory.IntegrableOn.congr_fun hI2 (fun x (hx : 0 < x) => (hpt2 x hx).symm) measurableSet_Ioi
+  rw [← intervalIntegral.integral_Iic_add_Ioi hint1 hint2]
+  rw [MeasureTheory.setIntegral_congr_fun measurableSet_Iic (fun x (hx : x ≤ 0) => hpt1 x hx),
+    MeasureTheory.setIntegral_congr_fun measurableSet_Ioi (fun x (hx : 0 < x) => hpt2 x hx)]
+  have J1 : ∫ x in Set.Iic (0 : ℝ), ((Bb : ℂ) * A * Complex.exp (((κ : ℂ) + I * (k : ℂ)) * (x : ℂ))
+      + (Bb : ℂ) * B * Complex.exp (((κ : ℂ) - I * (k : ℂ)) * (x : ℂ)))
+      = (Bb : ℂ) * A / ((κ : ℂ) + I * (k : ℂ)) + (Bb : ℂ) * B / ((κ : ℂ) - I * (k : ℂ)) := by
+    rw [MeasureTheory.integral_add
+        ((integrableOn_exp_mul_complex_Iic hre1 0).const_mul ((Bb : ℂ) * A))
+        ((integrableOn_exp_mul_complex_Iic hre2 0).const_mul ((Bb : ℂ) * B)),
+      MeasureTheory.integral_const_mul, MeasureTheory.integral_const_mul,
+      integral_exp_mul_complex_Iic hre1, integral_exp_mul_complex_Iic hre2]
+    simp only [Complex.ofReal_zero, mul_zero, Complex.exp_zero]
+    ring
+  have J2 : ∫ x in Set.Ioi (0 : ℝ), ((Bb : ℂ) * F * Complex.exp ((-(κ : ℂ) + I * (k : ℂ)) * (x : ℂ))
+      + (Bb : ℂ) * G * Complex.exp ((-(κ : ℂ) - I * (k : ℂ)) * (x : ℂ)))
+      = (Bb : ℂ) * F * (-1 / (-(κ : ℂ) + I * (k : ℂ)))
+        + (Bb : ℂ) * G * (-1 / (-(κ : ℂ) - I * (k : ℂ))) := by
+    rw [MeasureTheory.integral_add
+        ((integrableOn_exp_mul_complex_Ioi hreb1 0).const_mul ((Bb : ℂ) * F))
+        ((integrableOn_exp_mul_complex_Ioi hreb2 0).const_mul ((Bb : ℂ) * G)),
+      MeasureTheory.integral_const_mul, MeasureTheory.integral_const_mul,
+      integral_exp_mul_complex_Ioi hreb1, integral_exp_mul_complex_Ioi hreb2]
+    simp only [Complex.ofReal_zero, mul_zero, Complex.exp_zero]
+  rw [J1, J2]
+  have hb1eq : -(κ : ℂ) + I * (k : ℂ) = -((κ : ℂ) - I * (k : ℂ)) := by ring
+  have hb2eq : -(κ : ℂ) - I * (k : ℂ) = -((κ : ℂ) + I * (k : ℂ)) := by ring
+  rw [hb1eq, hb2eq, neg_div_neg_eq, neg_div_neg_eq]
+  have hsum : (A + G) / ((κ : ℂ) + I * (k : ℂ)) + (B + F) / ((κ : ℂ) - I * (k : ℂ)) = 0 := by
+    rw [div_add_div _ _ ha1 ha2, div_eq_zero_iff]
+    left
+    linear_combination hE
+  linear_combination (Bb : ℂ) * hsum
+
+end Problem2_25
+
+/-! ## Problem 2.26: Fourier transform of `δ(x)` and the finite-`L` form of Eq. (2.147) -/
+
+namespace Problem2_26
+
+/-- The identity `e^{z i} − e^{−z i} = 2 i sin z`. -/
+lemma exp_sub_exp_neg_eq (z : ℂ) :
+    Complex.exp (z * I) - Complex.exp (-z * I) = 2 * I * Complex.sin z := by
+  rw [Complex.sin]
+  linear_combination (Complex.exp (z * I) - Complex.exp (-z * I)) * Complex.I_sq
+
+/-- Griffiths Eq. (2.147), finite-`L` form (Problem 2.26 comment): the truncated Fourier kernel
+`∫_{−L}^{L} e^{ikx} dk = 2 sin(Lx)/x` for `x ≠ 0`. -/
+theorem fourier_kernel_finite (L x : ℝ) (hx : x ≠ 0) :
+    ∫ k in (-L)..L, Complex.exp (I * (k : ℂ) * (x : ℂ))
+      = 2 * Complex.sin ((L : ℂ) * (x : ℂ)) / (x : ℂ) := by
+  have hIx : I * (x : ℂ) ≠ 0 := mul_ne_zero Complex.I_ne_zero (by exact_mod_cast hx)
+  have hxC : (x : ℂ) ≠ 0 := by exact_mod_cast hx
+  have hcongr : (fun k : ℝ => Complex.exp (I * (k : ℂ) * (x : ℂ)))
+      = fun k : ℝ => Complex.exp ((I * (x : ℂ)) * (k : ℂ)) := by
+    funext k
+    congr 1
+    ring
+  have hderiv : ∀ k ∈ Set.uIcc (-L) L,
+      HasDerivAt (fun k : ℝ => Complex.exp ((I * (x : ℂ)) * (k : ℂ)) / (I * (x : ℂ)))
+        (Complex.exp ((I * (x : ℂ)) * (k : ℂ))) k := by
+    intro k _
+    have h := (hasDerivAt_cexp_ofReal (I * (x : ℂ)) k).div_const (I * (x : ℂ))
+    convert h using 1
+    rw [mul_div_cancel_left₀ _ hIx]
+  have hint : IntervalIntegrable (fun k : ℝ => Complex.exp ((I * (x : ℂ)) * (k : ℂ)))
+      MeasureTheory.volume (-L) L := by
+    apply Continuous.intervalIntegrable
+    fun_prop
+  rw [hcongr, intervalIntegral.integral_eq_sub_of_hasDerivAt hderiv hint]
+  have e1 : Complex.exp ((I * (x : ℂ)) * (L : ℂ)) = Complex.exp ((L : ℂ) * (x : ℂ) * I) := by
+    congr 1
+    ring
+  have e2 : Complex.exp ((I * (x : ℂ)) * ((-L : ℝ) : ℂ)) = Complex.exp (-((L : ℂ) * (x : ℂ)) * I) := by
+    congr 1
+    push_cast
+    ring
+  rw [e1, e2, ← sub_div, exp_sub_exp_neg_eq, div_eq_div_iff hIx hxC]
+  ring
+
+/-- Griffiths Eq. (2.147) with the cutoff `L` (Problem 2.26 comment): `(1/2π) ∫_{−L}^{L} e^{ikx} dk`
+equals `sin(Lx)/(πx)`, for `x ≠ 0`. As `L → ∞` this is the (distributional) representation of
+`δ(x)`; see `fourierDeltaLimit_statement`. -/
+theorem fourier_cutoff_over_two_pi (L x : ℝ) (hx : x ≠ 0) :
+    (1 / (2 * (Real.pi : ℂ))) * ∫ k in (-L)..L, Complex.exp (I * (k : ℂ) * (x : ℂ))
+      = Complex.sin ((L : ℂ) * (x : ℂ)) / ((Real.pi : ℂ) * (x : ℂ)) := by
+  have hxC : (x : ℂ) ≠ 0 := by exact_mod_cast hx
+  have hpi : (Real.pi : ℂ) ≠ 0 := by exact_mod_cast Real.pi_ne_zero
+  rw [fourier_kernel_finite L x hx]
+  field_simp
+
+/-- Griffiths Eq. (2.147) (statement only; the distributional limit `L → ∞` and Plancherel's
+theorem, which the book invokes, are not formalised here). For every `C²` test function `f` with
+compact support, `∫ f(x) sin(Lx)/(πx) dx → f(0)` as `L → ∞`, which is the content of
+`δ(x) = (1/2π) ∫ e^{ikx} dk` in the sense the book describes ("average value of the finite
+integral, as `L → ∞`). -/
+def fourierDeltaLimit_statement : Prop :=
+  ∀ f : ℝ → ℝ, ContDiff ℝ 2 f → HasCompactSupport f →
+    Tendsto (fun L : ℝ => ∫ x, f x * (Real.sin (L * x) / (Real.pi * x))) atTop (𝓝 (f 0))
+
+end Problem2_26
+
+/-! ## Problem 2.27: the double delta-function well `V = −α[δ(x+a) + δ(x−a)]`
+
+With `λ = 2mα/ħ²` and `κ = √(−2mE)/ħ`, matching gives the transcendental equations below for
+`z = κa`, with dimensionless strength `g = mαa/ħ²`. -/
+
+namespace Problem2_27
+
+/-- Even bound states of the double delta well: `z = g (1 + e^{−2z})`, i.e. `κ = (mα/ħ²)(1 +
+e^{−2κa})` (the matching condition at `x = a` for the even ansatz `C cosh κx`, `D e^{−κ|x|}`). -/
+def ddEven (g z : ℝ) : Prop := z = g * (1 + Real.exp (-2 * z))
+
+/-- Odd bound states of the double delta well: `z = g (1 − e^{−2z})` (from `S sinh κx`). -/
+def ddOdd (g z : ℝ) : Prop := z = g * (1 - Real.exp (-2 * z))
+
+/-- Griffiths Problem 2.27(b): an even bound state exists for every `g > 0`. -/
+theorem even_root_exists (g : ℝ) (hg : 0 < g) : ∃ z : ℝ, 0 < z ∧ ddEven g z := by
+  have hcont : ContinuousOn (fun z : ℝ => z - g * (1 + Real.exp (-2 * z)))
+      (Set.Icc 0 (2 * g + 1)) := by
+    apply Continuous.continuousOn
+    fun_prop
+  have h0 : (0 : ℝ) - g * (1 + Real.exp (-2 * 0)) < 0 := by
+    norm_num
+    linarith
+  have hM : 0 ≤ (2 * g + 1) - g * (1 + Real.exp (-2 * (2 * g + 1))) := by
+    have he : Real.exp (-2 * (2 * g + 1)) ≤ 1 := Real.exp_le_one_iff.mpr (by linarith)
+    have hE0 : 0 ≤ Real.exp (-2 * (2 * g + 1)) := (Real.exp_pos _).le
+    nlinarith
+  obtain ⟨z, hz, hfz⟩ := intermediate_value_Icc (show (0 : ℝ) ≤ 2 * g + 1 by linarith) hcont
+    ⟨h0.le, hM⟩
+  have hfz' : z - g * (1 + Real.exp (-2 * z)) = 0 := hfz
+  have hz0 : z ≠ 0 := by
+    rintro rfl
+    rw [show Real.exp (-2 * 0) = 1 by simp] at hfz'
+    linarith
+  exact ⟨z, lt_of_le_of_ne hz.1 (Ne.symm hz0), by unfold ddEven; linarith⟩
+
+/-- Uniqueness of the positive even root: `z ↦ z − g(1 + e^{−2z})` is strictly increasing. -/
+theorem even_root_unique (g : ℝ) (hg : 0 < g) (z₁ z₂ : ℝ) (h₁ : ddEven g z₁)
+    (h₂ : ddEven g z₂) : z₁ = z₂ := by
+  unfold ddEven at h₁ h₂
+  rcases lt_trichotomy z₁ z₂ with h | h | h
+  · exfalso
+    have e : Real.exp (-2 * z₂) < Real.exp (-2 * z₁) := Real.exp_lt_exp.mpr (by linarith)
+    nlinarith [mul_lt_mul_of_pos_left e hg]
+  · exact h
+  · exfalso
+    have e : Real.exp (-2 * z₁) < Real.exp (-2 * z₂) := Real.exp_lt_exp.mpr (by linarith)
+    nlinarith [mul_lt_mul_of_pos_left e hg]
+
+/-- Griffiths Problem 2.27(b): an odd bound state exists when `g > 1/2`. -/
+theorem odd_root_exists (g : ℝ) (hg : 1 / 2 < g) : ∃ z : ℝ, 0 < z ∧ ddOdd g z := by
+  have hg0 : 0 < g := by linarith
+  have hz0 : 0 < (2 * g - 1) / 4 := by
+    apply div_pos
+    · linarith
+    · norm_num
+  have hcont : ContinuousOn (fun z : ℝ => z - g * (1 - Real.exp (-2 * z)))
+      (Set.Icc ((2 * g - 1) / 4) (2 * g + 1)) := by
+    apply Continuous.continuousOn
+    fun_prop
+  have h0 : (2 * g - 1) / 4 - g * (1 - Real.exp (-2 * ((2 * g - 1) / 4))) < 0 := by
+    have hE : Real.exp (-2 * ((2 * g - 1) / 4)) * Real.exp (2 * ((2 * g - 1) / 4)) = 1 := by
+      rw [← Real.exp_add]
+      simp
+    have hle : 1 + 2 * ((2 * g - 1) / 4) ≤ Real.exp (2 * ((2 * g - 1) / 4)) :=
+      by linarith [Real.add_one_le_exp (2 * ((2 * g - 1) / 4))]
+    have hEpos : 0 < Real.exp (-2 * ((2 * g - 1) / 4)) := Real.exp_pos _
+    have hprod : Real.exp (-2 * ((2 * g - 1) / 4)) * (1 + 2 * ((2 * g - 1) / 4)) ≤ 1 := by
+      nlinarith
+    set z := (2 * g - 1) / 4 with hzdef
+    set E := Real.exp (-2 * z) with hEdef
+    have hkey : (z - g * (1 - E)) * (1 + 2 * z) < 0 := by
+      have h1 : g * (E * (1 + 2 * z)) ≤ g := by nlinarith
+      have h2 : 0 < z * (2 * g - 1 - 2 * z) := mul_pos hz0 (by rw [hzdef]; linarith)
+      nlinarith
+    have hpos : 0 < 1 + 2 * z := by linarith
+    nlinarith
+  have hM : 0 ≤ (2 * g + 1) - g * (1 - Real.exp (-2 * (2 * g + 1))) := by
+    have hE0 : 0 ≤ Real.exp (-2 * (2 * g + 1)) := (Real.exp_pos _).le
+    nlinarith
+  obtain ⟨z, hz, hfz⟩ := intermediate_value_Icc (show (2 * g - 1) / 4 ≤ 2 * g + 1 by linarith)
+    hcont ⟨h0.le, hM⟩
+  have hfz' : z - g * (1 - Real.exp (-2 * z)) = 0 := hfz
+  exact ⟨z, lt_of_lt_of_le hz0 hz.1, by unfold ddOdd; linarith⟩
+
+/-- Griffiths Problem 2.27(b): no odd bound state when `g ≤ 1/2`, since `1 − e^{−2z} < 2z`
+for `z > 0`. -/
+theorem odd_root_none (g : ℝ) (hg : 0 < g) (hg2 : g ≤ 1 / 2) :
+    ¬ ∃ z : ℝ, 0 < z ∧ ddOdd g z := by
+  rintro ⟨z, hz, h⟩
+  unfold ddOdd at h
+  have hlt : -2 * z + 1 < Real.exp (-2 * z) := Real.add_one_lt_exp (by linarith)
+  nlinarith [mul_lt_mul_of_pos_left hlt hg, mul_le_mul_of_nonneg_right hg2 (by linarith : (0:ℝ) ≤ 2 * z)]
+
+/-- Griffiths Problem 2.27(b), `α = ħ²/(ma)`: the dimensionless strength is `g = 1`, and there
+are (at least) two bound states: an even one and an odd one. -/
+theorem two_bound_states_alpha_hbar_over_ma :
+    (∃ z : ℝ, 0 < z ∧ ddEven 1 z) ∧ (∃ z : ℝ, 0 < z ∧ ddOdd 1 z) :=
+  ⟨even_root_exists 1 one_pos, odd_root_exists 1 (by norm_num)⟩
+
+/-- Griffiths Problem 2.27(b), `α = ħ²/(4ma)`: the dimensionless strength is `g = 1/4`, and
+there is exactly one even bound state (positive root unique) and no odd bound state. -/
+theorem one_bound_state_alpha_hbar_over_four_ma :
+    (∃! z : ℝ, 0 < z ∧ ddEven (1 / 4) z) ∧ ¬ ∃ z : ℝ, 0 < z ∧ ddOdd (1 / 4) z := by
+  refine ⟨?_, odd_root_none (1 / 4) (by norm_num) (by norm_num)⟩
+  obtain ⟨z, hz, hE⟩ := even_root_exists (1 / 4) (by norm_num)
+  refine ⟨z, ⟨hz, hE⟩, ?_⟩
+  rintro y ⟨hy, hEy⟩
+  exact even_root_unique (1 / 4) (by norm_num) y z hEy hE
+
+/-- Dimensionless strength: `α = ħ²/(ma)` gives `g = mαa/ħ² = 1`. -/
+lemma strength_of_alpha (ħ m α a : ℝ) (hħ : ħ ≠ 0) (hm : m ≠ 0) (ha : a ≠ 0)
+    (hα : α = ħ ^ 2 / (m * a)) : m * α * a / ħ ^ 2 = 1 := by
+  rw [hα]
+  field_simp
+
+/-- Griffiths Problem 2.27(c) (statement only). As `a → 0` (α fixed), the even bound state has
+`κ → 2mα/ħ²`, so `E → −2mα²/ħ²` (the single delta well of strength `2α`). The proof would
+need the continuity of the unique positive root in `a`; recorded here as a statement. -/
+def limitSmallA_statement : Prop :=
+  ∀ (lam0 : ℝ) (κ : ℝ → ℝ), 0 < lam0 →
+    (∀ a : ℝ, 0 < a → 0 < κ a ∧ κ a = lam0 * (1 + Real.exp (-2 * κ a * a))) →
+      Tendsto κ (𝓝[>] 0) (𝓝 (2 * lam0))
+
+/-- Griffiths Problem 2.27(c) (statement only). As `a → ∞`, the even bound state has
+`κ → mα/ħ²`, the energy of the single delta well of strength `α` (the two wells decouple). -/
+def limitLargeA_statement : Prop :=
+  ∀ (lam0 : ℝ) (κ : ℝ → ℝ), 0 < lam0 →
+    (∀ a : ℝ, 0 < a → 0 < κ a ∧ κ a = lam0 * (1 + Real.exp (-2 * κ a * a))) →
+      Tendsto κ atTop (𝓝 lam0)
+
+end Problem2_27
+
+/-! ## Problem 2.28: transmission coefficient of the double delta well (statement only)
+
+The matching conditions at `x = ±a` (continuity and the jump `ψ'(a⁺) − ψ'(a⁻) = −(2mα/ħ²)ψ(a)`)
+for the ansatz `A e^{ikx} + B e^{−ikx}` (`x < −a`), `C e^{ikx} + D e^{−ikx}` (`|x| < a`),
+`F e^{ikx}` (`x > a`) are recorded in `DoubleDeltaMatching`. The formula proved in the transfer
+matrix calculation is `T = |F|²/|A|² = 1/(1 + 4β²(cos 2ka − β sin 2ka)²)` with
+`β = mα/(ħ²k)`; it was checked numerically against a direct solve of the matching equations. -/
+namespace Problem2_28
+
+/-- Matching conditions for the double delta well (Eqs. 2.124 and 2.128 at `x = ±a`). -/
+def DoubleDeltaMatching (ħ m α k a : ℝ) (A B C D F : ℂ) : Prop :=
+  let lam0 : ℂ := 2 * (m : ℂ) * (α : ℂ) / (ħ : ℂ) ^ 2
+  let dL (x : ℝ) : ℂ := A * (I * (k : ℂ) * Complex.exp (I * (k : ℂ) * (x : ℂ)))
+    + B * (-(I * (k : ℂ)) * Complex.exp (-(I * (k : ℂ)) * (x : ℂ)))
+  let dM (x : ℝ) : ℂ := C * (I * (k : ℂ) * Complex.exp (I * (k : ℂ) * (x : ℂ)))
+    + D * (-(I * (k : ℂ)) * Complex.exp (-(I * (k : ℂ)) * (x : ℂ)))
+  let dR (x : ℝ) : ℂ := F * (I * (k : ℂ) * Complex.exp (I * (k : ℂ) * (x : ℂ)))
+  let vL (x : ℝ) : ℂ := planeWaves A B k x
+  let vM (x : ℝ) : ℂ := planeWaves C D k x
+  let vR (x : ℝ) : ℂ := F * Complex.exp (I * (k : ℂ) * (x : ℂ))
+  vL (-a) = vM (-a) ∧ dM (-a) - dL (-a) = -lam0 * vM (-a) ∧
+    vM a = vR a ∧ dR a - dM a = -lam0 * vR a
+
+/-- Griffiths Problem 2.28 (statement only): for incident amplitude `A ≠ 0` (no wave incident
+from the right, Eq. 2.139), the transmission coefficient is
+`|F|²/|A|² = 1/(1 + 4β²(cos 2ka − β sin 2ka)²)`, `β = mα/(ħ²k)`. -/
+def doubleDeltaTransmission_statement : Prop :=
+  ∀ (ħ m α k a : ℝ) (A B C D F : ℂ), 0 < ħ → 0 < m → 0 < α → 0 < k → 0 < a → A ≠ 0 →
+    DoubleDeltaMatching ħ m α k a A B C D F →
+      Complex.normSq F / Complex.normSq A
+        = 1 / (1 + 4 * (m * α / (ħ ^ 2 * k)) ^ 2
+            * (Real.cos (2 * k * a) - (m * α / (ħ ^ 2 * k)) * Real.sin (2 * k * a)) ^ 2)
+
+end Problem2_28
+
+
 end Griffiths.Ch2
