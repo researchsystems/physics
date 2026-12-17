@@ -526,7 +526,8 @@ def legendreP (ℓ : ℕ) (x : ℝ) : ℝ :=
   iteratedDeriv ℓ (fun t : ℝ => (t ^ 2 - 1) ^ ℓ) x / (2 ^ ℓ * (ℓ.factorial : ℝ))
 
 /-- Griffiths Eq. (4.27): the associated Legendre function
-`P_ℓ^m(x) = (−1)^m (1 − x²)^{m/2} (d/dx)^m P_ℓ(x)` for `m ≥ 0`. -/
+`P_ℓ^m(x) = (−1)^m (1 − x²)^{m/2} (d/dx)^m P_ℓ(x)` for `m ≥ 0`. The real power is only meaningful
+for `|x| ≤ 1` (the domain of `x = cos θ`); outside it the value is junk. -/
 def assocLegendre (ℓ m : ℕ) (x : ℝ) : ℝ :=
   (-1) ^ m * (1 - x ^ 2) ^ ((m : ℝ) / 2) * iteratedDeriv m (legendreP ℓ) x
 
@@ -1348,9 +1349,12 @@ theorem normalization_product (R : ℝ → ℂ) (Y : ℝ → ℝ → ℂ) (a b :
 def cubeG (a : ℝ) (n : ℕ) (x : ℝ) : ℂ :=
   ((Real.sqrt (2 / a) : ℝ) : ℂ) * ((Real.sin ((n * Real.pi / a) * x) : ℝ) : ℂ)
 
-/-- Griffiths Problem 4.2(a): the stationary states of the cubical well (zero outside the box,
-where the wall condition holds), `ψ = (2/a)^{3/2} sin(n₁πx/a) sin(n₂πy/a) sin(n₃πz/a)`. Since
-`(2/a)^{3/2} = (√(2/a))³`, this is the product of three factors `cubeG`. -/
+/-- Griffiths Problem 4.2(a): the stationary-state formula of the cubical well,
+`ψ = (2/a)^{3/2} sin(n₁πx/a) sin(n₂πy/a) sin(n₃πz/a)`, written as the product of three factors
+`cubeG`. NOTE: this is the formula on all of `ℝ³`; it is NOT zero outside the box `[0,a]³`, so it
+does not by itself satisfy `Normalized3` (Eq. 4.6). The physical state is its restriction to the
+box. The version with the indicator of the box (needed for the normalisation over `ℝ³`) is not
+formalised yet; `cubeWave_normalized` is the integral over `[0,a]³`. -/
 def cubeWave (a : ℝ) (n₁ n₂ n₃ : ℕ) : ℝ → ℝ → ℝ → ℂ :=
   fun x y z => cubeG a n₁ x * cubeG a n₂ y * cubeG a n₃ z
 
