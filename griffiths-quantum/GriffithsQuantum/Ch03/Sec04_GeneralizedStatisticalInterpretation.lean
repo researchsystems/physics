@@ -12,13 +12,17 @@ Contents:
   eigenfunctions of a Hermitian observable in a complex inner-product space `H`, and a
   state `Ψ = ∑ cₙ fₙ`, the probability of outcome `qₙ` is `|cₙ|²` with `cₙ = ⟨fₙ|Ψ⟩`;
   these probabilities sum to one for a normalised state, and the expectation value
-  `⟨Q⟩ = ∑ qₙ |cₙ|²`.
-* **Continuous spectrum (Eq. 3.44), position measurements (Eq. 3.52).** Statement-level
-  formalisations only (Dirac-orthonormal eigenfunctions and `δ`-functions are not
-  available as functions in Mathlib).
+  `⟨Q⟩ = ∑ qₙ |cₙ|²`. **Caveat:** all of these are proved for a finite index type `ι`
+  (finite sums); the countably infinite spectrum of the book (e.g. the oscillator) is not
+  formalised here (it would need a Hilbert basis and `tsum`). Completeness (3.45) is the
+  hypothesis `hexp`.
+* **Continuous spectrum (Eq. 3.44), position measurements (Eq. 3.52).** Eq. (3.44) is the
+  definition of the probability density plus its nonnegativity; its Dirac-orthonormality and
+  normalisation are not formalised. The sifting form of Eq. (3.52) is proved
+  (`positionCoeff_holds`) via a Gaussian approximate identity.
 * **Momentum-space wave function (Eqs. 3.53–3.56).** Definitions of `Φ(p,t)` as the
   Fourier transform of `Ψ(x,t)` and of the inverse transform (3.55), with the
-  normalisation `1/√(2πħ)`.
+  normalisation `1/√(2πħ)`; Eq. (3.53) is proved; Eq. (3.56) is the definition `|Φ|²`.
 * **Example 3.4.** Momentum distribution of the delta-function well:
   `P(p > p₀) = 1/4 − 1/(2π) ≈ 0.0908`, proved from the explicit Fourier transform.
 * **Problem 3.11.** Momentum-space ground state `(1/(πmωħ))^{1/4} e^{−p²/(2mħω)}`,
@@ -28,10 +32,11 @@ Contents:
 * **Problem 3.12.** Momentum-space wave function of the free particle in terms of `φ(k)`
   (Eq. 2.101), and time independence of `|Φ(p,t)|²`.
 * **Problem 3.13.** In momentum space `x̂ ↔ iħ ∂/∂p` (differentiation under the integral) and
-  `p̂ ↔ p` (integration by parts). Hence `⟨x⟩ = ∫ Φ* (iħ ∂ₚ) Φ dp` and `⟨p⟩ = ∫ Φ* p Φ dp`; the
-  Parseval step is the hypothesis `plancherel_statement`.
-* **Eq. (3.53)** (the momentum-space coefficient as a Fourier-trick integral) and the Fourier
-  pair (3.54)–(3.55) (`fourierPair_statement`, statement only).
+  `p̂ ↔ p` (integration by parts). Hence `⟨x⟩ = ∫ Φ* (iħ ∂ₚ) Φ dp` and `⟨p⟩ = ∫ Φ* p Φ dp`. The
+  Parseval step is the **hypothesis** `plancherel_statement` (not proved). Eq. (3.58) is
+  formalised only for `Q = x` and `Q = p`.
+* **Eq. (3.53)** (the momentum-space coefficient as a Fourier-trick integral, proved) and the
+  Fourier pair (3.54)–(3.55) (`fourierPair_statement`, statement only).
 
 Conventions: `ħ, m, α, ω > 0` are real parameters; wave functions are `ℝ → ℂ`
 (time-independent) or `ℝ → ℝ → ℂ` (`Ψ x t`). `⟨ψ|Q̂ψ⟩` is written `expect`
@@ -304,11 +309,13 @@ theorem freeParticle_positionWF_eq (φ : ℝ → ℂ) {ħ m : ℝ} (hħ : 0 < ħ
   rw [hfun, integral_const_mul]
   linear_combination (∫ k : ℝ, φ k * cexp (I * ((k : ℂ) * x - ħ * (k : ℂ) ^ 2 * t / (2 * m)))) * hconstC
 
-/-- Griffiths Eq. (3.54) for the free particle (statement only). If `φ` is continuous and
+/-- Griffiths Eq. (3.54) for the free particle (statement only; NOT proved). If `φ` is continuous and
 integrable and the free-particle wave function `Ψ(·,t)` is integrable, then its momentum-space
-transform (3.54) equals `Φ(p,t)` of Problem 3.12 for every `p`. (The proof needs Fourier
-inversion for integrable functions, `MeasureTheory.Integrable.fourier_inversion`, plus the
-rescaling in `freeParticle_positionWF_eq`.) -/
+transform (3.54) equals `Φ(p,t)` of Problem 3.12 for every `p`. This is the central claim of
+Problem 3.12. The proof needs Fourier inversion (`Continuous.fourier_fourierInv_eq`, which
+additionally needs integrability of the transform of `φ(k)e^{-iħk²t/2m}`) together with L¹
+uniqueness of the Fourier transform, which is not available in Mathlib in usable form, plus the
+rescaling in `freeParticle_positionWF_eq`. The inverse direction is proved there. -/
 def freeParticle_momentumWF_statement : Prop :=
   ∀ (φ : ℝ → ℂ) (ħ m : ℝ), 0 < ħ → 0 < m → Continuous φ → Integrable φ →
     ∀ t : ℝ, Integrable (fun x => freeParticleWF φ ħ m x t) →
