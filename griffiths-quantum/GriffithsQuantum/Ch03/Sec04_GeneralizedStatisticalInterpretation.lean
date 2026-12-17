@@ -339,7 +339,8 @@ lemma fourier_exp_abs (κ q : ℝ) (hκ : 0 < κ) :
     linear_combination (-(q : ℂ) ^ 2) * Complex.I_sq
   push_cast
   rw [div_add_div _ _ hA hB, hAB]
-  congr 1 <;> ring
+  congr 1
+  ring
 
 /-- The tail integral of the Lorentzian-squared density:
 `∫_{p₀}^∞ (2/π) p₀³/(p²+p₀²)² dp = 1/4 − 1/(2π)` (Example 3.4). -/
@@ -464,7 +465,6 @@ lemma deltaWell_momentumWF (ħ m α : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hα : 0 
     rw [← integral_const_mul]
     exact integral_congr_ae (Eventually.of_forall hint)
   rw [hI, fourier_exp_abs (m * α / ħ ^ 2) (p / ħ) hκ]
-  have hphase : cexp (-(I * ((deltaEnergy ħ m α * t / ħ : ℝ) : ℂ))) = cexp (-(I * ((deltaEnergy ħ m α * t / ħ : ℝ) : ℂ))) := rfl
   have R := key_real ħ (m * α) p hħ hmα
   have R' : ((1 / Real.sqrt (2 * Real.pi * ħ) : ℝ) : ℂ) *
       (((Real.sqrt (m * α) / ħ : ℝ) : ℂ) * ((2 * (m * α / ħ ^ 2) / ((m * α / ħ ^ 2) ^ 2 + (p / ħ) ^ 2) : ℝ) : ℂ))
@@ -701,7 +701,7 @@ end Problem3_11
 section Problem3_13
 
 /-- `‖e^{−ipx/ħ}‖ = 1` for real `p, x` (the Fourier kernel is unimodular). -/
-lemma norm_fourier_kernel (ħ p x : ℝ) (hħ : 0 < ħ) :
+lemma norm_fourier_kernel (ħ p x : ℝ) :
     ‖cexp (-(I * ((p : ℂ) * x / ħ)))‖ = 1 := by
   have : -(I * ((p : ℂ) * x / ħ)) = (((-(p * x / ħ)) : ℝ) : ℂ) * I := by
     push_cast; ring
@@ -757,12 +757,12 @@ lemma hasDerivAt_momentumWF (ħ : ℝ) (hħ : 0 < ħ) (Ψ : ℝ → ℂ) (hΨ : 
   have hint : ∀ q : ℝ, Integrable (fun x : ℝ => cexp (-(I * ((q : ℂ) * x / ħ))) * Ψ x) := by
     intro q
     refine Integrable.mono' hΨ.norm (hmeas q) (Eventually.of_forall fun x => ?_)
-    rw [norm_mul, norm_fourier_kernel ħ q x hħ, one_mul]
+    rw [norm_mul, norm_fourier_kernel ħ q x, one_mul]
   have hbd : ∀ (q : ℝ) (x : ℝ), ‖cexp (-(I * ((q : ℂ) * x / ħ))) * ((-(I * ((x : ℂ) / ħ))) * Ψ x)‖
       ≤ ‖(x : ℂ) * Ψ x‖ / ħ := by
     intro q x
     apply le_of_eq
-    rw [norm_mul, norm_fourier_kernel ħ q x hħ, one_mul]
+    rw [norm_mul, norm_fourier_kernel ħ q x, one_mul]
     simp only [norm_mul, norm_neg, norm_div, Complex.norm_I, one_mul, Complex.norm_real,
       Real.norm_eq_abs, abs_of_pos hħ]
     ring
@@ -805,13 +805,15 @@ theorem I_hbar_deriv_momentumWF (ħ : ℝ) (hħ : 0 < ħ) (Ψ : ℝ → ℂ) (h�
     exact integral_congr_ae (Eventually.of_forall hfun)
   rw [mul_left_comm, hfin]
 
-/-- Griffiths Eq. (3.56)/Problem 3.13: the Plancherel (Parseval) identity for the momentum-space
-transform (3.54)–(3.55) with the normalisation `1/√(2πħ)`: `⟨Φ_f|Φ_g⟩ = ⟨f|g⟩` for integrable
-square-integrable `f, g`. This is the standard theorem that the book cites; it is recorded here as
-a proposition and used as a hypothesis (Mathlib's Fourier–Plancherel theorem is stated with a
-different normalisation and is not converted in this file). -/
+/-- Plancherel's theorem for the momentum-space transform (3.54) with the normalisation
+`1/√(2πħ)`, as cited in the text after Eq. (3.55) and used in Problem 3.13:
+`⟨Φ_f|Φ_g⟩ = ⟨f|g⟩` for integrable, square-integrable `f, g`, for `ħ > 0`.
+This is recorded as a proposition and used as a hypothesis (NOT proved here; Mathlib's
+Fourier–Plancherel theorem is stated with a different normalisation and is not converted).
+The positivity hypothesis `0 < ħ` is part of the statement (for `ħ ≤ 0` the normalisation
+`1/√(2πħ)` is not meaningful). -/
 def plancherel_statement (ħ : ℝ) : Prop :=
-  ∀ f g : ℝ → ℂ, Integrable f → Integrable g → MemLp f 2 → MemLp g 2 →
+  0 < ħ → ∀ f g : ℝ → ℂ, Integrable f → Integrable g → MemLp f 2 → MemLp g 2 →
     ∫ p : ℝ, (starRingEnd ℂ) (momentumWF ħ f p) * momentumWF ħ g p
       = ∫ x : ℝ, (starRingEnd ℂ) (f x) * g x
 
@@ -823,7 +825,7 @@ theorem expect_x_momentum (ħ : ℝ) (hħ : 0 < ħ) (Ψ : ℝ → ℂ) (hΨ : In
     (hxL2 : MemLp (fun x : ℝ => (x : ℂ) * Ψ x) 2) (hPl : plancherel_statement ħ) :
     ∫ x : ℝ, (starRingEnd ℂ) (Ψ x) * ((x : ℂ) * Ψ x)
       = ∫ p : ℝ, (starRingEnd ℂ) (momentumWF ħ Ψ p) * ((I * (ħ : ℂ)) * deriv (momentumWF ħ Ψ) p) := by
-  rw [← hPl Ψ (fun x : ℝ => (x : ℂ) * Ψ x) hΨ hxΨ hL2 hxL2]
+  rw [← hPl hħ Ψ (fun x : ℝ => (x : ℂ) * Ψ x) hΨ hxΨ hL2 hxL2]
   refine integral_congr_ae (Eventually.of_forall fun p => ?_)
   simp only
   rw [I_hbar_deriv_momentumWF ħ hħ Ψ hΨ hxΨ p]
@@ -834,7 +836,6 @@ theorem momentumWF_deriv_op (ħ : ℝ) (hħ : 0 < ħ) (Ψ Ψ' : ℝ → ℂ) (h�
     (hΨ' : Integrable Ψ') (hd : ∀ x : ℝ, HasDerivAt Ψ (Ψ' x) x) (p : ℝ) :
     momentumWF ħ (fun x : ℝ => (-(I * (ħ : ℂ))) * Ψ' x) p = (p : ℂ) * momentumWF ħ Ψ p := by
   have hħC : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ.ne'
-  have hpC : (ħ : ℂ) ≠ 0 := hħC
   have hu : ∀ x : ℝ, HasDerivAt (fun y : ℝ => cexp (-(I * ((p : ℂ) * y / ħ))))
       (cexp (-(I * ((p : ℂ) * x / ħ))) * (-(I * ((p : ℂ) / ħ)))) x := by
     intro x
@@ -846,7 +847,7 @@ theorem momentumWF_deriv_op (ħ : ℝ) (hħ : 0 < ħ) (Ψ Ψ' : ℝ → ℂ) (h�
       (fun x : ℝ => cexp (-(I * ((q : ℂ) * x / ħ)))) volume := fun q =>
     (by fun_prop : Continuous fun x : ℝ => cexp (-(I * ((q : ℂ) * x / ħ)))).aestronglyMeasurable
   have hbdd : ∀ q : ℝ, ∀ x : ℝ, ‖cexp (-(I * ((q : ℂ) * x / ħ)))‖ = 1 := fun q x =>
-    norm_fourier_kernel ħ q x hħ
+    norm_fourier_kernel ħ q x
   have hint : ∀ g : ℝ → ℂ, Integrable g → AEStronglyMeasurable g volume →
       Integrable (fun x : ℝ => cexp (-(I * ((p : ℂ) * x / ħ))) * g x) := by
     intro g hg hgm
@@ -888,7 +889,7 @@ theorem expect_p_momentum (ħ : ℝ) (hħ : 0 < ħ) (Ψ Ψ' : ℝ → ℂ) (hΨ 
       = ∫ p : ℝ, (starRingEnd ℂ) (momentumWF ħ Ψ p) * ((p : ℂ) * momentumWF ħ Ψ p) := by
   have hgI : Integrable (fun x : ℝ => (-(I * (ħ : ℂ))) * Ψ' x) := hΨ'.const_mul _
   have hgL2 : MemLp (fun x : ℝ => (-(I * (ħ : ℂ))) * Ψ' x) 2 := hΨ'L2.const_mul _
-  have h := hPl Ψ (fun x : ℝ => (-(I * (ħ : ℂ))) * Ψ' x) hΨ hgI hL2 hgL2
+  have h := hPl hħ Ψ (fun x : ℝ => (-(I * (ħ : ℂ))) * Ψ' x) hΨ hgI hL2 hgL2
   beta_reduce at h
   rw [← h]
   refine integral_congr_ae (Eventually.of_forall fun p => ?_)
@@ -897,12 +898,12 @@ theorem expect_p_momentum (ħ : ℝ) (hħ : 0 < ħ) (Ψ Ψ' : ℝ → ℂ) (hΨ 
 
 end Problem3_13
 
-/-- Griffiths Eqs. (3.54)–(3.55) (statement only): the momentum-space transform (3.54) and the
-position-space inverse transform (3.55) are mutually inverse, for continuous integrable `Ψ` whose
-transform is integrable (Fourier inversion). The proof would use
-`MeasureTheory.Integrable.fourier_inversion` after the rescaling `p = ħk`; not formalised here. -/
+/-- Griffiths Eqs. (3.54)–(3.55) (statement only, for `ħ > 0`): the momentum-space transform (3.54)
+and the position-space inverse transform (3.55) are mutually inverse, for continuous integrable `Ψ`
+whose transform is integrable (Fourier inversion). The proof would use
+`MeasureTheory.Integrable.fourierInv_fourier_eq` after the rescaling `p = ħk`; not formalised here. -/
 def fourierPair_statement (ħ : ℝ) : Prop :=
-  ∀ Ψ : ℝ → ℂ, Continuous Ψ → Integrable Ψ → Integrable (fun p : ℝ => momentumWF ħ Ψ p) →
+  0 < ħ → ∀ Ψ : ℝ → ℂ, Continuous Ψ → Integrable Ψ → Integrable (fun p : ℝ => momentumWF ħ Ψ p) →
     ∀ x : ℝ, positionWF ħ (momentumWF ħ Ψ) x = Ψ x
 
 end Griffiths.Ch3
