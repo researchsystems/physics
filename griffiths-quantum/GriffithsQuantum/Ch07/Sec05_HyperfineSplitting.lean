@@ -11,29 +11,31 @@ Contents:
 
 * **Angular integrals (Problem 7.31).** The integral identity (7.99) for
   `(a·r̂)(b·r̂)` over the sphere, proved by explicit θ- and φ-integration
-  (`hf_angular_dot_integral`), and its consequence that the angular average of
-  `3(S_p·r̂)(S_e·r̂) − S_p·S_e` vanishes, which kills the first-order term for
-  `ℓ = 0` states (`hf_angular_bracket_integral_zero`).
+  (`hf_angular_dot_integral`), and its consequence that the angular integral of
+  `3(a·r̂)(b·r̂) − a·b` vanishes (`hf_angular_bracket_integral_zero`, rank-one tensor),
+  so the radial–angular expectation vanishes for spherically symmetric states
+  (`hf_angular_expect_zero`), which kills the first-order term for `ℓ = 0` states.
 * **Magnetic moments and the hyperfine Hamiltonian (Eqs. 7.89–7.91).** The
   moments (7.89) with the `g`-factor form of `μ_e`, the non-contact dipole field
   (7.90) and the Hamiltonian (7.91) as an identity between operators, given that
   the spin operators of the two particles commute. The `δ³(r)` contact term of
-  (7.90) and (7.91) is a distributional statement and is recorded only as a
-  definition (`hf_contact_field`), not proved.
-* **First-order energy (Eqs. 7.92–7.93).** The first-order formula (7.92) is
-  recorded as a definition in terms of expectation values; `ψ₁₀₀(0)²` is computed
-  from the ground-state wave function (Eq. 4.80, restated locally), and (7.93)
-  follows.
+  (7.90) and (7.91) is a distributional statement: only its coefficient is formalised
+  (`hf_contact_coeff`), with `δ³` itself not formalised.
+* **First-order energy (Eqs. 7.92–7.93).** The first-order formula (7.92) is a
+  definition in terms of expectation values (the angular term is `hfAngularExpect`);
+  for the ground state the angular term vanishes (`hf_angular_expect_zero`) and
+  `ψ₁₀₀(0)²` is computed from the ground-state wave function (Eq. 4.80, restated locally
+  since other chapter files are not imported), so (7.93) follows with no extra hypothesis.
 * **Spin-spin coupling (Eqs. 7.94–7.97).** The identity `S_p·S_e = ½(S² − S_e² − S_p²)`
-  for commuting spin operators (7.95), the triplet/singlet values (7.96), the
-  energy gap (7.97) as an exact closed form, and the frequency definition (7.98).
-  The numerical values `5.88 × 10⁻⁶ eV`, `1420 MHz` and `21 cm` are evaluations of
-  these closed forms and are not formalised.
+  for commuting spin operators (7.95, component and vector forms), the triplet/singlet
+  eigenvalues (7.96) derived from an explicit spin-½ Pauli model on `ℂ² ⊗ ℂ²`, the energy
+  gap (7.97) as an exact closed form, and the frequency (7.98). The numerical values
+  `5.88 × 10⁻⁶ eV`, `ν ≈ 1.422 GHz` and `λ ≈ 21 cm` are proved as bounds (§5).
 * **Exotic hydrogen-like atoms (Problem 7.32).** The generalised hyperfine formula
   `ΔE = μ₀ g₁ g₂ e² ħ² / (6π m₁ m₂ a³)` with the reduced-mass Bohr radius, and the
   closed forms for muonic hydrogen, positronium and muonium as multiples of the
-  hydrogen result. The numerical answers (≈ 0.18 eV, 4.83 × 10⁻⁴ eV, 1.84 × 10⁻⁵ eV)
-  are evaluations of these closed forms and are not formalised.
+  hydrogen result, and bounds for the numerical answers (≈ 0.18 eV, 4.83 × 10⁻⁴ eV,
+  1.84 × 10⁻⁵ eV) in §5.
 
 Conventions: the spin operators live in an arbitrary real algebra `A` (for
 example matrices); products of spin components are noncommutative, and the
@@ -150,11 +152,9 @@ theorem hf_angular_dot_integral (a b : Fin 3 → ℝ) :
   ring
 
 /-- Griffiths Problem 7.31 (second part, scalar form): the angular integral of
-`3(a·r̂)(b·r̂) − a·b` against `sinθ` vanishes. Since the operator version of
-`3(S_p·r̂)(S_e·r̂) − S_p·S_e` is the same combination of the scalar angular
-coefficients, this is the statement that its angular average vanishes, so the
-first-order hyperfine term vanishes for every spherically symmetric (`ℓ = 0`)
-state. -/
+`3(a·r̂)(b·r̂) − a·b` against `sinθ` vanishes, for the rank-one tensor `a_i b_j` (a sum of
+such tensors gives the general case by linearity). The spatial-state consequence is
+`hf_angular_expect_zero`. -/
 theorem hf_angular_bracket_integral_zero (a b : Fin 3 → ℝ) :
     ∫ φ in (0:ℝ)..2 * π, ∫ θ in (0:ℝ)..π,
       (3 * (hfAdotr a θ φ * hfAdotr b θ φ) - ∑ i, a i * b i) * sin θ = 0 := by
@@ -552,8 +552,7 @@ theorem hfsGeneral_hydrogen {μ0 ε0 c ħ e me mp gp a : ℝ} (hc : c ^ 2 * (μ0
 
 /-- Griffiths Problem 7.32(a), muonic hydrogen: `m_μ = 207 m_e`, `g = 2`, reduced mass
 `μ = m_p m_μ/(m_p + m_μ)`. Closed form `ΔE_μH = ΔE_H · (μ/m_e)³ / 207`, where
-`ΔE_H = hfsGeneral μ0 ħ e g_p 2 m_p m_e a_H`. (Numerically ≈ 0.18 eV; the numerical value
-is not formalised.) -/
+`ΔE_H = hfsGeneral μ0 ħ e g_p 2 m_p m_e a_H`. (Numerically ≈ 0.18 eV, see `muonic_numeric`.) -/
 theorem muonic_hfs_closed_form (μ0 ε0 ħ e gp me mp : ℝ) (hme : me ≠ 0) (hmp : mp ≠ 0)
     (hs : mp + 207 * me ≠ 0) (he : e ≠ 0) (hπ : π ≠ 0) :
     hfsGeneral μ0 ħ e gp 2 mp (207 * me)
@@ -565,8 +564,8 @@ theorem muonic_hfs_closed_form (μ0 ε0 ħ e gp me mp : ℝ) (hme : me ≠ 0) (h
 
 /-- Griffiths Problem 7.32(b), positronium: `m₁ = m₂ = m_e`, `g₁ = g₂ = 2`, reduced mass `m_e/2`,
 so `a_Ps = 2a_H`. Closed form `ΔE_Ps = (m_p/(4 g_p m_e)) ΔE_H`. (The book's numerical value
-4.82 × 10⁻⁴ eV is this closed form evaluated with `ΔE_H ≈ 5.88 × 10⁻⁶ eV`; the exact constants
-give 4.83 × 10⁻⁴ eV, so the difference is rounding. Not formalised.) -/
+4.82 × 10⁻⁴ eV is this closed form evaluated with `ΔE_H ≈ 5.88 × 10⁻⁶ eV`; the bounds are in
+`positronium_numeric`.) -/
 theorem positronium_hfs_closed_form (μ0 ε0 ħ e gp me mp : ℝ) (hme : me ≠ 0) (hmp : mp ≠ 0)
     (hgp : gp ≠ 0) (he : e ≠ 0) (hπ : π ≠ 0) :
     hfsGeneral μ0 ħ e 2 2 me me (hfRedBohr ε0 ħ (me * me / (me + me)) e)
@@ -577,8 +576,7 @@ theorem positronium_hfs_closed_form (μ0 ε0 ħ e gp me mp : ℝ) (hme : me ≠ 
 
 /-- Griffiths Problem 7.32(c), muonium: the anti-muon (`m = 207 m_e`, `g = 2`) replaces the proton,
 and the other particle is the electron; reduced mass `207 m_e²/(208 m_e)`. Closed form
-`ΔE_Mu = ΔE_H · (2 m_p/m_e)/(207 g_p) · (207/208)³` (numerically ≈ 1.84 × 10⁻⁵ eV, i.e. about
-4.46 GHz; not formalised). -/
+`ΔE_Mu = ΔE_H · (2 m_p/m_e)/(207 g_p) · (207/208)³` (numerically ≈ 1.84 × 10⁻⁵ eV, see `muonium_numeric`). -/
 theorem muonium_hfs_closed_form (μ0 ε0 ħ e gp me mp : ℝ) (hme : me ≠ 0) (hmp : mp ≠ 0)
     (hgp : gp ≠ 0) (he : e ≠ 0) (hπ : π ≠ 0) :
     hfsGeneral μ0 ħ e 2 2 (207 * me) me (hfRedBohr ε0 ħ (207 * me * me / (207 * me + me)) e)
@@ -587,5 +585,176 @@ theorem muonium_hfs_closed_form (μ0 ε0 ħ e gp me mp : ℝ) (hme : me ≠ 0) (
   unfold hfsGeneral hfRedBohr
   field_simp
   ring
+
+/-! ## 5. Numerical evaluation (Eqs. 7.97–7.98, the 21 cm line, Problem 7.32)
+
+The constants are SI CODATA-type values; `g_p = 5.59` as in the book. The bounds are proved
+from the closed forms above and the Mathlib bounds `3.1415 < π < 3.1416`. -/
+
+section Numerics
+
+/-- ħ in J·s. -/
+def hfNumHbar : ℝ := 1.054571817e-34
+/-- Electron mass in kg. -/
+def hfNumMe : ℝ := 9.1093837e-31
+/-- Proton mass in kg. -/
+def hfNumMp : ℝ := 1.67262192e-27
+/-- Speed of light in m/s. -/
+def hfNumC : ℝ := 299792458
+/-- Elementary charge in C (also the number of joules per eV). -/
+def hfNumE : ℝ := 1.602176634e-19
+/-- Vacuum permittivity in F/m. -/
+def hfNumEps0 : ℝ := 8.8541878128e-12
+/-- Proton g-factor as used in the book, `g_p = 5.59`. -/
+def hfNumGp : ℝ := 5.59
+/-- `μ0 = 1/(c² ε0)` in SI units. -/
+def hfNumMu0 : ℝ := 1 / (hfNumC ^ 2 * hfNumEps0)
+/-- Hydrogen Bohr radius `a = 4πε0ħ²/(m_e e²)` from the numerical constants. -/
+def hfNumA : ℝ := 4 * π * hfNumEps0 * hfNumHbar ^ 2 / (hfNumMe * hfNumE ^ 2)
+/-- The splitting (7.97) evaluated with the numerical constants, in joules. -/
+def hfNumDeltaE : ℝ := hfConst hfNumGp hfNumHbar hfNumMp hfNumMe hfNumC hfNumA
+/-- `ΔE = hfNumK / π⁴` with the π-free factor `hfNumK`. -/
+def hfNumK : ℝ := 4 * hfNumGp * hfNumHbar ^ 4 /
+  (3 * hfNumMp * hfNumMe ^ 2 * hfNumC ^ 2 * (4 * hfNumEps0 * hfNumHbar ^ 2 / (hfNumMe * hfNumE ^ 2)) ^ 4)
+
+lemma hfNumDeltaE_eq : hfNumDeltaE = hfNumK / π ^ 4 := by
+  unfold hfNumDeltaE hfConst hfNumA hfNumK
+  have h : 4 * π * hfNumEps0 * hfNumHbar ^ 2 / (hfNumMe * hfNumE ^ 2)
+      = π * (4 * hfNumEps0 * hfNumHbar ^ 2 / (hfNumMe * hfNumE ^ 2)) := by ring
+  rw [h, mul_pow]
+  field_simp
+
+/-- Eq. (7.97), numerical: `ΔE/eV ≈ 5.88 × 10⁻⁶` (book value `5.88 × 10⁻⁶ eV`). -/
+lemma hfNumDeltaE_ratio : 5.88e-6 * hfNumE < hfNumDeltaE ∧ hfNumDeltaE < 5.883e-6 * hfNumE := by
+  rw [hfNumDeltaE_eq]
+  have h1 : (3.1415:ℝ) ^ 4 < π ^ 4 := pow_lt_pow_left₀ Real.pi_gt_d4 (by norm_num) (by norm_num)
+  have h2 : π ^ 4 < (3.1416:ℝ) ^ 4 := pow_lt_pow_left₀ Real.pi_lt_d4 Real.pi_pos.le (by norm_num)
+  unfold hfNumK hfNumE hfNumMp hfNumMe hfNumC hfNumEps0 hfNumGp hfNumHbar
+  constructor
+  · rw [lt_div_iff₀ (by positivity)]
+    nlinarith [h2]
+  · rw [div_lt_iff₀ (by positivity)]
+    nlinarith [h1]
+
+/-- Eq. (7.98), numerical: the frequency `ν = ΔE/h` with `h = 2πħ`, `1.422 GHz < ν < 1.423 GHz`
+(the book rounds to 1420 MHz). -/
+lemma hfNumFreq_bounds :
+    1.422e9 < hfFrequency hfNumDeltaE (2 * π * hfNumHbar)
+      ∧ hfFrequency hfNumDeltaE (2 * π * hfNumHbar) < 1.423e9 := by
+  unfold hfFrequency
+  rw [hfNumDeltaE_eq, div_div]
+  have h1 : (3.1415:ℝ) ^ 5 < π ^ 5 := pow_lt_pow_left₀ Real.pi_gt_d4 (by norm_num) (by norm_num)
+  have h2 : π ^ 5 < (3.1416:ℝ) ^ 5 := pow_lt_pow_left₀ Real.pi_lt_d4 Real.pi_pos.le (by norm_num)
+  unfold hfNumK hfNumMp hfNumMe hfNumC hfNumE hfNumEps0 hfNumGp hfNumHbar
+  constructor
+  · rw [lt_div_iff₀ (by positivity)]
+    nlinarith [h2]
+  · rw [div_lt_iff₀ (by positivity)]
+    nlinarith [h1]
+
+/-- The 21 cm wavelength `λ = c/ν`: `0.2106 m < λ < 0.2109 m` (the book: `21 cm`). -/
+lemma hfNumWavelength_bounds :
+    0.2106 < hfNumC / hfFrequency hfNumDeltaE (2 * π * hfNumHbar)
+      ∧ hfNumC / hfFrequency hfNumDeltaE (2 * π * hfNumHbar) < 0.2109 := by
+  obtain ⟨hl, hu⟩ := hfNumFreq_bounds
+  unfold hfNumC
+  constructor
+  · rw [lt_div_iff₀ (by linarith)]
+    linarith
+  · rw [div_lt_iff₀ (by linarith)]
+    linarith
+
+lemma hfNumMu0_eq : hfNumC ^ 2 * (hfNumMu0 * hfNumEps0) = 1 := by
+  unfold hfNumMu0
+  have hc0 : hfNumC ≠ 0 := by unfold hfNumC; norm_num
+  have hε : hfNumEps0 ≠ 0 := by unfold hfNumEps0; norm_num
+  field_simp
+
+/-- The general hydrogen identity (Problem 7.32 applied to hydrogen) at the numerical constants:
+`hfsGeneral μ0 ħ e g_p 2 m_p m_e a_H = ΔE` of (7.97). -/
+lemma hfsGeneral_H_numeric :
+    hfsGeneral hfNumMu0 hfNumHbar hfNumE hfNumGp 2 hfNumMp hfNumMe
+        (hfRedBohr hfNumEps0 hfNumHbar hfNumMe hfNumE) = hfNumDeltaE := by
+  have hc0 : hfNumC ≠ 0 := by unfold hfNumC; norm_num
+  have hme : hfNumMe ≠ 0 := by unfold hfNumMe; norm_num
+  have he : hfNumE ≠ 0 := by unfold hfNumE; norm_num
+  have ha0 : hfNumA ≠ 0 := by
+    unfold hfNumA hfNumEps0 hfNumHbar hfNumMe hfNumE
+    positivity
+  exact hfsGeneral_hydrogen hfNumMu0_eq rfl Real.pi_ne_zero ha0 hc0 hme he
+
+/-- Problem 7.32(b), positronium, numerical: `4.82 × 10⁻⁴ eV < ΔE_Ps < 4.84 × 10⁻⁴ eV`. -/
+lemma positronium_numeric :
+    4.82e-4 * hfNumE < hfsGeneral hfNumMu0 hfNumHbar hfNumE 2 2 hfNumMe hfNumMe
+        (hfRedBohr hfNumEps0 hfNumHbar (hfNumMe * hfNumMe / (hfNumMe + hfNumMe)) hfNumE)
+      ∧ hfsGeneral hfNumMu0 hfNumHbar hfNumE 2 2 hfNumMe hfNumMe
+        (hfRedBohr hfNumEps0 hfNumHbar (hfNumMe * hfNumMe / (hfNumMe + hfNumMe)) hfNumE)
+        < 4.84e-4 * hfNumE := by
+  have hme : hfNumMe ≠ 0 := by unfold hfNumMe; norm_num
+  have hmp : hfNumMp ≠ 0 := by unfold hfNumMp; norm_num
+  have hgp : hfNumGp ≠ 0 := by unfold hfNumGp; norm_num
+  have he : hfNumE ≠ 0 := by unfold hfNumE; norm_num
+  rw [positronium_hfs_closed_form hfNumMu0 hfNumEps0 hfNumHbar hfNumE hfNumGp hfNumMe hfNumMp
+    hme hmp hgp he Real.pi_ne_zero, hfsGeneral_H_numeric]
+  obtain ⟨hl, hu⟩ := hfNumDeltaE_ratio
+  have hG : (82.0:ℝ) < hfNumMp / (4 * hfNumGp * hfNumMe) ∧ hfNumMp / (4 * hfNumGp * hfNumMe) < 82.2 := by
+    unfold hfNumMp hfNumGp hfNumMe
+    constructor <;> norm_num
+  have hpos : 0 < hfNumDeltaE := by
+    have : (0:ℝ) < hfNumE := by unfold hfNumE; norm_num
+    linarith [hl]
+  constructor
+  · nlinarith [hG.1, hl, hpos]
+  · nlinarith [hG.2, hu, hpos]
+
+/-- Problem 7.32(a), muonic hydrogen, numerical: `0.1825 eV < ΔE_μH < 0.1833 eV`
+(book: `≈ 0.18 eV`). -/
+lemma muonic_numeric :
+    0.1825 * hfNumE < hfsGeneral hfNumMu0 hfNumHbar hfNumE hfNumGp 2 hfNumMp (207 * hfNumMe)
+        (hfRedBohr hfNumEps0 hfNumHbar (hfNumMp * (207 * hfNumMe) / (hfNumMp + 207 * hfNumMe)) hfNumE)
+      ∧ hfsGeneral hfNumMu0 hfNumHbar hfNumE hfNumGp 2 hfNumMp (207 * hfNumMe)
+        (hfRedBohr hfNumEps0 hfNumHbar (hfNumMp * (207 * hfNumMe) / (hfNumMp + 207 * hfNumMe)) hfNumE)
+        < 0.1833 * hfNumE := by
+  have hme : hfNumMe ≠ 0 := by unfold hfNumMe; norm_num
+  have hmp : hfNumMp ≠ 0 := by unfold hfNumMp; norm_num
+  have hs : hfNumMp + 207 * hfNumMe ≠ 0 := by unfold hfNumMp hfNumMe; norm_num
+  have he : hfNumE ≠ 0 := by unfold hfNumE; norm_num
+  rw [muonic_hfs_closed_form hfNumMu0 hfNumEps0 hfNumHbar hfNumE hfNumGp hfNumMe hfNumMp
+    hme hmp hs he Real.pi_ne_zero, hfsGeneral_H_numeric]
+  obtain ⟨hl, hu⟩ := hfNumDeltaE_ratio
+  have hF : (31050:ℝ) < ((hfNumMp * (207 * hfNumMe) / (hfNumMp + 207 * hfNumMe)) / hfNumMe) ^ 3 / 207
+      ∧ ((hfNumMp * (207 * hfNumMe) / (hfNumMp + 207 * hfNumMe)) / hfNumMe) ^ 3 / 207 < 31150 := by
+    unfold hfNumMp hfNumMe
+    constructor <;> norm_num
+  have hpos : 0 < hfNumE := by unfold hfNumE; norm_num
+  constructor
+  · nlinarith [hF.1, hl, hpos]
+  · nlinarith [hF.2, hu, hpos]
+
+/-- Problem 7.32(c), muonium, numerical: `1.839 × 10⁻⁵ eV < ΔE_Mu < 1.841 × 10⁻⁵ eV`
+(book: `1.84 × 10⁻⁵ eV`). -/
+lemma muonium_numeric :
+    1.839e-5 * hfNumE < hfsGeneral hfNumMu0 hfNumHbar hfNumE 2 2 (207 * hfNumMe) hfNumMe
+        (hfRedBohr hfNumEps0 hfNumHbar (207 * hfNumMe * hfNumMe / (207 * hfNumMe + hfNumMe)) hfNumE)
+      ∧ hfsGeneral hfNumMu0 hfNumHbar hfNumE 2 2 (207 * hfNumMe) hfNumMe
+        (hfRedBohr hfNumEps0 hfNumHbar (207 * hfNumMe * hfNumMe / (207 * hfNumMe + hfNumMe)) hfNumE)
+        < 1.841e-5 * hfNumE := by
+  have hme : hfNumMe ≠ 0 := by unfold hfNumMe; norm_num
+  have hmp : hfNumMp ≠ 0 := by unfold hfNumMp; norm_num
+  have hgp : hfNumGp ≠ 0 := by unfold hfNumGp; norm_num
+  have he : hfNumE ≠ 0 := by unfold hfNumE; norm_num
+  rw [muonium_hfs_closed_form hfNumMu0 hfNumEps0 hfNumHbar hfNumE hfNumGp hfNumMe hfNumMp
+    hme hmp hgp he Real.pi_ne_zero, hfsGeneral_H_numeric]
+  obtain ⟨hl, hu⟩ := hfNumDeltaE_ratio
+  have hM : (3.128:ℝ) < 2 * (hfNumMp / hfNumMe) / (207 * hfNumGp) * (207 / 208) ^ 3
+      ∧ 2 * (hfNumMp / hfNumMe) / (207 * hfNumGp) * (207 / 208) ^ 3 < 3.129 := by
+    unfold hfNumMp hfNumMe hfNumGp
+    constructor <;> norm_num
+  have hpos : 0 < hfNumE := by unfold hfNumE; norm_num
+  constructor
+  · nlinarith [hM.1, hl, hpos]
+  · nlinarith [hM.2, hu, hpos]
+
+end Numerics
 
 end Griffiths.Ch7
