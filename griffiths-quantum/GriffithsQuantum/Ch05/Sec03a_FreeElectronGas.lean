@@ -392,7 +392,9 @@ theorem totalEnergy_deriv_V (C : ℝ) {V : ℝ} (hV : 0 < V) :
   field_simp
 
 /-- Griffiths Eq. (5.57): the degeneracy pressure `P = (2/3) E_tot / V` evaluated in the free
-electron model, `P = ħ² (3π²)^{2/3} ρ^{5/3} / (5m)`, for `ρ > 0`. -/
+electron model, `P = ħ² (3π²)^{2/3} ρ^{5/3} / (5m)`, for `ρ ≥ 0` and `m > 0`. This is the
+algebraic identity in terms of `k_F` and `ρ`; the link to the actual total energy as a function
+of `V` is `degeneracyPressure_eq` and `degeneracyPressure_closed` below. -/
 theorem pressure_closed (ħ m ρ : ℝ) (hm : 0 < m) (hρ : 0 ≤ ρ) :
     2 / 3 * (ħ ^ 2 * fermiWaveVector ρ ^ 5 / (10 * π ^ 2 * m)) =
       ħ ^ 2 * (3 * π ^ 2) ^ ((2 : ℝ) / 3) * ρ ^ ((5 : ℝ) / 3) / (5 * m) := by
@@ -409,6 +411,48 @@ theorem pressure_closed (ħ m ρ : ℝ) (hm : 0 < m) (hρ : 0 ≤ ρ) :
   have hπ : π ≠ 0 := pi_ne_zero
   field_simp
   ring
+
+/-- Griffiths Eq. (5.57), physical derivation: with `N`, `d` fixed, the total energy of the filled
+states as a function of the volume, `V ↦ E_tot(V)` (with `k_F = (3π² N d / V)^{1/3}` through
+`ρ = N d / V`), satisfies `dE_tot/dV = −(2/3) E_tot / V` for `V > 0` and `N d ≥ 0`. -/
+theorem totalEnergy_hasDerivAt_V (ħ m N d V : ℝ) (hV : 0 < V) (hNd : 0 ≤ N * d) :
+    HasDerivAt (fun v => totalEnergy ħ m v (fermiWaveVector (freeDensity N d v)))
+      (-(2 / 3) * totalEnergy ħ m V (fermiWaveVector (freeDensity N d V)) / V) V := by
+  set C : ℝ := ħ ^ 2 * (3 * π ^ 2 * (N * d)) ^ ((5 : ℝ) / 3) / (10 * π ^ 2 * m) with hC
+  have hfun : (fun v => totalEnergy ħ m v (fermiWaveVector (freeDensity N d v))) =ᶠ[nhds V]
+      (fun v => C * v ^ (-(2 : ℝ) / 3)) := by
+    filter_upwards [eventually_gt_nhds hV] with v hv
+    rw [totalEnergy_closed ħ m N d v hv hNd, hC]
+    ring
+  have hd := (totalEnergy_deriv_V C hV).congr_of_eventuallyEq hfun
+  rw [totalEnergy_closed ħ m N d V hV hNd]
+  convert hd using 1
+  rw [hC]
+  ring
+
+/-- Griffiths Eq. (5.57): the degeneracy pressure of the electron gas, defined as
+`P = −dE_tot/dV` (with `N`, `d` fixed) for the total energy of Eq. (5.56). -/
+def degeneracyPressure (ħ m N d V : ℝ) : ℝ :=
+  -deriv (fun v => totalEnergy ħ m v (fermiWaveVector (freeDensity N d v))) V
+
+/-- Griffiths Eq. (5.57): `P = −dE_tot/dV = (2/3) E_tot / V` for the total energy of the filled
+states, `V > 0`, `N d ≥ 0`. -/
+theorem degeneracyPressure_eq (ħ m N d V : ℝ) (hV : 0 < V) (hNd : 0 ≤ N * d) :
+    degeneracyPressure ħ m N d V =
+      2 / 3 * totalEnergy ħ m V (fermiWaveVector (freeDensity N d V)) / V := by
+  unfold degeneracyPressure
+  rw [(totalEnergy_hasDerivAt_V ħ m N d V hV hNd).deriv]
+  ring
+
+/-- Griffiths Eq. (5.57): `P = ħ² (3π²)^{2/3} ρ^{5/3} / (5m)` with `ρ = N d / V`, obtained from
+the derivative of the total energy, for `V > 0`, `N d ≥ 0` and `m > 0`. -/
+theorem degeneracyPressure_closed (ħ m N d V : ℝ) (hm : 0 < m) (hV : 0 < V) (hNd : 0 ≤ N * d) :
+    degeneracyPressure ħ m N d V =
+      ħ ^ 2 * (3 * π ^ 2) ^ ((2 : ℝ) / 3) * (freeDensity N d V) ^ ((5 : ℝ) / 3) / (5 * m) := by
+  have hρ : 0 ≤ freeDensity N d V := by unfold freeDensity; exact div_nonneg hNd hV.le
+  rw [degeneracyPressure_eq ħ m N d V hV hNd, totalEnergy_eq, ← pressure_closed ħ m _ hm hρ]
+  have hV' : V ≠ 0 := hV.ne'
+  field_simp
 
 /-! ## Problem 5.20 -/
 
