@@ -222,6 +222,33 @@ theorem sin_deriv' (a : ℝ) :
   have h := sin_mode_deriv 1 a
   simpa only [one_mul] using h
 
+/-- Griffiths Eq. (5.47), general solution: `X(x) = A sin(kx) + B cos(kx)` (real constants `A`, `B`,
+`k`) satisfies the one-dimensional equation `−(ħ²/2m) X'' = E X` with `E = ħ²k²/2m`. (This shows
+the general solution is a solution; uniqueness of solutions is not formalised.) -/
+theorem general_solution_ode (ħ m k A B x : ℝ) :
+    -(ħ ^ 2 / (2 * m)) * deriv (deriv (fun t => A * Real.sin (k * t) + B * Real.cos (k * t))) x =
+      ħ ^ 2 * k ^ 2 / (2 * m) * (A * Real.sin (k * x) + B * Real.cos (k * x)) := by
+  have hs : ∀ t, HasDerivAt (fun s => Real.sin (k * s)) (Real.cos (k * t) * k) t := by
+    intro t
+    have h := ((hasDerivAt_id' t).const_mul k).sin
+    convert h using 1
+    ring
+  have hc : ∀ t, HasDerivAt (fun s => Real.cos (k * s)) (-Real.sin (k * t) * k) t := by
+    intro t
+    have h := ((hasDerivAt_id' t).const_mul k).cos
+    convert h using 1
+    ring
+  have hd1 : deriv (fun t => A * Real.sin (k * t) + B * Real.cos (k * t)) =
+      fun t => A * (Real.cos (k * t) * k) + B * (-Real.sin (k * t) * k) := by
+    funext t
+    exact (((hs t).const_mul A).add ((hc t).const_mul B)).deriv
+  have hd2 : ∀ t, HasDerivAt (fun t => A * (Real.cos (k * t) * k) + B * (-Real.sin (k * t) * k))
+      (A * (-Real.sin (k * t) * k * k) + B * (-(Real.cos (k * t) * k) * k)) t := by
+    intro t
+    exact (((hc t).mul_const k).const_mul A).add ((((hs t).neg).mul_const k).const_mul B)
+  rw [hd1, (hd2 x).deriv]
+  ring
+
 /-- Griffiths Eqs. (5.49)–(5.50): the box wave function `ψ_{nₓ n_y n_z}` solves the
 time-independent Schrödinger equation inside the box with the energy `E_{nₓ n_y n_z}` of
 Eq. (5.50): `−(ħ²/2m) ∇²ψ = E ψ`. -/
