@@ -224,7 +224,9 @@ theorem ofReal_cos_mul_eq_exp (q a : ℝ) :
   push_cast
   ring_nf
 
-/-- Griffiths Eq. (5.71) (derived from the matching conditions Eqs. 5.68–5.69 with `B ≠ 0`):
+/-- Griffiths Eq. (5.71) (derived from the matching conditions Eqs. 5.68–5.69). Side conditions:
+`B ≠ 0` (the book divides by `B` silently; the case `B = 0` occurs only at the band top, where
+`sin(ka) = 0`, see `problem_5_24b_B_zero`) and `k ≠ 0` (to define `mα/(ħ²k)`):
 `cos(qa) = cos(ka) + (mα/(ħ²k)) sin(ka)`. -/
 theorem eq_5_71 {ħ m α a q k : ℝ} {A B : ℂ} (hħ : ħ ≠ 0) (hk : k ≠ 0) (hB : B ≠ 0)
     (hcont : B = Complex.exp (-(Complex.I * (q : ℂ) * (a : ℂ))) *
@@ -357,7 +359,7 @@ theorem bandF_one_gt : 1 < bandF 10 1 := by
   norm_num at hs ⊢
   linarith
 
-/-- Griffiths Eq. (5.69) energy form: `E = ħ²k²/(2m)` written with `β = mαa/ħ²` and `α/a`:
+/-- Griffiths Eqs. (5.65) and (5.72) (energy form): `E = ħ²k²/(2m)` written with `β = mαa/ħ²` and `α/a`:
 `E = (α/a) (ka)² / (2β)`. -/
 theorem energy_from_beta {ħ m α a k : ℝ} (ha : a ≠ 0) (hħ : ħ ≠ 0) (hm : m ≠ 0) (hα : α ≠ 0) :
     ħ ^ 2 * k ^ 2 / (2 * m) = (α / a) * (k * a) ^ 2 / (2 * (m * α * a / ħ ^ 2)) := by
