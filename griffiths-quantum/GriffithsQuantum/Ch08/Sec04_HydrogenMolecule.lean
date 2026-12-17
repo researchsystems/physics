@@ -319,4 +319,68 @@ def problem8_14a_statement : Prop :=
   ∀ a : ℝ, 0 < a → ∀ r2 : Vec3, r2 ≠ 0 →
     phiIntegral a r2 = a / ‖r2‖ - (1 + a / ‖r2‖) * Real.exp (-2 * ‖r2‖ / a)
 
+/-! ## Molecular orbitals and Problem 8.12 -/
+
+namespace Problem8_12
+
+/-- Bonding molecular orbital for one electron (Griffiths Eq. 8.38):
+`φ₊(r) = (ψ₀(r) + ψ₀(r')) / √(2(1 + I))`, with `r' = r − Rv`. -/
+def phiPlus (a : ℝ) (Rv : Vec3) (I : ℝ) (r : Vec3) : ℝ :=
+  (groundState a r + groundState a (r - Rv)) / Real.sqrt (2 * (1 + I))
+
+/-- Anti-bonding molecular orbital for one electron (Griffiths Eq. 8.53):
+`φ₋(r) = (ψ₀(r) − ψ₀(r')) / √(2(1 − I))`. -/
+def phiMinus (a : ℝ) (Rv : Vec3) (I : ℝ) (r : Vec3) : ℝ :=
+  (groundState a r - groundState a (r - Rv)) / Real.sqrt (2 * (1 - I))
+
+/-- Griffiths Problem 8.12: the antisymmetric trial state of Eq. (8.56), with normalization
+`A₋ = 1/√(2(1 − I²))`, equals `(1/√2)[φ₋(r₁)φ₊(r₂) − φ₊(r₁)φ₋(r₂)]`. That is, one electron
+sits in the bonding orbital and one in the anti-bonding orbital (the spatial part; the
+spin part is the triplet state). The overall sign is fixed by Eq. (8.56). Requires
+`−1 < I < 1` so that all square roots are of positive numbers. -/
+theorem antisym_eq_molecular_orbitals (a : ℝ) (Rv : Vec3) (I : ℝ) (hI1 : -1 < I)
+    (hI2 : I < 1) (r1 r2 : Vec3) :
+    trialState a Rv (-1) (1 / Real.sqrt (2 * (1 - I ^ 2))) r1 r2
+      = (1 / Real.sqrt 2) * (phiMinus a Rv I r1 * phiPlus a Rv I r2
+          - phiPlus a Rv I r1 * phiMinus a Rv I r2) := by
+  have hu : 0 < Real.sqrt (2 * (1 + I)) := Real.sqrt_pos.mpr (by linarith)
+  have hv : 0 < Real.sqrt (2 * (1 - I)) := Real.sqrt_pos.mpr (by linarith)
+  have h2 : 0 < Real.sqrt 2 := Real.sqrt_pos.mpr (by norm_num)
+  have hu2 : Real.sqrt (2 * (1 + I)) ^ 2 = 2 * (1 + I) := Real.sq_sqrt (by linarith)
+  have hv2 : Real.sqrt (2 * (1 - I)) ^ 2 = 2 * (1 - I) := Real.sq_sqrt (by linarith)
+  have hsq : Real.sqrt (2 * (1 - I ^ 2))
+      = Real.sqrt (2 * (1 + I)) * Real.sqrt (2 * (1 - I)) / Real.sqrt 2 := by
+    rw [show 2 * (1 - I ^ 2)
+        = (Real.sqrt (2 * (1 + I)) * Real.sqrt (2 * (1 - I)) / Real.sqrt 2) ^ 2 by
+          rw [div_pow, mul_pow, hu2, hv2, Real.sq_sqrt (by norm_num : (0 : ℝ) ≤ 2)]
+          ring]
+    exact Real.sqrt_sq (by positivity)
+  have h22 : Real.sqrt 2 ^ 2 = 2 := Real.sq_sqrt (by norm_num)
+  unfold trialState phiMinus phiPlus
+  rw [hsq]
+  field_simp
+  rw [h22]
+  ring
+
+/-- Griffiths Eq. (8.57) (footnote 16): the bonding-orbital product state
+`[ψ₀(r₁)+ψ₀(r₁')][ψ₀(r₂)+ψ₀(r₂')] / (2(1+I))` splits into the Heitler–London covalent part
+(proportional to the singlet state `ψ₊` of Eq. 8.55, with `A₊ = 1/√(2(1+I²))`) plus the
+ionic terms `ψ₀(r₁)ψ₀(r₂) + ψ₀(r₁')ψ₀(r₂')`, which are the two-electrons-on-one-proton
+configurations that Heitler–London drops. -/
+theorem eq8_57_covalent_ionic_split (a : ℝ) (Rv : Vec3) (I : ℝ) (hI1 : -1 < I)
+    (r1 r2 : Vec3) :
+    (groundState a r1 + groundState a (r1 - Rv)) * (groundState a r2 + groundState a (r2 - Rv))
+        / (2 * (1 + I))
+      = Real.sqrt (2 * (1 + I ^ 2)) / (2 * (1 + I))
+          * trialState a Rv 1 (1 / Real.sqrt (2 * (1 + I ^ 2))) r1 r2
+        + (groundState a r1 * groundState a r2
+            + groundState a (r1 - Rv) * groundState a (r2 - Rv)) / (2 * (1 + I)) := by
+  have hw : 0 < Real.sqrt (2 * (1 + I ^ 2)) := Real.sqrt_pos.mpr (by positivity)
+  have hu : (1 + I) ≠ 0 := by intro h; linarith
+  unfold trialState
+  field_simp
+  ring
+
+end Problem8_12
+
 end Griffiths.Ch8
