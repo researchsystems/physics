@@ -912,7 +912,13 @@ theorem normSq_exp_eq (z : ℂ) : normSq (exp z) = Real.exp (2 * z.re) := by
   ring_nf
 
 /-- Griffiths Problem 2.21(c): `|Ψ(x,t)|² = √(2w/π) e^{−2wx²}` with
-`w = a/(1 + (2at/m)²)`. -/
+`w = a/(1 + (2at/m)²)` (proved below, with this `w`).
+
+ERRATUM CANDIDATE: the book prints `w ≡ √(a/[1 + (2at/m)²])`, with a square root over the whole
+fraction. That printed `w` does not satisfy the formula: the modulus squared is
+`√(2a/π)(1+(2at/m)²)^{-1/2} e^{−2ax²/(1+(2at/m)²)}`, which equals `√(2w/π) e^{−2wx²}` only for
+`w = a/(1+(2at/m)²)` (no square root). With the printed `w` the packet would spread like `√t`
+at large `t`, whereas the free-particle packet spreads linearly in `t`. -/
 theorem problem2_21c_normSq (a m : ℝ) (ha : 0 < a) (hm : 0 < m) (x t : ℝ) :
     normSq (gaussPacket a m x t)
       = √(2 * (a / (1 + (2 * a * t / m) ^ 2)) / π)
@@ -948,5 +954,66 @@ theorem problem2_21c_normSq (a m : ℝ) (ha : 0 < a) (hm : 0 < m) (x t : ℝ) :
     hγN, normSq_exp_eq, hE, hq, hsq2,
     show -2 * (a / (1 + β ^ 2)) * x ^ 2 = 2 * (-(a * x ^ 2) * (1 / (1 + β ^ 2))) by ring]
   ring
+
+/-! ## Problem 2.20: the packet `e^{−a|x|}` -/
+
+/-- The initial wave function of Griffiths Problem 2.20: `Ψ(x,0) = A e^{−a|x|}`. -/
+def expAbsInit (a : ℝ) (A : ℂ) (x : ℝ) : ℂ := A * ((Real.exp (-a * |x|) : ℝ) : ℂ)
+
+/-- Griffiths Problem 2.20(a), integral: `∫|A e^{−a|x|}|² dx = |A|²/a`. -/
+theorem problem2_20a_integral {a : ℝ} (ha : 0 < a) (A : ℂ) :
+    ∫ x : ℝ, normSq (expAbsInit a A x) = normSq A / a := by
+  have h : ∀ x : ℝ, normSq (expAbsInit a A x) = normSq A * Real.exp (-(2 * a) * |x|) := by
+    intro x
+    unfold expAbsInit
+    rw [Complex.normSq_mul, Complex.normSq_ofReal, ← Real.exp_add,
+      show -a * |x| + -a * |x| = -(2 * a) * |x| by ring]
+  simp only [h]
+  have hc := integral_comp_abs (f := fun y : ℝ => Real.exp (-(2 * a) * y))
+  have hI := integral_exp_mul_Ioi (a := -(2 * a)) (by linarith) 0
+  simp only [mul_zero, Real.exp_zero] at hI
+  rw [integral_const_mul, hc, hI]
+  field_simp
+
+/-! ## Statements not proved here (Eq. 2.103, Problems 2.20(b)–(d), 2.21(d)–(e)) -/
+
+/-- Griffiths Eq. (2.102)–(2.104): the Fourier transform `F(k) = (1/√2π) ∫ f(x) e^{−ikx} dx`. -/
+def fourierTransform (f : ℝ → ℂ) (k : ℝ) : ℂ :=
+  ((1 / √(2 * π) : ℝ) : ℂ) * ∫ x : ℝ, f x * exp (-(I * (k : ℂ)) * (x : ℂ))
+
+/-- Griffiths Eq. (2.103): the inverse transform `f(x) = (1/√2π) ∫ F(k) e^{ikx} dk`. -/
+def inverseFourierTransform (F : ℝ → ℂ) (x : ℝ) : ℂ :=
+  ((1 / √(2 * π) : ℝ) : ℂ) * ∫ k : ℝ, F k * exp (I * (k : ℂ) * (x : ℂ))
+
+/-- Griffiths Eq. (2.103) (statement only): for continuous `f` with `f` and its transform
+integrable, `f` is recovered from its transform by the inverse transform, pointwise.
+The book states this as a pair of equivalent formulas; the Fourier-inversion theorem in Mathlib
+is not used here. -/
+def fourierInversion_statement : Prop :=
+  ∀ f : ℝ → ℂ, Continuous f → Integrable f → Integrable (fourierTransform f) →
+    ∀ x : ℝ, inverseFourierTransform (fourierTransform f) x = f x
+
+/-- Griffiths Problem 2.20(b)–(c) (statement only): `φ(k) = √(2/π) a^{3/2}/(a² + k²)` for
+`Ψ(x,0) = √a e^{−a|x|}` (normalization from Problem 2.20(a)), and the solution is
+`Ψ(x,t) = (1/√2π) ∫ φ(k) e^{i(kx − ħk²t/2m)} dk`. The closed form of the Fourier integral is not
+formalised here. -/
+def problem2_20bc_statement : Prop :=
+  ∀ a : ℝ, 0 < a → ∀ k : ℝ,
+    fourierTransform (expAbsInit a (√a : ℂ)) k
+      = ((√(2 / π) * a ^ (3 / 2 : ℝ) / (a ^ 2 + k ^ 2) : ℝ) : ℂ)
+
+/-- Griffiths Problem 2.21(d) (statement only): with `ħ = 1`, `⟨x⟩ = 0`, `⟨x²⟩ = (1+(2at/m)²)/(4a)`
+and `⟨p²⟩ = a` for every `t` (`p̂ = −i ∂/∂x`, so `⟨p²⟩ = ∫|∂Ψ/∂x|² dx`, by parts). -/
+def problem2_21d_statement : Prop :=
+  ∀ a m : ℝ, 0 < a → 0 < m → ∀ t : ℝ,
+    expectX (gaussPacket a m) t = 0 ∧
+    ∫ x : ℝ, x ^ 2 * probDensity (gaussPacket a m) x t = (1 + (2 * a * t / m) ^ 2) / (4 * a) ∧
+    ∫ x : ℝ, normSq (pdx (gaussPacket a m) x t) = a
+
+/-- Griffiths Problem 2.21(e) (statement only): the uncertainty product
+`σ_x σ_p = √(1+(2at/m)²)/2` is at least `1/2`, with equality at `t = 0`. -/
+def problem2_21e_statement : Prop :=
+  ∀ a m : ℝ, 0 < a → 0 < m → ∀ t : ℝ,
+    √((1 + (2 * a * t / m) ^ 2) / (4 * a)) * √a ≥ 1 / 2
 
 end Griffiths.Ch2
