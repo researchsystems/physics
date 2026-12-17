@@ -284,6 +284,24 @@ theorem boxMode_vanish_walls (lx ly lz : ℝ) (nx ny nz : ℕ) (hnx : 0 < nx) (h
   · have hl : (nx : ℝ) * π / lx * lx = (nx : ℝ) * π := by field_simp
     simp only [boxMode, hl, Real.sin_nat_mul_pi, mul_zero, zero_mul]
 
+/-- Griffiths Eq. (5.48)–(5.49), the walls `y = 0` and `y = l_y` (for a positive integer `n_y`). -/
+theorem boxMode_vanish_walls_y (lx ly lz : ℝ) (nx ny nz : ℕ) (hny : 0 < ny) (hly : 0 < ly)
+    (x z : ℝ) :
+    boxMode lx ly lz nx ny nz x 0 z = 0 ∧ boxMode lx ly lz nx ny nz x ly z = 0 := by
+  constructor
+  · simp [boxMode]
+  · have hl : (ny : ℝ) * π / ly * ly = (ny : ℝ) * π := by field_simp
+    simp only [boxMode, hl, Real.sin_nat_mul_pi, mul_zero, zero_mul]
+
+/-- Griffiths Eq. (5.48)–(5.49), the walls `z = 0` and `z = l_z` (for a positive integer `n_z`). -/
+theorem boxMode_vanish_walls_z (lx ly lz : ℝ) (nx ny nz : ℕ) (hnz : 0 < nz) (hlz : 0 < lz)
+    (x y : ℝ) :
+    boxMode lx ly lz nx ny nz x y 0 = 0 ∧ boxMode lx ly lz nx ny nz x y lz = 0 := by
+  constructor
+  · simp [boxMode]
+  · have hl : (nz : ℝ) * π / lz * lz = (nz : ℝ) * π := by field_simp
+    simp only [boxMode, hl, Real.sin_nat_mul_pi, mul_zero, zero_mul]
+
 /-! ## The Fermi sphere, Fermi energy and total energy (Eqs. 5.51–5.57) -/
 
 /-- Griffiths Eq. (5.53): the free electron density `ρ = N d / V`. -/
@@ -500,10 +518,13 @@ def boltzmannSI : ℝ := 1.381e-23
 /-- Speed of light in m/s (Core.Constants.c). -/
 def lightSpeedSI : ℝ := 2.998e8
 
+/-- Avogadro's number in mol⁻¹ (CODATA value, as in `GriffithsQuantum.Core.Constants`). -/
+def avogadroSI : ℝ := 6.02214076e23
+
 /-- Griffiths Problem 5.21, setup: the free electron density of copper, with `d = 1` electron per
 atom, `ρ = (mass density / molar mass) · N_A` with mass density `8.96 g/cm³ = 8.96 × 10³ kg/m³`,
 molar mass `63.5 g/mol = 63.5 × 10⁻³ kg/mol`, and Avogadro's number `N_A`. -/
-def copperDensity : ℝ := 8.96e3 / 63.5e-3 * 6.02214076e23
+def copperDensity : ℝ := 8.96e3 / 63.5e-3 * avogadroSI
 
 /-- Griffiths Problem 5.21(a): the Fermi energy of copper, `E_F = (ħ²/2m)(3ρπ²)^{2/3}`
 (Eq. 5.54) with `ρ = copperDensity` (in joules). -/
@@ -514,9 +535,9 @@ theorem copperFermiEnergy_closed :
     copperFermiEnergy = hbarSI ^ 2 / (2 * electronMassSI) *
       (3 * copperDensity * π ^ 2) ^ ((2 : ℝ) / 3) := rfl
 
-/-- Griffiths Problem 5.21(a), numerical value. The book's answer is `E_F ≈ 7.0 eV`; this
-proposition states the bounds `7.0 < E_F/eV < 7.1` for the closed form above (proved in
-`copper_EF_eV_value`; the exact value with `π = 3.14159…` is about `7.05 eV`). -/
+/-- Griffiths Problem 5.21(a), numerical value. The printed text of Problem 5.21 gives no numerical
+answer; this proposition states the bounds `7.0 < E_F/eV < 7.1` for the closed form above (proved in
+`copper_EF_eV_value`; the computed value is about `7.05 eV`). -/
 def copper_EF_eV_statement : Prop := 7.0 < copperFermiEnergy / eVSI ∧ copperFermiEnergy / eVSI < 7.1
 
 /-- Griffiths Problem 5.21(b): the electron velocity `v_F` defined by `E_F = (1/2) m v²`,
@@ -526,15 +547,19 @@ def copperVelocity : ℝ := hbarSI * fermiWaveVector copperDensity / electronMas
 /-- Griffiths Problem 5.21(b), hint identity: `E_F = (1/2) m v_F²` for the copper electrons. -/
 theorem copper_velocity_energy :
     copperFermiEnergy = 1 / 2 * electronMassSI * copperVelocity ^ 2 := by
-  have hρ : 0 ≤ copperDensity := by unfold copperDensity; norm_num
+  have hρ : 0 ≤ copperDensity := by unfold copperDensity avogadroSI; norm_num
   unfold copperFermiEnergy copperVelocity
   rw [fermiEnergy_eq_sq _ _ _ hρ]
   have hm : electronMassSI ≠ 0 := by unfold electronMassSI; norm_num
   field_simp
 
 /-- Griffiths Problem 5.21(b), nonrelativistic check: `v_F / c < 1/100` for copper, so the
-electrons are nonrelativistic (the book's value is about `1.6 × 10⁶ m/s`). -/
+electrons are nonrelativistic (the computed `v_F` is about `1.57 × 10⁶ m/s`). -/
 def copper_nonrelativistic_statement : Prop := copperVelocity / lightSpeedSI < 1 / 100
+
+/-- Griffiths Problem 5.21(b), two-sided bracket for the computed Fermi velocity:
+`1.5 × 10⁶ < v_F < 1.6 × 10⁶ m/s` (proved in `copper_velocity_value`). -/
+def copper_velocity_statement : Prop := 1.5e6 < copperVelocity ∧ copperVelocity < 1.6e6
 
 /-- Griffiths Problem 5.21(c): the Fermi temperature `T_F = E_F / k_B`. -/
 def copperFermiTemperature : ℝ := copperFermiEnergy / boltzmannSI
@@ -546,8 +571,13 @@ theorem copper_fermi_temperature_identity : boltzmannSI * copperFermiTemperature
   field_simp
 
 /-- Griffiths Problem 5.21(c), comparison: the melting point of copper, `1356 K`, lies far below
-`T_F` (the book's value is about `8.2 × 10⁴ K`), so solid copper is cold. -/
+`T_F` (the computed `T_F` is about `8.2 × 10⁴ K`), so solid copper is cold. -/
 def copper_cold_statement : Prop := 1356 < copperFermiTemperature
+
+/-- Griffiths Problem 5.21(c), two-sided bracket for the computed Fermi temperature:
+`8.0 × 10⁴ K < T_F < 8.4 × 10⁴ K` (proved in `copper_fermi_temperature_value`). -/
+def copper_fermi_temperature_statement : Prop :=
+  8.0e4 < copperFermiTemperature ∧ copperFermiTemperature < 8.4e4
 
 /-- Griffiths Problem 5.21(d): the degeneracy pressure of copper in the electron gas model,
 `P = ħ²(3π²)^{2/3} ρ^{5/3} / (5m)` (Eq. 5.57), in closed form. -/
@@ -555,7 +585,7 @@ theorem copper_degeneracy_pressure_closed :
     2 / 3 * (hbarSI ^ 2 * fermiWaveVector copperDensity ^ 5 / (10 * π ^ 2 * electronMassSI)) =
       hbarSI ^ 2 * (3 * π ^ 2) ^ ((2 : ℝ) / 3) * copperDensity ^ ((5 : ℝ) / 3) /
         (5 * electronMassSI) := by
-  have hρ : 0 ≤ copperDensity := by unfold copperDensity; norm_num
+  have hρ : 0 ≤ copperDensity := by unfold copperDensity avogadroSI; norm_num
   have hm : 0 < electronMassSI := by unfold electronMassSI; norm_num
   exact pressure_closed hbarSI electronMassSI copperDensity hm hρ
 
@@ -576,7 +606,7 @@ theorem y_between {y Z lo hi : ℝ} (hy : 0 ≤ y) (hy3 : y ^ 3 = Z) (h1 : lo ^ 
 
 /-- The copper constant `ρ` is nonnegative. -/
 theorem copperDensity_nonneg : 0 ≤ copperDensity := by
-  unfold copperDensity
+  unfold copperDensity avogadroSI
   norm_num
 
 /-- Griffiths Problem 5.21(a), numerical value: `7.0 < E_F/eV < 7.1` for copper. -/
@@ -607,10 +637,10 @@ theorem copper_EF_eV_value : copper_EF_eV_statement := by
     unfold hbarSI electronMassSI eVSI; norm_num
   have hlo3 : (7.0 / (hbarSI ^ 2 / (2 * electronMassSI) / eVSI)) ^ 3 <
       (3 * copperDensity * (3.14 : ℝ) ^ 2) ^ 2 := by
-    unfold hbarSI electronMassSI eVSI copperDensity; norm_num
+    unfold hbarSI electronMassSI eVSI copperDensity avogadroSI; norm_num
   have hhi3 : (3 * copperDensity * (3.15 : ℝ) ^ 2) ^ 2 <
       (7.1 / (hbarSI ^ 2 / (2 * electronMassSI) / eVSI)) ^ 3 := by
-    unfold hbarSI electronMassSI eVSI copperDensity; norm_num
+    unfold hbarSI electronMassSI eVSI copperDensity avogadroSI; norm_num
   have hZlo : (3 * copperDensity * (3.14 : ℝ) ^ 2) ^ 2 ≤ (3 * copperDensity * π ^ 2) ^ 2 :=
     pow_le_pow_left₀ (mul_nonneg h3ρ (sq_nonneg _)) hXlo 2
   have hZhi : (3 * copperDensity * π ^ 2) ^ 2 ≤ (3 * copperDensity * (3.15 : ℝ) ^ 2) ^ 2 :=
@@ -649,7 +679,7 @@ theorem copper_nonrelativistic_value : copper_nonrelativistic_statement := by
     have h1 : (1.4e10 : ℝ) ^ 3 ≤ fermiWaveVector copperDensity ^ 3 :=
       pow_le_pow_left₀ (by norm_num) h 3
     have hnum : 3 * copperDensity * (3.15 : ℝ) ^ 2 < (1.4e10 : ℝ) ^ 3 := by
-      unfold copperDensity; norm_num
+      unfold copperDensity avogadroSI; norm_num
     linarith
   have hv : hbarSI * fermiWaveVector copperDensity / electronMassSI / lightSpeedSI < 1 / 100 := by
     unfold hbarSI electronMassSI lightSpeedSI
@@ -673,6 +703,60 @@ theorem copper_cold_value : copper_cold_statement := by
   have : (7.0 : ℝ) * eVSI > 1356 * boltzmannSI := by
     unfold eVSI boltzmannSI; norm_num
   linarith
+
+/-- Griffiths Problem 5.21(b), numerical value: `1.5 × 10⁶ < v_F < 1.6 × 10⁶ m/s` for copper,
+from `1.35 × 10¹⁰ < k_F < 1.37 × 10¹⁰ m⁻¹` and `v_F = ħ k_F / m`. -/
+theorem copper_velocity_value : copper_velocity_statement := by
+  unfold copper_velocity_statement copperVelocity
+  have hρ := copperDensity_nonneg
+  have hk3 : fermiWaveVector copperDensity ^ 3 = 3 * copperDensity * π ^ 2 :=
+    fermiWaveVector_cube hρ
+  have hk0 : 0 ≤ fermiWaveVector copperDensity := by
+    unfold fermiWaveVector
+    exact Real.rpow_nonneg (mul_nonneg (mul_nonneg (by norm_num) hρ) (sq_nonneg π)) _
+  have hπ1 : (3.14 : ℝ) < π := Real.pi_gt_d2
+  have hπ2 : π < (3.15 : ℝ) := Real.pi_lt_d2
+  have h3ρ : 0 ≤ 3 * copperDensity := by linarith
+  have hXlo : 3 * copperDensity * (3.14 : ℝ) ^ 2 ≤ 3 * copperDensity * π ^ 2 :=
+    mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (by norm_num) hπ1.le 2) h3ρ
+  have hXhi : 3 * copperDensity * π ^ 2 ≤ 3 * copperDensity * (3.15 : ℝ) ^ 2 :=
+    mul_le_mul_of_nonneg_left (pow_le_pow_left₀ pi_pos.le hπ2.le 2) h3ρ
+  have hkl : (1.35e10 : ℝ) < fermiWaveVector copperDensity ∧
+      fermiWaveVector copperDensity < 1.37e10 := by
+    apply y_between hk0 hk3
+    · exact lt_of_lt_of_le (by unfold copperDensity avogadroSI; norm_num) hXlo
+    · exact lt_of_le_of_lt hXhi (by unfold copperDensity avogadroSI; norm_num)
+    · norm_num
+  have hratio : hbarSI * fermiWaveVector copperDensity / electronMassSI =
+      (hbarSI / electronMassSI) * fermiWaveVector copperDensity := by ring
+  rw [hratio]
+  have hpos : 0 ≤ hbarSI / electronMassSI := by unfold hbarSI electronMassSI; norm_num
+  have ha : (1.5e6 : ℝ) < hbarSI / electronMassSI * 1.35e10 := by
+    unfold hbarSI electronMassSI; norm_num
+  have hb : hbarSI / electronMassSI * 1.37e10 < (1.6e6 : ℝ) := by
+    unfold hbarSI electronMassSI; norm_num
+  exact ⟨lt_of_lt_of_le ha (mul_le_mul_of_nonneg_left hkl.1.le hpos),
+    lt_of_le_of_lt (mul_le_mul_of_nonneg_left hkl.2.le hpos) hb⟩
+
+/-- Griffiths Problem 5.21(c), numerical value: `8.0 × 10⁴ K < T_F < 8.4 × 10⁴ K` for copper,
+from `7.0 < E_F/eV < 7.1` and `eV/k_B ≈ 1.16 × 10⁴ K`. -/
+theorem copper_fermi_temperature_value : copper_fermi_temperature_statement := by
+  unfold copper_fermi_temperature_statement copperFermiTemperature
+  obtain ⟨h1, h2⟩ := copper_EF_eV_value
+  have hkB : boltzmannSI ≠ 0 := by unfold boltzmannSI; norm_num
+  have heV : eVSI ≠ 0 := by unfold eVSI; norm_num
+  have hr : copperFermiEnergy / boltzmannSI =
+      (copperFermiEnergy / eVSI) * (eVSI / boltzmannSI) := by
+    field_simp
+  rw [hr]
+  have hq1 : (11500 : ℝ) < eVSI / boltzmannSI := by unfold eVSI boltzmannSI; norm_num
+  have hq2 : eVSI / boltzmannSI < (11700 : ℝ) := by unfold eVSI boltzmannSI; norm_num
+  have hqpos : 0 < eVSI / boltzmannSI := by linarith
+  have hlo := mul_lt_mul_of_pos_right h1 hqpos
+  have hhi := mul_lt_mul_of_pos_right h2 hqpos
+  constructor
+  · linarith
+  · linarith
 
 end Problem5_21
 
@@ -744,8 +828,8 @@ theorem copper_pressure_value : copper_pressure_statement := by
   have hkl : (1.35e10 : ℝ) < fermiWaveVector copperDensity ∧
       fermiWaveVector copperDensity < 1.37e10 := by
     apply y_between hk0 hk3
-    · exact lt_of_lt_of_le (by unfold copperDensity; norm_num) hXlo
-    · exact lt_of_le_of_lt hXhi (by unfold copperDensity; norm_num)
+    · exact lt_of_lt_of_le (by unfold copperDensity avogadroSI; norm_num) hXlo
+    · exact lt_of_le_of_lt hXhi (by unfold copperDensity avogadroSI; norm_num)
     · norm_num
   have hπ0 : π ≠ 0 := pi_ne_zero
   have hm0 : electronMassSI ≠ 0 := by unfold electronMassSI; norm_num
@@ -771,11 +855,11 @@ theorem copper_pressure_value : copper_pressure_statement := by
   set qhi : ℝ := (1.37e10 : ℝ) ^ 2 * (3 * copperDensity * (3.15 : ℝ) ^ 2) with hqhidef
   have hlowN : (3.7e10 : ℝ) < c0 * qlo / (3.15 : ℝ) ^ 2 := by
     rw [hc0def, hqlodef]
-    unfold hbarSI electronMassSI copperDensity
+    unfold hbarSI electronMassSI copperDensity avogadroSI
     norm_num
   have hupN : c0 * qhi / (3.14 : ℝ) ^ 2 < (3.95e10 : ℝ) := by
     rw [hc0def, hqhidef]
-    unfold hbarSI electronMassSI copperDensity
+    unfold hbarSI electronMassSI copperDensity avogadroSI
     norm_num
   have hl1 : c0 * qlo / (3.15 : ℝ) ^ 2 ≤ c0 * q / (3.15 : ℝ) ^ 2 := by
     gcongr
