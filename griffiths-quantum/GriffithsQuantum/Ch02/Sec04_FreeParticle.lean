@@ -838,4 +838,115 @@ theorem gammaPacket_hasDerivAt (a m t : ℝ) :
   push_cast
   field_simp
 
+/-- Derivative of `z ↦ e^{−a z² q}` (`q ∈ ℂ` constant), used for Problem 2.21(b). -/
+theorem gauss_exp_hasDerivAt (a : ℝ) (q : ℂ) (x : ℝ) :
+    HasDerivAt (fun z : ℝ => exp (-(a : ℂ) * (z : ℂ) ^ 2 * q))
+      (exp (-(a : ℂ) * (x : ℂ) ^ 2 * q) * (-(a : ℂ) * (2 * (x : ℂ)) * q)) x := by
+  have hy : HasDerivAt (fun z : ℝ => (z : ℂ)) 1 x := by
+    simpa using (hasDerivAt_id x).ofReal_comp
+  have hp : HasDerivAt (fun z : ℝ => (z : ℂ) ^ 2) (2 * (x : ℂ)) x := by
+    convert hy.pow 2 using 1
+    norm_num
+  exact ((hp.const_mul (-(a : ℂ))).mul_const q).cexp
+
+/-- First `x`-derivative of `K e^{−a y² q}`. -/
+theorem gauss_x_hasDerivAt (a : ℝ) (K q : ℂ) (y : ℝ) :
+    HasDerivAt (fun z : ℝ => K * exp (-(a : ℂ) * (z : ℂ) ^ 2 * q))
+      (K * (exp (-(a : ℂ) * (y : ℂ) ^ 2 * q) * (-(a : ℂ) * (2 * (y : ℂ)) * q))) y :=
+  (gauss_exp_hasDerivAt a q y).const_mul K
+
+/-- Second `x`-derivative of `K e^{−a y² q}`. -/
+theorem gauss_xx_hasDerivAt (a : ℝ) (K q : ℂ) (x : ℝ) :
+    HasDerivAt (fun y : ℝ => K * (exp (-(a : ℂ) * (y : ℂ) ^ 2 * q) * (-(a : ℂ) * (2 * (y : ℂ)) * q)))
+      (K * (exp (-(a : ℂ) * (x : ℂ) ^ 2 * q)
+        * ((-(a : ℂ) * (2 * (x : ℂ)) * q) * (-(a : ℂ) * (2 * (x : ℂ)) * q)
+          + (-(a : ℂ) * 2 * q)))) x := by
+  have hy : HasDerivAt (fun z : ℝ => (z : ℂ)) 1 x := by
+    simpa using (hasDerivAt_id x).ofReal_comp
+  have hP : HasDerivAt (fun z : ℝ => -(a : ℂ) * (2 * (z : ℂ)) * q) (-(a : ℂ) * 2 * q) x := by
+    have := ((hy.const_mul 2).const_mul (-(a : ℂ))).mul_const q
+    convert this using 1
+    ring
+  convert (((gauss_exp_hasDerivAt a q x).mul hP).const_mul K) using 1
+  ring
+
+/-- If `Ψ(·,t)` has `x`-derivative `Dx` and `Dx` has derivative `Dxx`, then `pdx2 Ψ x t = Dxx`. -/
+theorem pdx2_of_hasDerivAt (Ψ : ℝ → ℝ → ℂ) (x t : ℝ) (Dx : ℝ → ℂ) (Dxx : ℂ)
+    (hx : ∀ y, HasDerivAt (fun z => Ψ z t) (Dx y) y) (hxx : HasDerivAt Dx Dxx x) :
+    pdx2 Ψ x t = Dxx := by
+  unfold pdx2 pdx
+  have hfun : (fun y => deriv (fun z => Ψ z t) y) = Dx := funext fun y => (hx y).deriv
+  rw [hfun]
+  exact hxx.deriv
+
+/-- If `Ψ(x,·)` has `t`-derivative `D`, then `pdt Ψ x t = D`. -/
+theorem pdt_of_hasDerivAt (Ψ : ℝ → ℝ → ℂ) (x t : ℝ) (D : ℂ)
+    (h : HasDerivAt (fun s => Ψ x s) D t) : pdt Ψ x t = D :=
+  h.deriv
+
+set_option maxHeartbeats 1000000 in
+/-- Griffiths Problem 2.21(b): the Gaussian packet of Eq. (2.111) solves the time-dependent
+Schrödinger equation for `V = 0` (with `ħ = 1`, as in Eq. 2.111), for any `m ≠ 0`. -/
+theorem gaussPacket_solves {a m : ℝ} (hm : m ≠ 0) :
+    SchrodingerEq 1 m (fun _ _ => 0) (gaussPacket a m) := by
+  intro x t
+  have hγ0 := gammaPacket_ne_zero a m t
+  have hmc : (m : ℂ) ≠ 0 := by exact_mod_cast hm
+  have hg := gammaPacket_hasDerivAt a m t
+  have hT := ((((hg.inv hγ0).const_mul ((quarterRoot (2 * a / π) : ℝ) : ℂ)).mul
+    ((((hg.pow 2).inv (pow_ne_zero 2 hγ0)).const_mul (-(a : ℂ) * (x : ℂ) ^ 2)).cexp)))
+  have hx := fun y => gauss_x_hasDerivAt a (((quarterRoot (2 * a / π) : ℝ) : ℂ) * (gammaPacket a m t)⁻¹)
+    ((gammaPacket a m t) ^ 2)⁻¹ y
+  have hxx := gauss_xx_hasDerivAt a (((quarterRoot (2 * a / π) : ℝ) : ℂ) * (gammaPacket a m t)⁻¹)
+    ((gammaPacket a m t) ^ 2)⁻¹ x
+  rw [pdt_of_hasDerivAt (gaussPacket a m) x t _ hT, pdx2_of_hasDerivAt (gaussPacket a m) x t _ _ hx hxx]
+  simp only [ofReal_zero, zero_mul, add_zero]
+  norm_num
+  field_simp
+  simp only [I_sq]
+  ring
+
+/-- `|e^z|² = e^{2 Re z}`. -/
+theorem normSq_exp_eq (z : ℂ) : normSq (exp z) = Real.exp (2 * z.re) := by
+  rw [Complex.normSq_eq_norm_sq, Complex.norm_exp, sq, ← Real.exp_add]
+  ring_nf
+
+/-- Griffiths Problem 2.21(c): `|Ψ(x,t)|² = √(2w/π) e^{−2wx²}` with
+`w = a/(1 + (2at/m)²)`. -/
+theorem problem2_21c_normSq (a m : ℝ) (ha : 0 < a) (hm : 0 < m) (x t : ℝ) :
+    normSq (gaussPacket a m x t)
+      = √(2 * (a / (1 + (2 * a * t / m) ^ 2)) / π)
+        * Real.exp (-2 * (a / (1 + (2 * a * t / m) ^ 2)) * x ^ 2) := by
+  obtain ⟨β, hβ⟩ : ∃ β : ℝ, β = 2 * a * t / m := ⟨_, rfl⟩
+  rw [← hβ]
+  have hsq := gammaPacket_sq a m t
+  rw [← hβ] at hsq
+  have hβ1 : 0 < 1 + β ^ 2 := by positivity
+  have hN : normSq (1 + I * (β : ℂ)) = 1 + β ^ 2 := by
+    simp [Complex.normSq_apply, sq]
+  have h2 : normSq (gammaPacket a m t) ^ 2 = 1 + β ^ 2 := by
+    rw [← hN, ← hsq, map_pow]
+  have hγN : normSq (gammaPacket a m t) = √(1 + β ^ 2) := by
+    rw [← h2, Real.sqrt_sq (Complex.normSq_nonneg _)]
+  have hinvre : ((gammaPacket a m t) ^ 2)⁻¹.re = 1 / (1 + β ^ 2) := by
+    rw [hsq, Complex.inv_re, hN]
+    simp
+  have hE : (-(a : ℂ) * (x : ℂ) ^ 2 * ((gammaPacket a m t) ^ 2)⁻¹).re
+      = -(a * x ^ 2) * (1 / (1 + β ^ 2)) := by
+    rw [show -(a : ℂ) * (x : ℂ) ^ 2 * ((gammaPacket a m t) ^ 2)⁻¹
+        = ((-(a * x ^ 2) : ℝ) : ℂ) * ((gammaPacket a m t) ^ 2)⁻¹ by push_cast; ring,
+      Complex.re_ofReal_mul, hinvre]
+  have hq : quarterRoot (2 * a / π) * quarterRoot (2 * a / π) = √(2 * a / π) :=
+    Real.mul_self_sqrt (Real.sqrt_nonneg _)
+  have hs : 0 < √(1 + β ^ 2) := Real.sqrt_pos.mpr hβ1
+  have hsq2 : √(2 * (a / (1 + β ^ 2)) / π) = √(2 * a / π) / √(1 + β ^ 2) := by
+    rw [show 2 * (a / (1 + β ^ 2)) / π = (2 * a / π) / (√(1 + β ^ 2)) ^ 2 by
+      rw [Real.sq_sqrt hβ1.le]; field_simp]
+    rw [Real.sqrt_div (by positivity), Real.sqrt_sq hs.le]
+  unfold gaussPacket
+  rw [Complex.normSq_mul, Complex.normSq_mul, Complex.normSq_inv, Complex.normSq_ofReal,
+    hγN, normSq_exp_eq, hE, hq, hsq2,
+    show -2 * (a / (1 + β ^ 2)) * x ^ 2 = 2 * (-(a * x ^ 2) * (1 / (1 + β ^ 2))) by ring]
+  ring
+
 end Griffiths.Ch2
