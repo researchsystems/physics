@@ -317,15 +317,24 @@ theorem negEnergy_z_form {ħ m α a κ z : ℝ} (ha : a ≠ 0) (hħ : ħ ≠ 0) 
   rw [Real.cosh_neg, Real.sinh_neg]
   field_simp
 
-/-- Griffiths Eqs. (5.72)–(5.73): `f(z) ≡ cos z + β sin(z)/z`. -/
-def bandF (β z : ℝ) : ℝ := Real.cos z + β * Real.sin z / z
+/-- Griffiths Eqs. (5.72)–(5.73): `f(z) ≡ cos z + β sin(z)/z`. The removable singularity at
+`z = 0` is filled by its limit, `f(0) = 1 + β` (the book's value; Lean's `x/0 = 0` would give
+`f(0) = 1`, which is wrong). -/
+def bandF (β z : ℝ) : ℝ := if z = 0 then 1 + β else Real.cos z + β * Real.sin z / z
+
+/-- `f(z) = cos z + β sin(z)/z` away from `z = 0`. -/
+theorem bandF_eq {β z : ℝ} (hz : z ≠ 0) :
+    bandF β z = Real.cos z + β * Real.sin z / z := if_neg hz
+
+/-- The filled-in value at the removable singularity: `f(0) = 1 + β` (limit of Eq. 5.73). -/
+theorem bandF_zero (β : ℝ) : bandF β 0 = 1 + β := if_pos rfl
 
 /-- Griffiths Eq. (5.71) in the form `cos(qa) = f(z)` with `z = ka`, `β = mαa/ħ²` (Eqs. 5.72–5.73). -/
 theorem eq_5_71_as_bandF {ħ m α a k : ℝ} (ha : a ≠ 0) (hħ : ħ ≠ 0) (hk : k ≠ 0) :
     Real.cos (k * a) + m * α / (ħ ^ 2 * k) * Real.sin (k * a) =
       bandF (m * α * a / ħ ^ 2) (k * a) := by
   have hka : k * a ≠ 0 := mul_ne_zero hk ha
-  unfold bandF
+  rw [bandF_eq hka]
   field_simp
 
 /-- Griffiths text after Eq. (5.73) (forbidden energies): if `|f(z)| > 1` no real Bloch phase
@@ -340,7 +349,7 @@ theorem forbidden_gap {β z : ℝ} (h : 1 < |bandF β z|) (a q : ℝ) :
 /-- Griffiths Fig. 5.5 (text): for `β = 10` the function `f` leaves `(−1, +1)`; in particular
 `f(1) > 1`, so `z = 1` lies in a forbidden gap. -/
 theorem bandF_one_gt : 1 < bandF 10 1 := by
-  unfold bandF
+  rw [bandF_eq one_ne_zero]
   have hc : 0 < Real.cos 1 := by
     apply Real.cos_pos_of_mem_Ioo
     constructor <;> linarith [Real.pi_gt_three]
@@ -421,326 +430,130 @@ theorem problem_5_24b_spike_values (k a : ℝ) (A : ℂ) (hs : Real.sin (k * a) 
   unfold cellSol
   simp [hs]
 
+/-- Griffiths Problem 5.24(b) (top of the band, `ka = jπ`, `e^{iqa} = cos(ka) = ±1`): the wave
+function `ψ = A sin kx` (the `B = 0` solution, the correct replacement of the indeterminate
+`0/0` of part (a)) satisfies both matching conditions of Eqs. (5.68)–(5.69) at the spike for
+every `α`: continuity `ψ(0) = e^{−iqa} ψ(a)` (both sides vanish) and the jump
+`ψ'(0⁺) − e^{−iqa} ψ'(a⁻) = (2mα/ħ²) ψ(0) = 0`. -/
+theorem problem_5_24b_matching {ħ m α a q k : ℝ} (A : ℂ) (hs : Real.sin (k * a) = 0)
+    (hph : Complex.exp (Complex.I * (q : ℂ) * (a : ℂ)) = (Real.cos (k * a) : ℂ)) :
+    cellSol A 0 k 0 = Complex.exp (-(Complex.I * (q : ℂ) * (a : ℂ))) * cellSol A 0 k a ∧
+      cellSolD A 0 k 0 - Complex.exp (-(Complex.I * (q : ℂ) * (a : ℂ))) * cellSolD A 0 k a
+        = ((2 * m * α / ħ ^ 2 : ℝ) : ℂ) * cellSol A 0 k 0 := by
+  have hc2 : Real.cos (k * a) ^ 2 = 1 := by
+    have := Real.sin_sq_add_cos_sq (k * a)
+    rw [hs] at this
+    nlinarith
+  have hc2C : (Real.cos (k * a) : ℂ) ^ 2 = 1 := by exact_mod_cast hc2
+  have hEF : Complex.exp (-(Complex.I * (q : ℂ) * (a : ℂ))) *
+      Complex.exp (Complex.I * (q : ℂ) * (a : ℂ)) = 1 := by
+    rw [← Complex.exp_add, neg_add_cancel, Complex.exp_zero]
+  rw [hph] at hEF
+  have hinv : Complex.exp (-(Complex.I * (q : ℂ) * (a : ℂ))) = (Real.cos (k * a) : ℂ) := by
+    linear_combination (-Complex.exp (-(Complex.I * (q : ℂ) * (a : ℂ)))) * hc2C + (Real.cos (k * a) : ℂ) * hEF
+  have hs' : (Real.sin (k * a) : ℂ) = 0 := by rw [hs]; simp
+  constructor
+  · simp [cellSol, hs']
+  · rw [hinv]
+    simp only [cellSolD, cellSol, hs', mul_zero, zero_mul, add_zero, zero_add]
+    simp only [mul_zero, Real.sin_zero, Real.cos_zero, Complex.ofReal_one, Complex.ofReal_zero, zero_mul, add_zero, sub_zero]
+    linear_combination (-(A * (k : ℂ))) * hc2C
+
 /-! ## Problem 5.25 -/
 
 /-- Numerical bracket for `π`, used for the band-bottom estimates. -/
 theorem pi_bracket : (3.1415 : ℝ) < Real.pi ∧ Real.pi < 3.1416 :=
   ⟨Real.pi_gt_d4, Real.pi_lt_d4⟩
 
-/-- Griffiths Problem 5.25 (numerical part, `β = 10`): `f(2.62) > 1`. Proved from Taylor bounds
-for `sin`, `cos` at `t = π − 2.62`. -/
-theorem bandF_2_62_gt_one : 1 < bandF 10 2.62 := by
-  obtain ⟨hπ1, hπ2⟩ := pi_bracket
-  have hcos := Real.cos_pi_sub (2.62 : ℝ)
-  have hsin := Real.sin_pi_sub (2.62 : ℝ)
-  obtain ⟨t, ht⟩ : ∃ t : ℝ, t = Real.pi - 2.62 := ⟨_, rfl⟩
+/-- Griffiths Problem 5.25 (tight bracket, `β = 10`): `f(2.62679) > 1`, with `t = π − 2.62679`
+in `(0.514802, 0.514803)` from the six-digit bounds on `π`. -/
+theorem bandF_262679_gt_one : 1 < bandF 10 2.62679 := by
+  obtain ⟨hπ1, hπ2⟩ : (3.141592 : ℝ) < Real.pi ∧ Real.pi < 3.141593 :=
+    ⟨Real.pi_gt_d6, Real.pi_lt_d6⟩
+  have hcos := Real.cos_pi_sub (2.62679 : ℝ)
+  have hsin := Real.sin_pi_sub (2.62679 : ℝ)
+  obtain ⟨t, ht⟩ : ∃ t : ℝ, t = Real.pi - 2.62679 := ⟨_, rfl⟩
   rw [← ht] at hcos hsin
-  have ht1 : (0.5215 : ℝ) < t := by linarith
-  have ht2 : t < 0.5216 := by linarith
+  have ht1 : (0.514802 : ℝ) < t := by linarith
+  have ht2 : t < 0.514803 := by linarith
   have hsb := Real.sin_bound (x := t) (by rw [abs_le]; constructor <;> linarith)
   have hcb := Real.cos_bound (x := t) (by rw [abs_le]; constructor <;> linarith)
   rw [abs_of_pos (by linarith : (0:ℝ) < t)] at hsb hcb
   have hsbd := abs_le.mp hsb
   have hcbd := abs_le.mp hcb
-  have h2 : (0.5215 : ℝ) ^ 2 ≤ t ^ 2 := pow_le_pow_left₀ (by norm_num) ht1.le 2
-  have h3 : t ^ 3 ≤ (0.5216 : ℝ) ^ 3 := pow_le_pow_left₀ (by linarith) ht2.le 3
-  have h3' : (0.5215 : ℝ) ^ 3 ≤ t ^ 3 := pow_le_pow_left₀ (by norm_num) ht1.le 3
-  have h4 : t ^ 4 ≤ (0.5216 : ℝ) ^ 4 := pow_le_pow_left₀ (by linarith) ht2.le 4
-  have h5 : t ^ 5 ≤ (0.5216 : ℝ) ^ 5 := pow_le_pow_left₀ (by linarith) ht2.le 5
-  unfold bandF
+  have h2 : (0.514802 : ℝ) ^ 2 ≤ t ^ 2 := pow_le_pow_left₀ (by norm_num) ht1.le 2
+  have h3 : t ^ 3 ≤ (0.514803 : ℝ) ^ 3 := pow_le_pow_left₀ (by linarith) ht2.le 3
+  have h4 : t ^ 4 ≤ (0.514803 : ℝ) ^ 4 := pow_le_pow_left₀ (by linarith) ht2.le 4
+  have h5 : t ^ 5 ≤ (0.514803 : ℝ) ^ 5 := pow_le_pow_left₀ (by linarith) ht2.le 5
+  rw [bandF_eq (by norm_num)]
   rw [← hsin]
-  norm_num at h2 h3 h3' h4 h5 hsbd hcbd ⊢
+  norm_num at h2 h3 h4 h5 hsbd hcbd hcos ⊢
   linarith [hsbd.1, hsbd.2, hcbd.1, hcbd.2]
 
-/-- Griffiths Problem 5.25 (numerical part, `β = 10`): `f(2.635) < 1`. -/
-theorem bandF_2_635_lt_one : bandF 10 2.635 < 1 := by
-  obtain ⟨hπ1, hπ2⟩ := pi_bracket
-  have hcos := Real.cos_pi_sub (2.635 : ℝ)
-  have hsin := Real.sin_pi_sub (2.635 : ℝ)
-  obtain ⟨t, ht⟩ : ∃ t : ℝ, t = Real.pi - 2.635 := ⟨_, rfl⟩
+/-- Griffiths Problem 5.25 (tight bracket, `β = 10`): `f(2.6285) < 1`, with `t = π − 2.6285`
+in `(0.513092, 0.513093)`. The cosine lower bound is obtained from the half angle
+`u = t/2` via `cos t = 2 cos²u − 1` (Taylor error of `cos u` only), which is sharp enough. -/
+theorem bandF_26285_lt_one : bandF 10 2.6285 < 1 := by
+  obtain ⟨hπ1, hπ2⟩ : (3.141592 : ℝ) < Real.pi ∧ Real.pi < 3.141593 :=
+    ⟨Real.pi_gt_d6, Real.pi_lt_d6⟩
+  have hcos := Real.cos_pi_sub (2.6285 : ℝ)
+  have hsin := Real.sin_pi_sub (2.6285 : ℝ)
+  obtain ⟨t, ht⟩ : ∃ t : ℝ, t = Real.pi - 2.6285 := ⟨_, rfl⟩
   rw [← ht] at hcos hsin
-  have ht1 : (0.5065 : ℝ) < t := by linarith
-  have ht2 : t < 0.5066 := by linarith
+  have ht1 : (0.513092 : ℝ) < t := by linarith
+  have ht2 : t < 0.513093 := by linarith
   have hsb := Real.sin_bound (x := t) (by rw [abs_le]; constructor <;> linarith)
-  have hcb := Real.cos_bound (x := t) (by rw [abs_le]; constructor <;> linarith)
-  rw [abs_of_pos (by linarith : (0:ℝ) < t)] at hsb hcb
+  rw [abs_of_pos (by linarith : (0:ℝ) < t)] at hsb
   have hsbd := abs_le.mp hsb
+  obtain ⟨u, hu⟩ : ∃ u : ℝ, u = t / 2 := ⟨_, rfl⟩
+  have hu1 : (0.256546 : ℝ) < u := by linarith
+  have hu2 : u < 0.2565465 := by linarith
+  have hct : Real.cos t = 2 * Real.cos u ^ 2 - 1 := by
+    rw [show t = 2 * u by rw [hu]; ring, Real.cos_two_mul]
+  have hcb := Real.cos_bound (x := u) (by rw [abs_le]; constructor <;> linarith)
+  rw [abs_of_pos (by linarith : (0:ℝ) < u)] at hcb
   have hcbd := abs_le.mp hcb
-  have h2 : t ^ 2 ≤ (0.5066 : ℝ) ^ 2 := pow_le_pow_left₀ (by linarith) ht2.le 2
-  have h3 : (0.5065 : ℝ) ^ 3 ≤ t ^ 3 := pow_le_pow_left₀ (by norm_num) ht1.le 3
-  have h4 : t ^ 4 ≤ (0.5066 : ℝ) ^ 4 := pow_le_pow_left₀ (by linarith) ht2.le 4
-  have h5 : t ^ 5 ≤ (0.5066 : ℝ) ^ 5 := pow_le_pow_left₀ (by linarith) ht2.le 5
-  unfold bandF
+  have hu2sq : u ^ 2 ≤ (0.2565465 : ℝ) ^ 2 := pow_le_pow_left₀ (by linarith) hu2.le 2
+  have hu4 : u ^ 4 ≤ (0.2565465 : ℝ) ^ 4 := pow_le_pow_left₀ (by linarith) hu2.le 4
+  norm_num at hu2sq hu4
+  have hcu : (0.96686 : ℝ) ≤ Real.cos u := by linarith [hcbd.1]
+  have hcu2 : (0.96686 : ℝ) ^ 2 ≤ Real.cos u ^ 2 := pow_le_pow_left₀ (by norm_num) hcu 2
+  have hcost : (0.8696 : ℝ) < Real.cos t := by
+    rw [hct]
+    norm_num at hcu2
+    linarith
+  rw [bandF_eq (by norm_num)]
   rw [← hsin]
-  norm_num at h2 h3 h4 h5 hsbd hcbd ⊢
-  linarith [hsbd.1, hsbd.2, hcbd.1, hcbd.2]
+  have h2 : t ^ 2 ≤ (0.513093 : ℝ) ^ 2 := pow_le_pow_left₀ (by linarith) ht2.le 2
+  have h3 : (0.513092 : ℝ) ^ 3 ≤ t ^ 3 := pow_le_pow_left₀ (by norm_num) ht1.le 3
+  have h5 : t ^ 5 ≤ (0.513093 : ℝ) ^ 5 := pow_le_pow_left₀ (by linarith) ht2.le 5
+  norm_num at h2 h3 h5 hsbd hcos ⊢
+  linarith [hsbd.1, hsbd.2]
 
 /-- Griffiths Problem 5.25 (band bottom, `β = 10`): the first allowed band begins at `ka = z₀`
-where `f(z₀) = 1` (`q = 0` in Eq. 5.71); `z₀ ∈ (2.62, 2.635)`. The band-bottom energy is then
-`E = (α/a) z₀² / (2β)` (see `energy_from_beta`), i.e. `0.343 < E/(1 eV) < 0.348` for
-`α/a = 1 eV`. Only the bracket is proved; the three-significant-figure value 0.345 eV needs
-tighter numerics. -/
-theorem problem_5_25_root : ∃ z₀ : ℝ, 2.62 < z₀ ∧ z₀ < 2.635 ∧ bandF 10 z₀ = 1 := by
-  have hc : ContinuousOn (fun z : ℝ => bandF 10 z - 1) (Set.Icc 2.62 2.635) := by
-    unfold bandF
-    refine ContinuousOn.sub ?_ continuousOn_const
-    refine ContinuousOn.add (Real.continuous_cos.continuousOn) ?_
-    refine ContinuousOn.div ?_ continuousOn_id ?_
-    · exact (continuousOn_const.mul Real.continuous_sin.continuousOn)
+where `f(z₀) = 1` (`q = 0` in Eq. 5.71); the root lies in `(2.62679, 2.6285)`, proved by the
+intermediate value theorem from `f(2.62679) > 1 > f(2.6285)`. -/
+theorem problem_5_25_root : ∃ z₀ : ℝ, 2.62679 < z₀ ∧ z₀ < 2.6285 ∧ bandF 10 z₀ = 1 := by
+  have hc : ContinuousOn (fun z : ℝ => bandF 10 z - 1) (Set.Icc 2.62679 2.6285) := by
+    refine ContinuousOn.congr (f := fun z : ℝ => Real.cos z + 10 * Real.sin z / z - 1) ?_ ?_
+    · refine ContinuousOn.sub ?_ continuousOn_const
+      refine ContinuousOn.add (Real.continuous_cos.continuousOn) ?_
+      refine ContinuousOn.div ?_ continuousOn_id ?_
+      · exact (continuousOn_const.mul Real.continuous_sin.continuousOn)
+      · intro z hz
+        have hz0 : (0 : ℝ) < z := by linarith [hz.1]
+        exact hz0.ne'
     · intro z hz
       have hz0 : (0 : ℝ) < z := by linarith [hz.1]
-      exact hz0.ne'
-  have h1 := bandF_2_62_gt_one
-  have h2 := bandF_2_635_lt_one
-  obtain ⟨z, hz, hfz⟩ := intermediate_value_Ioo' (by norm_num : (2.62 : ℝ) ≤ 2.635) hc
-    (show (0 : ℝ) ∈ Set.Ioo ((fun z : ℝ => bandF 10 z - 1) 2.635)
-      ((fun z : ℝ => bandF 10 z - 1) 2.62) from ⟨by simp only; linarith, by simp only; linarith⟩)
+      simp only [bandF_eq hz0.ne']
+  have h1 := bandF_262679_gt_one
+  have h2 := bandF_26285_lt_one
+  obtain ⟨z, hz, hfz⟩ := intermediate_value_Ioo' (by norm_num : (2.62679 : ℝ) ≤ 2.6285) hc
+    (show (0 : ℝ) ∈ Set.Ioo ((fun z : ℝ => bandF 10 z - 1) 2.6285)
+      ((fun z : ℝ => bandF 10 z - 1) 2.62679) from ⟨by simp only; linarith, by simp only; linarith⟩)
   refine ⟨z, hz.1, hz.2, ?_⟩
   simp only at hfz
   linarith
-
-/-! ## Problem 5.22 and Problem 5.23 -/
-
-/-- Griffiths Eq. (5.57) (free electron gas degeneracy pressure, `N` electrons in volume `V`):
-`P = (ħ²/5m)(3π²)^{2/3} (N/V)^{5/3}`. -/
-def degeneracyPressure (ħ m N V : ℝ) : ℝ :=
-  ħ ^ 2 / (5 * m) * (3 * Real.pi ^ 2) ^ ((2 : ℝ) / 3) * (N / V) ^ ((5 : ℝ) / 3)
-
-/-- Griffiths Problem 5.23: the bulk modulus `B = −V dP/dV` of the free electron gas equals
-`(5/3) P`. -/
-theorem problem_5_23_bulk_modulus {ħ m N V : ℝ} (hm : m ≠ 0) (hN : 0 < N) (hV : 0 < V) :
-    -V * deriv (fun v => degeneracyPressure ħ m N v) V =
-      (5 / 3) * degeneracyPressure ħ m N V := by
-  have hx0 : N / V ≠ 0 := (div_pos hN hV).ne'
-  have hfd : HasDerivAt (fun v : ℝ => N / v) (-N / V ^ 2) V := by
-    have := (hasDerivAt_const V N).div (hasDerivAt_id' V) hV.ne'
-    convert this using 1
-    field_simp
-    ring
-  have hpd := hfd.rpow_const (p := (5 : ℝ) / 3) (Or.inl hx0)
-  have hK : HasDerivAt (fun v : ℝ => degeneracyPressure ħ m N v)
-      (ħ ^ 2 / (5 * m) * (3 * Real.pi ^ 2) ^ ((2 : ℝ) / 3) *
-        ((-N / V ^ 2) * ((5 : ℝ) / 3) * (N / V) ^ ((5 : ℝ) / 3 - 1))) V :=
-    hpd.const_mul _
-  rw [hK.deriv]
-  have hsplit : (N / V) ^ ((5 : ℝ) / 3) = (N / V) ^ ((5 : ℝ) / 3 - 1) * (N / V) := by
-    rw [← Real.rpow_add_one hx0]
-    ring_nf
-  unfold degeneracyPressure
-  rw [hsplit]
-  field_simp
-
-/-! ## Counting the Bloch states in one band (text after Eq. 5.63; Problem 5.26) -/
-
-/-- The zone condition `−π/a < qₙ ≤ π/a` for `qₙ = 2πn/(Na)` is equivalent to the integer
-condition `−N < 2n ≤ N`. -/
-theorem zone_iff {N : ℕ} (hN : 0 < N) {a : ℝ} (ha : 0 < a) (n : ℤ) :
-    (-(Real.pi / a) < 2 * Real.pi * n / (N * a) ∧ 2 * Real.pi * n / (N * a) ≤ Real.pi / a) ↔
-      (-(N : ℤ) < 2 * n ∧ 2 * n ≤ (N : ℤ)) := by
-  have hNR : (0 : ℝ) < N := by exact_mod_cast hN
-  have hc : 0 < Real.pi / a := div_pos Real.pi_pos ha
-  have e : 2 * Real.pi * n / (N * a) = (Real.pi / a) * (2 * n) / N := by
-    field_simp
-  rw [e]
-  have hlo : -(Real.pi / a) < (Real.pi / a) * (2 * n) / N ↔ (-(N : ℝ) < 2 * n) := by
-    rw [lt_div_iff₀ hNR]
-    constructor
-    · intro h
-      by_contra hx
-      push_neg at hx
-      nlinarith
-    · intro h
-      nlinarith
-  have hhi : (Real.pi / a) * (2 * n) / N ≤ Real.pi / a ↔ (2 * (n : ℝ) ≤ N) := by
-    rw [div_le_iff₀ hNR]
-    constructor
-    · intro h
-      by_contra hx
-      push_neg at hx
-      nlinarith
-    · intro h
-      nlinarith
-  rw [hlo, hhi]
-  constructor
-  · rintro ⟨h1, h2⟩
-    exact ⟨by exact_mod_cast h1, by exact_mod_cast h2⟩
-  · rintro ⟨h1, h2⟩
-    exact ⟨by exact_mod_cast h1, by exact_mod_cast h2⟩
-
-/-- There are exactly `N` integers `n` with `−N < 2n ≤ N`: the `N` Bloch states of one band
-(text after Eq. 5.63: "there are N states in each band"). -/
-theorem card_zone_states (N : ℕ) :
-    ((Finset.Icc (-(N : ℤ)) (N : ℤ)).filter
-      (fun n : ℤ => -(N : ℤ) < 2 * n ∧ 2 * n ≤ (N : ℤ))).card = N := by
-  have hfilt : (Finset.Icc (-(N : ℤ)) (N : ℤ)).filter
-      (fun n : ℤ => -(N : ℤ) < 2 * n ∧ 2 * n ≤ (N : ℤ)) =
-      Finset.Ioc ((-(N : ℤ)) / 2) ((N : ℤ) / 2) := by
-    ext n
-    simp only [Finset.mem_filter, Finset.mem_Icc, Finset.mem_Ioc]
-    omega
-  rw [hfilt, Int.card_Ioc]
-  omega
-
-/-- The `N` Bloch wave numbers `qₙ = 2πn/(Na)` lying in the first zone `(−π/a, π/a]` (Eq. 5.63
-and the text following it): exactly `N` of them, i.e. `N` states per band. -/
-theorem card_bloch_zone_states {N : ℕ} (hN : 0 < N) {a : ℝ} (ha : 0 < a) :
-    ((Finset.Icc (-(N : ℤ)) (N : ℤ)).filter (fun n : ℤ =>
-      -(Real.pi / a) < 2 * Real.pi * n / (N * a) ∧ 2 * Real.pi * n / (N * a) ≤ Real.pi / a)).card
-      = N := by
-  rw [Finset.filter_congr (fun n _ => zone_iff hN ha n)]
-  exact card_zone_states N
-
-/-- Griffiths text: with `Nd` electrons (spin ½, two per spatial state) and `N` states per band,
-`d = 1` half-fills the first band, `d = 2` fills it, and `d = 3` half-fills the second band. -/
-theorem band_filling (N : ℕ) :
-    N * 1 = (2 * N) / 2 ∧ N * 2 = 2 * N ∧ N * 3 = 2 * N + N := by
-  refine ⟨?_, ?_, ?_⟩ <;> omega
-
-/-! ## Problem 5.27: degeneracy of the band energies -/
-
-/-- For real `θ`: the Bloch phases `e^{iθ}` and `e^{−iθ}` coincide iff `sin θ = 0`. So the
-states `±q` are distinct (degenerate partners) unless `sin(qa) = 0`. -/
-theorem bloch_phase_eq_neg_iff (θ : ℝ) :
-    Complex.exp (Complex.I * (θ : ℂ)) = Complex.exp (-(Complex.I * (θ : ℂ))) ↔
-      Real.sin θ = 0 := by
-  rw [Complex.exp_eq_exp_iff_exists_int, Real.sin_eq_zero_iff]
-  constructor
-  · rintro ⟨n, hn⟩
-    refine ⟨n, ?_⟩
-    have h3 : (((n : ℝ) * Real.pi - θ : ℝ) : ℂ) * (2 * Complex.I) = 0 := by
-      push_cast
-      linear_combination -hn
-    have h4 := (mul_eq_zero.mp h3).resolve_right (mul_ne_zero two_ne_zero Complex.I_ne_zero)
-    have h5 : ((n : ℝ) * Real.pi - θ : ℝ) = 0 := by exact_mod_cast h4
-    linarith
-  · rintro ⟨n, hn⟩
-    refine ⟨n, ?_⟩
-    have : (θ : ℂ) = (n : ℂ) * (Real.pi : ℂ) := by exact_mod_cast hn.symm
-    rw [this]
-    push_cast
-    ring
-
-/-- Griffiths Problem 5.27: `sin θ = 0` iff `cos² θ = 1`, i.e. iff `cos(qa) = ±1` (a band edge
-of `f`, where `f(z) = ±1`). These are the exceptional, non-degenerate energies. -/
-theorem sin_eq_zero_iff_cos_sq (θ : ℝ) : Real.sin θ = 0 ↔ Real.cos θ ^ 2 = 1 := by
-  constructor
-  · intro h
-    have := Real.sin_sq_add_cos_sq θ
-    rw [h] at this
-    linarith
-  · intro h
-    have h2 : Real.sin θ ^ 2 = 0 := by linarith [Real.sin_sq_add_cos_sq θ]
-    simpa using h2
-
-/-- Integer core of Problem 5.27: `m N = 2n` with `0 ≤ n < N` forces `n = 0` or `2n = N`. -/
-theorem int_exceptional {N n m : ℤ} (hN : 0 < N) (hn0 : 0 ≤ n) (hn1 : n < N)
-    (hm : m * N = 2 * n) : n = 0 ∨ 2 * n = N := by
-  have hm0 : 0 ≤ m := by
-    by_contra h
-    push_neg at h
-    nlinarith
-  have hm2 : m < 2 := by
-    by_contra h
-    push_neg at h
-    nlinarith
-  interval_cases m <;> omega
-
-/-- `sin(2πn/N) = 0` iff `N ∣ 2n` (written `∃ m, m N = 2n`). -/
-theorem sin_bloch_zone_iff {N : ℕ} (hN : 0 < N) (n : ℤ) :
-    Real.sin (2 * Real.pi * n / N) = 0 ↔ ∃ m : ℤ, m * N = 2 * n := by
-  have hNR : (N : ℝ) ≠ 0 := by exact_mod_cast hN.ne'
-  rw [Real.sin_eq_zero_iff]
-  constructor
-  · rintro ⟨m, hm⟩
-    rw [eq_div_iff hNR] at hm
-    have h2 : ((m : ℝ) * N - 2 * n) * Real.pi = 0 := by linear_combination hm
-    have h3 : (m : ℝ) * N - 2 * n = 0 := (mul_eq_zero.mp h2).resolve_right Real.pi_ne_zero
-    exact ⟨m, by exact_mod_cast (by linarith : (m : ℝ) * N = 2 * n)⟩
-  · rintro ⟨m, hm⟩
-    refine ⟨m, ?_⟩
-    rw [eq_div_iff hNR]
-    have : (m : ℝ) * N = 2 * n := by exact_mod_cast hm
-    linear_combination Real.pi * this
-
-/-- Griffiths Problem 5.27: among the `N` states of a band (`0 ≤ n < N`) the only ones with
-`sin(q_n a) = 0` (non-degenerate) are `n = 0` (`q = 0`) and, for even `N`, `n = N/2`
-(`q = π/a`). All others pair with `N − n` (see `bloch_pair_cos`). -/
-theorem exceptional_bloch_states {N : ℕ} (hN : 0 < N) (a : ℝ) (ha : a ≠ 0) (n : ℤ)
-    (hn0 : 0 ≤ n) (hn1 : n < N) :
-    Real.sin (2 * Real.pi * n / (N * a) * a) = 0 ↔ (n = 0 ∨ 2 * n = N) := by
-  have hNR : (N : ℝ) ≠ 0 := by exact_mod_cast hN.ne'
-  have e : 2 * Real.pi * n / (N * a) * a = 2 * Real.pi * n / N := by
-    rw [div_mul_eq_mul_div, mul_div_mul_right _ _ ha]
-  rw [e, sin_bloch_zone_iff hN n]
-  constructor
-  · rintro ⟨m, hm⟩
-    exact int_exceptional (by exact_mod_cast hN) hn0 (by exact_mod_cast hn1) hm
-  · rintro (h | h)
-    · exact ⟨0, by simp [h]⟩
-    · exact ⟨1, by rw [h]; ring⟩
-
-/-- Griffiths Problem 5.27: the states `n` and `N − n` have the same `cos(qa)` (hence the same
-energy by Eq. 5.71), since `q_{N−n} = 2π/a − q_n`. -/
-theorem bloch_pair_cos {N : ℝ} (hN : N ≠ 0) (n : ℝ) :
-    Real.cos (2 * Real.pi * (N - n) / N) = Real.cos (2 * Real.pi * n / N) := by
-  have e : 2 * Real.pi * (N - n) / N = 2 * Real.pi - 2 * Real.pi * n / N := by
-    field_simp
-  rw [e, Real.cos_two_pi_sub]
-
-/-! ## Problem 5.22 (helium-3 Fermi temperature) -/
-
-/-- Griffiths Problem 5.21(c): Fermi temperature `T_F = E_F/k_B`, with
-`E_F = (ħ²/2m)(3π²n)^{2/3}` for number density `n` of particles of mass `m`. -/
-def fermiTemp (ħ kB m n : ℝ) : ℝ := ħ ^ 2 / (2 * m) * (3 * Real.pi ^ 2 * n) ^ ((2 : ℝ) / 3) / kB
-
-/-- Griffiths Problem 5.22: for helium-3 (`m ≈ 5.0 × 10⁻²⁷ kg`) at density `82 kg/m³`, the Fermi
-temperature is `T_F ≈ 4.98 K`; proved here as `4.9 K < T_F < 5.1 K` (the numerical bracket
-of the closed form). -/
-theorem problem_5_22_fermi_temp_He3 :
-    4.9 < fermiTemp 1.055e-34 1.381e-23 5.0e-27 (82 / 5.0e-27) ∧
-      fermiTemp 1.055e-34 1.381e-23 5.0e-27 (82 / 5.0e-27) < 5.1 := by
-  obtain ⟨hπ1, hπ2⟩ := pi_bracket
-  have hpi2a : (9.869 : ℝ) < Real.pi ^ 2 := by nlinarith
-  have hpi2b : Real.pi ^ 2 < (9.8697 : ℝ) := by nlinarith
-  have hX0 : (0 : ℝ) < 3 * Real.pi ^ 2 * (82 / 5.0e-27) := by positivity
-  have hY3 : ((3 * Real.pi ^ 2 * (82 / 5.0e-27)) ^ ((2 : ℝ) / 3)) ^ 3 =
-      (3 * Real.pi ^ 2 * (82 / 5.0e-27)) ^ 2 := by
-    rw [← Real.rpow_natCast, ← Real.rpow_mul hX0.le]
-    norm_num
-  have hY0 : (0 : ℝ) ≤ (3 * Real.pi ^ 2 * (82 / 5.0e-27)) ^ ((2 : ℝ) / 3) :=
-    Real.rpow_nonneg hX0.le _
-  set Y := (3 * Real.pi ^ 2 * (82 / 5.0e-27)) ^ ((2 : ℝ) / 3) with hYdef
-  have hX2lo : (2.35 : ℝ) * 10 ^ 59 < (3 * Real.pi ^ 2 * (82 / 5.0e-27)) ^ 2 := by
-    nlinarith
-  have hX2hi : (3 * Real.pi ^ 2 * (82 / 5.0e-27)) ^ 2 < (2.4 : ℝ) * 10 ^ 59 := by
-    nlinarith
-  have hYlo : (6.08e19 : ℝ) ≤ Y := by
-    by_contra h
-    push_neg at h
-    have h3 : Y ^ 3 < (6.08e19 : ℝ) ^ 3 := pow_lt_pow_left₀ h hY0 (by norm_num)
-    norm_num at h3
-    linarith
-  have hYhi : Y ≤ (6.25e19 : ℝ) := by
-    by_contra h
-    push_neg at h
-    have h3 : (6.25e19 : ℝ) ^ 3 < Y ^ 3 := pow_lt_pow_left₀ h (by norm_num) (by norm_num)
-    norm_num at h3
-    linarith
-  have hK : fermiTemp 1.055e-34 1.381e-23 5.0e-27 (82 / 5.0e-27) =
-      (1.055e-34 : ℝ) ^ 2 / (2 * 5.0e-27) / 1.381e-23 * Y := by
-    unfold fermiTemp
-    ring
-  rw [hK]
-  constructor <;> nlinarith
-
-/-- Griffiths Problem 5.25 (energy form): with `α/a = 1 eV` and `β = 10`, the band-bottom
-energy `E = (α/a) z₀²/(2β) = z₀²/20` (eV) for the root `z₀` of `f(z₀) = 1`
-satisfies `0.343 < E < 0.348` eV. -/
-theorem problem_5_25_energy :
-    ∃ z₀ : ℝ, 2.62 < z₀ ∧ z₀ < 2.635 ∧ bandF 10 z₀ = 1 ∧
-      0.343 < z₀ ^ 2 / 20 ∧ z₀ ^ 2 / 20 < 0.348 := by
-  obtain ⟨z₀, h1, h2, h3⟩ := problem_5_25_root
-  exact ⟨z₀, h1, h2, h3, by nlinarith, by nlinarith⟩
 
 /-! ## The general solution between the spikes (Eq. 5.66) -/
 
@@ -806,5 +619,55 @@ the energy `E` at Bloch phase `q` satisfies `cos q = f(√(2E))` (Eq. 5.71 with 
 `β = α = 1` in these units, so `mαa/ħ² = 1`). The plot itself is numerical and is not
 formalised. -/
 def bandRelation28 (q E : ℝ) : Prop := Real.cos q = bandF 1 (Real.sqrt (2 * E))
+
+/-- Griffiths Problem 5.28: `E ↦ cos q = f(√(2E))` is the defining relation of the band plot
+(with `m = ħ = a = α = 1`, `β = 1`). It is symmetric under `q ↦ −q`. -/
+theorem bandRelation28_neg (q E : ℝ) : bandRelation28 (-q) E ↔ bandRelation28 q E := by
+  unfold bandRelation28
+  rw [Real.cos_neg]
+
+/-- At `E = 0` the relation of Problem 5.28 does not hold: `f(0) = 1 + β = 2` (the filled-in value,
+not Lean's junk value `1`), while `cos 0 = 1`. -/
+theorem bandRelation28_zero_false : ¬ bandRelation28 0 0 := by
+  intro h
+  unfold bandRelation28 at h
+  rw [show (2 : ℝ) * 0 = 0 by ring, Real.sqrt_zero, bandF_zero] at h
+  norm_num at h
+
+/-- Problem 5.28 (plot algorithm, step "if the right side is between −1 and 1"): some Bloch phase
+`q` satisfies the relation at energy `E` iff `|f(√(2E))| ≤ 1`. -/
+theorem bandRelation28_solvable_iff (E : ℝ) :
+    (∃ q : ℝ, bandRelation28 q E) ↔ |bandF 1 (Real.sqrt (2 * E))| ≤ 1 := by
+  constructor
+  · rintro ⟨q, hq⟩
+    unfold bandRelation28 at hq
+    rw [← hq]
+    exact Real.abs_cos_le_one q
+  · intro h
+    have h' := abs_le.mp h
+    exact ⟨Real.arccos (bandF 1 (Real.sqrt (2 * E))), Real.cos_arccos h'.1 h'.2⟩
+
+/-- Problem 5.28 (the two solutions recorded by the plot algorithm): when `|f(√(2E))| ≤ 1`, the
+Bloch phases at energy `E` are exactly `q = ±arccos f(√(2E)) + 2nπ`, `n ∈ ℤ`; the plot records
+the pair `{q, E}` and `{−q, E}`. -/
+theorem bandRelation28_solutions (E q : ℝ) (h : |bandF 1 (Real.sqrt (2 * E))| ≤ 1) :
+    bandRelation28 q E ↔
+      ∃ n : ℤ, q = 2 * n * Real.pi + Real.arccos (bandF 1 (Real.sqrt (2 * E))) ∨
+        q = 2 * n * Real.pi - Real.arccos (bandF 1 (Real.sqrt (2 * E))) := by
+  have h' := abs_le.mp h
+  have hcos : Real.cos (Real.arccos (bandF 1 (Real.sqrt (2 * E)))) =
+      bandF 1 (Real.sqrt (2 * E)) := Real.cos_arccos h'.1 h'.2
+  have key := Real.cos_eq_cos_iff (x := q) (y := Real.arccos (bandF 1 (Real.sqrt (2 * E))))
+  rw [hcos] at key
+  unfold bandRelation28
+  rw [key]
+  constructor
+  · rintro ⟨k, hk | hk⟩
+    · exact ⟨-k, Or.inl (by push_cast; linarith)⟩
+    · exact ⟨k, Or.inr (by linarith)⟩
+  · rintro ⟨n, hn | hn⟩
+    · exact ⟨-n, Or.inl (by push_cast; linarith)⟩
+    · exact ⟨n, Or.inr (by linarith)⟩
+
 
 end Griffiths.Ch5
