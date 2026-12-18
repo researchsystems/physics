@@ -73,6 +73,22 @@ theorem finInner_self_eq_zero_iff {N : ℕ} (a : Fin N → ℂ) : finInner a a =
   · rintro rfl
     simp
 
+/-- Footnote 5 (finite-dimensional Schwarz inequality, cf. Problem A.5):
+`|⟨α|β⟩|² ≤ ⟨α|α⟩ ⟨β|β⟩` for `N`-tuples, with `⟨α|α⟩ = ∑ₙ |aₙ|²`. -/
+theorem finInner_schwarz {N : ℕ} (a b : Fin N → ℂ) :
+    ‖finInner a b‖ ^ 2 ≤ (∑ n, ‖a n‖ ^ 2) * (∑ n, ‖b n‖ ^ 2) := by
+  set x : EuclideanSpace ℂ (Fin N) := WithLp.toLp 2 a with hx
+  set y : EuclideanSpace ℂ (Fin N) := WithLp.toLp 2 b with hy
+  have e1 : finInner a b = inner ℂ x y := by
+    simp only [finInner, hx, hy, PiLp.inner_apply, RCLike.inner_apply]
+    exact Finset.sum_congr rfl (fun n _ => mul_comm _ _)
+  have hxn : ‖x‖ ^ 2 = ∑ n, ‖a n‖ ^ 2 := by
+    simp [EuclideanSpace.norm_sq_eq, hx]
+  have hyn : ‖y‖ ^ 2 = ∑ n, ‖b n‖ ^ 2 := by
+    simp [EuclideanSpace.norm_sq_eq, hy]
+  rw [← hxn, ← hyn, e1, ← mul_pow]
+  exact pow_le_pow_left₀ (norm_nonneg _) (norm_inner_le_norm x y) 2
+
 /-- Griffiths Eq. (3.3): the components of `T̂|α⟩ = T a` are `(T a)ᵢ = ∑ⱼ tᵢⱼ aⱼ`, the
 ordinary rules of matrix multiplication. -/
 theorem matVec_apply_eq_sum {N : ℕ} (T : Matrix (Fin N) (Fin N) ℂ) (a : Fin N → ℂ) (i : Fin N) :
