@@ -743,4 +743,110 @@ theorem rel_54_minus (B : AngMomBasis H ħ) {Vx Vy Vz : H →ₗ[ℂ] H}
 
 end Problem6_24
 
+/-! ### Example 6.4: radial integrals for the hydrogen `n = 2` states (Eq. 6.48) -/
+
+section RadialIntegrals
+
+open MeasureTheory Set
+
+/-- Radial function `R₂₀` of Griffiths Table 4.7: `R₂₀ = (1/√2) a^{−3/2} (1 − r/2a) e^{−r/2a}`. -/
+def R20 (a r : ℝ) : ℝ :=
+  (1 - r / (2 * a)) * Real.exp (-(r / (2 * a))) * (1 / (Real.sqrt 2 * a * Real.sqrt a))
+
+/-- Radial function `R₂₁` of Griffiths Table 4.7: `R₂₁ = (1/√24) a^{−3/2} (r/a) e^{−r/2a}`. -/
+def R21 (a r : ℝ) : ℝ :=
+  r * Real.exp (-(r / (2 * a))) * (1 / (Real.sqrt 24 * a ^ 2 * Real.sqrt a))
+
+/-- `∫₀^∞ tᵏ e^{−t/a} dt = k! a^{k+1}` (Gamma integral; core of the radial integrals). -/
+theorem integral_pow_mul_exp_core (k : ℕ) {a : ℝ} (ha : 0 < a) :
+    ∫ t in Ioi (0 : ℝ), t ^ k * Real.exp (-(t / a)) = (k.factorial : ℝ) * a ^ (k + 1) := by
+  have h := Real.integral_rpow_mul_exp_neg_mul_Ioi (a := (k : ℝ) + 1) (r := 1 / a)
+    (by positivity) (by positivity)
+  have e1 : ∀ t : ℝ, t ^ ((k : ℝ) + 1 - 1) * Real.exp (-(1 / a * t)) =
+      t ^ k * Real.exp (-(t / a)) := by
+    intro t
+    rw [show (k : ℝ) + 1 - 1 = (k : ℝ) by ring, Real.rpow_natCast,
+      show -(1 / a * t) = -(t / a) by ring]
+  simp only [e1] at h
+  rw [h, one_div_one_div, Real.Gamma_nat_eq_factorial,
+    show (k : ℝ) + 1 = ((k + 1 : ℕ) : ℝ) by push_cast; ring, Real.rpow_natCast]
+  ring
+
+/-- Integrability of `tᵏ e^{−t/a}` on `(0, ∞)`. -/
+theorem integrable_pow_mul_exp (k : ℕ) {a : ℝ} (ha : 0 < a) :
+    IntegrableOn (fun t : ℝ => t ^ k * Real.exp (-(t / a))) (Ioi 0) := by
+  have h := integrableOn_rpow_mul_exp_neg_mul_rpow (p := 1) (s := (k : ℝ)) (b := 1 / a)
+    (by have : (0 : ℝ) ≤ k := Nat.cast_nonneg k; linarith) one_pos (by positivity)
+  refine h.congr_fun (fun t _ => ?_) measurableSet_Ioi
+  simp only [Real.rpow_one, Real.rpow_natCast]
+  rw [show -(1 / a) * t = -(t / a) by ring]
+
+/-- Pointwise identity `r⁴ |R₂₀(r)|² = (1/2a³)(r⁴ − r⁵/a + r⁶/4a²) e^{−r/a}`. -/
+theorem radial_sq_R20 (a r : ℝ) (ha : 0 < a) :
+    r ^ 4 * (R20 a r) ^ 2 = (1 / (2 * a ^ 3)) * (r ^ 4 * Real.exp (-(r / a))
+      - (1 / a) * (r ^ 5 * Real.exp (-(r / a))) + (1 / (4 * a ^ 2)) * (r ^ 6 * Real.exp (-(r / a)))) := by
+  have hs2 : Real.sqrt 2 ^ 2 = 2 := Real.sq_sqrt (by norm_num)
+  have hsa : Real.sqrt a ^ 2 = a := Real.sq_sqrt ha.le
+  have hE : Real.exp (-(r / (2 * a))) ^ 2 = Real.exp (-(r / a)) := by
+    rw [sq, ← Real.exp_add]; congr 1; ring
+  have hc : (1 / (Real.sqrt 2 * a * Real.sqrt a)) ^ 2 = 1 / (2 * a ^ 3) := by
+    rw [div_pow, mul_pow, mul_pow, hs2, hsa]; field_simp <;> ring
+  unfold R20
+  rw [mul_pow, mul_pow, hE, hc]
+  field_simp <;> ring
+
+/-- Pointwise identity `r⁴ |R₂₁(r)|² = (1/24a⁵) r⁶ e^{−r/a}`. -/
+theorem radial_sq_R21 (a r : ℝ) (ha : 0 < a) :
+    r ^ 4 * (R21 a r) ^ 2 = (1 / (24 * a ^ 5)) * (r ^ 6 * Real.exp (-(r / a))) := by
+  have hs24 : Real.sqrt 24 ^ 2 = 24 := Real.sq_sqrt (by norm_num)
+  have hsa : Real.sqrt a ^ 2 = a := Real.sq_sqrt ha.le
+  have hE : Real.exp (-(r / (2 * a))) ^ 2 = Real.exp (-(r / a)) := by
+    rw [sq, ← Real.exp_add]; congr 1; ring
+  have hc : (1 / (Real.sqrt 24 * a ^ 2 * Real.sqrt a)) ^ 2 = 1 / (24 * a ^ 5) := by
+    rw [div_pow, mul_pow, mul_pow, hs24, hsa]; field_simp <;> ring
+  unfold R21
+  rw [mul_pow, mul_pow, hE, hc]
+  ring
+
+/-- Griffiths Eq. (6.48), radial part for `ψ₂₀₀` (Example 6.4(a)): `∫₀^∞ r² |R₂₀|² r² dr = 42 a²`
+(the angular integral is 1 since `Y₀⁰` is normalised; the 3D reduction is not formalised). -/
+theorem eq_6_48_radial_200 {a : ℝ} (ha : 0 < a) :
+    ∫ r in Ioi (0 : ℝ), r ^ 2 * (R20 a r) ^ 2 * r ^ 2 = 42 * a ^ 2 := by
+  have hfun : (fun r : ℝ => r ^ 2 * (R20 a r) ^ 2 * r ^ 2) = fun r => (1 / (2 * a ^ 3)) *
+      (r ^ 4 * Real.exp (-(r / a)) - (1 / a) * (r ^ 5 * Real.exp (-(r / a)))
+        + (1 / (4 * a ^ 2)) * (r ^ 6 * Real.exp (-(r / a)))) := by
+    funext r
+    rw [← radial_sq_R20 a r ha]
+    ring
+  have i4 := integrable_pow_mul_exp 4 ha
+  have i5 := integrable_pow_mul_exp 5 ha
+  have i6 := integrable_pow_mul_exp 6 ha
+  have j1 : IntegrableOn (fun t : ℝ => t ^ 4 * Real.exp (-(t / a)) - (1 / a) * (t ^ 5 * Real.exp (-(t / a))))
+      (Ioi 0) := i4.sub (i5.const_mul _)
+  have j2 : IntegrableOn (fun t : ℝ => (1 / (4 * a ^ 2)) * (t ^ 6 * Real.exp (-(t / a)))) (Ioi 0) :=
+    i6.const_mul _
+  have j3 : IntegrableOn (fun t : ℝ => (1 / a) * (t ^ 5 * Real.exp (-(t / a)))) (Ioi 0) :=
+    i5.const_mul _
+  rw [hfun, integral_const_mul, integral_add j1 j2, integral_sub i4 j3, integral_const_mul,
+    integral_const_mul,
+    integral_pow_mul_exp_core 4 ha, integral_pow_mul_exp_core 5 ha, integral_pow_mul_exp_core 6 ha]
+  norm_num [Nat.factorial]
+  field_simp
+  ring
+
+/-- Griffiths Eq. (6.48), radial part for `ψ₂₁ₘ` (Example 6.4(a)): `∫₀^∞ r² |R₂₁|² r² dr = 30 a²`. -/
+theorem eq_6_48_radial_21 {a : ℝ} (ha : 0 < a) :
+    ∫ r in Ioi (0 : ℝ), r ^ 2 * (R21 a r) ^ 2 * r ^ 2 = 30 * a ^ 2 := by
+  have hfun : (fun r : ℝ => r ^ 2 * (R21 a r) ^ 2 * r ^ 2) =
+      fun r => (1 / (24 * a ^ 5)) * (r ^ 6 * Real.exp (-(r / a))) := by
+    funext r
+    rw [← radial_sq_R21 a r ha]
+    ring
+  rw [hfun, integral_const_mul, integral_pow_mul_exp_core 6 ha]
+  norm_num [Nat.factorial]
+  field_simp
+  ring
+
+end RadialIntegrals
+
 end Griffiths.Ch6
