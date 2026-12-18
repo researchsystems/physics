@@ -51,10 +51,33 @@ theorem eq_1_39_deBroglie_momentum (p h ħ lam : ℝ) (hp : p = h / lam) (hh : h
     p = 2 * π * ħ / lam := by
   rw [hp, hh]
 
+/-- Griffiths Eq. (1.39), wave form: the plane wave `ψ(x) = exp(2πi x/λ)` of wavelength `λ`
+is an eigenfunction of `p̂ = −iħ d/dx` with eigenvalue `2πħ/λ = h/λ` (`h = 2πħ`).
+The identification of this eigenvalue with the momentum is the de Broglie postulate
+(footnote 21), which is not a theorem; this lemma records only the eigenvalue computation. -/
+theorem eq_1_39_plane_wave (ħ lam : ℝ) (hlam : lam ≠ 0) (x : ℝ) :
+    -I * ħ * deriv (fun y : ℝ => cexp (2 * π * I * (y : ℂ) / lam)) x
+      = ((2 * π * ħ / lam : ℝ) : ℂ) * cexp (2 * π * I * (x : ℂ) / lam) := by
+  have hl : HasDerivAt (fun y : ℝ => 2 * π * I * (y : ℂ) / (lam : ℂ))
+      (2 * π * I / (lam : ℂ)) x := by
+    have h0 : HasDerivAt (fun y : ℝ => 2 * π * I * (y : ℂ) / (lam : ℂ))
+        (2 * π * I * ((1 : ℝ) : ℂ) / (lam : ℂ)) x :=
+      ((hasDerivAt_id x).ofReal_comp.const_mul (2 * π * I)).div_const (lam : ℂ)
+    exact h0.congr_deriv (by push_cast; ring)
+  have hd := hl.cexp
+  rw [hd.deriv]
+  have hlamC : (lam : ℂ) ≠ 0 := by exact_mod_cast hlam
+  push_cast
+  field_simp
+  ring_nf
+  rw [I_sq]
+  ring
+
 /-- Griffiths Eq. (1.40), Heisenberg's uncertainty principle `σ_x σ_p ≥ ħ/2`, for a
 normalized state of a pair of Hermitian operators `x̂, p̂` satisfying the canonical
-commutation relation `[x̂, p̂] = iħ` (Griffiths Eq. 3.63, which the book cites here
-and proves in Chapter 3). The proof is the Core theorem `Quantum.heisenberg_uncertainty`. -/
+commutation relation `[x̂, p̂] = iħ` (Griffiths Eq. 2.52). The inequality itself is
+Eq. 3.63, a special case of the generalized principle Eq. 3.62 (proved in Chapter 3).
+The proof is the Core theorem `Quantum.heisenberg_uncertainty`. -/
 theorem eq_1_40_heisenberg {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
     {X P : H →ₗ[ℂ] H} (hX : IsHermitian X) (hP : IsHermitian P)
     {ħ : ℝ} (hħ : 0 ≤ ħ) (hcomm : ⁅X, P⁆ = (I * ħ) • (1 : H →ₗ[ℂ] H))
@@ -62,7 +85,7 @@ theorem eq_1_40_heisenberg {H : Type*} [NormedAddCommGroup H] [InnerProductSpace
     ħ / 2 ≤ stdDev X ψ * stdDev P ψ :=
   Quantum.heisenberg_uncertainty hX hP hħ hcomm hψ
 
-/-- `⟨x²⟩ = ∫ x² |Ψ|² dx` for a wave function (the sandwich of `x̂²`; Griffiths §1.4). -/
+/-- `⟨x²⟩ = ∫ x² |Ψ|² dx` for a wave function (Griffiths Eq. 1.18 with `f = x²`, §1.3). -/
 def expectX2 (Ψ : ℝ → ℝ → ℂ) (t : ℝ) : ℝ := ∫ x : ℝ, x ^ 2 * probDensity Ψ x t
 
 /-- `⟨p²⟩ = ∫ Ψ* (−ħ² ∂²Ψ/∂x²) dx` (Griffiths §1.5, with `p̂² = −ħ² ∂²/∂x²`). -/
@@ -185,7 +208,7 @@ lemma unc_key_ineq (x a b : ℝ) : |x| * (a * b) ≤ (x ^ 2 * a ^ 2 + b ^ 2) / 2
 
 /-- Core of Eq. (1.40) for a wave function `φ` of one variable (time fixed):
 `σ_x σ_p ≥ ħ/2` with `⟨x⟩`, `⟨x²⟩`, `⟨p⟩`, `⟨p²⟩` written as in Griffiths §1.4–1.5.
-Proof: Cauchy–Schwarz applied to `f = (x−⟨x⟩)φ` and `g = φ' − ⟨φ'|φ⟩ φ`, with
+Proof: Cauchy–Schwarz applied to `f = (x−⟨x⟩)φ` and `g = φ' − ⟨φ|φ'⟩ φ`, with
 `Re∫f*g = −1/2` from integration by parts and `Re⟨φ|φ'⟩ = 0`. -/
 theorem unc_core (φ : ℝ → ℂ) (ħ : ℝ) (hħ : 0 < ħ) (hφ : ContDiff ℝ 2 φ)
     (hN : ∫ x, ‖φ x‖ ^ 2 = 1)
@@ -450,9 +473,9 @@ theorem unc_core (φ : ℝ → ℂ) (ħ : ℝ) (hħ : 0 < ħ) (hφ : ContDiff �
 is `unc_core` after rewriting `probDensity` as `‖Ψ‖²`). For a normalized
 `Ψ(·,t)` that is `C²` in `x`, with `x²|Ψ|²`, `Ψ* ∂²Ψ/∂x²` and `|∂Ψ/∂x|²` integrable (the
 regularity side conditions of the integrations by parts), one has `σ_x σ_p ≥ ħ/2` with the
-`σ`'s of `sigmaX`, `sigmaP`. The book's boundary condition `Ψ* ∂Ψ/∂x → 0` at `±∞` is not
-assumed: integrability of the integrands forces the boundary terms of the integrations by
-parts to vanish, so the theorem is slightly stronger than the printed hypotheses. -/
+`σ`'s of `sigmaX`, `sigmaP`. No boundary condition at `±∞` is assumed:
+integrability of the integrands forces the boundary terms of the integrations by parts to
+vanish. §1.6 states the result without proof (proved in §3.5). -/
 theorem eq_1_40_wave (ħ : ℝ) (Ψ : ℝ → ℝ → ℂ) (t : ℝ) (hħ : 0 ≤ ħ) (hN : IsNormalizedAt Ψ t)
     (hC : ContDiff ℝ 2 (fun y => Ψ y t))
     (hX2 : Integrable (fun x : ℝ => x ^ 2 * probDensity Ψ x t))
