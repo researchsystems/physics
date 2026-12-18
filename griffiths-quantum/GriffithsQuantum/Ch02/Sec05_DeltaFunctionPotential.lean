@@ -837,4 +837,175 @@ def doubleDeltaTransmission_statement : Prop :=
 end Problem2_28
 
 
+/-! ## Problem 2.24: the uncertainty principle for the bound state (Eq. 2.132)
+
+Expectation values use the bound state `ψ = boundPsi B κ` with `B² = κ`, `κ = mα/ħ²`. The
+momentum-squared expectation is `⟨p²⟩ = ħ² ∫ |ψ'|² dx`; this is the integration-by-parts form of
+`−ħ² ∫ ψ* ψ'' dx` (the book's hint), valid because `ψ` is continuous and decays at infinity. -/
+
+namespace Problem2_24
+
+/-- The one-sided derivative of the bound state: `ψ' = Bκ e^{κx}` for `x ≤ 0` and
+`ψ' = −Bκ e^{−κx}` for `x > 0` (Griffiths Eq. 2.125 and the jump in Eq. 2.127). -/
+def boundDeriv (B κ : ℝ) (x : ℝ) : ℂ :=
+  ((B * κ * (if x ≤ 0 then Real.exp (κ * x) else -Real.exp (-κ * x)) : ℝ) : ℂ)
+
+/-- `ψ` is even: `ψ(−x) = ψ(x)`. -/
+lemma boundPsi_even (B κ x : ℝ) : boundPsi B κ (-x) = boundPsi B κ x := by
+  rcases lt_trichotomy x 0 with hx | hx | hx
+  · have h1 : ¬ (-x ≤ 0) := not_le.mpr (by linarith)
+    simp only [boundPsi, if_pos hx.le, if_neg h1, show -κ * -x = κ * x by ring]
+  · subst hx
+    simp [boundPsi]
+  · have h1 : ¬ (x ≤ 0) := not_le.mpr hx
+    simp only [boundPsi, if_pos (by linarith : -x ≤ 0), if_neg h1,
+      show κ * -x = -κ * x by ring]
+
+/-- `ψ'` is odd for `x ≠ 0`: `ψ'(−x) = −ψ'(x)`. -/
+lemma boundDeriv_odd (B κ x : ℝ) (hx : x ≠ 0) : boundDeriv B κ (-x) = -boundDeriv B κ x := by
+  rcases lt_or_gt_of_ne hx with h | h
+  · have h1 : ¬ (-x ≤ 0) := not_le.mpr (by linarith)
+    simp only [boundDeriv, if_pos h.le, if_neg h1, show -κ * -x = κ * x by ring]
+    push_cast
+    ring
+  · have h1 : ¬ (x ≤ 0) := not_le.mpr h
+    simp only [boundDeriv, if_pos (by linarith : -x ≤ 0), if_neg h1,
+      show κ * -x = -κ * x by ring]
+    push_cast
+    ring
+
+/-- `|ψ(x)|² = B² e^{−2κ|x|}` for all `x` (Eq. 2.132). -/
+lemma normSq_boundPsi_abs (B κ x : ℝ) :
+    Complex.normSq (boundPsi B κ x) = B * B * Real.exp (-(2 * κ * |x|)) := by
+  rcases le_or_gt x 0 with hx | hx
+  · rw [normSq_boundPsi_Iic B κ hx, abs_of_nonpos hx, show 2 * κ * x = -(2 * κ * -x) by ring]
+  · rw [normSq_boundPsi_Ioi B κ hx, abs_of_pos hx, show -2 * κ * x = -(2 * κ * x) by ring]
+
+/-- `|ψ'(x)|² = κ² |ψ(x)|²` for all `x`. -/
+lemma normSq_boundDeriv_eq (B κ x : ℝ) :
+    Complex.normSq (boundDeriv B κ x) = κ ^ 2 * Complex.normSq (boundPsi B κ x) := by
+  rcases le_or_gt x 0 with hx | hx
+  · have h2 : Real.exp (2 * κ * x) = Real.exp (κ * x) * Real.exp (κ * x) := by
+      rw [← Real.exp_add]
+      congr 1
+      ring
+    rw [normSq_boundPsi_Iic B κ hx, boundDeriv, if_pos hx, Complex.normSq_ofReal, h2]
+    ring
+  · have h1 : ¬ (x ≤ 0) := not_le.mpr hx
+    have h2 : Real.exp (-2 * κ * x) = Real.exp (-κ * x) * Real.exp (-κ * x) := by
+      rw [← Real.exp_add]
+      congr 1
+      ring
+    rw [normSq_boundPsi_Ioi B κ hx, boundDeriv, if_neg h1, Complex.normSq_ofReal, h2]
+    ring
+
+lemma int_pow_exp_Ioi (n : ℕ) (c : ℝ) (hc : 0 < c) :
+    ∫ x in Set.Ioi (0 : ℝ), x ^ n * Real.exp (-(c * x)) = (n.factorial : ℝ) / c ^ (n + 1) := by
+  have h := integral_rpow_mul_exp_neg_mul_Ioi (a := ((n + 1 : ℕ) : ℝ)) (r := c)
+    (by positivity) hc
+  have hfun : (fun t : ℝ => t ^ (((n + 1 : ℕ) : ℝ) - 1) * Real.exp (-(c * t)))
+      = fun t : ℝ => t ^ n * Real.exp (-(c * t)) := by
+    funext t
+    rw [show ((n + 1 : ℕ) : ℝ) - 1 = ((n : ℕ) : ℝ) by push_cast; ring, Real.rpow_natCast]
+  rw [hfun] at h
+  rw [h, Real.rpow_natCast, show ((n + 1 : ℕ) : ℝ) = (n : ℝ) + 1 by push_cast; ring,
+    Real.Gamma_nat_eq_factorial]
+  ring
+
+/-- Normalisation (Eq. 2.131), for any `B` with `B² = κ`: `∫ |ψ|² dx = 1`. -/
+lemma integral_normSq_boundPsi (B κ : ℝ) (hκ : 0 < κ) (hBB : B * B = κ) :
+    ∫ x, Complex.normSq (boundPsi B κ x) = 1 := by
+  have h1 : (fun x : ℝ => Complex.normSq (boundPsi B κ x))
+      = fun x : ℝ => B * B * Real.exp (-(2 * κ * |x|)) := funext (normSq_boundPsi_abs B κ)
+  rw [h1, integral_comp_abs (f := fun t : ℝ => B * B * Real.exp (-(2 * κ * t))),
+    MeasureTheory.integral_const_mul]
+  have hI := int_pow_exp_Ioi 0 (2 * κ) (by linarith)
+  simp only [pow_zero, one_mul, Nat.factorial_zero, Nat.cast_one, zero_add, pow_one] at hI
+  rw [hI, hBB]
+  field_simp
+
+/-- Griffiths Problem 2.24: `⟨x²⟩ = ∫ x² |ψ|² dx = 1/(2κ²)`. -/
+theorem bound_second_moment (B κ : ℝ) (hκ : 0 < κ) (hBB : B * B = κ) :
+    ∫ x, x ^ 2 * Complex.normSq (boundPsi B κ x) = 1 / (2 * κ ^ 2) := by
+  have h1 : (fun x : ℝ => x ^ 2 * Complex.normSq (boundPsi B κ x))
+      = fun x : ℝ => B * B * (|x| ^ 2 * Real.exp (-(2 * κ * |x|))) := by
+    funext x
+    rw [normSq_boundPsi_abs, sq_abs]
+    ring
+  rw [h1, integral_comp_abs (f := fun t : ℝ => B * B * (t ^ 2 * Real.exp (-(2 * κ * t)))),
+    MeasureTheory.integral_const_mul]
+  have hI := int_pow_exp_Ioi 2 (2 * κ) (by linarith)
+  rw [hI, hBB]
+  have hκ0 : κ ≠ 0 := hκ.ne'
+  norm_num [Nat.factorial]
+  field_simp <;> ring
+
+/-- Griffiths Problem 2.24: `⟨x⟩ = ∫ x |ψ|² dx = 0` (the density is even, `x` is odd). -/
+theorem bound_mean_x (B κ : ℝ) : ∫ x, x * Complex.normSq (boundPsi B κ x) = 0 := by
+  have hodd : ∀ x : ℝ, (-x) * Complex.normSq (boundPsi B κ (-x))
+      = -(x * Complex.normSq (boundPsi B κ x)) := by
+    intro x
+    rw [boundPsi_even]
+    ring
+  have h2 : ∫ x, (-x) * Complex.normSq (boundPsi B κ (-x))
+      = -∫ x, x * Complex.normSq (boundPsi B κ x) := by
+    rw [← MeasureTheory.integral_neg]
+    congr 1
+    funext x
+    exact hodd x
+  have h3 := integral_neg_eq_self (fun x : ℝ => x * Complex.normSq (boundPsi B κ x))
+    MeasureTheory.volume
+  have h4 : ∫ x, (-x) * Complex.normSq (boundPsi B κ (-x))
+      = ∫ x, x * Complex.normSq (boundPsi B κ x) := h3
+  linarith
+
+/-- Griffiths Problem 2.24: `⟨p⟩ = ∫ ψ* (−iħ ∂ₓ) ψ` reduces to `∫ ψ* ψ'` (up to `−iħ`), which
+vanishes because `ψ* ψ'` is odd. We state `∫ ψ* ψ' dx = 0`. -/
+theorem bound_mean_p (B κ : ℝ) :
+    ∫ x, (starRingEnd ℂ) (boundPsi B κ x) * boundDeriv B κ x = 0 := by
+  have h0 : ∀ᵐ x ∂(MeasureTheory.volume : MeasureTheory.Measure ℝ), x ≠ 0 := by
+    have : (MeasureTheory.volume : MeasureTheory.Measure ℝ) ({0} : Set ℝ) = 0 :=
+      Real.volume_singleton
+    rw [MeasureTheory.ae_iff]
+    simpa using this
+  have hae : (fun x : ℝ => (starRingEnd ℂ) (boundPsi B κ (-x)) * boundDeriv B κ (-x))
+      =ᵐ[MeasureTheory.volume]
+        (fun x : ℝ => -((starRingEnd ℂ) (boundPsi B κ x) * boundDeriv B κ x)) := by
+    filter_upwards [h0] with x hx
+    rw [boundPsi_even, boundDeriv_odd B κ x hx]
+    ring
+  have h2 : ∫ x, (starRingEnd ℂ) (boundPsi B κ (-x)) * boundDeriv B κ (-x)
+      = -∫ x, (starRingEnd ℂ) (boundPsi B κ x) * boundDeriv B κ x := by
+    rw [← MeasureTheory.integral_neg]
+    exact MeasureTheory.integral_congr_ae hae
+  have h3 := integral_neg_eq_self
+    (fun x : ℝ => (starRingEnd ℂ) (boundPsi B κ x) * boundDeriv B κ x) MeasureTheory.volume
+  have h4 : ∫ x, (starRingEnd ℂ) (boundPsi B κ (-x)) * boundDeriv B κ (-x)
+      = ∫ x, (starRingEnd ℂ) (boundPsi B κ x) * boundDeriv B κ x := h3
+  linear_combination (1 / 2 : ℂ) * (h2 - h4)
+
+/-- Griffiths Problem 2.24 (hint): `⟨p²⟩ = ħ² ∫ |ψ'|² dx = ħ² κ²`. -/
+theorem bound_p2 (B κ : ℝ) (hκ : 0 < κ) (hBB : B * B = κ) :
+    ∫ x, Complex.normSq (boundDeriv B κ x) = κ ^ 2 := by
+  have h1 : (fun x : ℝ => Complex.normSq (boundDeriv B κ x))
+      = fun x : ℝ => κ ^ 2 * Complex.normSq (boundPsi B κ x) := funext (normSq_boundDeriv_eq B κ)
+  rw [h1, MeasureTheory.integral_const_mul, integral_normSq_boundPsi B κ hκ hBB, mul_one]
+
+/-- Griffiths Problem 2.24: with `⟨x⟩ = ⟨p⟩ = 0`, `σ_x = √⟨x²⟩` and `σ_p = √⟨p²⟩`, and the
+uncertainty principle `σ_x σ_p ≥ ħ/2` holds (in fact `σ_x σ_p = ħ/√2`). -/
+theorem uncertainty_bound_state (ħ B κ : ℝ) (hħ : 0 < ħ) (hκ : 0 < κ) (hBB : B * B = κ) :
+    ħ / 2 ≤ Real.sqrt (∫ x, x ^ 2 * Complex.normSq (boundPsi B κ x))
+      * Real.sqrt (ħ ^ 2 * ∫ x, Complex.normSq (boundDeriv B κ x)) := by
+  rw [bound_second_moment B κ hκ hBB, bound_p2 B κ hκ hBB,
+    ← Real.sqrt_mul (by positivity : (0 : ℝ) ≤ 1 / (2 * κ ^ 2))]
+  have hval : 1 / (2 * κ ^ 2) * (ħ ^ 2 * κ ^ 2) = ħ ^ 2 / 2 := by
+    field_simp
+  rw [hval]
+  have hs := Real.sq_sqrt (show (0 : ℝ) ≤ ħ ^ 2 / 2 by positivity)
+  have hs0 := Real.sqrt_nonneg (ħ ^ 2 / 2)
+  nlinarith
+
+end Problem2_24
+
+
 end Griffiths.Ch2
