@@ -250,4 +250,166 @@ theorem heisenberg_position_formula (ħ m ω t : ℝ) (hħ : 0 < ħ) (hm : 0 < m
   simp only [smul_add, smul_smul]
   module
 
+
+/-! ## Problem 6.26: the Heisenberg momentum in the oscillator basis -/
+
+/-- Scalar identity behind the momentum ladder: for `κ = ±i`, with `c = s·mω`
+(`c = √(mħω/2)`, `s = √(ħ/2mω)`, Eqs. 2.67–2.68), the coefficient algebra closes. -/
+lemma heis_p_coeff (κ c r sn cs s m ω : ℂ) (hc : c = s * (m * ω)) (hκ : κ ^ 2 = -1) :
+    κ * c * r * (cs + κ * sn) = cs * (κ * c * r) - (m * ω * sn) * (s * r) := by
+  linear_combination (c * r * sn) * hκ + (-r * sn) * hc
+
+/-- Griffiths Problem 6.26: the Heisenberg momentum for the oscillator of Example 6.7,
+`p̂_H(t) = p̂ cos ωt − mω x̂ sin ωt`, checked on the stationary basis `ψₙ`
+(using the ladder forms of `x̂` (Eq. 2.67) and `p̂` (Eq. 2.68)). -/
+theorem Problem6_26_heisenberg_momentum {V : Type*} [AddCommGroup V] [Module ℂ V]
+    (ħ m ω t : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω)
+    (ψ : ℕ → V) (X P Ut Ud : V →ₗ[ℂ] V)
+    (hX : ∀ n : ℕ, X (ψ n) = ((Real.sqrt (ħ / (2 * m * ω)) : ℝ) : ℂ) •
+        (((Real.sqrt ((n : ℝ) + 1)) : ℂ) • ψ (n + 1) + ((Real.sqrt (n : ℝ)) : ℂ) • ψ (n - 1)))
+    (hP : ∀ n : ℕ, P (ψ n) = (I * ((Real.sqrt (m * ħ * ω / 2) : ℝ) : ℂ)
+        * ((Real.sqrt ((n : ℝ) + 1) : ℝ) : ℂ)) • ψ (n + 1)
+        + (-I * ((Real.sqrt (m * ħ * ω / 2) : ℝ) : ℂ)
+        * ((Real.sqrt (n : ℝ) : ℝ) : ℂ)) • ψ (n - 1))
+    (hUt : ∀ k : ℕ, Ut (ψ k) = cexp (-I * (hoEnergy ħ ω k : ℂ) * (t : ℂ) / (ħ : ℂ)) • ψ k)
+    (hUd : ∀ k : ℕ, Ud (ψ k) = cexp (I * (hoEnergy ħ ω k : ℂ) * (t : ℂ) / (ħ : ℂ)) • ψ k)
+    (n : ℕ) :
+    Ud (P (Ut (ψ n))) = ((Real.cos (ω * t) : ℝ) : ℂ) • P (ψ n)
+      - (((m * ω * Real.sin (ω * t)) : ℝ) : ℂ) • X (ψ n) := by
+  have hħ' : ħ ≠ 0 := hħ.ne'
+  have hc : ((Real.sqrt (m * ħ * ω / 2) : ℝ) : ℂ)
+      = ((Real.sqrt (ħ / (2 * m * ω)) : ℝ) : ℂ) * ((m : ℂ) * (ω : ℂ)) := by
+    rw [sqrt_momentum_factor ħ m ω hħ hm hω]; push_cast; ring
+  have hexpI : cexp (I * (ω : ℂ) * (t : ℂ)) = ((Real.cos (ω * t) : ℝ) : ℂ)
+      + I * ((Real.sin (ω * t) : ℝ) : ℂ) := by
+    rw [show I * (ω : ℂ) * (t : ℂ) = I * ((ω * t : ℝ) : ℂ) by push_cast; ring, expI_mul_real]
+  have hexpMI : cexp (-I * (ω : ℂ) * (t : ℂ)) = ((Real.cos (ω * t) : ℝ) : ℂ)
+      + (-I) * ((Real.sin (ω * t) : ℝ) : ℂ) := by
+    rw [show -I * (ω : ℂ) * (t : ℂ) = I * ((-(ω * t) : ℝ) : ℂ) by push_cast; ring, expI_mul_real,
+      Real.cos_neg, Real.sin_neg]
+    push_cast
+    ring
+  rw [momentum_ladder_basis ħ m ω t hħ' ψ P Ut Ud hP hUt hUd n, hP n, hX n, hexpI, hexpMI,
+    heis_p_coeff I _ _ _ _ _ _ _ hc I_sq,
+    heis_p_coeff (-I) _ _ _ _ _ _ _ hc (by linear_combination Complex.I_sq)]
+  simp only [Complex.ofReal_mul, smul_add, smul_sub, smul_smul]
+  module
+
+/-! ## Equation (6.76) and Problem 6.28: the infinitesimal time step -/
+
+/-- Griffiths Eq. (6.76) and Problem 6.28: for a solution of the Schrödinger equation
+`dΨ/dt = −(i/ħ)ĤΨ` (Core `SolvesSchrodinger`), the first-order Taylor expansion
+`Ψ(t₀+δ) = Ψ(t₀) − (i/ħ) Ĥ(t₀) Ψ(t₀) δ + o(δ)` holds, i.e. the remainder is `o(δ)`. -/
+theorem infinitesimal_solution {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    (ħ : ℝ) (Ham : H →L[ℂ] H) (ψ : ℝ → H) (hψ : Quantum.SolvesSchrodinger ħ Ham ψ) (t0 : ℝ) :
+    (fun δ : ℝ => ψ (t0 + δ) - ψ t0 - δ • (-(I / ħ) • Ham (ψ t0)))
+      =o[nhds 0] (fun δ : ℝ => δ) := by
+  have h := hasDerivAt_iff_isLittleO.mp (hψ t0)
+  have ht : Filter.Tendsto (fun δ : ℝ => t0 + δ) (nhds 0) (nhds t0) := by
+    have h1 : Filter.Tendsto (fun δ : ℝ => t0 + δ) (nhds 0) (nhds (t0 + 0)) :=
+      tendsto_const_nhds.add tendsto_id
+    rwa [add_zero] at h1
+  have h2 := h.comp_tendsto ht
+  simpa [Function.comp_def] using h2
+
+/-! ## Energy conservation from time-translation invariance (book p. 267) -/
+
+/-- Griffiths §6.8.2 (p. 267): for a time-independent Hermitian Hamiltonian, the expectation
+value `⟨Ĥ⟩` of the energy is constant along a solution of the Schrödinger equation.
+(This is the generalized Ehrenfest theorem, Core `Quantum.ehrenfest`, with `Q = Ĥ`, using
+`[Ĥ, Ĥ] = 0`.) -/
+theorem energy_conserved {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    {ħ : ℝ} {Ham : H →L[ℂ] H} (hH : Quantum.IsHermitian (Ham : H →ₗ[ℂ] H))
+    {ψ : ℝ → H} (hψ : Quantum.SolvesSchrodinger ħ Ham ψ) (t : ℝ) :
+    Quantum.expect (Ham : H →ₗ[ℂ] H) (ψ t) = Quantum.expect (Ham : H →ₗ[ℂ] H) (ψ 0) := by
+  have hd : ∀ s, HasDerivAt (fun u => Quantum.expect (Ham : H →ₗ[ℂ] H) (ψ u)) 0 s := by
+    intro s
+    have h := Quantum.ehrenfest hH hψ Ham s
+    have h0 : Quantum.expect ((⁅Ham, Ham⁆ : H →L[ℂ] H) : H →ₗ[ℂ] H) (ψ s) = 0 := by
+      have hl : (⁅Ham, Ham⁆ : H →L[ℂ] H) = 0 := by rw [Ring.lie_def, sub_self]
+      rw [hl]
+      simp [Quantum.expect]
+    rw [h0, mul_zero] at h
+    exact h
+  exact is_const_of_deriv_eq_zero (f := fun u => Quantum.expect (Ham : H →ₗ[ℂ] H) (ψ u))
+    (fun v => (hd v).differentiableAt) (fun v => (hd v).deriv) t 0
+
+/-! ## Example 6.6: the exact operator identity behind `x̂_H(δ) ≈ x̂ + (δ/m) p̂` -/
+
+/-- Griffiths Example 6.6. With `Û(δ) = 1 − (iδ/ħ)Ĥ` and `Û†(δ) = 1 + (iδ/ħ)Ĥ`
+(Eq. 6.71 to first order, `Ĥ` Hermitian), and `[x̂, Ĥ] = (iħ/m) p̂` (Example 6.6),
+the Heisenberg position is exactly
+`Û†x̂Û = x̂ + (δ/m) p̂ + (δ²/ħ²) Ĥx̂Ĥ`, so `x̂_H(δ) = x̂ + (δ/m) p̂ + O(δ²)`. -/
+theorem example66_heisenberg_first_order {V : Type*} [AddCommGroup V] [Module ℂ V]
+    (ħ m δ : ℝ) (hħ : ħ ≠ 0) (hm : m ≠ 0) (X P H : Module.End ℂ V)
+    (hcomm : ((I * ħ / m : ℂ)) • P = X * H - H * X) :
+    (1 + ((I * δ / ħ : ℂ)) • H) * X * (1 - ((I * δ / ħ : ℂ)) • H)
+      = X + ((δ / m : ℂ)) • P + ((δ ^ 2 / ħ ^ 2 : ℂ)) • (H * X * H) := by
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ
+  have hmc : (m : ℂ) ≠ 0 := by exact_mod_cast hm
+  have hP' : ((δ / m : ℂ)) • P = ((I * δ / ħ : ℂ)) • (H * X - X * H) := by
+    have hneg : H * X - X * H = -((I * ħ / m : ℂ) • P) := by rw [hcomm]; abel
+    have key : (I * δ / ħ) * (I * ħ / m) = -(δ / m) := by
+      calc (I * δ / ħ) * (I * ħ / m) = (I * I) * (δ / m) * (ħ / ħ) := by ring
+        _ = -(δ / m) := by rw [div_self hħc, mul_one, Complex.I_mul_I]; ring
+    rw [hneg, smul_neg, smul_smul, key, neg_smul, neg_neg]
+  have hsq : -((I * δ / ħ) * (I * δ / ħ)) = δ ^ 2 / ħ ^ 2 := by
+    have : (I * δ / ħ) * (I * δ / ħ) = (I * I) * (δ ^ 2 / ħ ^ 2) := by ring
+    rw [this, Complex.I_mul_I]
+    ring
+  rw [hP', ← hsq]
+  simp only [add_mul, mul_add, sub_mul, mul_sub, one_mul, mul_one, smul_mul_assoc,
+    mul_smul_comm, smul_smul, smul_add, smul_sub, neg_smul, smul_neg]
+  module
+
+/-! ## Problem 6.30(a): the propagator reproduces the evolution -/
+
+namespace Problem6_30
+
+/-- Propagator of Griffiths Eq. (6.79), restricted to a finite set `s` of stationary states:
+`K(x,x',t) = Σₙ ψₙ*(x') e^{−iEₙt/ħ} ψₙ(x)`. -/
+def propagatorFin (ψ : ℕ → ℝ → ℂ) (E : ℕ → ℝ) (ħ t : ℝ) (s : Finset ℕ) (x x' : ℝ) : ℂ :=
+  ∑ n ∈ s, conj (ψ n x') * cexp (-I * (E n : ℂ) * (t : ℂ) / (ħ : ℂ)) * ψ n x
+
+/-- Griffiths Problem 6.30(a) (finite-spectrum version): if the stationary states
+`ψₙ`, `n ∈ s`, are orthonormal (`∫ ψₙ* ψₖ dx' = δₙₖ`, with the products integrable) and
+`Ψ(x',0) = Σₖ cₖ ψₖ(x')`, then `∫ K(x,x',t) Ψ(x',0) dx' = Σₙ cₙ e^{−iEₙt/ħ} ψₙ(x)`,
+i.e. `Ψ(x,t) = ∫ K Ψ(x',0) dx'`. (Completeness of the full spectrum, needed for a general
+initial state, is not assumed: the expansion coefficients are given by hypothesis.) -/
+theorem propagator_evolves (ψ : ℕ → ℝ → ℂ) (E : ℕ → ℝ) (ħ t : ℝ) (s : Finset ℕ)
+    (c : ℕ → ℂ)
+    (hint : ∀ n ∈ s, ∀ k ∈ s, Integrable (fun x' => conj (ψ n x') * ψ k x'))
+    (horth : ∀ n ∈ s, ∀ k ∈ s, ∫ x', conj (ψ n x') * ψ k x' = if n = k then 1 else 0)
+    (x : ℝ) :
+    ∫ x', propagatorFin ψ E ħ t s x x' * (∑ k ∈ s, c k * ψ k x')
+      = ∑ n ∈ s, c n * cexp (-I * (E n : ℂ) * (t : ℂ) / (ħ : ℂ)) * ψ n x := by
+  have hfun : (fun x' => propagatorFin ψ E ħ t s x x' * (∑ k ∈ s, c k * ψ k x'))
+      = fun x' => ∑ n ∈ s, ∑ k ∈ s,
+          (cexp (-I * (E n : ℂ) * (t : ℂ) / (ħ : ℂ)) * ψ n x * c k) * (conj (ψ n x') * ψ k x') := by
+    funext x'
+    unfold propagatorFin
+    rw [Finset.sum_mul]
+    refine Finset.sum_congr rfl (fun n _ => ?_)
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl (fun k _ => ?_)
+    ring
+  have hint2 : ∀ n ∈ s, Integrable (fun x' => ∑ k ∈ s,
+      (cexp (-I * (E n : ℂ) * (t : ℂ) / (ħ : ℂ)) * ψ n x * c k) * (conj (ψ n x') * ψ k x')) :=
+    fun n hn => integrable_finsetSum s
+      (fun k hk => (hint n hn k hk).const_mul _)
+  rw [hfun, integral_finsetSum s hint2]
+  refine Finset.sum_congr rfl (fun n hn => ?_)
+  rw [integral_finsetSum s
+    (fun k hk => (hint n hn k hk).const_mul _)]
+  have hk : ∀ k ∈ s, ∫ x', (cexp (-I * (E n : ℂ) * (t : ℂ) / (ħ : ℂ)) * ψ n x * c k)
+      * (conj (ψ n x') * ψ k x') = (cexp (-I * (E n : ℂ) * (t : ℂ) / (ħ : ℂ)) * ψ n x * c k)
+        * (if n = k then 1 else 0) := by
+    intro k hk
+    rw [integral_const_mul, horth n hn k hk]
+  rw [Finset.sum_congr rfl hk]
+  simp only [mul_ite, mul_one, mul_zero, Finset.sum_ite_eq, hn, ite_true]
+  ring
+
+end Problem6_30
+
 end Griffiths.Ch6
