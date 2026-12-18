@@ -349,4 +349,398 @@ theorem same_rule (B : AngMomBasis H ħ) {f : H →ₗ[ℂ] H} (hf : IsScalarOp 
 
 end Problem6_20
 
+/-! ### §6.7.2 Vector operators (Griffiths pp. 258–262) -/
+
+/-- Griffiths Eq. (6.33) in components: `V̂` is a vector operator when `[L̂ᵢ, V̂ⱼ] = iħ Σₖ εᵢⱼₖ V̂ₖ`.
+The nine commutators are written out explicitly (`ε_xyz = ε_yzx = ε_zxy = +1`). -/
+def IsVectorOp (ħ : ℝ) (Lx Ly Lz Vx Vy Vz : H →ₗ[ℂ] H) : Prop :=
+  Lx * Vx - Vx * Lx = 0 ∧ Lx * Vy - Vy * Lx = (Complex.I * (ħ : ℂ)) • Vz ∧
+  Lx * Vz - Vz * Lx = (-(Complex.I * (ħ : ℂ))) • Vy ∧
+  Ly * Vx - Vx * Ly = (-(Complex.I * (ħ : ℂ))) • Vz ∧ Ly * Vy - Vy * Ly = 0 ∧
+  Ly * Vz - Vz * Ly = (Complex.I * (ħ : ℂ)) • Vx ∧
+  Lz * Vx - Vx * Lz = (Complex.I * (ħ : ℂ)) • Vy ∧
+  Lz * Vy - Vy * Lz = (-(Complex.I * (ħ : ℂ))) • Vx ∧ Lz * Vz - Vz * Lz = 0
+
+/-- The raising combination `V̂₊ = V̂x + i V̂y` (Griffiths §6.7.2). -/
+def vecPlus (Vx Vy : H →ₗ[ℂ] H) : H →ₗ[ℂ] H := Vx + Complex.I • Vy
+
+/-- The lowering combination `V̂₋ = V̂x − i V̂y` (Griffiths §6.7.2). -/
+def vecMinus (Vx Vy : H →ₗ[ℂ] H) : H →ₗ[ℂ] H := Vx - Complex.I • Vy
+
+/-- Griffiths Eq. (6.50) (Problem 6.22(a)): `[L̂z, V̂z] = 0`. -/
+theorem eq_6_50 {ħ : ℝ} {Lx Ly Lz Vx Vy Vz : H →ₗ[ℂ] H} (h : IsVectorOp ħ Lx Ly Lz Vx Vy Vz) :
+    Lz * Vz - Vz * Lz = 0 :=
+  h.2.2.2.2.2.2.2.2
+
+/-- Griffiths Eq. (6.51), upper sign (Problem 6.22(a)): `[L̂z, V̂₊] = ħ V̂₊`. -/
+theorem eq_6_51_plus {ħ : ℝ} {Lx Ly Lz Vx Vy Vz : H →ₗ[ℂ] H} (h : IsVectorOp ħ Lx Ly Lz Vx Vy Vz) :
+    Lz * vecPlus Vx Vy - vecPlus Vx Vy * Lz = ((ħ : ℝ) : ℂ) • vecPlus Vx Vy := by
+  obtain ⟨-, -, -, -, -, -, h7, h8, -⟩ := h
+  simp only [vecPlus, mul_add, add_mul, mul_smul_comm, smul_mul_assoc]
+  linear_combination (norm := module) h7 + Complex.I • h8 + Complex.I_mul_I • ((-(ħ : ℂ)) • Vx)
+
+/-- Griffiths Eq. (6.51), lower sign (Problem 6.22(a)): `[L̂z, V̂₋] = −ħ V̂₋`. -/
+theorem eq_6_51_minus {ħ : ℝ} {Lx Ly Lz Vx Vy Vz : H →ₗ[ℂ] H} (h : IsVectorOp ħ Lx Ly Lz Vx Vy Vz) :
+    Lz * vecMinus Vx Vy - vecMinus Vx Vy * Lz = ((-ħ : ℝ) : ℂ) • vecMinus Vx Vy := by
+  obtain ⟨-, -, -, -, -, -, h7, h8, -⟩ := h
+  simp only [vecMinus, mul_sub, sub_mul, mul_smul_comm, smul_mul_assoc]
+  push_cast
+  linear_combination (norm := module) h7 - Complex.I • h8 + Complex.I_mul_I • ((ħ : ℂ) • Vx)
+
+/-- Griffiths Eq. (6.52), upper sign: `[L̂₊, V̂₊] = 0`. -/
+theorem eq_6_52_plus {ħ : ℝ} {Lx Ly Lz Vx Vy Vz : H →ₗ[ℂ] H} (h : IsVectorOp ħ Lx Ly Lz Vx Vy Vz) :
+    Lp Lx Ly * vecPlus Vx Vy - vecPlus Vx Vy * Lp Lx Ly = 0 := by
+  obtain ⟨h1, h2, -, h4, h5, -, -, -, -⟩ := h
+  simp only [Lp, vecPlus, mul_add, add_mul, mul_smul_comm, smul_mul_assoc]
+  linear_combination (norm := module) h1 + Complex.I • h2 + Complex.I • h4 + (Complex.I * Complex.I) • h5
+
+/-- Griffiths Eq. (6.52), lower sign: `[L̂₋, V̂₋] = 0`. -/
+theorem eq_6_52_minus {ħ : ℝ} {Lx Ly Lz Vx Vy Vz : H →ₗ[ℂ] H} (h : IsVectorOp ħ Lx Ly Lz Vx Vy Vz) :
+    Lm Lx Ly * vecMinus Vx Vy - vecMinus Vx Vy * Lm Lx Ly = 0 := by
+  obtain ⟨h1, h2, -, h4, h5, -, -, -, -⟩ := h
+  simp only [Lm, vecMinus, mul_sub, sub_mul, mul_smul_comm, smul_mul_assoc]
+  linear_combination (norm := module) h1 - Complex.I • h2 - Complex.I • h4 + (Complex.I * Complex.I) • h5
+
+/-- Griffiths Eq. (6.53), upper sign: `[L̂₊, V̂z] = −ħ V̂₊`. -/
+theorem eq_6_53_plus {ħ : ℝ} {Lx Ly Lz Vx Vy Vz : H →ₗ[ℂ] H} (h : IsVectorOp ħ Lx Ly Lz Vx Vy Vz) :
+    Lp Lx Ly * Vz - Vz * Lp Lx Ly = ((-ħ : ℝ) : ℂ) • vecPlus Vx Vy := by
+  obtain ⟨-, -, h3, -, -, h6, -, -, -⟩ := h
+  simp only [Lp, vecPlus, mul_add, add_mul, mul_smul_comm, smul_mul_assoc]
+  push_cast
+  linear_combination (norm := module) h3 + Complex.I • h6 + Complex.I_mul_I • ((ħ : ℂ) • Vx)
+
+/-- Griffiths Eq. (6.53), lower sign: `[L̂₋, V̂z] = ħ V̂₋`. -/
+theorem eq_6_53_minus {ħ : ℝ} {Lx Ly Lz Vx Vy Vz : H →ₗ[ℂ] H} (h : IsVectorOp ħ Lx Ly Lz Vx Vy Vz) :
+    Lm Lx Ly * Vz - Vz * Lm Lx Ly = ((ħ : ℝ) : ℂ) • vecMinus Vx Vy := by
+  obtain ⟨-, -, h3, -, -, h6, -, -, -⟩ := h
+  simp only [Lm, vecMinus, mul_sub, sub_mul, mul_smul_comm, smul_mul_assoc]
+  linear_combination (norm := module) h3 - Complex.I • h6 + Complex.I_mul_I • ((-(ħ : ℂ)) • Vx)
+
+/-- Griffiths Eq. (6.54), upper sign: `[L̂₊, V̂₋] = 2ħ V̂z`. -/
+theorem eq_6_54_plus {ħ : ℝ} {Lx Ly Lz Vx Vy Vz : H →ₗ[ℂ] H} (h : IsVectorOp ħ Lx Ly Lz Vx Vy Vz) :
+    Lp Lx Ly * vecMinus Vx Vy - vecMinus Vx Vy * Lp Lx Ly = ((2 * ħ : ℝ) : ℂ) • Vz := by
+  obtain ⟨h1, h2, -, h4, h5, -, -, -, -⟩ := h
+  simp only [Lp, vecMinus, mul_add, add_mul, mul_sub, sub_mul, mul_smul_comm, smul_mul_assoc]
+  push_cast
+  linear_combination (norm := module) h1 - Complex.I • h2 + Complex.I • h4 + (-(Complex.I * Complex.I)) • h5
+    + Complex.I_mul_I • ((-2 * (ħ : ℂ)) • Vz)
+
+/-- Griffiths Eq. (6.54), lower sign: `[L̂₋, V̂₊] = −2ħ V̂z`. -/
+theorem eq_6_54_minus {ħ : ℝ} {Lx Ly Lz Vx Vy Vz : H →ₗ[ℂ] H} (h : IsVectorOp ħ Lx Ly Lz Vx Vy Vz) :
+    Lm Lx Ly * vecPlus Vx Vy - vecPlus Vx Vy * Lm Lx Ly = ((-(2 * ħ) : ℝ) : ℂ) • Vz := by
+  obtain ⟨h1, h2, -, h4, h5, -, -, -, -⟩ := h
+  simp only [Lm, vecPlus, mul_sub, sub_mul, mul_add, add_mul, mul_smul_comm, smul_mul_assoc]
+  push_cast
+  linear_combination (norm := module) h1 + Complex.I • h2 - Complex.I • h4 + (-(Complex.I * Complex.I)) • h5
+    + Complex.I_mul_I • ((2 * (ħ : ℂ)) • Vz)
+
+/-- Sandwich of `[L̂z, T̂]`: `⟪ψ', [L̂z, T̂] ψ⟫ = (m' − m) ħ ⟪ψ', T̂ ψ⟫` (the computation behind
+Eqs. (6.55)–(6.58); uses Hermiticity of `L̂z`). -/
+theorem sandwich_Lz (B : AngMomBasis H ħ) (T : H →ₗ[ℂ] H) (n n' ℓ ℓ' : ℕ) (m m' : ℤ) :
+    ⟪B.ψ n' ℓ' m', (B.Lz * T - T * B.Lz) (B.ψ n ℓ m)⟫_ℂ =
+      ((((m' : ℝ) - m) * ħ : ℝ) : ℂ) * ⟪B.ψ n' ℓ' m', T (B.ψ n ℓ m)⟫_ℂ := by
+  have hs : ⟪B.Lz (B.ψ n' ℓ' m'), T (B.ψ n ℓ m)⟫_ℂ = ⟪B.ψ n' ℓ' m', B.Lz (T (B.ψ n ℓ m))⟫_ℂ :=
+    B.sz _ _
+  rw [B.hLz, inner_smul_left, Complex.conj_ofReal] at hs
+  have h2 : ⟪B.ψ n' ℓ' m', T (B.Lz (B.ψ n ℓ m))⟫_ℂ =
+      (((m : ℝ) * ħ : ℝ) : ℂ) * ⟪B.ψ n' ℓ' m', T (B.ψ n ℓ m)⟫_ℂ := by
+    rw [B.hLz, map_smul, inner_smul_right]
+  simp only [LinearMap.sub_apply, Module.End.mul_apply]
+  rw [inner_sub_right, ← hs, h2]
+  push_cast
+  ring
+
+/-- Selection lemma: if `[L̂z, T̂] = k T̂` (with `k` real) and `(m' − m) ħ ≠ k`, then
+`⟪ψ'_{n'ℓ'm'}, T̂ ψ_{nℓm}⟫ = 0`. -/
+theorem sel_Lz (B : AngMomBasis H ħ) {T : H →ₗ[ℂ] H} {k : ℝ}
+    (hc : B.Lz * T - T * B.Lz = ((k : ℝ) : ℂ) • T) (n n' ℓ ℓ' : ℕ) (m m' : ℤ)
+    (hne : ((m' : ℝ) - m) * ħ ≠ k) :
+    ⟪B.ψ n' ℓ' m', T (B.ψ n ℓ m)⟫_ℂ = 0 := by
+  have h := sandwich_Lz B T n n' ℓ ℓ' m m'
+  rw [hc, LinearMap.smul_apply, inner_smul_right] at h
+  have h2 : ((((m' : ℝ) - m) * ħ - k : ℝ) : ℂ) * ⟪B.ψ n' ℓ' m', T (B.ψ n ℓ m)⟫_ℂ = 0 := by
+    push_cast at h ⊢
+    linear_combination -h
+  exact (mul_eq_zero.mp h2).resolve_left (Complex.ofReal_ne_zero.mpr (sub_ne_zero.mpr hne))
+
+/-- Griffiths Eq. (6.55) (upper sign): `(m' − (m+1)) ħ ⟪ψ', V̂₊ ψ⟫ = 0`. -/
+theorem eq_6_55_plus (B : AngMomBasis H ħ) {Vx Vy Vz : H →ₗ[ℂ] H}
+    (hV : IsVectorOp ħ B.Lx B.Ly B.Lz Vx Vy Vz) (n n' ℓ ℓ' : ℕ) (m m' : ℤ) :
+    ((((m' : ℝ) - ((m + 1 : ℤ) : ℝ)) * ħ : ℝ) : ℂ) * ⟪B.ψ n' ℓ' m', vecPlus Vx Vy (B.ψ n ℓ m)⟫_ℂ = 0 := by
+  have h := sandwich_Lz B (vecPlus Vx Vy) n n' ℓ ℓ' m m'
+  rw [eq_6_51_plus hV, LinearMap.smul_apply, inner_smul_right] at h
+  push_cast at h ⊢
+  linear_combination -h
+
+/-- Griffiths Eq. (6.55) (lower sign): `(m' − (m−1)) ħ ⟪ψ', V̂₋ ψ⟫ = 0`. -/
+theorem eq_6_55_minus (B : AngMomBasis H ħ) {Vx Vy Vz : H →ₗ[ℂ] H}
+    (hV : IsVectorOp ħ B.Lx B.Ly B.Lz Vx Vy Vz) (n n' ℓ ℓ' : ℕ) (m m' : ℤ) :
+    ((((m' : ℝ) - ((m - 1 : ℤ) : ℝ)) * ħ : ℝ) : ℂ) * ⟪B.ψ n' ℓ' m', vecMinus Vx Vy (B.ψ n ℓ m)⟫_ℂ = 0 := by
+  have h := sandwich_Lz B (vecMinus Vx Vy) n n' ℓ ℓ' m m'
+  rw [eq_6_51_minus hV, LinearMap.smul_apply, inner_smul_right] at h
+  push_cast at h ⊢
+  linear_combination -h
+
+/-- Griffiths Eq. (6.56): `⟨n'ℓ'm'| V̂₊ |nℓm⟩ = 0` unless `m' = m + 1`. -/
+theorem eq_6_56 (B : AngMomBasis H ħ) {Vx Vy Vz : H →ₗ[ℂ] H}
+    (hV : IsVectorOp ħ B.Lx B.Ly B.Lz Vx Vy Vz) (hħ : ħ ≠ 0) (n n' ℓ ℓ' : ℕ) (m m' : ℤ)
+    (hm : m' ≠ m + 1) : ⟪B.ψ n' ℓ' m', vecPlus Vx Vy (B.ψ n ℓ m)⟫_ℂ = 0 := by
+  refine sel_Lz B (k := ħ) (eq_6_51_plus hV) n n' ℓ ℓ' m m' ?_
+  intro e
+  apply hm
+  have h1 : (m' : ℝ) - m = 1 := mul_right_cancel₀ hħ (by rw [one_mul]; exact e)
+  have h2 : (m' : ℝ) = ((m + 1 : ℤ) : ℝ) := by push_cast; linarith
+  exact_mod_cast h2
+
+/-- Griffiths Eq. (6.57): `⟨n'ℓ'm'| V̂z |nℓm⟩ = 0` unless `m' = m` (Problem 6.22(b)). -/
+theorem eq_6_57 (B : AngMomBasis H ħ) {Vx Vy Vz : H →ₗ[ℂ] H}
+    (hV : IsVectorOp ħ B.Lx B.Ly B.Lz Vx Vy Vz) (hħ : ħ ≠ 0) (n n' ℓ ℓ' : ℕ) (m m' : ℤ)
+    (hm : m' ≠ m) : ⟪B.ψ n' ℓ' m', Vz (B.ψ n ℓ m)⟫_ℂ = 0 := by
+  have hc : B.Lz * Vz - Vz * B.Lz = ((0 : ℝ) : ℂ) • Vz := by
+    rw [Complex.ofReal_zero, zero_smul]
+    exact eq_6_50 hV
+  refine sel_Lz B (k := 0) hc n n' ℓ ℓ' m m' ?_
+  exact mul_ne_zero (sub_ne_zero.mpr (by exact_mod_cast hm)) hħ
+
+/-- Griffiths Eq. (6.58): `⟨n'ℓ'm'| V̂₋ |nℓm⟩ = 0` unless `m' = m − 1`. -/
+theorem eq_6_58 (B : AngMomBasis H ħ) {Vx Vy Vz : H →ₗ[ℂ] H}
+    (hV : IsVectorOp ħ B.Lx B.Ly B.Lz Vx Vy Vz) (hħ : ħ ≠ 0) (n n' ℓ ℓ' : ℕ) (m m' : ℤ)
+    (hm : m' ≠ m - 1) : ⟪B.ψ n' ℓ' m', vecMinus Vx Vy (B.ψ n ℓ m)⟫_ℂ = 0 := by
+  refine sel_Lz B (k := -ħ) (eq_6_51_minus hV) n n' ℓ ℓ' m m' ?_
+  intro e
+  apply hm
+  have h1 : (m' : ℝ) - m = -1 := mul_right_cancel₀ hħ (by rw [e]; ring)
+  have h2 : (m' : ℝ) = ((m - 1 : ℤ) : ℝ) := by push_cast; linarith
+  exact_mod_cast h2
+
+/-- Griffiths Eq. (6.62), `m`-part (with Eq. (6.56)–(6.58)): every Cartesian component has
+`⟨n'ℓ'm'| V̂_i |nℓm⟩ = 0` unless `m' − m ∈ {−1, 0, +1}`. -/
+theorem eq_6_62_m (B : AngMomBasis H ħ) {Vx Vy Vz : H →ₗ[ℂ] H}
+    (hV : IsVectorOp ħ B.Lx B.Ly B.Lz Vx Vy Vz) (hħ : ħ ≠ 0) (n n' ℓ ℓ' : ℕ) (m m' : ℤ)
+    (h1 : m' ≠ m - 1) (h2 : m' ≠ m) (h3 : m' ≠ m + 1) :
+    ⟪B.ψ n' ℓ' m', Vx (B.ψ n ℓ m)⟫_ℂ = 0 ∧ ⟪B.ψ n' ℓ' m', Vy (B.ψ n ℓ m)⟫_ℂ = 0 ∧
+      ⟪B.ψ n' ℓ' m', Vz (B.ψ n ℓ m)⟫_ℂ = 0 := by
+  have hp := eq_6_56 B hV hħ n n' ℓ ℓ' m m' h3
+  have hm := eq_6_58 B hV hħ n n' ℓ ℓ' m m' h1
+  refine ⟨?_, ?_, eq_6_57 B hV hħ n n' ℓ ℓ' m m' h2⟩
+  · have hsum : vecPlus Vx Vy + vecMinus Vx Vy = (2 : ℂ) • Vx := by
+      unfold vecPlus vecMinus; module
+    have key : ⟪B.ψ n' ℓ' m', (vecPlus Vx Vy + vecMinus Vx Vy) (B.ψ n ℓ m)⟫_ℂ =
+        ⟪B.ψ n' ℓ' m', vecPlus Vx Vy (B.ψ n ℓ m)⟫_ℂ + ⟪B.ψ n' ℓ' m', vecMinus Vx Vy (B.ψ n ℓ m)⟫_ℂ := by
+      rw [LinearMap.add_apply, inner_add_right]
+    rw [hsum, LinearMap.smul_apply, inner_smul_right, hp, hm, add_zero] at key
+    exact (mul_eq_zero.mp key).resolve_left two_ne_zero
+  · have hdif : vecPlus Vx Vy - vecMinus Vx Vy = (2 * Complex.I) • Vy := by
+      unfold vecPlus vecMinus; module
+    have key : ⟪B.ψ n' ℓ' m', (vecPlus Vx Vy - vecMinus Vx Vy) (B.ψ n ℓ m)⟫_ℂ =
+        ⟪B.ψ n' ℓ' m', vecPlus Vx Vy (B.ψ n ℓ m)⟫_ℂ - ⟪B.ψ n' ℓ' m', vecMinus Vx Vy (B.ψ n ℓ m)⟫_ℂ := by
+      rw [LinearMap.sub_apply, inner_sub_right]
+    rw [hdif, LinearMap.smul_apply, inner_smul_right, hp, hm, sub_zero] at key
+    exact (mul_eq_zero.mp key).resolve_left (mul_ne_zero two_ne_zero Complex.I_ne_zero)
+
+/-- Griffiths Eqs. (6.59)–(6.61) (statement only; proof requires the Clebsch–Gordan tables, which
+are not in Mathlib). The Clebsch–Gordan coefficients `C^{j₁ j₂ J}_{m₁ m₂ M}` (Eq. 6.64 convention)
+are a parameter `cg j₁ m₁ j₂ m₂ J M`, and the reduced matrix element is some `red n' ℓ' n ℓ`
+(it depends only on `n, ℓ, n', ℓ'`). Griffiths' Eqs. (6.59)–(6.61) read:
+`⟨n'ℓ'(m+1)|V̂₊|nℓm⟩ = −√2 C^{ℓ1ℓ'}_{m1(m+1)} red`, `⟨n'ℓ'(m−1)|V̂₋|nℓm⟩ = √2 C^{ℓ1ℓ'}_{m(−1)(m−1)} red`,
+`⟨n'ℓ'm|V̂z|nℓm⟩ = C^{ℓ1ℓ'}_{m0m} red`. -/
+def WignerEckart_statement (B : AngMomBasis H ħ) (Vx Vy Vz : H →ₗ[ℂ] H)
+    (cg : ℕ → ℤ → ℕ → ℤ → ℕ → ℤ → ℝ) : Prop :=
+  ∃ red : ℕ → ℕ → ℕ → ℕ → ℂ, ∀ n n' ℓ ℓ' (m : ℤ),
+    ⟪B.ψ n' ℓ' (m + 1), vecPlus Vx Vy (B.ψ n ℓ m)⟫_ℂ =
+        -(Real.sqrt 2 : ℂ) * (cg ℓ m 1 1 ℓ' (m + 1) : ℂ) * red n' ℓ' n ℓ ∧
+    ⟪B.ψ n' ℓ' (m - 1), vecMinus Vx Vy (B.ψ n ℓ m)⟫_ℂ =
+        (Real.sqrt 2 : ℂ) * (cg ℓ m 1 (-1) ℓ' (m - 1) : ℂ) * red n' ℓ' n ℓ ∧
+    ⟪B.ψ n' ℓ' m, Vz (B.ψ n ℓ m)⟫_ℂ = (cg ℓ m 1 0 ℓ' m : ℂ) * red n' ℓ' n ℓ
+
+/-- Griffiths Eq. (6.62), `ℓ`-part (statement only; the `ℓ`-selection needs the Clebsch–Gordan
+triangle rule `|j₁ − j₂| ≤ J ≤ j₁ + j₂` of Eq. (4.182)): matrix elements of each component vanish
+unless `ℓ' − ℓ ∈ {−1, 0, +1}`. -/
+def eq_6_62_l_statement (B : AngMomBasis H ħ) (Vx Vy Vz : H →ₗ[ℂ] H) : Prop :=
+  ∀ (n n' ℓ ℓ' : ℕ) (m m' : ℤ), 1 < |(ℓ' : ℤ) - (ℓ : ℤ)| →
+    ⟪B.ψ n' ℓ' m', Vx (B.ψ n ℓ m)⟫_ℂ = 0 ∧ ⟪B.ψ n' ℓ' m', Vy (B.ψ n ℓ m)⟫_ℂ = 0 ∧
+      ⟪B.ψ n' ℓ' m', Vz (B.ψ n ℓ m)⟫_ℂ = 0
+
+/-! ### Problem 6.21 and Example 6.4 (superpositions of `n = 2` states) -/
+
+/-- Expectation value in a two-term superposition of states whose cross matrix elements of the
+operator `f` vanish: `⟪c₁a + c₂b, f(c₁a + c₂b)⟫ = c̄₁c₁⟪a,fa⟫ + c̄₂c₂⟪b,fb⟫`. -/
+theorem inner_superpos_expect (a b : H) (f : H →ₗ[ℂ] H) (c₁ c₂ : ℂ)
+    (hab : ⟪a, f b⟫_ℂ = 0) (hba : ⟪b, f a⟫_ℂ = 0) :
+    ⟪c₁ • a + c₂ • b, f (c₁ • a + c₂ • b)⟫_ℂ =
+      (starRingEnd ℂ c₁) * c₁ * ⟪a, f a⟫_ℂ + (starRingEnd ℂ c₂) * c₂ * ⟪b, f b⟫_ℂ := by
+  simp only [map_add, map_smul, inner_add_left, inner_add_right, inner_smul_left, inner_smul_right,
+    hab, hba, mul_zero, add_zero, zero_add]
+  ring
+
+/-- The coefficient `1/√2` (as a complex number) used in Problem 6.21 and Example 6.4(b). -/
+def cInvSqrt2 : ℂ := (((1 : ℝ) / Real.sqrt 2 : ℝ) : ℂ)
+
+/-- `conj(1/√2) · (1/√2) = 1/2`. -/
+theorem conj_cInvSqrt2_mul : starRingEnd ℂ cInvSqrt2 * cInvSqrt2 = 1 / 2 := by
+  have hx : ((1 : ℝ) / Real.sqrt 2) * ((1 : ℝ) / Real.sqrt 2) = 1 / 2 := by
+    rw [div_mul_div_comm, one_mul, Real.mul_self_sqrt (by norm_num : (0 : ℝ) ≤ 2)]
+  unfold cInvSqrt2
+  rw [Complex.conj_ofReal, ← Complex.ofReal_mul, hx]
+  norm_num
+
+/-- `conj(−i/√2) · (−i/√2) = 1/2` (the coefficient of `|211⟩` in Example 6.4(b)). -/
+theorem conj_neg_I_cInvSqrt2_mul :
+    starRingEnd ℂ (-Complex.I * cInvSqrt2) * (-Complex.I * cInvSqrt2) = 1 / 2 := by
+  have hx : cInvSqrt2 * cInvSqrt2 = 1 / 2 := by
+    have := conj_cInvSqrt2_mul
+    unfold cInvSqrt2 at this ⊢
+    rwa [Complex.conj_ofReal] at this
+  rw [map_mul, map_neg, Complex.conj_I]
+  unfold cInvSqrt2 at hx ⊢
+  rw [Complex.conj_ofReal]
+  linear_combination (-((((1 : ℝ) / Real.sqrt 2 : ℝ) : ℂ) * (((1 : ℝ) / Real.sqrt 2 : ℝ) : ℂ))) *
+    Complex.I_mul_I + hx
+
+/-- Griffiths Problem 6.21 (with the `m`-independence of Example 6.4(a)): for
+`ψ = (ψ₂₁₁ + ψ₂₁₋₁)/√2` (coefficients `c` with `c̄ c = 1/2`), the expectation value of the scalar
+operator `f` (playing the role of `r²`) equals the reduced element `⟨ψ₂₁₁|f|ψ₂₁₁⟩`: the cross terms
+vanish by Eq. (6.47) and the diagonal values are equal (`diag_const`). -/
+theorem problem6_21 (B : AngMomBasis H ħ) {f : H →ₗ[ℂ] H} (hf : IsScalarOp B.Lx B.Ly B.Lz f)
+    (hħ : 0 < ħ) (n : ℕ) (c : ℂ) (hc : starRingEnd ℂ c * c = 1 / 2) :
+    ⟪c • B.ψ n 1 1 + c • B.ψ n 1 (-1), f (c • B.ψ n 1 1 + c • B.ψ n 1 (-1))⟫_ℂ =
+      ⟪B.ψ n 1 1, f (B.ψ n 1 1)⟫_ℂ := by
+  have hab : ⟪B.ψ n 1 1, f (B.ψ n 1 (-1))⟫_ℂ = 0 := by
+    rw [eq_6_47 B hf hħ n n 1 1 (-1) 1 (by norm_num) (by norm_num)]; norm_num
+  have hba : ⟪B.ψ n 1 (-1), f (B.ψ n 1 1)⟫_ℂ = 0 := by
+    rw [eq_6_47 B hf hħ n n 1 1 1 (-1) (by norm_num) (by norm_num)]; norm_num
+  have hm1 : ⟪B.ψ n 1 (-1), f (B.ψ n 1 (-1))⟫_ℂ = ⟪B.ψ n 1 1, f (B.ψ n 1 1)⟫_ℂ := by
+    rw [diag_const B hf hħ n n 1 (-1) (by norm_num) (by norm_num),
+      diag_const B hf hħ n n 1 1 (by norm_num) (by norm_num)]
+  rw [inner_superpos_expect _ _ f c c hab hba, hc, hm1]
+  ring
+
+/-- Griffiths Example 6.4(b) (Eq. 6.49): for `ψ = (ψ₂₀₀ − i ψ₂₁₁)/√2`, `⟨ψ|r²|ψ⟩ = 36 a²`, given
+the diagonal values `⟨ψ₂₀₀|r²|ψ₂₀₀⟩ = 42a²` and `⟨ψ₂₁₁|r²|ψ₂₁₁⟩ = 30a²` (Eq. 6.48; the scalar
+operator `f` plays the role of `r²`; the two cross terms vanish by Eq. (6.47)). -/
+theorem example6_4b (B : AngMomBasis H ħ) {f : H →ₗ[ℂ] H} (hf : IsScalarOp B.Lx B.Ly B.Lz f)
+    (hħ : 0 < ħ) (n : ℕ) (a : ℝ)
+    (h200 : ⟪B.ψ n 0 0, f (B.ψ n 0 0)⟫_ℂ = ((42 * a ^ 2 : ℝ) : ℂ))
+    (h211 : ⟪B.ψ n 1 1, f (B.ψ n 1 1)⟫_ℂ = ((30 * a ^ 2 : ℝ) : ℂ)) :
+    ⟪cInvSqrt2 • B.ψ n 0 0 + (-Complex.I * cInvSqrt2) • B.ψ n 1 1,
+      f (cInvSqrt2 • B.ψ n 0 0 + (-Complex.I * cInvSqrt2) • B.ψ n 1 1)⟫_ℂ = ((36 * a ^ 2 : ℝ) : ℂ) := by
+  have hab : ⟪B.ψ n 0 0, f (B.ψ n 1 1)⟫_ℂ = 0 := by
+    rw [eq_6_47 B hf hħ n n 1 0 1 0 (by norm_num) (by norm_num)]; norm_num
+  have hba : ⟪B.ψ n 1 1, f (B.ψ n 0 0)⟫_ℂ = 0 := by
+    rw [eq_6_47 B hf hħ n n 0 1 0 1 (by norm_num) (by norm_num)]; norm_num
+  rw [inner_superpos_expect _ _ f _ _ hab hba, conj_cInvSqrt2_mul, conj_neg_I_cInvSqrt2_mul, h200, h211]
+  push_cast
+  ring
+
+/-! ### Problems 6.23 and 6.24 -/
+
+namespace Problem6_23
+
+/-- Griffiths Problem 6.23(a) (Eq. 6.65), abstract core: if the product states `e p`
+(`p = (m₁, m₂)`) are orthonormal and `|JM⟩ = Σ C_p |p⟩` (Eq. 6.64), then the coefficient is the
+overlap, `C_p = ⟨p|JM⟩`. -/
+theorem coeff_eq_inner {ι : Type*} [DecidableEq ι] (e : ι → H)
+    (horth : ∀ p q, ⟪e p, e q⟫_ℂ = if p = q then 1 else 0) (s : Finset ι) (C : ι → ℂ) {p : ι}
+    (hp : p ∈ s) : ⟪e p, ∑ q ∈ s, C q • e q⟫_ℂ = C p := by
+  rw [inner_sum]
+  simp only [inner_smul_right, horth]
+  rw [Finset.sum_eq_single p]
+  · simp
+  · intro q _ hq
+    rw [if_neg (Ne.symm hq), mul_zero]
+  · intro h
+    exact absurd hp h
+
+/-- Griffiths Problem 6.23(b), raising relation (Eq. 6.66, first line), statement only: for any
+family of Clebsch–Gordan coefficients `cg j₁ m₁ j₂ m₂ J M` (Eq. 6.64 convention), with
+`A^M_J = √(J(J+1) − M(M+1))` and `B^j_m = √(j(j+1) − m(m−1))`,
+`A^M_J C^{JM+1} = B^{j₁}_{m₁} C^{JM}_{m₁−1,m₂} + B^{j₂}_{m₂} C^{JM}_{m₁,m₂−1}`. -/
+def cgRaising_statement (cg : ℕ → ℤ → ℕ → ℤ → ℕ → ℤ → ℝ) : Prop :=
+  ∀ (j1 j2 J : ℕ) (m1 m2 M : ℤ),
+    Real.sqrt ((J : ℝ) * ((J : ℝ) + 1) - (M : ℝ) * ((M : ℝ) + 1)) * cg j1 m1 j2 m2 J (M + 1) =
+      Real.sqrt ((j1 : ℝ) * ((j1 : ℝ) + 1) - (m1 : ℝ) * ((m1 : ℝ) - 1)) * cg j1 (m1 - 1) j2 m2 J M +
+      Real.sqrt ((j2 : ℝ) * ((j2 : ℝ) + 1) - (m2 : ℝ) * ((m2 : ℝ) - 1)) * cg j1 m1 j2 (m2 - 1) J M
+
+/-- Griffiths Problem 6.23(b), lowering relation (Eq. 6.66, second line), statement only:
+`B^M_J C^{JM−1} = A^{j₁}_{m₁} C^{JM}_{m₁+1,m₂} + A^{j₂}_{m₂} C^{JM}_{m₁,m₂+1}`. -/
+def cgLowering_statement (cg : ℕ → ℤ → ℕ → ℤ → ℕ → ℤ → ℝ) : Prop :=
+  ∀ (j1 j2 J : ℕ) (m1 m2 M : ℤ),
+    Real.sqrt ((J : ℝ) * ((J : ℝ) + 1) - (M : ℝ) * ((M : ℝ) - 1)) * cg j1 m1 j2 m2 J (M - 1) =
+      Real.sqrt ((j1 : ℝ) * ((j1 : ℝ) + 1) - (m1 : ℝ) * ((m1 : ℝ) + 1)) * cg j1 (m1 + 1) j2 m2 J M +
+      Real.sqrt ((j2 : ℝ) * ((j2 : ℝ) + 1) - (m2 : ℝ) * ((m2 : ℝ) + 1)) * cg j1 m1 j2 (m2 + 1) J M
+
+end Problem6_23
+
+namespace Problem6_24
+
+/-- Griffiths Problem 6.24(a), first relation (Eq. 6.52, upper sign, the example in the problem):
+`B_ℓ'^{m'} ⟨n'ℓ'(m'−1)|V̂₊|nℓm⟩ − A_ℓ^m ⟨n'ℓ'm'|V̂₊|nℓ(m+1)⟩ = 0`. -/
+theorem rel_52_plus (B : AngMomBasis H ħ) {Vx Vy Vz : H →ₗ[ℂ] H}
+    (hV : IsVectorOp ħ B.Lx B.Ly B.Lz Vx Vy Vz) (n n' ℓ ℓ' : ℕ) (m m' : ℤ) :
+    ((Bdn ħ ℓ' m' : ℝ) : ℂ) * ⟪B.ψ n' ℓ' (m' - 1), vecPlus Vx Vy (B.ψ n ℓ m)⟫_ℂ -
+      ((Aup ħ ℓ m : ℝ) : ℂ) * ⟪B.ψ n' ℓ' m', vecPlus Vx Vy (B.ψ n ℓ (m + 1))⟫_ℂ = 0 := by
+  have h := sandwich_Lp B (vecPlus Vx Vy) n n' ℓ ℓ' m m'
+  rw [eq_6_52_plus hV, LinearMap.zero_apply, inner_zero_right] at h
+  exact h
+
+/-- Griffiths Problem 6.24(a), Eq. (6.52) lower sign:
+`A_ℓ'^{m'} ⟨n'ℓ'(m'+1)|V̂₋|nℓm⟩ − B_ℓ^m ⟨n'ℓ'm'|V̂₋|nℓ(m−1)⟩ = 0`. -/
+theorem rel_52_minus (B : AngMomBasis H ħ) {Vx Vy Vz : H →ₗ[ℂ] H}
+    (hV : IsVectorOp ħ B.Lx B.Ly B.Lz Vx Vy Vz) (n n' ℓ ℓ' : ℕ) (m m' : ℤ) :
+    ((Aup ħ ℓ' m' : ℝ) : ℂ) * ⟪B.ψ n' ℓ' (m' + 1), vecMinus Vx Vy (B.ψ n ℓ m)⟫_ℂ -
+      ((Bdn ħ ℓ m : ℝ) : ℂ) * ⟪B.ψ n' ℓ' m', vecMinus Vx Vy (B.ψ n ℓ (m - 1))⟫_ℂ = 0 := by
+  have h := sandwich_Lm B (vecMinus Vx Vy) n n' ℓ ℓ' m m'
+  rw [eq_6_52_minus hV, LinearMap.zero_apply, inner_zero_right] at h
+  exact h
+
+/-- Griffiths Problem 6.24(a), Eq. (6.53) upper sign:
+`B_ℓ'^{m'} ⟨n'ℓ'(m'−1)|V̂z|nℓm⟩ − A_ℓ^m ⟨n'ℓ'm'|V̂z|nℓ(m+1)⟩ = −ħ ⟨n'ℓ'm'|V̂₊|nℓm⟩`. -/
+theorem rel_53_plus (B : AngMomBasis H ħ) {Vx Vy Vz : H →ₗ[ℂ] H}
+    (hV : IsVectorOp ħ B.Lx B.Ly B.Lz Vx Vy Vz) (n n' ℓ ℓ' : ℕ) (m m' : ℤ) :
+    ((Bdn ħ ℓ' m' : ℝ) : ℂ) * ⟪B.ψ n' ℓ' (m' - 1), Vz (B.ψ n ℓ m)⟫_ℂ -
+      ((Aup ħ ℓ m : ℝ) : ℂ) * ⟪B.ψ n' ℓ' m', Vz (B.ψ n ℓ (m + 1))⟫_ℂ =
+      -(ħ : ℂ) * ⟪B.ψ n' ℓ' m', vecPlus Vx Vy (B.ψ n ℓ m)⟫_ℂ := by
+  have h := sandwich_Lp B Vz n n' ℓ ℓ' m m'
+  rw [eq_6_53_plus hV, LinearMap.smul_apply, inner_smul_right] at h
+  push_cast at h
+  linear_combination h
+
+/-- Griffiths Problem 6.24(a), Eq. (6.53) lower sign:
+`A_ℓ'^{m'} ⟨n'ℓ'(m'+1)|V̂z|nℓm⟩ − B_ℓ^m ⟨n'ℓ'm'|V̂z|nℓ(m−1)⟩ = ħ ⟨n'ℓ'm'|V̂₋|nℓm⟩`. -/
+theorem rel_53_minus (B : AngMomBasis H ħ) {Vx Vy Vz : H →ₗ[ℂ] H}
+    (hV : IsVectorOp ħ B.Lx B.Ly B.Lz Vx Vy Vz) (n n' ℓ ℓ' : ℕ) (m m' : ℤ) :
+    ((Aup ħ ℓ' m' : ℝ) : ℂ) * ⟪B.ψ n' ℓ' (m' + 1), Vz (B.ψ n ℓ m)⟫_ℂ -
+      ((Bdn ħ ℓ m : ℝ) : ℂ) * ⟪B.ψ n' ℓ' m', Vz (B.ψ n ℓ (m - 1))⟫_ℂ =
+      (ħ : ℂ) * ⟪B.ψ n' ℓ' m', vecMinus Vx Vy (B.ψ n ℓ m)⟫_ℂ := by
+  have h := sandwich_Lm B Vz n n' ℓ ℓ' m m'
+  rw [eq_6_53_minus hV, LinearMap.smul_apply, inner_smul_right] at h
+  push_cast at h
+  linear_combination h
+
+/-- Griffiths Problem 6.24(a), Eq. (6.54) upper sign:
+`B_ℓ'^{m'} ⟨n'ℓ'(m'−1)|V̂₋|nℓm⟩ − A_ℓ^m ⟨n'ℓ'm'|V̂₋|nℓ(m+1)⟩ = 2ħ ⟨n'ℓ'm'|V̂z|nℓm⟩`. -/
+theorem rel_54_plus (B : AngMomBasis H ħ) {Vx Vy Vz : H →ₗ[ℂ] H}
+    (hV : IsVectorOp ħ B.Lx B.Ly B.Lz Vx Vy Vz) (n n' ℓ ℓ' : ℕ) (m m' : ℤ) :
+    ((Bdn ħ ℓ' m' : ℝ) : ℂ) * ⟪B.ψ n' ℓ' (m' - 1), vecMinus Vx Vy (B.ψ n ℓ m)⟫_ℂ -
+      ((Aup ħ ℓ m : ℝ) : ℂ) * ⟪B.ψ n' ℓ' m', vecMinus Vx Vy (B.ψ n ℓ (m + 1))⟫_ℂ =
+      2 * (ħ : ℂ) * ⟪B.ψ n' ℓ' m', Vz (B.ψ n ℓ m)⟫_ℂ := by
+  have h := sandwich_Lp B (vecMinus Vx Vy) n n' ℓ ℓ' m m'
+  rw [eq_6_54_plus hV, LinearMap.smul_apply, inner_smul_right] at h
+  push_cast at h
+  linear_combination h
+
+/-- Griffiths Problem 6.24(a), Eq. (6.54) lower sign:
+`A_ℓ'^{m'} ⟨n'ℓ'(m'+1)|V̂₊|nℓm⟩ − B_ℓ^m ⟨n'ℓ'm'|V̂₊|nℓ(m−1)⟩ = −2ħ ⟨n'ℓ'm'|V̂z|nℓm⟩`. -/
+theorem rel_54_minus (B : AngMomBasis H ħ) {Vx Vy Vz : H →ₗ[ℂ] H}
+    (hV : IsVectorOp ħ B.Lx B.Ly B.Lz Vx Vy Vz) (n n' ℓ ℓ' : ℕ) (m m' : ℤ) :
+    ((Aup ħ ℓ' m' : ℝ) : ℂ) * ⟪B.ψ n' ℓ' (m' + 1), vecPlus Vx Vy (B.ψ n ℓ m)⟫_ℂ -
+      ((Bdn ħ ℓ m : ℝ) : ℂ) * ⟪B.ψ n' ℓ' m', vecPlus Vx Vy (B.ψ n ℓ (m - 1))⟫_ℂ =
+      -(2 * (ħ : ℂ)) * ⟪B.ψ n' ℓ' m', Vz (B.ψ n ℓ m)⟫_ℂ := by
+  have h := sandwich_Lm B (vecPlus Vx Vy) n n' ℓ ℓ' m m'
+  rw [eq_6_54_minus hV, LinearMap.smul_apply, inner_smul_right] at h
+  push_cast at h
+  linear_combination h
+
+end Problem6_24
+
 end Griffiths.Ch6
