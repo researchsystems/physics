@@ -16,7 +16,7 @@ This file formalises the text of §3.3 (PDF pp. 105–110, book pp. 97–102):
   can be orthonormalised (Gram–Schmidt), and the completeness axiom (statement only).
 * §3.3.2 (continuous spectra): Example 3.2 (momentum eigenfunctions, Eqs. 3.30–3.36; the
   completeness Eqs. 3.34–3.35 are proved from Fourier inversion, the Dirac orthonormality
-  Eqs. 3.31–3.33 are Gaussian-regularised statements), the non-normalisability of Example 3.2
+  Eqs. 3.31–3.33 are proved in Gaussian-regularised form), the non-normalisability of Example 3.2
   (also for complex `p`, footnote 14), and Example 3.3 (position eigenfunctions, Eqs. 3.37–3.42,
   with the Dirac delta modelled by `Measure.dirac`; Eqs. 3.38–3.40 Gaussian statement).
 * Problems 3.7(a),(b), 3.8(a),(b), 3.9(a),(b) (witnesses) and (c) (statement), 3.10.
@@ -659,8 +659,8 @@ theorem eq3_32_normalization {ħ : ℝ} (hħ : 0 < ħ) :
 def momentumGaussOverlap (ħ ε p p₀ : ℝ) : ℂ :=
   ∫ x : ℝ, exp (-(ε : ℂ) * (x : ℂ) ^ 2) * exp (I * ((p - p₀ : ℝ) : ℂ) * (x : ℂ) / (ħ : ℂ))
 
-/-- Griffiths Eq. (3.31) (statement only; the proof needs Fubini and a Gaussian approximate-identity
-argument, not formalised here). For `ħ > 0` and `f_p(x) = A e^{ipx/ħ}` with `A ∈ ℂ`, the overlap
+/-- Griffiths Eq. (3.31) (proved as `momentumDiracOrthonormality_proved`, via the closed form of the
+Gaussian overlap and the Gaussian approximate identity). For `ħ > 0` and `f_p(x) = A e^{ipx/ħ}` with `A ∈ ℂ`, the overlap
 `∫ f_{p₀}* f_p dx = |A|² ∫ e^{i(p−p₀)x/ħ} dx = |A|² 2πħ δ(p − p₀)` is understood through the
 Gaussian regularisation `e^{−εx²}`, `ε → 0⁺`: for every continuous, compactly supported test
 function `φ` and every `p₀ ∈ ℝ`,
@@ -671,7 +671,8 @@ def momentumDiracOrthonormality_statement (ħ : ℝ) (_hħ : 0 < ħ) (A : ℂ) :
     Tendsto (fun ε : ℝ => ∫ p : ℝ, φ p * (((‖A‖ ^ 2 : ℝ) : ℂ) * momentumGaussOverlap ħ ε p p₀))
       (𝓝[>] 0) (𝓝 (((2 * π * ħ * ‖A‖ ^ 2 : ℝ) : ℂ) * φ p₀))
 
-/-- Griffiths Eq. (3.33) (statement only): the special case `A = 1/√(2πħ)` of Eq. (3.31) (Eq. 3.32),
+/-- Griffiths Eq. (3.33) (proved as `momentumDirac33_proved`): the special case `A = 1/√(2πħ)` of
+Eq. (3.31) (Eq. 3.32),
 for which `2πħ |A|² = 1`. The regularised pairing tends to `φ(p₀)`, i.e. `⟨f_{p₀}|f_p⟩ = δ(p − p₀)`
 in the Gaussian sense. -/
 def momentumDirac33_statement (ħ : ℝ) (_hħ : 0 < ħ) : Prop :=
@@ -679,6 +680,149 @@ def momentumDirac33_statement (ħ : ℝ) (_hħ : 0 < ħ) : Prop :=
     Tendsto (fun ε : ℝ => ∫ p : ℝ,
         φ p * (((1 / (2 * π * ħ) : ℝ) : ℂ) * momentumGaussOverlap ħ ε p p₀))
       (𝓝[>] 0) (𝓝 (φ p₀))
+
+/-- The width-dependent prefactor `c(ε) = 1/(2ħ√(πε))`. -/
+def momGaussC (ħ ε : ℝ) : ℝ := 1 / (2 * ħ * Real.sqrt (π * ε))
+
+lemma momRealIdent {ħ ε : ℝ} (hħ : 0 < ħ) (hε : 0 < ε) (d : ℝ) :
+    Real.sqrt (π / ε) * Real.exp (-(d ^ 2) / (4 * ε * ħ ^ 2))
+      = 2 * π * ħ * (momGaussC ħ ε * Real.exp (-π * (momGaussC ħ ε * d) ^ 2)) := by
+  set s : ℝ := Real.sqrt (π * ε) with hsdef
+  have hpe : 0 < π * ε := by positivity
+  have hs : s ^ 2 = π * ε := Real.sq_sqrt hpe.le
+  have hspos : 0 < s := Real.sqrt_pos.mpr hpe
+  have hC : momGaussC ħ ε = 1 / (2 * ħ * s) := rfl
+  have hroot : Real.sqrt (π / ε) = π / s := by
+    have h2 : π / ε = (π / s) ^ 2 := by
+      rw [div_pow, hs]
+      field_simp
+    rw [h2, Real.sqrt_sq (by positivity)]
+  have harg : -(d ^ 2) / (4 * ε * ħ ^ 2) = -π * (momGaussC ħ ε * d) ^ 2 := by
+    rw [hC]
+    field_simp
+    linear_combination (-4 * d ^ 2) * hs
+  rw [hroot, harg, hC]
+  field_simp
+
+lemma momOverlapClosed {ħ ε : ℝ} (hħ : 0 < ħ) (hε : 0 < ε) (p p₀ : ℝ) :
+    momentumGaussOverlap ħ ε p p₀
+      = ((Real.sqrt (π / ε) * Real.exp (-((p - p₀) ^ 2) / (4 * ε * ħ ^ 2)) : ℝ) : ℂ) := by
+  set k : ℝ := p - p₀ with hk
+  set c : ℝ := -(k / (2 * ε * ħ)) with hc
+  have hb : 0 < (ε : ℂ).re := by simpa using hε
+  have hpt : ∀ x : ℝ, Complex.exp (-(ε : ℂ) * (x : ℂ) ^ 2) * Complex.exp (I * (k : ℂ) * (x : ℂ) / (ħ : ℂ))
+      = Complex.exp (-(ε : ℂ) * ((x : ℂ) + (c : ℂ) * I) ^ 2) *
+          Complex.exp (((-(k ^ 2) / (4 * ε * ħ ^ 2) : ℝ) : ℂ)) := by
+    intro x
+    rw [← Complex.exp_add, ← Complex.exp_add]
+    congr 1
+    have hε0 : (ε : ℂ) ≠ 0 := by exact_mod_cast hε.ne'
+    have hħ0 : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ.ne'
+    rw [hc]
+    push_cast
+    field_simp
+    linear_combination (4 * (k : ℂ) ^ 2) * Complex.I_sq
+  have h1 : momentumGaussOverlap ħ ε p p₀
+      = ∫ x : ℝ, Complex.exp (-(ε : ℂ) * ((x : ℂ) + (c : ℂ) * I) ^ 2) *
+          Complex.exp (((-(k ^ 2) / (4 * ε * ħ ^ 2) : ℝ) : ℂ)) := by
+    unfold momentumGaussOverlap
+    exact integral_congr_ae (Filter.Eventually.of_forall hpt)
+  have hG := GaussianFourier.integral_cexp_neg_mul_sq_add_real_mul_I hb c
+  rw [h1, MeasureTheory.integral_mul_const, hG]
+  have hsq : ((π : ℂ) / (ε : ℂ)) ^ (1 / 2 : ℂ) = ((Real.sqrt (π / ε) : ℝ) : ℂ) := by
+    have hcast : (π : ℂ) / (ε : ℂ) = ((π / ε : ℝ) : ℂ) := by push_cast; rfl
+    rw [hcast, show (1 / 2 : ℂ) = ((1 / 2 : ℝ) : ℂ) by norm_num,
+      ← Complex.ofReal_cpow (div_nonneg Real.pi_pos.le hε.le), Real.sqrt_eq_rpow]
+  rw [hsq]
+  push_cast
+  ring
+
+lemma momRegularised {ħ ε p₀ : ℝ} (s : ℝ) (hħ : 0 < ħ) (hε : 0 < ε) (χ : ℝ → ℂ) :
+    ∫ p : ℝ, χ p * (((s : ℝ) : ℂ) * momentumGaussOverlap ħ ε p p₀)
+      = ((2 * π * ħ * s : ℝ) : ℂ) *
+          ∫ u : ℝ, (((momGaussC ħ ε * Real.exp (-π * (momGaussC ħ ε * u) ^ 2) : ℝ) : ℂ) * χ (u + p₀)) := by
+  have hpt : ∀ p : ℝ, χ p * (((s : ℝ) : ℂ) * momentumGaussOverlap ħ ε p p₀)
+      = ((2 * π * ħ * s : ℝ) : ℂ) *
+          ((((momGaussC ħ ε * Real.exp (-π * (momGaussC ħ ε * (p - p₀)) ^ 2) : ℝ) : ℂ)) * χ ((p - p₀) + p₀)) := by
+    intro p
+    rw [momOverlapClosed hħ hε, momRealIdent hħ hε, sub_add_cancel]
+    push_cast
+    ring
+  have hsub := MeasureTheory.integral_sub_right_eq_self (μ := volume)
+    (fun u : ℝ => ((2 * π * ħ * s : ℝ) : ℂ) *
+      ((((momGaussC ħ ε * Real.exp (-π * (momGaussC ħ ε * u) ^ 2) : ℝ) : ℂ)) * χ (u + p₀))) p₀
+  simp only [hpt]
+  rw [hsub, MeasureTheory.integral_const_mul]
+
+lemma momTendstoC {ħ : ℝ} (hħ : 0 < ħ) :
+    Tendsto (fun ε : ℝ => momGaussC ħ ε) (𝓝[>] 0) atTop := by
+  have h1 : Tendsto (fun ε : ℝ => 2 * ħ * Real.sqrt (π * ε)) (𝓝[>] 0) (𝓝[>] 0) := by
+    apply tendsto_nhdsWithin_iff.mpr
+    constructor
+    · have hcont : Continuous (fun ε : ℝ => 2 * ħ * Real.sqrt (π * ε)) := by fun_prop
+      have h0 := (hcont.tendsto 0).mono_left (nhdsWithin_le_nhds (s := Set.Ioi (0:ℝ)))
+      simpa using h0
+    · filter_upwards [self_mem_nhdsWithin] with ε hε
+      have hε' : 0 < ε := Set.mem_Ioi.mp hε
+      show 0 < 2 * ħ * Real.sqrt (π * ε)
+      have := Real.sqrt_pos.mpr (mul_pos Real.pi_pos hε')
+      positivity
+  have h2 := (tendsto_inv_nhdsGT_zero (𝕜 := ℝ)).comp h1
+  refine h2.congr (fun ε => ?_)
+  simp only [Function.comp, momGaussC, one_div]
+
+lemma momTendstoApprox {ħ p₀ : ℝ} (hħ : 0 < ħ) (χ : ℝ → ℂ) (hχc : Continuous χ)
+    (hχs : HasCompactSupport χ) :
+    Tendsto (fun ε : ℝ => ∫ u : ℝ, (((momGaussC ħ ε * Real.exp (-π * (momGaussC ħ ε * u) ^ 2) : ℝ) : ℂ)
+        * χ (u + p₀))) (𝓝[>] 0) (𝓝 (χ p₀)) := by
+  have hφint : ∫ x : ℝ, Real.exp (-π * x ^ 2) = 1 := by
+    rw [integral_gaussian, div_self Real.pi_pos.ne', Real.sqrt_one]
+  have hcob : Tendsto (fun x : ℝ => ‖x‖ ^ Module.finrank ℝ ℝ * Real.exp (-π * x ^ 2))
+      (Bornology.cobounded ℝ) (𝓝 0) := by
+    rw [Metric.cobounded_eq_cocompact]
+    have := tendsto_rpow_abs_mul_exp_neg_mul_sq_cocompact (a := π) Real.pi_pos 1
+    refine this.congr (fun x => ?_)
+    simp [Real.norm_eq_abs]
+  have hχint : Integrable χ := hχc.integrable_of_hasCompactSupport hχs
+  have hg : Integrable (fun u : ℝ => χ (p₀ + u)) := hχint.comp_add_left p₀
+  have hgc : ContinuousAt (fun u : ℝ => χ (p₀ + u)) 0 :=
+    (hχc.comp (continuous_const.add continuous_id)).continuousAt
+  have key := tendsto_integral_comp_smul_smul_of_integrable (μ := volume) (F := ℝ) (E := ℂ)
+    (φ := fun x : ℝ => Real.exp (-π * x ^ 2)) (fun x => (Real.exp_pos _).le) hφint hcob hg hgc
+  have hk := key.comp (momTendstoC hħ)
+  rw [add_zero] at hk
+  refine hk.congr (fun ε => ?_)
+  simp only [Function.comp, Complex.real_smul, Module.finrank_self, pow_one, smul_eq_mul]
+  congr 1
+  funext x
+  rw [add_comm p₀ x]
+
+/-- Gaussian approximate identity for the momentum overlap (Eqs. 3.31 and 3.33 in the book). -/
+theorem momentumApprox {ħ : ℝ} (hħ : 0 < ħ) (s : ℝ) (φ : ℝ → ℂ) (hφc : Continuous φ)
+    (hφs : HasCompactSupport φ) (p₀ : ℝ) :
+    Tendsto (fun ε : ℝ => ∫ p : ℝ, φ p * (((s : ℝ) : ℂ) * momentumGaussOverlap ħ ε p p₀))
+      (𝓝[>] 0) (𝓝 (((2 * π * ħ * s : ℝ) : ℂ) * φ p₀)) := by
+  have h := (momTendstoApprox (p₀ := p₀) hħ φ hφc hφs).const_mul ((2 * π * ħ * s : ℝ) : ℂ)
+  refine h.congr' ?_
+  filter_upwards [self_mem_nhdsWithin] with ε hε
+  rw [momRegularised s hħ (Set.mem_Ioi.mp hε) φ]
+
+
+/-- Griffiths Eq. (3.31) (proved): the Gaussian-regularised Dirac orthonormality of the momentum
+eigenfunctions `f_p = A e^{ipx/ħ}`, i.e. `∫ φ(p) (|A|² ∫ e^{−εx²} e^{i(p−p₀)x/ħ} dx) dp → 2πħ|A|² φ(p₀)`
+for continuous compactly supported test functions `φ`. -/
+theorem momentumDiracOrthonormality_proved {ħ : ℝ} (hħ : 0 < ħ) (A : ℂ) :
+    momentumDiracOrthonormality_statement ħ hħ A :=
+  fun φ hφc hφs p₀ => momentumApprox hħ (‖A‖ ^ 2) φ hφc hφs p₀
+
+/-- Griffiths Eq. (3.33) (proved): the case `A = 1/√(2πħ)`, `2πħ|A|² = 1`. -/
+theorem momentumDirac33_proved {ħ : ℝ} (hħ : 0 < ħ) : momentumDirac33_statement ħ hħ := by
+  intro φ hφc hφs p₀
+  have h := momentumApprox hħ (1 / (2 * π * ħ)) φ hφc hφs p₀
+  have hk : (2 * π * ħ * (1 / (2 * π * ħ)) : ℝ) = 1 := by
+    field_simp
+  rw [hk] at h
+  simpa using h
 
 open scoped FourierTransform in
 /-- Griffiths Eqs. (3.34)–(3.35): completeness of the momentum eigenfunctions
