@@ -51,18 +51,47 @@ def IsHermitianDiag (Q : H →ₗ[ℂ] H) : Prop := ∀ f : H, ⟪f, Q f⟫_ℂ 
 `⟨f|Q̂g⟩ = ⟨Q̂†f|g⟩` for all `f, g`. -/
 def IsAdjointOf (Q Qd : H →ₗ[ℂ] H) : Prop := ∀ f g : H, ⟪f, Q g⟫_ℂ = ⟪Qd f, g⟫_ℂ
 
+/-- Griffiths §3.2.2, eigenvalue equation (3.22): `ψ` is an eigenfunction of `Q̂` with
+eigenvalue `q`, i.e. `Q̂ψ = qψ`. The zero vector is excluded (`ψ ≠ 0`), since otherwise
+every `q` would be an eigenvalue (`Q̂0 = q0 = 0`). -/
+def IsEigenfunction (Q : H →ₗ[ℂ] H) (ψ : H) (q : ℂ) : Prop := ψ ≠ 0 ∧ Q ψ = q • ψ
+
+/-- Griffiths §3.2.2: the spectrum of `Q̂`, the set of its eigenvalues
+`{q | ∃ ψ, Q̂ψ = qψ, ψ ≠ 0}`. -/
+def spectrum' (Q : H →ₗ[ℂ] H) : Set ℂ := {q | ∃ ψ : H, IsEigenfunction Q ψ q}
+
+/-- Griffiths §3.2.2: the eigenvalue `q` is degenerate when two linearly independent
+eigenfunctions share it. -/
+def IsDegenerateAt (Q : H →ₗ[ℂ] H) (q : ℂ) : Prop :=
+  ∃ ψ₁ ψ₂ : H, IsEigenfunction Q ψ₁ q ∧ IsEigenfunction Q ψ₂ q ∧
+    LinearIndependent ℂ ![ψ₁, ψ₂]
+
+/-- Griffiths §3.2.2 remark: `Q̂0 = q0` holds for every `q`, which is why the zero function
+is not an eigenfunction. -/
+theorem zero_is_eigenvector_for_all (Q : H →ₗ[ℂ] H) (q : ℂ) : Q 0 = q • (0 : H) := by
+  simp
+
 /-- Griffiths Eq. (3.13) (definitional): `⟨Q⟩ = ∫ Ψ* Q̂ Ψ dx = ⟨Ψ|Q̂Ψ⟩`, in the abstract setting
 (this is the Core definition `Quantum.expect`). -/
 theorem eq3_13 (Q : H →ₗ[ℂ] H) (ψ : H) : expect Q ψ = ⟪ψ, Q ψ⟫_ℂ := rfl
 
+/-- Griffiths Eq. (3.15) for an arbitrary linear `Q̂`: the reality condition of Eq. (3.14),
+`⟨Q⟩ = ⟨Q⟩*` at `Ψ`, is equivalent to `⟨Ψ|Q̂Ψ⟩ = ⟨Q̂Ψ|Ψ⟩`. The proof uses Eq. (3.8),
+`⟨Ψ|Q̂Ψ⟩* = ⟨Q̂Ψ|Ψ⟩`, which turns the reality condition into the stated equality. -/
+theorem eq3_14_iff_eq3_15 (Q : H →ₗ[ℂ] H) (ψ : H) :
+    expect Q ψ = (starRingEnd ℂ) (expect Q ψ) ↔ ⟪ψ, Q ψ⟫_ℂ = ⟪Q ψ, ψ⟫_ℂ := by
+  unfold expect
+  rw [inner_conj_symm (Q ψ) ψ]
+
 /-- Griffiths Eq. (3.14): for a hermitian operator the expectation value is real,
-`⟨Q⟩ = ⟨Q⟩*`. -/
+`⟨Q⟩ = ⟨Q⟩*`. Proof: Eq. (3.17) at `f = g = Ψ` gives Eq. (3.15), which is the reality
+condition by `eq3_14_iff_eq3_15`. -/
 theorem eq3_14 {Q : H →ₗ[ℂ] H} (hQ : IsHermitian Q) (ψ : H) :
     expect Q ψ = (starRingEnd ℂ) (expect Q ψ) :=
-  (Complex.conj_eq_iff_im.mpr (expect_im_eq_zero hQ ψ)).symm
+  (eq3_14_iff_eq3_15 Q ψ).mpr (hQ ψ ψ)
 
-/-- Griffiths Eq. (3.15): for hermitian `Q̂`, `⟨Ψ|Q̂Ψ⟩ = ⟨Q̂Ψ|Ψ⟩` (the conjugate of an
-inner product reverses the order, Eq. 3.8, and the expectation value is real). -/
+/-- Griffiths Eq. (3.15) for hermitian `Q̂`: `⟨Ψ|Q̂Ψ⟩ = ⟨Q̂Ψ|Ψ⟩`. This is Eq. (3.17) specialised
+to `f = g = Ψ`; that the converse also holds is `eq3_14_iff_eq3_15`. -/
 theorem eq3_15 {Q : H →ₗ[ℂ] H} (hQ : IsHermitian Q) (ψ : H) :
     ⟪ψ, Q ψ⟫_ℂ = ⟪Q ψ, ψ⟫_ℂ := hQ ψ ψ
 
@@ -84,6 +113,20 @@ theorem problem3_3 {Q : H →ₗ[ℂ] H} (h : IsHermitianDiag Q) : IsHermitian Q
 hermiticity (Problem 3.3). -/
 theorem eq3_16_iff_eq3_17 (Q : H →ₗ[ℂ] H) : IsHermitianDiag Q ↔ IsHermitian Q :=
   ⟨problem3_3, eq3_17_implies_eq3_16⟩
+
+/-- Griffiths §3.2.1 (the argument for Eq. 3.16): an operator has only real expectation values,
+`⟨Q⟩ = ⟨Q⟩*` for every `Ψ`, exactly when `Q̂` is hermitian. This is the physical motivation
+for the hermiticity condition. The forward direction is Problem 3.3 applied to the
+diagonal condition Eq. (3.16). -/
+theorem reality_iff_hermitian (Q : H →ₗ[ℂ] H) :
+    (∀ ψ : H, expect Q ψ = (starRingEnd ℂ) (expect Q ψ)) ↔ IsHermitian Q := by
+  constructor
+  · intro h
+    apply problem3_3
+    intro ψ
+    exact (eq3_14_iff_eq3_15 Q ψ).mp (h ψ)
+  · intro hQ ψ
+    exact eq3_14 hQ ψ
 
 /-- **Problem 3.4(a).** The sum of two hermitian operators is hermitian. -/
 theorem problem3_4a {Q R : H →ₗ[ℂ] H} (hQ : IsHermitian Q) (hR : IsHermitian R) :
@@ -113,6 +156,18 @@ theorem exists_adjoint_of_continuous {H : Type*} [NormedAddCommGroup H]
 conjugate, `Q̂ = Q̂†`. -/
 theorem isHermitian_iff_isAdjointOf_self (Q : H →ₗ[ℂ] H) : IsHermitian Q ↔ IsAdjointOf Q Q :=
   Iff.rfl
+
+/-- Griffiths Eq. (3.20) as an equality of operators: if `Q̂†` is a hermitian conjugate of `Q̂`
+(`IsAdjointOf Q Qd`), then `Q̂` is hermitian exactly when `Q̂ = Q̂†`. Uses the uniqueness of
+the hermitian conjugate (`isAdjointOf_unique`). -/
+theorem isHermitian_iff_eq_adjoint {Q Qd : H →ₗ[ℂ] H} (h : IsAdjointOf Q Qd) :
+    IsHermitian Q ↔ Q = Qd := by
+  constructor
+  · intro hQ
+    exact isAdjointOf_unique ((isHermitian_iff_isAdjointOf_self Q).mp hQ) h
+  · intro hQd
+    subst hQd
+    exact (isHermitian_iff_isAdjointOf_self Q).mpr h
 
 /-- **Problem 3.4(b).** For a hermitian `Q̂ ≠ 0`, the multiple `α Q̂` is hermitian iff
 `α` is real. (The hypothesis `Q̂ ≠ 0` is needed: for `Q̂ = 0` every `α` works.) -/
@@ -236,14 +291,34 @@ theorem eq3_22_of_variance {Q : H →ₗ[ℂ] H} (hQ : IsHermitian Q) {ψ : H} {
 
 /-- Griffiths Eq. (3.23): a normalized state of zero variance in `Q̂` is an eigenfunction
 of `Q̂`, with eigenvalue `⟨Q⟩` (which is real). -/
-theorem eq3_23 {Q : H →ₗ[ℂ] H} (hQ : IsHermitian Q) {ψ : H} (_hψ : ‖ψ‖ = 1)
-    (hvar : variance Q ψ = 0) : ∃ q : ℝ, Q ψ = (q : ℂ) • ψ := by
-  refine ⟨(expect Q ψ).re, ?_⟩
+theorem eq3_23 {Q : H →ₗ[ℂ] H} (hQ : IsHermitian Q) {ψ : H} (hψ : ‖ψ‖ = 1)
+    (hvar : variance Q ψ = 0) : ψ ≠ 0 ∧ ∃ q : ℝ, Q ψ = (q : ℂ) • ψ := by
+  refine ⟨norm_ne_zero_iff.mp (by rw [hψ]; norm_num), (expect Q ψ).re, ?_⟩
   have h := (variance_eq_zero_iff ψ).mp hvar
   have hc : expect Q ψ = (((expect Q ψ).re : ℝ) : ℂ) :=
     Complex.ext (by simp) (by simp [expect_im_eq_zero hQ ψ])
   rw [h]
   congr 1
+
+/-- Ingredient for the remark on p. 95 that `d/dx` is not hermitian (abstract form, not the
+concrete `d/dx` statement): a `D̂` that is both hermitian and anti-hermitian
+(`D̂† = -D̂`) vanishes. The concrete `(d/dx)† = -d/dx` is `problem3_5a_deriv`. -/
+theorem hermitian_and_antihermitian_eq_zero {D : H →ₗ[ℂ] H} (hD : IsHermitian D)
+    (hanti : IsAdjointOf D (-D)) : D = 0 := by
+  have key : ∀ f g : H, ⟪f, D g⟫_ℂ = 0 := by
+    intro f g
+    have h1 : ⟪f, D g⟫_ℂ = ⟪D f, g⟫_ℂ := hD f g
+    have h2 : ⟪f, D g⟫_ℂ = ⟪(-D) f, g⟫_ℂ := hanti f g
+    simp only [LinearMap.neg_apply, inner_neg_left] at h2
+    have h3 : (2 : ℂ) * ⟪f, D g⟫_ℂ = 0 := by linear_combination h1 + h2
+    rcases mul_eq_zero.mp h3 with h | h
+    · norm_num at h
+    · exact h
+  apply LinearMap.ext
+  intro g
+  have h := inner_self_eq_zero.mp (key (D g) g)
+  rw [LinearMap.zero_apply]
+  exact h
 
 /-- Converse of Eq. (3.23): an eigenfunction of a hermitian `Q̂` (normalized) is a
 determinate state, `σ_Q = 0`. -/
