@@ -979,11 +979,11 @@ theorem fineStructure_plus_all_768 (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ : ℝ) 
   field_simp
   ring
 
-/-- Griffiths Eq. (7.68): the complete fine-structure correction `E_fs¹ = E_r¹ + E_so¹` is
-`(E_n²/2mc²)(3 − 4n/(j+½))` — the same for both `j = ℓ ± ½`, so it depends on `n` and `j`
-only. For `j = ℓ + ½` this is the statement `fineStructure_plus_all_768`, and for
-`j = ℓ − ½` it is `fineStructure_minus_720`. -/
-theorem fineStructure_768_depends_only_on_j (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ : ℝ) (hm : m ≠ 0)
+/-- Griffiths Eq. (7.68): the complete fine-structure correction `E_fs¹ = E_r¹ + E_so¹` equals
+`(E_n²/2mc²)(3 − 4n/(j+½))` for the branch `j = ℓ + ½` (this theorem only). The branch
+`j = ℓ − ½` is `fineStructure_minus_720`; that both branches give the same value for the same
+`j` is `fineStructure_same_j_degenerate`. -/
+theorem fineStructure_plus_768_in_j (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ : ℝ) (hm : m ≠ 0)
     (hc : c ≠ 0) (hℓ : 0 ≤ ℓ) :
     Er e ε₀ ħ m c n ℓ + esoPlus e ε₀ ħ m c n ℓ
       = hydrogenBohrEnergy e ε₀ ħ m n ^ 2 / (2 * m * c ^ 2) * (3 - 4 * (n : ℝ) / ((ℓ + 1 / 2) + 1 / 2)) := by
