@@ -669,6 +669,50 @@ theorem chainRule1D (m₁ m₂ : ℝ) (G : ℝ → ℝ → ℂ)
   push_cast
   ring
 
+/-- Griffiths Problem 5.1(a), the `x₂` derivative (one-dimensional), proved. With the same
+`F(x₁,x₂) = G(R,r)`, `R = (m₁x₁+m₂x₂)/M`, `r = x₁−x₂`, one has `∂R/∂x₂ = m₂/M` and
+`∂r/∂x₂ = −1`, so `∂F/∂x₂ = (m₂/M) ∂G/∂R − ∂G/∂r`. This is the one-dimensional form of
+`∇₂ = (μ/m₁)∇_R − ∇_r` (since `μ/m₁ = m₂/M`). Only the first-order identity is formalised;
+the second-order chain rule needed for the full transformed Hamiltonian is not. -/
+theorem chainRule1D_x2 (m₁ m₂ : ℝ) (G : ℝ → ℝ → ℂ)
+    (hG : Differentiable ℝ (fun p : ℝ × ℝ => G p.1 p.2)) (x₁ x₂ : ℝ) :
+    deriv (fun y => G ((m₁ * x₁ + m₂ * y) / (m₁ + m₂)) (x₁ - y)) x₂
+      = (m₂ / (m₁ + m₂)) * deriv (fun R => G R (x₁ - x₂)) ((m₁ * x₁ + m₂ * x₂) / (m₁ + m₂))
+        - deriv (fun r => G ((m₁ * x₁ + m₂ * x₂) / (m₁ + m₂)) r) (x₁ - x₂) := by
+  set F : ℝ × ℝ → ℂ := fun p => G p.1 p.2 with hFdef
+  set p : ℝ × ℝ := ((m₁ * x₁ + m₂ * x₂) / (m₁ + m₂), x₁ - x₂) with hp
+  have hF : HasFDerivAt F (fderiv ℝ F p) p := (hG p).hasFDerivAt
+  have hR : HasDerivAt (fun y : ℝ => (m₁ * x₁ + m₂ * y) / (m₁ + m₂)) (m₂ / (m₁ + m₂)) x₂ := by
+    have h := (((hasDerivAt_id' x₂).const_mul m₂).const_add (m₁ * x₁)).div_const (m₁ + m₂)
+    convert h using 1
+    ring
+  have hr : HasDerivAt (fun y : ℝ => x₁ - y) (-1) x₂ := by
+    simpa using (hasDerivAt_id' x₂).const_sub x₁
+  have hc : HasDerivAt (fun y : ℝ => (((m₁ * x₁ + m₂ * y) / (m₁ + m₂)), x₁ - y))
+      ((m₂ / (m₁ + m₂)), (-1 : ℝ)) x₂ := hR.prodMk hr
+  have hcomp := hF.comp_hasDerivAt x₂ (by simpa [hp] using hc)
+  have hpR : HasDerivAt (fun R : ℝ => (R, x₁ - x₂)) ((1 : ℝ), (0 : ℝ))
+      ((m₁ * x₁ + m₂ * x₂) / (m₁ + m₂)) :=
+    (hasDerivAt_id' _).prodMk (hasDerivAt_const _ _)
+  have hpr : HasDerivAt (fun r : ℝ => ((m₁ * x₁ + m₂ * x₂) / (m₁ + m₂), r))
+      ((0 : ℝ), (1 : ℝ)) (x₁ - x₂) :=
+    (hasDerivAt_const _ _).prodMk (hasDerivAt_id' _)
+  have hGR := hF.comp_hasDerivAt ((m₁ * x₁ + m₂ * x₂) / (m₁ + m₂)) hpR
+  have hGr := hF.comp_hasDerivAt (x₁ - x₂) hpr
+  have hlin : ((m₂ / (m₁ + m₂)), (-1 : ℝ))
+      = (m₂ / (m₁ + m₂)) • ((1 : ℝ), (0 : ℝ)) + (-1 : ℝ) • ((0 : ℝ), (1 : ℝ)) := by
+    ext <;> simp
+  have hd1 : deriv (fun y => G ((m₁ * x₁ + m₂ * y) / (m₁ + m₂)) (x₁ - y)) x₂
+      = fderiv ℝ F p ((m₂ / (m₁ + m₂)), (-1 : ℝ)) := hcomp.deriv
+  have hd2 : deriv (fun R => G R (x₁ - x₂)) ((m₁ * x₁ + m₂ * x₂) / (m₁ + m₂))
+      = fderiv ℝ F p ((1 : ℝ), (0 : ℝ)) := hGR.deriv
+  have hd3 : deriv (fun r => G ((m₁ * x₁ + m₂ * x₂) / (m₁ + m₂)) r) (x₁ - x₂)
+      = fderiv ℝ F p ((0 : ℝ), (1 : ℝ)) := hGr.deriv
+  rw [hd1, hd2, hd3, hlin]
+  simp only [map_add, map_smul, Complex.real_smul, one_smul]
+  push_cast
+  ring
+
 end Griffiths.Ch5.Problem5_1
 
 namespace Griffiths.Ch5.Problem5_2
