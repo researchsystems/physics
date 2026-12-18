@@ -282,10 +282,11 @@ theorem heliumE0_approx : |heliumEnergy 1 1 - (-109)| < 0.5 := by
   rw [heliumE0_value]
   norm_num [abs_of_nonneg]
 
-/-- Energy bookkeeping for Eq. (5.43) (the excited separable states `ψ_{nℓm}(r₁) ψ₁₀₀(r₂)`):
-the energy of such a product state is `4(E_n + E_1)`, by Eq. (5.40). The wave function of the
-excited level is not constructed here (only its energy label `n` enters); the symmetrized
-combinations of the product are in `antisymmetrize_product_two`. -/
+/-- Definitional unfolding of Eq. (5.40) at the excited energy labels: `heliumEnergy n 1` is
+`4(E_n + E_1)`. This is bookkeeping only. It does NOT show that the product
+`ψ_{nℓm}(r₁) ψ₁₀₀(r₂)` (Eq. 5.43) is an eigenfunction with this energy; that eigen-equation
+is not formalised, and the excited wave functions are not constructed. The symmetrized
+combinations of such products are in `antisymmetrize_product_two`. -/
 theorem excited_product_energy (n : ℕ) : heliumEnergy n 1 = 4 * (hydrogenEnergy n + hydrogenEnergy 1) := rfl
 
 /-- Griffiths Problem 5.13(a): both electrons start in `n = 2`, total energy `4(E₂+E₂) = −27.2 eV`.
@@ -320,27 +321,27 @@ def expRepulsion (a : ℝ) : ℝ :=
 /-- Griffiths Problem 5.15(a) (statement only; the six-dimensional integral is not evaluated
 here). For a Bohr radius `a > 0` (the hypothesis is needed: for `a < 0` the integrand is not
 integrable and the Bochner integral is `0`), `⟨1/|r₁ − r₂|⟩ = 5/(4a)`. -/
-def problem515a_statement (a : ℝ) (_ha : 0 < a) : Prop :=
-  expRepulsion a = 5 / (4 * a)
+def problem515a_statement : Prop :=
+  ∀ a : ℝ, 0 < a → expRepulsion a = 5 / (4 * a)
 
 /-- Griffiths Problem 5.15(b): the first-order electron-repulsion energy is `k ⟨1/|r₁−r₂|⟩`.
 Given the result of 5.15(a) (hypothesis `h`) and `k/a = e²/(4πε₀a) = 2·13.6 eV = 27.2 eV`
-(the Hartree energy), the corrected energy is `E₀ + k⟨1/|r₁−r₂|⟩ = −108.8 + 34.0 = −74.8 eV`,
-which lies within 5 eV of the experimental `−78.975 eV`.
+(the Hartree energy), the first-order corrected energy is
+`E₀ + k⟨1/|r₁−r₂|⟩ = −108.8 + 34.0 = −74.8 eV`. Problem 5.15(b) asks to compare this with the
+experimental `−78.975 eV`; the two agree to within 5 eV, which is the claim checked here.
 
-ERRATUM CANDIDATE: the text on book p. 211 says that the electron repulsion term "brings the
-total energy up from −109 to −79 eV (see Problem 5.15)". The first-order value obtained from
-Problem 5.15(a) is `−74.8 eV ≈ −75 eV`; the value −79 eV is the experimental ground-state
-energy (−78.975 eV) quoted on p. 211, not the result of this estimate. -/
-theorem problem515b_corrected_energy (a k : ℝ) (ha : 0 < a) (h : problem515a_statement a ha)
+Note: the book's p. 211 sentence "brings the total energy up from −109 to −79 eV (see Problem
+5.15)" describes the observed value, not this first-order estimate, so it is not flagged as an
+erratum. -/
+theorem problem515b_corrected_energy (a k : ℝ) (ha : 0 < a) (h : problem515a_statement)
     (hka : k / a = 2 * 13.6) :
     heliumEnergy 1 1 + k * expRepulsion a = -74.8 ∧
       |(-74.8 : ℝ) - (-78.975)| < 5 := by
-  unfold problem515a_statement at h
+  have h5 := h a ha
   have hk : k = 2 * 13.6 * a := by
     field_simp at hka
     linarith
-  rw [h, hk]
+  rw [h5, hk]
   constructor
   · unfold heliumEnergy hydrogenEnergy
     field_simp
@@ -356,10 +357,12 @@ theorem liEnergy_value : liEnergy = -275.4 := by
   unfold liEnergy hydrogenEnergy
   norm_num
 
-/-- Griffiths Problem 5.16 (degeneracy, partial): the spatial `2s` orbital has `2ℓ+1 = 1` state
-(`m = 0`), and the spin doublet of the unpaired electron `S = 1/2` has `2S + 1 = 2` states,
-so the ground-state degeneracy is `1 · 2 = 2`. Only this counting is formalised; the explicit
-antisymmetrized three-electron state (with its spin factor) is not constructed. -/
+/-- Griffiths Problem 5.16 (degeneracy, numeral check only): the spatial `2s` orbital has
+`2ℓ+1 = 1` state (`m = 0`), and the spin doublet of the unpaired electron `S = 1/2` has
+`2S + 1 = 2` states, so `1 · 2 = 2`. This is an arithmetic identity for the book's chosen
+`ψ₂₀₀`, not a model of the lithium degeneracy: with electron repulsion ignored, footnote 16
+notes that `ℓ = 1` would serve equally well for the third electron, which would give a larger
+count. The antisymmetrized three-electron state is not constructed here. -/
 theorem liGround_degeneracy : (2 * 0 + 1) * 2 = 2 := by norm_num
 
 /-! ### Triangle rule and Hund's rules (§5.2.2) -/
@@ -381,9 +384,16 @@ def hund3TwiceJ (twoL twoS k cap : ℕ) : ℕ :=
 `S = 1/2` (doubled `2, 1`), `k = 3` of `cap = 6`, where the two branches differ (`1` versus `3`). -/
 theorem hund3_half_filled_boundary : hund3TwiceJ 2 1 3 6 = 1 := by decide
 
+/-- General boundary case of Hund's third rule (doubled quantities): if the subshell is exactly
+half filled, `2k = cap`, then `J = |L − S|`. -/
+theorem hund3_half_filled (twoL twoS k cap : ℕ) (h : 2 * k = cap) :
+    hund3TwiceJ twoL twoS k cap = Int.natAbs ((twoL : ℤ) - twoS) := by
+  unfold hund3TwiceJ
+  simp [h]
+
 /-- Hund's third rule for a half-filled subshell with `L = 0` (`2k = cap`): `J = S`. -/
 theorem hund3_half_filled_L0 (twoS : ℕ) : hund3TwiceJ 0 twoS 3 6 = twoS := by
-  unfold hund3TwiceJ
+  rw [hund3_half_filled 0 twoS 3 6 (by norm_num)]
   simp
 
 /-- Griffiths Problem 5.17(b), boron: a single `2p` electron has `L = 1`, `S = 1/2`, so
