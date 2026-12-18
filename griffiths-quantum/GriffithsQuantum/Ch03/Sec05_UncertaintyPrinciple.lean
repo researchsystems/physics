@@ -966,6 +966,101 @@ theorem problem3_19_b_wave {ħ m ω : ℝ} (hħ : ħ ≠ 0) (hm : m ≠ 0) (hω 
   intro s
   exact problem3_19_b hm hω hu hv s
 
+/-! ### Problem 3.20: the energy–time test for the two-state packet of Problem 2.5 -/
+
+/-- Griffiths Problem 2.5: the infinite-well energies `E_n = n²π²ħ²/(2ma²)` on `[0, a]`. -/
+noncomputable def ex20E (ħ m a n : ℝ) : ℝ := n ^ 2 * Real.pi ^ 2 * ħ ^ 2 / (2 * m * a ^ 2)
+
+/-- Griffiths Problem 2.5: the infinite-well stationary states `ψₙ(x) = √(2/a) sin(nπx/a)`. -/
+noncomputable def ex20psi (a n x : ℝ) : ℝ := Real.sqrt (2 / a) * Real.sin (n * Real.pi * x / a)
+
+/-- Griffiths Problem 2.5(a)–(b): `Ψ(x,t) = (ψ₁ e^{−iE₁t/ħ} + ψ₂ e^{−iE₂t/ħ})/√2`
+(the normalized even mixture `A[ψ₁ + ψ₂]` with `A = 1/√2`, evolved in time). -/
+noncomputable def ex20Psi (ħ m a t x : ℝ) : ℂ :=
+  (((1 / Real.sqrt 2) * ex20psi a 1 x : ℝ) : ℂ) * cexp (((-(ex20E ħ m a 1 * t / ħ)) : ℝ) * I)
+    + (((1 / Real.sqrt 2) * ex20psi a 2 x : ℝ) : ℂ) * cexp (((-(ex20E ħ m a 2 * t / ħ)) : ℝ) * I)
+
+/-- The expectation value `⟨f(x)⟩ = ∫₀ᵃ f(x) |Ψ(x,t)|² dx` in the packet of Problem 2.5. -/
+noncomputable def ex20Expect (ħ m a t : ℝ) (f : ℝ → ℝ) : ℝ :=
+  ∫ x in (0 : ℝ)..a, f x * Complex.normSq (ex20Psi ħ m a t x)
+
+/-- The phase `θ(t) = (E₂ − E₁) t/ħ` (the argument of the cosine in Example 3.5). -/
+noncomputable def ex20Theta (ħ m a t : ℝ) : ℝ := (ex20E ħ m a 2 - ex20E ħ m a 1) * t / ħ
+
+/-- `σ_x²/a²` for the packet of Problem 3.20 as a function of the phase `θ`:
+`1/12 − 5/(16π²) − (256/(81π⁴)) cos²θ`. -/
+noncomputable def ex20VarX (θ : ℝ) : ℝ :=
+  1 / 12 - 5 / (16 * Real.pi ^ 2) - 256 / (81 * Real.pi ^ 4) * Real.cos θ ^ 2
+
+/-- Griffiths Problem 3.20 (statement only; the integrals are not evaluated here). It asserts the
+exact results the problem asks for, for the packet of `ex20Psi`:
+`⟨x⟩(t) = a/2 − (16a/9π²) cos θ`, `σ_x²(t) = a²·ex20VarX θ`, and
+`d⟨x⟩/dt = (8ħ/3ma) sin θ`, with `θ = ex20Theta`. (The corresponding `σ_H = (E₂−E₁)/2` is
+the closed form proved in `problem3_20_energyTime` below, with the energy spread from the
+two-state expansion.) -/
+def problem3_20_statement (ħ m a : ℝ) : Prop :=
+  ∀ t : ℝ,
+    ex20Expect ħ m a t (fun x => x)
+        = a / 2 - 16 * a / (9 * Real.pi ^ 2) * Real.cos (ex20Theta ħ m a t)
+    ∧ ex20Expect ħ m a t (fun x => x ^ 2) - ex20Expect ħ m a t (fun x => x) ^ 2
+        = a ^ 2 * ex20VarX (ex20Theta ħ m a t)
+    ∧ HasDerivAt (fun s => ex20Expect ħ m a s (fun x => x))
+        (8 * ħ / (3 * m * a) * Real.sin (ex20Theta ħ m a t)) t
+
+/-- Griffiths Problem 3.20, the energy–time test in closed form. With `σ_H = (E₂−E₁)/2`,
+`σ_x = a √(ex20VarX θ)` and `d⟨x⟩/dt = (8ħ/3ma) sin θ` (the closed forms of
+`problem3_20_statement`), the bound `(ħ/2)|d⟨x⟩/dt| ≤ σ_H σ_x` holds for every `t`. This is an
+algebraic consequence of the closed forms; it is not a proof of the integrals. -/
+theorem problem3_20_energyTime (ħ m a t : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (ha : 0 < a) :
+    ħ / 2 * |8 * ħ / (3 * m * a) * Real.sin (ex20Theta ħ m a t)|
+      ≤ ((ex20E ħ m a 2 - ex20E ħ m a 1) / 2) * (a * Real.sqrt (ex20VarX (ex20Theta ħ m a t))) := by
+  have hΔ : ex20E ħ m a 2 - ex20E ħ m a 1 = 3 * Real.pi ^ 2 * ħ ^ 2 / (2 * m * a ^ 2) := by
+    unfold ex20E; ring
+  rw [hΔ]
+  have hpi : 9 ≤ Real.pi ^ 2 := by nlinarith [Real.pi_gt_three]
+  have hpi4 : 81 ≤ Real.pi ^ 4 := by nlinarith [hpi]
+  have h5 : 5 / (16 * Real.pi ^ 2) ≤ 5 / 144 := by
+    apply div_le_div_of_nonneg_left <;> nlinarith
+  have hA : 7 / 144 ≤ 1 / 12 - 5 / (16 * Real.pi ^ 2) := by linarith
+  have hB : 256 / (81 * Real.pi ^ 4) ≤ 7 / 144 := by
+    rw [div_le_iff₀ (by positivity)]
+    nlinarith
+  have hB0 : 0 ≤ 256 / (81 * Real.pi ^ 4) := by positivity
+  set θ := ex20Theta ħ m a t with hθ
+  have hcos2 : Real.cos θ ^ 2 ≤ 1 := Real.cos_sq_le_one θ
+  have hX0 : 0 ≤ ex20VarX θ := by
+    unfold ex20VarX
+    nlinarith [mul_le_mul_of_nonneg_left hcos2 hB0]
+  have hXsq : Real.sqrt (ex20VarX θ) ^ 2 = ex20VarX θ := Real.sq_sqrt hX0
+  have hS : Real.sin θ ^ 2 + Real.cos θ ^ 2 = 1 := Real.sin_sq_add_cos_sq θ
+  have hkey : (3 * Real.pi ^ 2 / 4) ^ 2 * ex20VarX θ
+      = 9 * Real.pi ^ 4 / 16 * (1 / 12 - 5 / (16 * Real.pi ^ 2)) - 16 / 9 * Real.cos θ ^ 2 := by
+    unfold ex20VarX
+    field_simp
+    ring
+  have hK : 16 / 9 ≤ 9 * Real.pi ^ 4 / 16 * (1 / 12 - 5 / (16 * Real.pi ^ 2)) := by
+    nlinarith [mul_nonneg (sub_nonneg.mpr hpi4) (le_trans (by norm_num : (0 : ℝ) ≤ 7 / 144) hA)]
+  have hl : (4 / 3 * |Real.sin θ|) ^ 2 = 16 / 9 * Real.sin θ ^ 2 := by
+    rw [mul_pow, sq_abs]; norm_num
+  have hr : ((3 * Real.pi ^ 2 / 4) * Real.sqrt (ex20VarX θ)) ^ 2
+      = (3 * Real.pi ^ 2 / 4) ^ 2 * ex20VarX θ := by
+    rw [mul_pow, hXsq]
+  have hsq : (4 / 3 * |Real.sin θ|) ^ 2 ≤ ((3 * Real.pi ^ 2 / 4) * Real.sqrt (ex20VarX θ)) ^ 2 := by
+    rw [hl, hr, hkey]
+    nlinarith [hS, hK]
+  have h2 : 4 / 3 * |Real.sin θ| ≤ 3 * Real.pi ^ 2 / 4 * Real.sqrt (ex20VarX θ) :=
+    (pow_le_pow_iff_left₀ (by positivity) (by positivity) two_ne_zero).mp hsq
+  have e1 : ħ / 2 * |8 * ħ / (3 * m * a) * Real.sin θ| = (ħ ^ 2 / (m * a)) * (4 / 3 * |Real.sin θ|) := by
+    rw [abs_mul, abs_of_pos (by positivity : (0 : ℝ) < 8 * ħ / (3 * m * a))]
+    field_simp
+    ring
+  have e2 : 3 * Real.pi ^ 2 * ħ ^ 2 / (2 * m * a ^ 2) / 2 * (a * Real.sqrt (ex20VarX θ))
+      = (ħ ^ 2 / (m * a)) * (3 * Real.pi ^ 2 / 4 * Real.sqrt (ex20VarX θ)) := by
+    field_simp
+    ring
+  rw [e1, e2]
+  exact mul_le_mul_of_nonneg_left h2 (by positivity)
+
 /-! ### Examples 3.5–3.7 and the energy–time spreads -/
 
 
