@@ -750,8 +750,11 @@ theorem R32_inv_r3 {a : ℝ} (ha : 0 < a) :
 /-- A hydrogen radial function `R(r)` of quantum numbers `(n, ℓ)`: it is normalized,
 `∫₀^∞ R² r² dr = 1`, and solves the radial Schrödinger equation with
 `V = −k/r`, energy `E_n` and centrifugal term `ℓ(ℓ+1)ħ²/(2mr²)` (the radial equation of Chapter 4, with
-`ψ = R(r) Y`). -/
+`ψ = R(r) Y`). The regularity hypothesis `ContDiffOn ℝ 2 R (Ioi 0)` (a standard side condition)
+makes the `deriv`s in the radial equation the classical derivatives on `(0, ∞)`; without it
+Lean's junk value `deriv = 0` at non-differentiable points would allow spurious solutions. -/
 def IsHydrogenRadial (e ε₀ ħ m : ℝ) (n ℓ : ℕ) (R : ℝ → ℝ) : Prop :=
+  ContDiffOn ℝ 2 R (Ioi (0 : ℝ)) ∧
   radExp R (fun _ => 1) = 1 ∧
   ∀ r ∈ Ioi (0 : ℝ),
     -(ħ ^ 2 / (2 * m)) * (deriv (fun s : ℝ => s ^ 2 * deriv R s) r / r ^ 2)
@@ -1072,10 +1075,11 @@ def dirac_expansion_statement : Prop :=
 /-- Griffiths Problem 7.17 (statement only): for a one-dimensional harmonic oscillator
 eigenstate `ψ_n` (normalized, `E_n = (n + ½)ħω`), the expectation value of `p⁴` is
 `⟨p⁴⟩ = (3/4)(2n² + 2n + 1)(mħω)²`, so the lowest-order relativistic correction
-`E_r¹ = −⟨p⁴⟩/(8m³c²)` is `−(3ħ²ω²/32mc²)(2n² + 2n + 1)`. The proof needs Hermite-function
+`E_r¹ = −⟨p⁴⟩/(8m³c²)` is `−(3ħ²ω²/32mc²)(2n² + 2n + 1)`. The smoothness hypothesis
+`ContDiff ℝ ∞ ψ` makes the iterated `deriv`s in `p̂⁴` classical. The proof needs Hermite-function
 moments or ladder operators and is not formalised here. -/
 def sho_p4_statement : Prop :=
-  ∀ (ħ m ω : ℝ) (n : ℕ) (ψ : ℝ → ℂ), 0 < ħ → 0 < m → 0 < ω →
+  ∀ (ħ m ω : ℝ) (n : ℕ) (ψ : ℝ → ℂ), 0 < ħ → 0 < m → 0 < ω → ContDiff ℝ (⊤ : ℕ∞) ψ →
     Quantum.TISE ħ m (fun x => m * ω ^ 2 * x ^ 2 / 2) ψ ((n + 1 / 2) * ħ * ω) →
     Quantum.l2inner ψ ψ = 1 →
     Quantum.l2inner ψ
