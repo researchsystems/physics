@@ -1115,6 +1115,19 @@ theorem config13_eq529 (a : ℝ) :
   refine ⟨exchange_sym_anti _ (fun r₁ r₂ => by unfold psi2; ring) _ Griffiths.Ch5.singlet_isAntiSpin,
     exchange_anti_sym _ (fun r₁ r₂ => by unfold psi2; ring) _ Griffiths.Ch5.triplet_isSymSpin.2.1⟩
 
+/-- Problem 5.9(a), configuration `{1,3}` (energy `10E₁`): the antisymmetric spatial state
+`(ψ₁₃ − ψ₃₁)/√2` pairs with the two triplet states `|1,1⟩` and `|1,−1⟩` (the third, `|1,0⟩`,
+is in `config13_eq529`). -/
+theorem config13_triplets_eq529 (a : ℝ) :
+    (∀ r₁ r₂ s₁ s₂, anti13 a r₁ r₂ * Griffiths.Ch5.triplet1Spin s₁ s₂ =
+      -(anti13 a r₂ r₁ * Griffiths.Ch5.triplet1Spin s₂ s₁)) ∧
+    (∀ r₁ r₂ s₁ s₂, anti13 a r₁ r₂ * Griffiths.Ch5.tripletM1Spin s₁ s₂ =
+      -(anti13 a r₂ r₁ * Griffiths.Ch5.tripletM1Spin s₂ s₁)) :=
+  ⟨exchange_anti_sym _ (fun r₁ r₂ => by unfold anti13 psi2; ring) _
+      Griffiths.Ch5.triplet_isSymSpin.1,
+    exchange_anti_sym _ (fun r₁ r₂ => by unfold anti13 psi2; ring) _
+      Griffiths.Ch5.triplet_isSymSpin.2.2⟩
+
 /-! #### Spin 1 (Problem 5.9(b)) -/
 
 /-- `1/√6` as a complex coefficient. -/
@@ -1246,103 +1259,129 @@ theorem cgJ0M0_norm : ∑ s, ∑ t, (starRingEnd ℂ) (cgJ0M0 s t) * cgJ0M0 s t 
   simp [Fin.sum_univ_three, cgJ0M0, conj_inv3]
   linear_combination 3 * inv3_mul_self
 
-/-- Problem 5.9(b), ground configuration of spin-1 particles `{1,1}` (energy `2E₁`):
-`ψ₁₁` (symmetric) combines with each of the three antisymmetric `j = 1` spin states, giving
-three antisymmetric states (degeneracy 3). -/
-theorem spin1_ground_eq529 (a : ℝ) :
-    (∀ r₁ r₂ s₁ s₂, psi2 a 1 1 r₁ r₂ * cgJ1M1 s₁ s₂ = -(psi2 a 1 1 r₂ r₁ * cgJ1M1 s₂ s₁)) ∧
-    (∀ r₁ r₂ s₁ s₂, psi2 a 1 1 r₁ r₂ * cgJ1M0 s₁ s₂ = -(psi2 a 1 1 r₂ r₁ * cgJ1M0 s₂ s₁)) ∧
-    (∀ r₁ r₂ s₁ s₂, psi2 a 1 1 r₁ r₂ * cgJ1Mm1 s₁ s₂ = -(psi2 a 1 1 r₂ r₁ * cgJ1Mm1 s₂ s₁)) := by
-  obtain ⟨h1, h0, hm⟩ := cg_j1_anti
-  exact ⟨exchange_sym_anti _ (fun r₁ r₂ => by unfold psi2; ring) _ h1,
-    exchange_sym_anti _ (fun r₁ r₂ => by unfold psi2; ring) _ h0,
-    exchange_sym_anti _ (fun r₁ r₂ => by unfold psi2; ring) _ hm⟩
+/-! #### Spin-1 particles are bosons (Problem 5.9(b))
 
-/-- Problem 5.9(b), configuration `{1,2}` (energy `5E₁`): the antisymmetric spatial state
-`(ψ₁₂ − ψ₂₁)/√2` combines with the six symmetric spin-1 states (`j = 0`: one; `j = 2`: five),
-giving six antisymmetric states. -/
-theorem spin1_5E1_eq529 (a : ℝ) :
-    (∀ r₁ r₂ s₁ s₂, anti12 a r₁ r₂ * cgJ0M0 s₁ s₂ = -(anti12 a r₂ r₁ * cgJ0M0 s₂ s₁)) ∧
-    (∀ r₁ r₂ s₁ s₂, anti12 a r₁ r₂ * cgJ2M2 s₁ s₂ = -(anti12 a r₂ r₁ * cgJ2M2 s₂ s₁)) ∧
-    (∀ r₁ r₂ s₁ s₂, anti12 a r₁ r₂ * cgJ2M1 s₁ s₂ = -(anti12 a r₂ r₁ * cgJ2M1 s₂ s₁)) ∧
-    (∀ r₁ r₂ s₁ s₂, anti12 a r₁ r₂ * cgJ2M0 s₁ s₂ = -(anti12 a r₂ r₁ * cgJ2M0 s₂ s₁)) ∧
-    (∀ r₁ r₂ s₁ s₂, anti12 a r₁ r₂ * cgJ2Mm1 s₁ s₂ = -(anti12 a r₂ r₁ * cgJ2Mm1 s₂ s₁)) ∧
-    (∀ r₁ r₂ s₁ s₂, anti12 a r₁ r₂ * cgJ2Mm2 s₁ s₂ = -(anti12 a r₂ r₁ * cgJ2Mm2 s₂ s₁)) := by
+Spin-1 particles have integer spin, so the two-particle state must be *symmetric* under exchange
+(Eq. 5.33, `+` sign; book Eq. 5.18), not antisymmetric (Eq. 5.29). A product of a spatial and a
+spin factor is symmetric when their parities multiply to `+1`: symmetric space with symmetric spin
+(`j = 2` and `j = 0`, 6 states), or antisymmetric space with antisymmetric spin (`j = 1`, 3 states). -/
+
+/-- Bosonic exchange symmetry (Eq. 5.33, `+` sign) of a two-particle spin-1 state `Φ`. -/
+def BosonSym {X : Type*} (Φ : X → X → Fin 3 → Fin 3 → ℂ) : Prop :=
+  ∀ r₁ r₂ s₁ s₂, Φ r₁ r₂ s₁ s₂ = Φ r₂ r₁ s₂ s₁
+
+/-- Exchange relation with parities `ε ε' = +1` (Eq. 5.33): the product is symmetric. -/
+theorem boson_of_parities {X : Type*} {n : ℕ} (ψ : X → X → ℂ) (χ : Fin n → Fin n → ℂ)
+    (ε ε' : ℂ) (hψ : ∀ r₁ r₂, ψ r₂ r₁ = ε * ψ r₁ r₂) (hχ : ∀ s t, χ t s = ε' * χ s t)
+    (hεε : ε * ε' = 1) (r₁ r₂ : X) (s₁ s₂ : Fin n) :
+    ψ r₁ r₂ * χ s₁ s₂ = ψ r₂ r₁ * χ s₂ s₁ := by
+  rw [hψ r₁ r₂, hχ s₁ s₂]
+  linear_combination (-(ψ r₁ r₂ * χ s₁ s₂)) * hεε
+
+/-- Symmetric spatial factor times symmetric spin-1 factor is bosonically symmetric. -/
+theorem bos_sym_of {X : Type*} (ψ : X → X → ℂ) (hψ : ∀ r₁ r₂, ψ r₂ r₁ = ψ r₁ r₂)
+    (χ : Fin 3 → Fin 3 → ℂ) (hχ : Griffiths.Ch5.IsSymSpin χ) :
+    BosonSym (fun r₁ r₂ s₁ s₂ => ψ r₁ r₂ * χ s₁ s₂) := by
+  unfold BosonSym
+  intro r₁ r₂ s₁ s₂
+  exact boson_of_parities ψ χ 1 1 (fun a b => by rw [hψ a b, one_mul])
+    (fun s t => by rw [hχ s t, one_mul]) (by norm_num) r₁ r₂ s₁ s₂
+
+/-- Antisymmetric spatial factor times antisymmetric spin-1 factor is bosonically symmetric. -/
+theorem bos_anti_of {X : Type*} (ψ : X → X → ℂ) (hψ : ∀ r₁ r₂, ψ r₂ r₁ = -ψ r₁ r₂)
+    (χ : Fin 3 → Fin 3 → ℂ) (hχ : Griffiths.Ch5.IsAntiSpin χ) :
+    BosonSym (fun r₁ r₂ s₁ s₂ => ψ r₁ r₂ * χ s₁ s₂) := by
+  unfold BosonSym
+  intro r₁ r₂ s₁ s₂
+  exact boson_of_parities ψ χ (-1) (-1) (fun a b => by rw [hψ a b, neg_one_mul])
+    (fun s t => by rw [hχ s t, neg_one_mul]) (by norm_num) r₁ r₂ s₁ s₂
+
+/-- Symmetric spatial `ψ` paired with the six symmetric spin-1 states (`j = 2`: five, `j = 0`:
+one): each product is bosonically symmetric (Eq. 5.33). -/
+theorem bos_sym_six {X : Type*} (ψ : X → X → ℂ) (hψ : ∀ r₁ r₂, ψ r₂ r₁ = ψ r₁ r₂) :
+    BosonSym (fun r₁ r₂ s₁ s₂ => ψ r₁ r₂ * cgJ2M2 s₁ s₂) ∧
+    BosonSym (fun r₁ r₂ s₁ s₂ => ψ r₁ r₂ * cgJ2M1 s₁ s₂) ∧
+    BosonSym (fun r₁ r₂ s₁ s₂ => ψ r₁ r₂ * cgJ2M0 s₁ s₂) ∧
+    BosonSym (fun r₁ r₂ s₁ s₂ => ψ r₁ r₂ * cgJ2Mm1 s₁ s₂) ∧
+    BosonSym (fun r₁ r₂ s₁ s₂ => ψ r₁ r₂ * cgJ2Mm2 s₁ s₂) ∧
+    BosonSym (fun r₁ r₂ s₁ s₂ => ψ r₁ r₂ * cgJ0M0 s₁ s₂) := by
   obtain ⟨h2a, h2b, h2c, h2d, h2e⟩ := cg_j2_sym
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-    first
-    | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti12 psi2; ring) _ cg_j0_sym
-    | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti12 psi2; ring) _ h2a
-    | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti12 psi2; ring) _ h2b
-    | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti12 psi2; ring) _ h2c
-    | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti12 psi2; ring) _ h2d
-    | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti12 psi2; ring) _ h2e
+  exact ⟨bos_sym_of ψ hψ _ h2a, bos_sym_of ψ hψ _ h2b, bos_sym_of ψ hψ _ h2c,
+    bos_sym_of ψ hψ _ h2d, bos_sym_of ψ hψ _ h2e, bos_sym_of ψ hψ _ cg_j0_sym⟩
 
-/-- Problem 5.9(a), configuration `{1,3}` (energy `10E₁`): the antisymmetric spatial state
-`(ψ₁₃ − ψ₃₁)/√2` pairs with the two triplet states `|1,1⟩` and `|1,−1⟩` (the third, `|1,0⟩`,
-is in `config13_eq529`). -/
-theorem config13_triplets_eq529 (a : ℝ) :
-    (∀ r₁ r₂ s₁ s₂, anti13 a r₁ r₂ * Griffiths.Ch5.triplet1Spin s₁ s₂ =
-      -(anti13 a r₂ r₁ * Griffiths.Ch5.triplet1Spin s₂ s₁)) ∧
-    (∀ r₁ r₂ s₁ s₂, anti13 a r₁ r₂ * Griffiths.Ch5.tripletM1Spin s₁ s₂ =
-      -(anti13 a r₂ r₁ * Griffiths.Ch5.tripletM1Spin s₂ s₁)) :=
-  ⟨exchange_anti_sym _ (fun r₁ r₂ => by unfold anti13 psi2; ring) _
-      Griffiths.Ch5.triplet_isSymSpin.1,
-    exchange_anti_sym _ (fun r₁ r₂ => by unfold anti13 psi2; ring) _
-      Griffiths.Ch5.triplet_isSymSpin.2.2⟩
-
-/-- Problem 5.9(b), configuration `{1,2}` (energy `5E₁`), symmetric spatial part: the symmetric
-`(ψ₁₂ + ψ₂₁)/√2` pairs with the three antisymmetric `j = 1` spin-1 states (three states). -/
-theorem sym12_spin1_eq529 (a : ℝ) :
-    (∀ r₁ r₂ s₁ s₂, sym12 a r₁ r₂ * cgJ1M1 s₁ s₂ = -(sym12 a r₂ r₁ * cgJ1M1 s₂ s₁)) ∧
-    (∀ r₁ r₂ s₁ s₂, sym12 a r₁ r₂ * cgJ1M0 s₁ s₂ = -(sym12 a r₂ r₁ * cgJ1M0 s₂ s₁)) ∧
-    (∀ r₁ r₂ s₁ s₂, sym12 a r₁ r₂ * cgJ1Mm1 s₁ s₂ = -(sym12 a r₂ r₁ * cgJ1Mm1 s₂ s₁)) := by
+/-- Antisymmetric spatial `ψ` paired with the three antisymmetric spin-1 states `j = 1`: each
+product is bosonically symmetric (Eq. 5.33). -/
+theorem bos_anti_three {X : Type*} (ψ : X → X → ℂ) (hψ : ∀ r₁ r₂, ψ r₂ r₁ = -ψ r₁ r₂) :
+    BosonSym (fun r₁ r₂ s₁ s₂ => ψ r₁ r₂ * cgJ1M1 s₁ s₂) ∧
+    BosonSym (fun r₁ r₂ s₁ s₂ => ψ r₁ r₂ * cgJ1M0 s₁ s₂) ∧
+    BosonSym (fun r₁ r₂ s₁ s₂ => ψ r₁ r₂ * cgJ1Mm1 s₁ s₂) := by
   obtain ⟨h1, h0, hm⟩ := cg_j1_anti
-  exact ⟨exchange_sym_anti _ (fun r₁ r₂ => by unfold sym12 psi2; ring) _ h1,
-    exchange_sym_anti _ (fun r₁ r₂ => by unfold sym12 psi2; ring) _ h0,
-    exchange_sym_anti _ (fun r₁ r₂ => by unfold sym12 psi2; ring) _ hm⟩
+  exact ⟨bos_anti_of ψ hψ _ h1, bos_anti_of ψ hψ _ h0, bos_anti_of ψ hψ _ hm⟩
 
-/-- Problem 5.9(b), configuration `{2,2}` (energy `8E₁`): the symmetric `ψ₂₂` pairs with the
-three antisymmetric `j = 1` spin-1 states (three states). -/
-theorem config22_spin1_eq529 (a : ℝ) :
-    (∀ r₁ r₂ s₁ s₂, psi2 a 2 2 r₁ r₂ * cgJ1M1 s₁ s₂ = -(psi2 a 2 2 r₂ r₁ * cgJ1M1 s₂ s₁)) ∧
-    (∀ r₁ r₂ s₁ s₂, psi2 a 2 2 r₁ r₂ * cgJ1M0 s₁ s₂ = -(psi2 a 2 2 r₂ r₁ * cgJ1M0 s₂ s₁)) ∧
-    (∀ r₁ r₂ s₁ s₂, psi2 a 2 2 r₁ r₂ * cgJ1Mm1 s₁ s₂ = -(psi2 a 2 2 r₂ r₁ * cgJ1Mm1 s₂ s₁)) := by
-  obtain ⟨h1, h0, hm⟩ := cg_j1_anti
-  exact ⟨exchange_sym_anti _ (fun r₁ r₂ => by unfold psi2; ring) _ h1,
-    exchange_sym_anti _ (fun r₁ r₂ => by unfold psi2; ring) _ h0,
-    exchange_sym_anti _ (fun r₁ r₂ => by unfold psi2; ring) _ hm⟩
+/-- Problem 5.9(b), `{1,1}` (energy `2E₁`, spin-1 bosons): the symmetric `ψ₁₁` pairs with the six
+symmetric spin-1 states, giving 6 bosonic states. -/
+theorem spin1_ground_bos (a : ℝ) :
+    BosonSym (fun r₁ r₂ s₁ s₂ => psi2 a 1 1 r₁ r₂ * cgJ2M2 s₁ s₂) ∧
+    BosonSym (fun r₁ r₂ s₁ s₂ => psi2 a 1 1 r₁ r₂ * cgJ2M1 s₁ s₂) ∧
+    BosonSym (fun r₁ r₂ s₁ s₂ => psi2 a 1 1 r₁ r₂ * cgJ2M0 s₁ s₂) ∧
+    BosonSym (fun r₁ r₂ s₁ s₂ => psi2 a 1 1 r₁ r₂ * cgJ2Mm1 s₁ s₂) ∧
+    BosonSym (fun r₁ r₂ s₁ s₂ => psi2 a 1 1 r₁ r₂ * cgJ2Mm2 s₁ s₂) ∧
+    BosonSym (fun r₁ r₂ s₁ s₂ => psi2 a 1 1 r₁ r₂ * cgJ0M0 s₁ s₂) :=
+  bos_sym_six (psi2 a 1 1) (fun r₁ r₂ => by unfold psi2; ring)
 
-/-- Problem 5.9(b), configuration `{1,3}` (energy `10E₁`), symmetric spatial part: the symmetric
-`(ψ₁₃ + ψ₃₁)/√2` pairs with the three antisymmetric `j = 1` spin-1 states (three states). -/
-theorem sym13_spin1_eq529 (a : ℝ) :
-    (∀ r₁ r₂ s₁ s₂, sym13 a r₁ r₂ * cgJ1M1 s₁ s₂ = -(sym13 a r₂ r₁ * cgJ1M1 s₂ s₁)) ∧
-    (∀ r₁ r₂ s₁ s₂, sym13 a r₁ r₂ * cgJ1M0 s₁ s₂ = -(sym13 a r₂ r₁ * cgJ1M0 s₂ s₁)) ∧
-    (∀ r₁ r₂ s₁ s₂, sym13 a r₁ r₂ * cgJ1Mm1 s₁ s₂ = -(sym13 a r₂ r₁ * cgJ1Mm1 s₂ s₁)) := by
-  obtain ⟨h1, h0, hm⟩ := cg_j1_anti
-  exact ⟨exchange_sym_anti _ (fun r₁ r₂ => by unfold sym13 psi2; ring) _ h1,
-    exchange_sym_anti _ (fun r₁ r₂ => by unfold sym13 psi2; ring) _ h0,
-    exchange_sym_anti _ (fun r₁ r₂ => by unfold sym13 psi2; ring) _ hm⟩
+/-- Problem 5.9(b), `{1,2}` (energy `5E₁`, spin-1 bosons): the symmetric `(ψ₁₂ + ψ₂₁)/√2`
+pairs with the six symmetric spin states, and the antisymmetric `(ψ₁₂ − ψ₂₁)/√2` pairs with the
+three antisymmetric `j = 1` states: 6 + 3 = 9 bosonic states. -/
+theorem spin1_5E1_bos (a : ℝ) :
+    (BosonSym (fun r₁ r₂ s₁ s₂ => sym12 a r₁ r₂ * cgJ2M2 s₁ s₂) ∧
+     BosonSym (fun r₁ r₂ s₁ s₂ => sym12 a r₁ r₂ * cgJ2M1 s₁ s₂) ∧
+     BosonSym (fun r₁ r₂ s₁ s₂ => sym12 a r₁ r₂ * cgJ2M0 s₁ s₂) ∧
+     BosonSym (fun r₁ r₂ s₁ s₂ => sym12 a r₁ r₂ * cgJ2Mm1 s₁ s₂) ∧
+     BosonSym (fun r₁ r₂ s₁ s₂ => sym12 a r₁ r₂ * cgJ2Mm2 s₁ s₂) ∧
+     BosonSym (fun r₁ r₂ s₁ s₂ => sym12 a r₁ r₂ * cgJ0M0 s₁ s₂)) ∧
+    (BosonSym (fun r₁ r₂ s₁ s₂ => anti12 a r₁ r₂ * cgJ1M1 s₁ s₂) ∧
+     BosonSym (fun r₁ r₂ s₁ s₂ => anti12 a r₁ r₂ * cgJ1M0 s₁ s₂) ∧
+     BosonSym (fun r₁ r₂ s₁ s₂ => anti12 a r₁ r₂ * cgJ1Mm1 s₁ s₂)) :=
+  ⟨bos_sym_six (sym12 a) (fun r₁ r₂ => by unfold sym12 psi2; ring),
+    bos_anti_three (anti12 a) (fun r₁ r₂ => by unfold anti12 psi2; ring)⟩
 
-/-- Problem 5.9(b), configuration `{1,3}` (energy `10E₁`), antisymmetric spatial part: the
-antisymmetric `(ψ₁₃ − ψ₃₁)/√2` pairs with the spin-1 `j = 0` state and the five symmetric
-`j = 2` states (six states). -/
-theorem anti13_spin1_eq529 (a : ℝ) :
-    (∀ r₁ r₂ s₁ s₂, anti13 a r₁ r₂ * cgJ0M0 s₁ s₂ = -(anti13 a r₂ r₁ * cgJ0M0 s₂ s₁)) ∧
-    (∀ r₁ r₂ s₁ s₂, anti13 a r₁ r₂ * cgJ2M2 s₁ s₂ = -(anti13 a r₂ r₁ * cgJ2M2 s₂ s₁)) ∧
-    (∀ r₁ r₂ s₁ s₂, anti13 a r₁ r₂ * cgJ2M1 s₁ s₂ = -(anti13 a r₂ r₁ * cgJ2M1 s₂ s₁)) ∧
-    (∀ r₁ r₂ s₁ s₂, anti13 a r₁ r₂ * cgJ2M0 s₁ s₂ = -(anti13 a r₂ r₁ * cgJ2M0 s₂ s₁)) ∧
-    (∀ r₁ r₂ s₁ s₂, anti13 a r₁ r₂ * cgJ2Mm1 s₁ s₂ = -(anti13 a r₂ r₁ * cgJ2Mm1 s₂ s₁)) ∧
-    (∀ r₁ r₂ s₁ s₂, anti13 a r₁ r₂ * cgJ2Mm2 s₁ s₂ = -(anti13 a r₂ r₁ * cgJ2Mm2 s₂ s₁)) := by
-  obtain ⟨h2a, h2b, h2c, h2d, h2e⟩ := cg_j2_sym
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-    first
-    | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti13 psi2; ring) _ cg_j0_sym
-    | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti13 psi2; ring) _ h2a
-    | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti13 psi2; ring) _ h2b
-    | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti13 psi2; ring) _ h2c
-    | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti13 psi2; ring) _ h2d
-    | exact exchange_anti_sym _ (fun r₁ r₂ => by unfold anti13 psi2; ring) _ h2e
+/-- Problem 5.9(b), `{2,2}` (energy `8E₁`, spin-1 bosons): the symmetric `ψ₂₂` pairs with the six
+symmetric spin-1 states, giving 6 bosonic states. -/
+theorem spin1_8E1_bos (a : ℝ) :
+    BosonSym (fun r₁ r₂ s₁ s₂ => psi2 a 2 2 r₁ r₂ * cgJ2M2 s₁ s₂) ∧
+    BosonSym (fun r₁ r₂ s₁ s₂ => psi2 a 2 2 r₁ r₂ * cgJ2M1 s₁ s₂) ∧
+    BosonSym (fun r₁ r₂ s₁ s₂ => psi2 a 2 2 r₁ r₂ * cgJ2M0 s₁ s₂) ∧
+    BosonSym (fun r₁ r₂ s₁ s₂ => psi2 a 2 2 r₁ r₂ * cgJ2Mm1 s₁ s₂) ∧
+    BosonSym (fun r₁ r₂ s₁ s₂ => psi2 a 2 2 r₁ r₂ * cgJ2Mm2 s₁ s₂) ∧
+    BosonSym (fun r₁ r₂ s₁ s₂ => psi2 a 2 2 r₁ r₂ * cgJ0M0 s₁ s₂) :=
+  bos_sym_six (psi2 a 2 2) (fun r₁ r₂ => by unfold psi2; ring)
+
+/-- Problem 5.9(b), `{1,3}` (energy `10E₁`, spin-1 bosons): the symmetric `(ψ₁₃ + ψ₃₁)/√2`
+pairs with the six symmetric spin states and the antisymmetric `(ψ₁₃ − ψ₃₁)/√2` pairs with the
+three antisymmetric `j = 1` states: 6 + 3 = 9 bosonic states. -/
+theorem spin1_10E1_bos (a : ℝ) :
+    (BosonSym (fun r₁ r₂ s₁ s₂ => sym13 a r₁ r₂ * cgJ2M2 s₁ s₂) ∧
+     BosonSym (fun r₁ r₂ s₁ s₂ => sym13 a r₁ r₂ * cgJ2M1 s₁ s₂) ∧
+     BosonSym (fun r₁ r₂ s₁ s₂ => sym13 a r₁ r₂ * cgJ2M0 s₁ s₂) ∧
+     BosonSym (fun r₁ r₂ s₁ s₂ => sym13 a r₁ r₂ * cgJ2Mm1 s₁ s₂) ∧
+     BosonSym (fun r₁ r₂ s₁ s₂ => sym13 a r₁ r₂ * cgJ2Mm2 s₁ s₂) ∧
+     BosonSym (fun r₁ r₂ s₁ s₂ => sym13 a r₁ r₂ * cgJ0M0 s₁ s₂)) ∧
+    (BosonSym (fun r₁ r₂ s₁ s₂ => anti13 a r₁ r₂ * cgJ1M1 s₁ s₂) ∧
+     BosonSym (fun r₁ r₂ s₁ s₂ => anti13 a r₁ r₂ * cgJ1M0 s₁ s₂) ∧
+     BosonSym (fun r₁ r₂ s₁ s₂ => anti13 a r₁ r₂ * cgJ1Mm1 s₁ s₂)) :=
+  ⟨bos_sym_six (sym13 a) (fun r₁ r₂ => by unfold sym13 psi2; ring),
+    bos_anti_three (anti13 a) (fun r₁ r₂ => by unfold anti13 psi2; ring)⟩
+
+/-- Count of independent components of a bosonic (symmetric) two-particle spin-1 state: the
+unordered pairs `{s, t}` with repetition from `Fin 3` number 6 (Problem 5.9(b) degeneracy of a
+symmetric spin factor). -/
+theorem spin1_sym_count : (Finset.univ.filter fun p : Fin 3 × Fin 3 => p.1 ≤ p.2).card = 6 := by
+  decide
+
+/-- Count of independent components of an antisymmetric two-particle spin-1 state: the pairs
+`s < t` in `Fin 3` number 3 (Problem 5.9(b) degeneracy of the `j = 1` factor). -/
+theorem spin1_anti_count : (Finset.univ.filter fun p : Fin 3 × Fin 3 => p.1 < p.2).card = 3 := by
+  decide
 
 end Problem5_9
 
