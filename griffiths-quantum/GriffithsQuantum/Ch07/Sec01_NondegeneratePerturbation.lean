@@ -1017,9 +1017,17 @@ theorem problem72a_second_order (ħ ω : ℝ) (n : ℕ) (ε : ℝ) (hε : |ε| �
 /-- Griffiths Problem 7.2(b) (statement only; proof needs the virial theorem or ladder
 operators for the oscillator): with `H' = (ε/2)k x²`, the first-order correction of
 Eq. (7.9) is `E¹ₙ = ε(n+½)ħω/2` for every normalized oscillator eigenfunction with
-energy `(n+½)ħω`. -/
+energy `(n+½)ħω`.
+
+Hypotheses (faithfulness fix): the physical constants are positive, and each `ψ n` is
+`C²` (the book's eigenfunctions are smooth solutions of the Schrödinger equation).
+Without `C²` regularity, `TISE` is satisfied pointwise by non-smooth functions (e.g. a
+lobe of the oscillator eigenfunction extended by zero), since Lean's `deriv` is junk
+(zero) at kinks; the unrestricted version is false. The normalisation integral equal to
+`1` forces integrability, since a non-integrable function gives the junk value `0`. -/
 def problem72b_statement (ħ mass ω ε : ℝ) : Prop :=
-  ∀ ψ : ℕ → ℝ → ℂ,
+  0 < ħ → 0 < mass → 0 < ω →
+  ∀ ψ : ℕ → ℝ → ℂ, (∀ n : ℕ, ContDiff ℝ 2 (ψ n)) →
     (∀ n : ℕ, TISE ħ mass (fun y => 1 / 2 * mass * ω ^ 2 * y ^ 2) (ψ n)
         (((n : ℝ) + 1 / 2) * ħ * ω) ∧ ∫ x, Complex.normSq (ψ n x) = 1) →
     ∀ n : ℕ, ∫ x, (ε / 2 * mass * ω ^ 2 * x ^ 2) * Complex.normSq (ψ n x)
@@ -1079,8 +1087,10 @@ def problem74c_statement : Prop :=
 telescoping/partial-fraction identities): for odd `n`, the second-order energy of the
 delta bump `H' = αδ(x − a/2)` is `Eₙ² = Σ_{m≠n} |⟨ψₘ⁰|H'|ψₙ⁰⟩|²/(Eₙ⁰−Eₘ⁰)`, which equals
 `−2m(α/(πħn))²`. The sum is over `m ≥ 1` and uses the sifting matrix elements
-`deltaME`. Hypotheses: `ħ ≠ 0`, `m > 0`, `a > 0`. -/
-def problem75a_statement (ħ mass α a : ℝ) (hħ : ħ ≠ 0) (hmass : 0 < mass) (ha : 0 < a) : Prop :=
+`deltaME`. The physical hypotheses `ħ ≠ 0`, `m > 0`, `a > 0` are part of the
+proposition (they are needed for `wellE` to be the book's energies). -/
+def problem75a_statement (ħ mass α a : ℝ) : Prop :=
+  ħ ≠ 0 → 0 < mass → 0 < a →
   ∀ n : ℕ, Odd n →
     (∑' m : ℕ, if 1 ≤ m ∧ m ≠ n then
         deltaME α a m n ^ 2 / (wellE ħ mass a n - wellE ħ mass a m) else 0)
