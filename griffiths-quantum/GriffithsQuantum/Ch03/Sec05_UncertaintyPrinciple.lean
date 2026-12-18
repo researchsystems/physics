@@ -15,15 +15,25 @@ Formalised items (book equation / example / problem numbers as printed):
   (Eq. 3.66, Problem 3.14(b),(c)), the ladder-operator commutators `[Ĥ, â±] = ±ħω â±`
   (Eq. 3.67, Problem 3.14(d)), Problem 3.15 ("your name" uncertainty principle), Problem
   3.16 (noncommuting operators have no common eigenbasis; algebraic-span version).
-* §3.5.2 Minimum-uncertainty packet: the equality criterion (3.68, sufficiency part only),
-  the differential equation (3.69) for the packet (3.70), and Problem 3.17.
+* §3.5.2 Minimum-uncertainty packet: the equality criterion (3.68, both directions for
+  `f ≠ 0`: `minUncertainty_iff`, `norm_sq_eq_im_sq_iff`), the differential equation (3.69) for
+  the packet (3.70), and Problem 3.17.
 * §3.5.3 Energy–time uncertainty: Eq. (3.71) (cross-reference to `heisenberg_from_commutator`),
-  Eq. (3.72) (`energyTime_statement`), the generalized Ehrenfest theorem (3.73), the
-  energy–time bounds (3.74) and (3.76) with the definitions (3.75) (`timeSpread`), Examples
-  3.5, 3.6, 3.7, Problems 3.18(a)–(d), 3.19(a)–(b) (ODE consequences), 3.22.
-* Not formalised: Problems 3.20 and 3.21 (exact energy–time test for the wave functions of
-  Problems 2.5 and 2.42; these need explicit infinite-well and Gaussian integrals and the
-  abstract operator framework here does not model `L²(ℝ)`).
+  Eq. (3.72) (`energyTime_statement`), the generalized Ehrenfest theorem (3.73, with and
+  without a time-dependent observable), the energy–time bounds (3.74) and (3.76) with the
+  definitions (3.75) (`timeSpread`), Examples 3.5, 3.6, 3.7, Problems 3.18(a)–(d), 3.19(a)–(b)
+  (abstract and wave-packet forms), 3.20 (closed forms as a statement; closed-form algebra
+  proved), 3.22.
+* Not formalised: Problem 3.21 (exact energy–time test for the Gaussian packet of Problem 2.42;
+  the Problem 2.42 closed form is not in the Ch02 files yet).
+
+Caveat on the abstract results: the abstract operator statements (`heisenberg_from_commutator`,
+`problem3_15`, `problem3_18_*`, `energy_time_uncertainty`, …) take `Quantum.IsHermitian`
+operators defined on all of `H`. If `H` were complete such operators with `[X,P] = iħ` for
+`ħ ≠ 0` cannot exist (Wintner / Hellinger–Toeplitz), so these results are non-vacuous only on
+non-complete `H`, such as a dense subspace of `L²(ℝ)`. The concrete `ℝ → ℂ` results
+(`commutator_mulOp_p`, `problem3_14_c`, `canonical_commutator`, `wavePacket_solves_3_69`) do
+not carry this caveat.
 
 Conventions: operators act on an abstract Hilbert space `H` (`Quantum.*`), or on
 wave functions `ℝ → ℂ` (time-independent) as in `GriffithsQuantum.Core.Basic`. Physical
@@ -995,9 +1005,10 @@ noncomputable def ex20VarX (θ : ℝ) : ℝ :=
 /-- Griffiths Problem 3.20 (statement only; the integrals are not evaluated here). It asserts the
 exact results the problem asks for, for the packet of `ex20Psi`:
 `⟨x⟩(t) = a/2 − (16a/9π²) cos θ`, `σ_x²(t) = a²·ex20VarX θ`, and
-`d⟨x⟩/dt = (8ħ/3ma) sin θ`, with `θ = ex20Theta`. (The corresponding `σ_H = (E₂−E₁)/2` is
-the closed form proved in `problem3_20_energyTime` below, with the energy spread from the
-two-state expansion.) -/
+`d⟨x⟩/dt = (8ħ/3ma) sin θ`, with `θ = ex20Theta`. These closed forms were checked by hand
+(the cross term `⟨ψ₁|x²|ψ₂⟩ = −16a²/(9π²)`), but the integrals are not verified in Lean.
+The energy spread `σ_H = (E₂−E₁)/2` is not part of this statement; `problem3_20_energyTime`
+only proves the bound assuming these closed forms. -/
 def problem3_20_statement (ħ m a : ℝ) : Prop :=
   ∀ t : ℝ,
     ex20Expect ħ m a t (fun x => x)
