@@ -1014,6 +1014,23 @@ def problem2_20bc_statement : Prop :=
     fourierTransform (expAbsInit a (√a : ℂ)) k
       = ((√(2 / π) * a ^ (3 / 2 : ℝ) / (a ^ 2 + k ^ 2) : ℝ) : ℂ)
 
+/-- An odd real function has zero integral over `ℝ`. -/
+theorem integral_eq_zero_of_odd (g : ℝ → ℝ) (hodd : ∀ x, g (-x) = -g x) : ∫ x : ℝ, g x = 0 := by
+  have h1 := integral_neg_eq_self g (volume : Measure ℝ)
+  simp only [hodd, integral_neg] at h1
+  linarith
+
+/-- Griffiths Problem 2.21(d), first part: `⟨x⟩ = ∫ x |Ψ(x,t)|² dx = 0` for every `t`
+(the density of Eq. (2.111) is even in `x`, as proved in `problem2_21c_normSq`). -/
+theorem problem2_21d_expect_x {a m : ℝ} (ha : 0 < a) (hm : 0 < m) (t : ℝ) :
+    ∫ x : ℝ, x * normSq (gaussPacket a m x t) = 0 := by
+  apply integral_eq_zero_of_odd
+  intro x
+  rw [problem2_21c_normSq a m ha hm, problem2_21c_normSq a m ha hm]
+  have hsq : (-x) ^ 2 = x ^ 2 := by ring
+  rw [hsq]
+  ring
+
 /-- Griffiths Problem 2.21(d) (statement only): with `ħ = 1`, `⟨x⟩ = 0`, `⟨x²⟩ = (1+(2at/m)²)/(4a)`
 and `⟨p²⟩ = a` for every `t` (`p̂ = −i ∂/∂x`, so `⟨p²⟩ = ∫|∂Ψ/∂x|² dx`, by parts). -/
 def problem2_21d_statement : Prop :=
