@@ -152,6 +152,29 @@ theorem characteristic_roots (a d : ℝ) (c : ℂ) (E : ℝ) :
     linear_combination (1 / 4 : ℝ) * hs2
   rw [key, mul_eq_zero, sub_eq_zero, sub_eq_zero]
 
+/-- Griffiths Eqs. (7.31)–(7.32), the key step after Eq. (7.33): a nontrivial solution
+`(α,β) ≠ 0` of `W (α,β)ᵀ = E¹ (α,β)ᵀ` for `W = [[Wₐₐ, Wₐ_b],[W_bₐ, W_bb]]` (hermitian,
+`W_bₐ = conj Wₐ_b`) exists iff `det(W − E¹·1) = 0`, i.e. `(Wₐₐ−E)(W_bb−E) − Wₐ_b conj Wₐ_b = 0`. -/
+theorem eigenvalue_iff_charpoly (Waa Wab Wbb E : ℂ) :
+    (∃ v : Fin 2 → ℂ, v ≠ 0 ∧ (!![Waa, Wab; conj Wab, Wbb]).mulVec v = E • v) ↔
+      (Waa - E) * (Wbb - E) - Wab * conj Wab = 0 := by
+  have hM : ∀ v : Fin 2 → ℂ, (!![Waa, Wab; conj Wab, Wbb]).mulVec v = E • v ↔
+      (!![Waa - E, Wab; conj Wab, Wbb - E]).mulVec v = 0 := by
+    intro v
+    rw [← sub_eq_zero]
+    congr! 1
+    ext i; fin_cases i <;> simp [Matrix.mulVec, dotProduct, Fin.sum_univ_two] <;> ring
+  have hdet : (!![Waa - E, Wab; conj Wab, Wbb - E]).det = (Waa - E) * (Wbb - E) - Wab * conj Wab := by
+    rw [Matrix.det_fin_two_of]
+  constructor
+  · rintro ⟨v, hv, hW⟩
+    rw [← hdet]
+    exact Matrix.exists_mulVec_eq_zero_iff.mp ⟨v, hv, (hM v).mp hW⟩
+  · intro h
+    rw [← hdet] at h
+    obtain ⟨v, hv, hz⟩ := Matrix.exists_mulVec_eq_zero_iff.mpr h
+    exact ⟨v, hv, (hM v).mpr hz⟩
+
 /-- Griffiths Eq. (7.35), eigen-part: if `W_ab = W_ba = 0` then `(1,0)` and `(0,1)` are
 eigenvectors of `W = diag(Wₐₐ, W_bb)` with eigenvalues `Wₐₐ` and `W_bb`; so the good states
 are `ψₐ⁰, ψ_b⁰` with first-order energies `Wₐₐ`, `W_bb`. -/
@@ -271,10 +294,12 @@ theorem problem7_13 {n : ℕ} (H0 H' : H →ₗ[ℂ] H) (hH0 : Quantum.IsHermiti
   rw [h1, h2, hA] at key
   linear_combination key
 
-/-- Griffiths Section 7.2.2, "Good" states theorem (proof core, Eqs. (7.36)–(7.38)):
-if `A` is hermitian with `Aψₐ = μψₐ`, `Aψ_b = νψ_b`, `μ ≠ ν`, and `φ = αψₐ + βψ_b`
-is an eigenvector of `A` with eigenvalue `γ` (as the limit `λ → 0` of simultaneous
-eigenstates is), then either `φ ∝ ψₐ` with `γ = μ`, or `φ ∝ ψ_b` with `γ = ν`. -/
+/-- Griffiths Section 7.2.2, "Good" states theorem (algebraic core, Eqs. (7.36)–(7.38)):
+if `A` is hermitian with `Aψₐ = μψₐ`, `Aψ_b = νψ_b`, `μ ≠ ν`, and `φ = αψₐ + βψ_b ≠ 0`
+is an eigenvector of `A` with eigenvalue `γ`, then either `φ ∝ ψₐ` with `γ = μ`, or
+`φ ∝ ψ_b` with `γ = ν`. The hypothesis `hφ` is the conclusion of the `λ → 0` limit; the
+limit version, which derives it from a family of simultaneous eigenstates, is
+`good_state_limit`. -/
 theorem good_state_dichotomy (A : H →ₗ[ℂ] H) (hA : Quantum.IsHermitian A) {μ ν : ℝ}
     (hμν : μ ≠ ν) {ψa ψb : H} (hna : ⟪ψa, ψa⟫_ℂ = 1) (hnb : ⟪ψb, ψb⟫_ℂ = 1)
     (hab : ⟪ψa, ψb⟫_ℂ = 0) (ha : A ψa = (μ : ℂ) • ψa) (hb : A ψb = (ν : ℂ) • ψb)
@@ -315,6 +340,74 @@ theorem good_state_dichotomy (A : H →ₗ[ℂ] H) (hA : Quantum.IsHermitian A) 
     · exact absurd h hμν'
     · exact h
 
+/-- Griffiths Section 7.2.2, "Good" states theorem, limit form (Eqs. (7.36)–(7.38)): let
+`ψ : ℝ → H` be a family of exact eigenstates of `A` with a common eigenvalue `γ`
+(`Aψ(λ) = γψ(λ)` for every `λ`), converging to `φ = αψₐ + βψ_b` as `λ → 0`, where
+`Aψₐ = μψₐ`, `Aψ_b = νψ_b`, `μ ≠ ν`, and `φ ≠ 0`. Then `φ ∝ ψₐ` with `γ = μ`, or
+`φ ∝ ψ_b` with `γ = ν`. The eigen-equation `(γ−μ)⟪ψₐ,ψ(λ)⟫ = 0` holds for every `λ`;
+passing to the limit (`Filter.Tendsto.inner`, `tendsto_nhds_unique`) gives `(γ−μ)α = 0`
+and `(γ−ν)β = 0`. -/
+theorem good_state_limit (A : H →ₗ[ℂ] H) (hA : Quantum.IsHermitian A) {μ ν : ℝ}
+    (hμν : μ ≠ ν) {ψa ψb : H} (hna : ⟪ψa, ψa⟫_ℂ = 1) (hnb : ⟪ψb, ψb⟫_ℂ = 1)
+    (hab : ⟪ψa, ψb⟫_ℂ = 0) (ha : A ψa = (μ : ℂ) • ψa) (hb : A ψb = (ν : ℂ) • ψb)
+    {α β γ : ℂ} (hne : α ≠ 0 ∨ β ≠ 0)
+    (ψ : ℝ → H) (hψ : ∀ lam, A (ψ lam) = γ • ψ lam)
+    (hlim : Filter.Tendsto ψ (nhds 0) (nhds (α • ψa + β • ψb))) :
+    (β = 0 ∧ γ = (μ : ℂ)) ∨ (α = 0 ∧ γ = (ν : ℂ)) := by
+  have hb0 : ⟪ψb, ψa⟫_ℂ = 0 := inner_eq_zero_symm.mp hab
+  have ia : ⟪ψa, α • ψa + β • ψb⟫_ℂ = α := by
+    simp only [inner_add_right, inner_smul_right, hna, hab]; ring
+  have ib : ⟪ψb, α • ψa + β • ψb⟫_ℂ = β := by
+    simp only [inner_add_right, inner_smul_right, hnb, hb0]; ring
+  -- eigen-equation for each λ: (γ − μ)⟪ψₐ, ψ(λ)⟫ = 0 and (γ − ν)⟪ψ_b, ψ(λ)⟫ = 0
+  have ea_lam : ∀ lam, (γ - μ) * ⟪ψa, ψ lam⟫_ℂ = 0 := by
+    intro lam
+    have h1 := hA ψa (ψ lam)
+    rw [hψ lam, ha, inner_smul_right, inner_smul_left, conj_ofReal] at h1
+    linear_combination h1
+  have eb_lam : ∀ lam, (γ - ν) * ⟪ψb, ψ lam⟫_ℂ = 0 := by
+    intro lam
+    have h1 := hA ψb (ψ lam)
+    rw [hψ lam, hb, inner_smul_right, inner_smul_left, conj_ofReal] at h1
+    linear_combination h1
+  -- pass to the limit λ → 0
+  have ea_lim : (γ - μ) * ⟪ψa, α • ψa + β • ψb⟫_ℂ = 0 := by
+    have ht : Filter.Tendsto (fun lam => (γ - μ) * ⟪ψa, ψ lam⟫_ℂ) (nhds 0)
+        (nhds ((γ - μ) * ⟪ψa, α • ψa + β • ψb⟫_ℂ)) :=
+      tendsto_const_nhds.inner hlim |>.const_mul _
+    have hc : Filter.Tendsto (fun lam => (γ - μ) * ⟪ψa, ψ lam⟫_ℂ) (nhds 0) (nhds 0) := by
+      simp only [ea_lam]; exact tendsto_const_nhds
+    exact tendsto_nhds_unique ht hc
+  have eb_lim : (γ - ν) * ⟪ψb, α • ψa + β • ψb⟫_ℂ = 0 := by
+    have ht : Filter.Tendsto (fun lam => (γ - ν) * ⟪ψb, ψ lam⟫_ℂ) (nhds 0)
+        (nhds ((γ - ν) * ⟪ψb, α • ψa + β • ψb⟫_ℂ)) :=
+      tendsto_const_nhds.inner hlim |>.const_mul _
+    have hc : Filter.Tendsto (fun lam => (γ - ν) * ⟪ψb, ψ lam⟫_ℂ) (nhds 0) (nhds 0) := by
+      simp only [eb_lam]; exact tendsto_const_nhds
+    exact tendsto_nhds_unique ht hc
+  rw [ia] at ea_lim
+  rw [ib] at eb_lim
+  by_cases hα : α = 0
+  · right
+    refine ⟨hα, ?_⟩
+    have hβ : β ≠ 0 := hne.resolve_left (not_not.mpr hα)
+    rcases mul_eq_zero.mp eb_lim with h | h
+    · exact sub_eq_zero.mp h
+    · exact absurd h hβ
+  · left
+    have hγ : γ = (μ : ℂ) := by
+      rcases mul_eq_zero.mp ea_lim with h | h
+      · exact sub_eq_zero.mp h
+      · exact absurd h hα
+    refine ⟨?_, hγ⟩
+    have hd : ((μ : ℂ) - (ν : ℂ)) * β = 0 := by
+      linear_combination eb_lim + (-β) * hγ
+    have hμν' : (μ : ℂ) - (ν : ℂ) ≠ 0 := by
+      rw [sub_ne_zero]; exact_mod_cast hμν
+    rcases mul_eq_zero.mp hd with h | h
+    · exact absurd h hμν'
+    · exact h
+
 /-- Griffiths Section 7.2.2 (consequence stated after Eq. (7.42)): if `A` is hermitian,
 commutes with `H'`, and `Aψₐ = μψₐ`, `Aψ_b = νψ_b` with `μ ≠ ν` real, then the matrix
 element `⟨ψₐ|H'|ψ_b⟩` vanishes. Hence `W` is automatically diagonal in the good basis. -/
@@ -345,8 +438,8 @@ def psiA (κ x y : ℝ) : ℂ := ((osc0 κ x * osc1 κ y : ℝ) : ℂ)
 /-- Griffiths Eq. (7.19): `ψ_b⁰(x,y) = ψ₁(x)ψ₀(y)`. -/
 def psiB (κ x y : ℝ) : ℂ := ((osc1 κ x * osc0 κ y : ℝ) : ℂ)
 
-/-- Griffiths Eq. (7.20)-(7.22): the rotated-coordinate pointwise identity
-`ψ₀(x′)ψ₁(y′) = (−ψₐ⁰ + ψ_b⁰)/√2` with `x′ = (x+y)/√2`, `y′ = (x−y)/√2`. -/
+/-- Griffiths Example 7.2, rotated-coordinate pointwise identity `ψ₀(x′)ψ₁(y′) = (−ψₐ⁰ + ψ_b⁰)/√2`
+with `x′ = (x+y)/√2`, `y′ = (x−y)/√2` (the unnumbered display preceding Eq. (7.22), first line). -/
 theorem eq7_22_psi01 (κ x y : ℝ) :
     osc0 κ ((x + y) / Real.sqrt 2) * osc1 κ ((x - y) / Real.sqrt 2) =
       (-(osc0 κ x * osc1 κ y) + osc1 κ x * osc0 κ y) / Real.sqrt 2 := by
@@ -388,9 +481,10 @@ theorem eq7_22_psi10 (κ x y : ℝ) :
     + (((κ / Real.pi) ^ ((1 : ℝ) / 4)) ^ 2 * Real.sqrt κ * Real.sqrt 2 *
         Real.exp (-(κ * ((x + y) / Real.sqrt 2) ^ 2 / 2)) * Real.exp (-(κ * ((x - y) / Real.sqrt 2) ^ 2 / 2))) * hx'
 
-/-- Griffiths Example 7.2, rotated coordinates: with `x′ = (x+y)/√2`, `y′ = (x−y)/√2`,
-`½mω²(x²+y²) + εmω²xy = ½mω²(1+ε)x′² + ½mω²(1−ε)y′²`, so `H⁰+H'` separates into
-oscillators of frequencies `√(1±ε) ω` (Eq. 7.21). -/
+/-- Griffiths Example 7.2, rotated coordinates, POTENTIAL PART ONLY: with `x′ = (x+y)/√2`,
+`y′ = (x−y)/√2`, `½mω²(x²+y²) + εmω²xy = ½mω²(1+ε)x′² + ½mω²(1−ε)y′²`. The claim that
+`H⁰+H'` therefore separates into oscillators of frequencies `√(1±ε) ω` (Eq. 7.21) also needs
+the kinetic term to be invariant under the rotation, which is NOT formalised here. -/
 theorem example7_2_potential_rotated (m ω ε x y : ℝ) :
     (1 / 2) * m * ω ^ 2 * (x ^ 2 + y ^ 2) + ε * m * ω ^ 2 * x * y =
       (1 / 2) * m * ω ^ 2 * (1 + ε) * ((x + y) / Real.sqrt 2) ^ 2 +
@@ -527,9 +621,41 @@ theorem example7_4_rotPi (κ : ℝ) :
     push_cast
     ring
 
+/-- Auxiliary: the Laplacian `∂²ₓf + ∂²_yf` of `f : ℝ → ℝ → ℂ` (the kinetic term of `H⁰`, up to
+the factor `−ħ²/2m`). -/
+def lap (f : ℝ → ℝ → ℂ) : ℝ → ℝ → ℂ := fun x y =>
+  deriv (deriv (fun x' => f x' y)) x + deriv (deriv (fun y' => f x y')) y
+
+/-- Griffiths Example 7.4 (commutation with `D`, kinetic part): the Laplacian commutes with
+the reflection `D` about the 45° diagonal, `lap (D f) = D (lap f)`. This is the kinetic-term
+half of `D H⁰ = H⁰ D` (the potential half is `example7_4_potential_swap`). -/
+theorem example7_4_lap_swap (f : ℝ → ℝ → ℂ) : lap (swapXY f) = swapXY (lap f) := by
+  funext x y
+  simp only [lap, swapXY]
+  exact add_comm _ _
+
+/-- Auxiliary: `∂ₓ²[g(−x)] = (∂²g)(−x)` for `g : ℝ → ℂ`. -/
+theorem deriv_deriv_comp_neg (g : ℝ → ℂ) (x : ℝ) :
+    deriv (deriv (fun x' => g (-x'))) x = deriv (deriv g) (-x) := by
+  have h1 : deriv (fun t => g (-t)) = fun t => -deriv g (-t) := funext (deriv_comp_neg g)
+  rw [h1, deriv.fun_neg, deriv_comp_neg (deriv g) x, neg_neg]
+
+/-- Griffiths Example 7.4 (commutation with `R(π)`, kinetic part): the Laplacian commutes with
+the rotation `R(π)`, `(R f)(x,y) = f(−x,−y)`: `lap (R f) = R (lap f)`. -/
+theorem example7_4_lap_rotPi (f : ℝ → ℝ → ℂ) : lap (rotPi f) = rotPi (lap f) := by
+  funext x y
+  have t1 : deriv (deriv (fun x' => f (-x') (-y))) x = deriv (deriv (fun x' => f x' (-y))) (-x) :=
+    deriv_deriv_comp_neg (fun z => f z (-y)) x
+  have t2 : deriv (deriv (fun y' => f (-x) (-y'))) y = deriv (deriv (fun y' => f (-x) y')) (-y) :=
+    deriv_deriv_comp_neg (fun z => f (-x) z) y
+  simp only [lap, rotPi]
+  rw [t1, t2]
+
 /-- Griffiths Eq. (7.34) and Example 7.3: the matrix `W = c[[0,1],[1,0]]` with `c = εħω/2`
-satisfies `W (1,1) = c (1,1)` and `W (−1,1) = −c (−1,1)`, so `(1,±1)/√2` are the
-normalized eigenvectors with eigenvalues `±c`. -/
+satisfies `W (1,1) = c (1,1)` and `W (−1,1) = −c (−1,1)`, so `(1,1)` and `(−1,1)` are
+eigenvectors with eigenvalues `±c` (the normalisation `(1,±1)/√2` is not part of this
+statement). The link to `example7_3_matrix` (the actual integrals) is by reading the two
+statements together; the eigenvectors are not identified with `ψ±` as functions here. -/
 theorem eq7_34_eigen (c : ℝ) :
     (!![(0 : ℂ), c; c, 0]).mulVec ![1, 1] = (c : ℂ) • ![1, 1] ∧
     (!![(0 : ℂ), c; c, 0]).mulVec ![-1, 1] = (-(c : ℂ)) • ![-1, 1] := by
@@ -635,9 +761,11 @@ theorem problem7_9b_gauss {V0 a : ℝ} (ha : 0 < a) :
     rw [mul_pow, Real.sq_sqrt Real.pi_pos.le]; field_simp]
   rw [Real.sqrt_sq (by positivity)]
 
-/-- Griffiths Problem 7.9(c): with `Wₙₙ = W₋ₙ,₋ₙ = w` and `Wₙ,₋ₙ = c` (real), the vectors
-`(1, ±1)/√2` (i.e. `ψ± = (ψₙ ± ψ₋ₙ)/√2`, Eq. 7.27) are eigenvectors with first-order
-energies `w ± c`; so `⟨ψ±|H'|ψ±⟩ = w ± c` (Eq. 7.9 applies to these good states). -/
+/-- Griffiths Problem 7.9(c), matrix part only: with `Wₙₙ = W₋ₙ,₋ₙ = w` and `Wₙ,₋ₙ = c`
+(real), the vectors `(1, ±1)` (i.e. `ψ± = (ψₙ ± ψ₋ₙ)/√2`, Eq. 7.27) are eigenvectors of the
+`2×2` matrix `[[w, c],[c, w]]` with eigenvalues `w ± c`. The statement `⟨ψ±|H'|ψ±⟩ = w ± c`
+for the actual wave functions is NOT formalised here (it would need the integrals of
+`problem7_9b_diag`/`problem7_9b_offdiag_ring` assembled over `ψ±`; not done). -/
 theorem problem7_9c (w c : ℝ) :
     (!![(w : ℂ), (c : ℂ); (c : ℂ), (w : ℂ)]).mulVec ![1, 1] = ((w + c : ℝ) : ℂ) • ![1, 1] ∧
     (!![(w : ℂ), (c : ℂ); (c : ℂ), (w : ℂ)]).mulVec ![1, -1] = ((w - c : ℝ) : ℂ) • ![1, -1] := by
@@ -646,8 +774,9 @@ theorem problem7_9c (w c : ℝ) :
   · ext i; fin_cases i <;> simp [Matrix.mulVec, dotProduct, Fin.sum_univ_two] <;> ring
 
 /-- Griffiths Problem 7.9(d): the reflection `P` (`x ↦ −x`) maps `ψₙ ↦ ψ₋ₙ`; hence
-`ψₙ ± ψ₋ₙ` are its eigenstates with eigenvalues `±1`. Since the even potential `H'`
-commutes with `P`, these are the simultaneous eigenstates of `H⁰` and `P`. -/
+`ψₙ ± ψ₋ₙ` are its eigenstates with eigenvalues `±1` (formalised pointwise, as functions).
+NOT formalised: that `P` commutes with `H⁰` and `H'` and that `P` is hermitian (which
+would be needed to conclude that these are simultaneous eigenstates of `H⁰` and `P`). -/
 theorem problem7_9d_parity (L : ℝ) (n : ℤ) :
     (fun x => ringPsi L n (-x)) = ringPsi L (-n) ∧
     (fun x => ringPsi L n (-x) + ringPsi L (-n) (-x)) = (fun x => ringPsi L n x + ringPsi L (-n) x) ∧
@@ -777,6 +906,23 @@ theorem problem7_9b_first_order (V0 a L : ℝ) (ha : 0 < a) (hL : 0 < L) (n : �
   ⟨problem7_9b_diag V0 a L ha hL n, problem7_9b_diag V0 a L ha hL (-n),
     problem7_9b_offdiag_ring V0 a L ha hL n⟩
 
+/-- Griffiths Problem 7.9(b), first-order energies (Eq. 7.33 for the matrix of
+`problem7_9b_first_order`, with `Wₙₙ = W₋ₙ,₋ₙ = w` and `Wₙ,₋ₙ = c = w e` real): the roots of
+`(w − E)² − c² = 0` are exactly `E = w(1 ± e)`. With `w = −V₀a√π/L` and
+`e = e^{−(2πna/L)²}` these are `E± = −(V₀a√π/L)(1 ± e^{−(2πna/L)²})`. -/
+theorem problem7_9b_energies (w e E : ℝ) :
+    (w - E) * (w - E) - (w * e) ^ 2 = 0 ↔ E = w * (1 + e) ∨ E = w * (1 - e) := by
+  have key : (E - w * (1 + e)) * (E - w * (1 - e)) = (w - E) * (w - E) - (w * e) ^ 2 := by ring
+  constructor
+  · intro h
+    rw [← key] at h
+    rcases mul_eq_zero.mp h with h' | h'
+    · exact Or.inl (sub_eq_zero.mp h')
+    · exact Or.inr (sub_eq_zero.mp h')
+  · rintro (h | h)
+    · rw [← key, h]; ring
+    · rw [← key, h]; ring
+
 end Offdiag
 
 /-- Griffiths Problem 7.9(a): the two states `ψₙ` and `ψ₋ₙ` have the same energy,
@@ -810,6 +956,23 @@ theorem eigen_block (V0 ε t : ℝ) (ht : t ^ 2 - t - ε ^ 2 = 0) :
   · simp [Hmat, Matrix.mulVec, dotProduct, Fin.sum_univ_three]
   · simp [Hmat, Matrix.mulVec, dotProduct, Fin.sum_univ_three] <;> ring
   · simp [Hmat, Matrix.mulVec, dotProduct, Fin.sum_univ_three] <;> linear_combination (-V0) * ht
+
+/-- Problem 7.12(b), non-vanishing: for `ε ≠ 0` the vector `(0, ε, t)` is nonzero
+(so `eigen_block` really produces an eigenvector, not the trivial solution). -/
+theorem eigen_block_ne_zero {ε t : ℝ} (hε : ε ≠ 0) : (![0, ε, t] : Fin 3 → ℝ) ≠ 0 := by
+  intro h
+  have h1 := congrFun h 1
+  simp at h1
+  exact hε h1
+
+/-- Problem 7.12(a): the unperturbed `H⁰ = V₀ [[1,0,0],[0,1,0],[0,0,2]]` has eigenvectors
+`e₁, e₂` with eigenvalue `V₀` and `e₃` with eigenvalue `2V₀`. -/
+theorem problem7_12a (V0 : ℝ) :
+    (Hmat V0 0).mulVec ![1, 0, 0] = V0 • ![1, 0, 0] ∧
+    (Hmat V0 0).mulVec ![0, 1, 0] = V0 • ![0, 1, 0] ∧
+    (Hmat V0 0).mulVec ![0, 0, 1] = (2 * V0) • ![0, 0, 1] := by
+  refine ⟨?_, ?_, ?_⟩ <;> ext i <;> fin_cases i <;>
+    simp [Hmat, Matrix.mulVec, dotProduct, Fin.sum_univ_three] <;> ring
 
 /-- Auxiliary: two-sided bound for `s = √(1+4ε²)`, `|ε| ≤ 1`. -/
 theorem sqrt_bounds {ε : ℝ} (hε : ε ^ 2 ≤ 1) :
@@ -864,6 +1027,20 @@ matching the exact `λ₊ ≈ V₀(2 + ε²)`. -/
 theorem problem7_12c_second_order {V0 ε : ℝ} (hV : V0 ≠ 0) :
     (V0 * ε) ^ 2 / (2 * V0 - V0) = V0 * ε ^ 2 := by
   have : 2 * V0 - V0 ≠ 0 := by intro h; apply hV; linarith
+  field_simp
+  ring
+
+/-- Problem 7.12(c), second-order sum of Eq. (7.15) for the level `e₃` (`E⁰₃ = 2V₀`) with the
+degenerate-block states `e₁, e₂` (`E⁰ = V₀`) as the intermediate states, `H' = H(ε) − H(0)`:
+`∑_{m∈{e₁,e₂}} |H'_{m3}|²/(E⁰₃ − E⁰_m) = V₀ε²` (in Lean, indices `0,1,2` for `e₁,e₂,e₃`;
+the `e₁` term vanishes since `H'_{13} = 0`). -/
+theorem problem7_12c_sum {V0 ε : ℝ} (hV : V0 ≠ 0) :
+    ∑ m ∈ ({0, 1} : Finset (Fin 3)),
+      ((Hmat V0 ε - Hmat V0 0) m 2) ^ 2 / (![V0, V0, 2 * V0] 2 - ![V0, V0, 2 * V0] m) =
+      V0 * ε ^ 2 := by
+  rw [Finset.sum_pair (by decide)]
+  have h2 : (2 * V0 - V0 : ℝ) ≠ 0 := by intro h; apply hV; linarith
+  simp [Hmat]
   field_simp
   ring
 
@@ -1046,6 +1223,68 @@ theorem example7_3_Wab {ħ m ω ε : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 <
       = ε * m * ω ^ 2 * (Real.sqrt 2 / (2 * Real.sqrt κ)) ^ 2 := by ring
   rw [hfac, hL, hκdef]
   field_simp
+
+/-- Griffiths Example 7.3, off-diagonal element `W_ba = ⟨ψ_b|H'|ψₐ⟩ = εħω/2` (`κ = mω/ħ`),
+the same computation as `example7_3_Wab` with the roles of `ψₐ⁰` and `ψ_b⁰` exchanged
+(the integrand is `ε m ω² (x ψ₀ψ₁)(y ψ₁ψ₀)`, the same product). -/
+theorem example7_3_Wba {ħ m ω ε : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    ∫ x : ℝ, ∫ y : ℝ, conj (psiB (m * ω / ħ) x y) * ((ε * m * ω ^ 2 * x * y : ℝ) : ℂ) *
+      psiA (m * ω / ħ) x y = ((ε * ħ * ω / 2 : ℝ) : ℂ) := by
+  have hκ : 0 < m * ω / ħ := by positivity
+  set κ := m * ω / ħ with hκdef
+  have hI := example7_3_integral_I hκ
+  have hin : ∀ x : ℝ, ∫ y : ℝ, conj (psiB κ x y) * ((ε * m * ω ^ 2 * x * y : ℝ) : ℂ) *
+      psiA κ x y = ((ε * m * ω ^ 2 * (x * osc0 κ x * osc1 κ x) : ℝ) : ℂ) *
+        ((Real.sqrt 2 / (2 * Real.sqrt κ) : ℝ) : ℂ) := by
+    intro x
+    have hpt : ∀ y : ℝ, conj (psiB κ x y) * ((ε * m * ω ^ 2 * x * y : ℝ) : ℂ) *
+        psiA κ x y = ((ε * m * ω ^ 2 * (x * osc0 κ x * osc1 κ x) : ℝ) : ℂ) *
+          ((y * osc0 κ y * osc1 κ y : ℝ) : ℂ) := by
+      intro y
+      unfold psiA psiB
+      rw [Complex.conj_ofReal]
+      push_cast
+      ring
+    simp only [hpt]
+    rw [integral_const_mul, integral_complex_ofReal, hI]
+  simp only [hin]
+  rw [integral_mul_const, integral_complex_ofReal, ← Complex.ofReal_mul]
+  congr 1
+  rw [integral_const_mul, hI]
+  have hL : (Real.sqrt 2 / (2 * Real.sqrt κ)) ^ 2 = 1 / (2 * κ) := by
+    rw [div_pow, mul_pow, Real.sq_sqrt (by norm_num), Real.sq_sqrt hκ.le]
+    ring
+  have hfac : ε * m * ω ^ 2 * (Real.sqrt 2 / (2 * Real.sqrt κ)) * (Real.sqrt 2 / (2 * Real.sqrt κ))
+      = ε * m * ω ^ 2 * (Real.sqrt 2 / (2 * Real.sqrt κ)) ^ 2 := by ring
+  rw [hfac, hL, hκdef]
+  field_simp
+
+/-- Griffiths Example 7.3, capstone: the full `2×2` matrix of `H' = εmω² xy` in the basis
+`(ψₐ⁰, ψ_b⁰)` (iterated integrals, `κ = mω/ħ`) is `W = [[0, c],[c, 0]]` with `c = εħω/2`.
+Combined with `eq7_34_eigen`, `(1, ±1)` are its eigenvectors with eigenvalues `±c`, i.e.
+the good states are `(ψₐ⁰ ± ψ_b⁰)/√2`, the combinations which Example 7.2 identified as the
+limits `ψ₀⁺ψ₁⁻`, `ψ₁⁺ψ₀⁻` (the link between the two examples is stated in the docstrings
+of `example7_2_limit_psi01` and `example7_2_limit_psi10`; it is not re-derived here). -/
+theorem example7_3_matrix {ħ m ω ε : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hω : 0 < ω) :
+    (!![∫ x : ℝ, ∫ y : ℝ, conj (psiA (m * ω / ħ) x y) * ((ε * m * ω ^ 2 * x * y : ℝ) : ℂ) *
+          psiA (m * ω / ħ) x y,
+        ∫ x : ℝ, ∫ y : ℝ, conj (psiA (m * ω / ħ) x y) * ((ε * m * ω ^ 2 * x * y : ℝ) : ℂ) *
+          psiB (m * ω / ħ) x y;
+        ∫ x : ℝ, ∫ y : ℝ, conj (psiB (m * ω / ħ) x y) * ((ε * m * ω ^ 2 * x * y : ℝ) : ℂ) *
+          psiA (m * ω / ħ) x y,
+        ∫ x : ℝ, ∫ y : ℝ, conj (psiB (m * ω / ħ) x y) * ((ε * m * ω ^ 2 * x * y : ℝ) : ℂ) *
+          psiB (m * ω / ħ) x y] : Matrix (Fin 2) (Fin 2) ℂ) =
+      !![(0 : ℂ), ((ε * ħ * ω / 2 : ℝ) : ℂ); ((ε * ħ * ω / 2 : ℝ) : ℂ), 0] := by
+  have hAA := example7_3_Waa ε m ω (m * ω / ħ)
+  have hBB := example7_3_Wbb ε m ω (m * ω / ħ)
+  have hAB := example7_3_Wab (ε := ε) hħ hm hω
+  have hBA := example7_3_Wba (ε := ε) hħ hm hω
+  ext i j
+  fin_cases i <;> fin_cases j
+  · simpa using hAA
+  · simpa using hAB
+  · simpa using hBA
+  · simpa using hBB
 
 end Example7_3
 
