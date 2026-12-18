@@ -670,7 +670,8 @@ theorem R21_inv_r3 {a : ℝ} (ha : 0 < a) :
   norm_num [Nat.factorial]
   field_simp
 
-/-- Squared radial function of `ψ_321`: `R_32(r)² = (4/(81√30)) a^{−3/2} (r/a)² e^{−r/3a}`. -/
+/-- Squared radial function of `ψ_321`: `R_32(r)² = (16/(6561·30·a⁷)) r⁴ e^{−2r/(3a)}`
+(the square of `R_32(r) = (4/(81√30)) a^{−3/2} (r/a)² e^{−r/3a}`). -/
 theorem R32_sq_eq {a : ℝ} (ha : 0 < a) (r : ℝ) :
     R32 a r ^ 2 = (16 / (6561 * 30 * a ^ 7)) * (r ^ 4 * Real.exp (-(2 / (3 * a)) * r)) := by
   have hs : Real.sqrt a ^ 2 = a := Real.sq_sqrt ha.le
@@ -1044,6 +1045,18 @@ theorem balmer_lines_ordering :
     fsCoeff 3 (3 / 2) - fsCoeff 2 (3 / 2) < fsCoeff 3 (5 / 2) - fsCoeff 2 (3 / 2) ∧
     fsCoeff 3 (5 / 2) - fsCoeff 2 (3 / 2) < fsCoeff 3 (1 / 2) - fsCoeff 2 (1 / 2) ∧
     fsCoeff 3 (1 / 2) - fsCoeff 2 (1 / 2) < fsCoeff 3 (3 / 2) - fsCoeff 2 (1 / 2) := by
+  unfold fsCoeff
+  norm_num
+
+/-- Problem 7.21 (spacings): the differences between adjacent transition energies of
+`balmer_lines_ordering`, in units of `α⁴mc²`, are `1/108, 1/324, 49/2592, 1/108`
+(the Hz conversions with `α⁴mc²/h ≈ 3.50·10¹¹ Hz` are numerical and not formalised). -/
+theorem balmer_fs_spacings :
+    (fsCoeff 3 (3 / 2) - fsCoeff 2 (3 / 2)) - (fsCoeff 3 (1 / 2) - fsCoeff 2 (3 / 2)) = 1 / 108 ∧
+    (fsCoeff 3 (5 / 2) - fsCoeff 2 (3 / 2)) - (fsCoeff 3 (3 / 2) - fsCoeff 2 (3 / 2)) = 1 / 324 ∧
+    (fsCoeff 3 (1 / 2) - fsCoeff 2 (1 / 2)) - (fsCoeff 3 (5 / 2) - fsCoeff 2 (3 / 2))
+      = 49 / 2592 ∧
+    (fsCoeff 3 (3 / 2) - fsCoeff 2 (1 / 2)) - (fsCoeff 3 (1 / 2) - fsCoeff 2 (1 / 2)) = 1 / 108 := by
   unfold fsCoeff
   norm_num
 
