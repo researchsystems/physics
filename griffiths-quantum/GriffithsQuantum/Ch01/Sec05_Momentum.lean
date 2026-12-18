@@ -56,9 +56,12 @@ theorem expectX_eq_1_28 (Ψ : ℝ → ℝ → ℂ) (t : ℝ) :
     expectX Ψ t = ∫ x, x * normSq (Ψ x t) := rfl
 
 /-- Griffiths Eq. (1.34): `⟨x⟩ = ∫ Ψ* [x] Ψ dx`, the position operator `x̂ = x`
-sandwiched between `Ψ*` and `Ψ`. Here `ψ` is a time slice `x ↦ Ψ(x,t)`. -/
+sandwiched between `Ψ*` and `Ψ`, equal to `⟨x⟩ = expectX` (Eq. 1.28) at time `0`.
+Here `ψ` is the time slice `x ↦ Ψ(x,t)`; the wave function is `(y, _) ↦ ψ y`, so the
+statement is time-independent. No integrability is needed. -/
 theorem eq_1_34_position (ψ : ℝ → ℂ) :
-    ∫ x, conj (ψ x) * xOp ψ x = ∫ x, ((x * normSq (ψ x) : ℝ) : ℂ) := by
+    ∫ x, conj (ψ x) * xOp ψ x = ((expectX (fun y _ => ψ y) 0 : ℝ) : ℂ) := by
+  rw [expectX_eq_1_28, ← integral_complex_ofReal]
   congr 1
   funext x
   rw [xOp]
@@ -76,6 +79,19 @@ theorem eq_1_35_momentum (ħ : ℝ) (Ψ : ℝ → ℝ → ℂ) (t : ℝ) :
 dynamical variable given as an operator `Qop` on functions of `x`. -/
 def expectOp (Qop : (ℝ → ℂ) → (ℝ → ℂ)) (ψ : ℝ → ℂ) : ℂ :=
   ∫ x, conj (ψ x) * Qop ψ x
+
+/-- Companion to Eq. (1.36) for a dynamical variable depending on `x` only (e.g. `V(x)`,
+`x²`, `∂V/∂x`): `⟨f(x)⟩ = ∫ Ψ* f(x) Ψ dx = ∫ f(x) |Ψ|² dx`. No integrability is needed,
+since both sides are integrals of pointwise-equal functions. -/
+theorem expectOp_function (f : ℝ → ℝ) (ψ : ℝ → ℂ) :
+    expectOp (fun φ x => (f x : ℂ) * φ x) ψ = ((∫ x, f x * normSq (ψ x) : ℝ) : ℂ) := by
+  unfold expectOp
+  rw [← integral_complex_ofReal]
+  congr 1
+  funext x
+  show conj (ψ x) * ((f x : ℂ) * ψ x) = ((f x * normSq (ψ x) : ℝ) : ℂ)
+  rw [Complex.ofReal_mul, Complex.normSq_eq_conj_mul_self]
+  ring
 
 /-- The momentum operator is `ℂ`-homogeneous: `p̂(c ψ) = c p̂ψ` (Griffiths Eq. 1.35
 operator `−iħ ∂/∂x`). -/
@@ -201,13 +217,13 @@ namespace Problem1_8
 
 
 /-- The phase factor `exp(−i V₀ t/ħ)` of Griffiths Problem 1.8. -/
-def momentumPhase (ħ V0 t : ℝ) : ℂ := exp (-I * V0 * t / ħ)
+def shiftPhase (ħ V0 t : ℝ) : ℂ := exp (-I * V0 * t / ħ)
 
 /-- `|exp(−i V₀ t/ħ)|² = 1` for real `ħ, V₀, t`. -/
-theorem momentumPhase_conj_mul (ħ V0 t : ℝ) :
-    conj (momentumPhase ħ V0 t) * momentumPhase ħ V0 t = 1 := by
-  have h : momentumPhase ħ V0 t = exp (((-(V0 * t / ħ)) : ℝ) * I) := by
-    unfold momentumPhase
+theorem shiftPhase_conj_mul (ħ V0 t : ℝ) :
+    conj (shiftPhase ħ V0 t) * shiftPhase ħ V0 t = 1 := by
+  have h : shiftPhase ħ V0 t = exp (((-(V0 * t / ħ)) : ℝ) * I) := by
+    unfold shiftPhase
     congr 1
     push_cast
     ring
@@ -218,20 +234,20 @@ theorem momentumPhase_conj_mul (ħ V0 t : ℝ) :
   rw [this, Complex.exp_zero]
 
 /-- The phase factor has derivative `(−iV₀/ħ) exp(−iV₀t/ħ)` in `t`. -/
-theorem momentumPhase_hasDerivAt (ħ V0 t : ℝ) :
-    HasDerivAt (fun s : ℝ => momentumPhase ħ V0 s)
-      ((-I * V0 / ħ) * momentumPhase ħ V0 t) t := by
+theorem shiftPhase_hasDerivAt (ħ V0 t : ℝ) :
+    HasDerivAt (fun s : ℝ => shiftPhase ħ V0 s)
+      ((-I * V0 / ħ) * shiftPhase ħ V0 t) t := by
   have hl : HasDerivAt (fun s : ℝ => (s : ℂ)) 1 t := by
     simpa using (hasDerivAt_id t).ofReal_comp
   have h2 := (hl.const_mul (-I * (V0 : ℂ) / (ħ : ℂ))).cexp
-  have hfun : (fun s : ℝ => momentumPhase ħ V0 s)
+  have hfun : (fun s : ℝ => shiftPhase ħ V0 s)
       = fun s : ℝ => exp ((-I * (V0 : ℂ) / (ħ : ℂ)) * (s : ℂ)) := by
     funext s
-    unfold momentumPhase
+    unfold shiftPhase
     congr 1
     ring
-  have hval : momentumPhase ħ V0 t = exp ((-I * (V0 : ℂ) / (ħ : ℂ)) * (t : ℂ)) := by
-    unfold momentumPhase
+  have hval : shiftPhase ħ V0 t = exp ((-I * (V0 : ℂ) / (ħ : ℂ)) * (t : ℂ)) := by
+    unfold shiftPhase
     congr 1
     ring
   rw [hfun, hval]
@@ -244,25 +260,25 @@ theorem problem1_8_phase (ħ m V0 : ℝ) (hħ : ħ ≠ 0) (V : ℝ → ℝ → �
     (hS : SchrodingerEq ħ m V Ψ)
     (hdt : ∀ x t, DifferentiableAt ℝ (fun s => Ψ x s) t) :
     SchrodingerEq ħ m (fun x t => V x t + V0)
-      (fun x t => momentumPhase ħ V0 t * Ψ x t) := by
+      (fun x t => shiftPhase ħ V0 t * Ψ x t) := by
   intro x t
-  have hpt : pdt (fun a b => momentumPhase ħ V0 b * Ψ a b) x t
-      = (-I * V0 / ħ) * momentumPhase ħ V0 t * Ψ x t
-        + momentumPhase ħ V0 t * pdt Ψ x t := by
-    have hd : HasDerivAt (fun s => momentumPhase ħ V0 s * Ψ x s)
-        ((-I * V0 / ħ) * momentumPhase ħ V0 t * Ψ x t
-          + momentumPhase ħ V0 t * deriv (fun s => Ψ x s) t) t :=
-      (momentumPhase_hasDerivAt ħ V0 t).mul (hdt x t).hasDerivAt
-    show deriv (fun s => momentumPhase ħ V0 s * Ψ x s) t = _
+  have hpt : pdt (fun a b => shiftPhase ħ V0 b * Ψ a b) x t
+      = (-I * V0 / ħ) * shiftPhase ħ V0 t * Ψ x t
+        + shiftPhase ħ V0 t * pdt Ψ x t := by
+    have hd : HasDerivAt (fun s => shiftPhase ħ V0 s * Ψ x s)
+        ((-I * V0 / ħ) * shiftPhase ħ V0 t * Ψ x t
+          + shiftPhase ħ V0 t * deriv (fun s => Ψ x s) t) t :=
+      (shiftPhase_hasDerivAt ħ V0 t).mul (hdt x t).hasDerivAt
+    show deriv (fun s => shiftPhase ħ V0 s * Ψ x s) t = _
     rw [hd.deriv]
     simp only [pdt]
-  have hx1 : ∀ y, pdx (fun a b => momentumPhase ħ V0 b * Ψ a b) y t
-      = momentumPhase ħ V0 t * pdx Ψ y t := by
+  have hx1 : ∀ y, pdx (fun a b => shiftPhase ħ V0 b * Ψ a b) y t
+      = shiftPhase ħ V0 t * pdx Ψ y t := by
     intro y
-    show deriv (fun z => momentumPhase ħ V0 t * Ψ z t) y = _
+    show deriv (fun z => shiftPhase ħ V0 t * Ψ z t) y = _
     exact deriv_const_mul_field _
-  have hx2 : pdx2 (fun a b => momentumPhase ħ V0 b * Ψ a b) x t
-      = momentumPhase ħ V0 t * pdx2 Ψ x t := by
+  have hx2 : pdx2 (fun a b => shiftPhase ħ V0 b * Ψ a b) x t
+      = shiftPhase ħ V0 t * pdx2 Ψ x t := by
     unfold pdx2
     simp only [hx1]
     exact deriv_const_mul_field _
@@ -271,12 +287,12 @@ theorem problem1_8_phase (ħ m V0 : ℝ) (hħ : ħ ≠ 0) (V : ℝ → ℝ → �
   have hk : (I : ℂ) * ħ * (-I * V0 / ħ) = V0 := by
     linear_combination (-(V0 : ℂ) * (ħ : ℂ) * (ħ : ℂ)⁻¹) * Complex.I_sq + (V0 : ℂ) * hħinv
   have hS' := hS x t
-  show I * ħ * pdt (fun a b => momentumPhase ħ V0 b * Ψ a b) x t
-      = -((ħ : ℂ) ^ 2 / (2 * m)) * pdx2 (fun a b => momentumPhase ħ V0 b * Ψ a b) x t
-        + (((V x t + V0 : ℝ)) : ℂ) * (momentumPhase ħ V0 t * Ψ x t)
+  show I * ħ * pdt (fun a b => shiftPhase ħ V0 b * Ψ a b) x t
+      = -((ħ : ℂ) ^ 2 / (2 * m)) * pdx2 (fun a b => shiftPhase ħ V0 b * Ψ a b) x t
+        + (((V x t + V0 : ℝ)) : ℂ) * (shiftPhase ħ V0 t * Ψ x t)
   rw [hpt, hx2]
   push_cast
-  linear_combination (momentumPhase ħ V0 t) * hS' + (momentumPhase ħ V0 t * Ψ x t) * hk
+  linear_combination (shiftPhase ħ V0 t) * hS' + (shiftPhase ħ V0 t * Ψ x t) * hk
 
 /-- Griffiths Problem 1.8 (effect on expectation values): multiplying the state by a
 constant phase `c` with `|c| = 1` leaves `⟨Q⟩` unchanged, for any operator `Q̂` that is
@@ -295,26 +311,26 @@ theorem problem1_8_expect_invariant (Qop : (ℝ → ℂ) → (ℝ → ℂ))
 /-- Griffiths Problem 1.8: for the constant-shifted potential, the expectation value of
 momentum is unchanged, `⟨p⟩ = ∫ Ψ* (−iħ∂/∂x) Ψ dx` is the same for `e^{−iV₀t/ħ}Ψ`. -/
 theorem problem1_8_momentum_invariant (ħ V0 : ℝ) (Ψ : ℝ → ℝ → ℂ) (t : ℝ) :
-    expectP ħ (fun a b => momentumPhase ħ V0 b * Ψ a b) t = expectP ħ Ψ t := by
+    expectP ħ (fun a b => shiftPhase ħ V0 b * Ψ a b) t = expectP ħ Ψ t := by
   have key := problem1_8_expect_invariant (pOp ħ) (fun c ψ => pOp_const_mul ħ c ψ)
-    (momentumPhase ħ V0 t) (momentumPhase_conj_mul ħ V0 t) (fun y => Ψ y t)
-  show expectOp (pOp ħ) (fun y => momentumPhase ħ V0 t * Ψ y t) = expectOp (pOp ħ) (fun y => Ψ y t)
+    (shiftPhase ħ V0 t) (shiftPhase_conj_mul ħ V0 t) (fun y => Ψ y t)
+  show expectOp (pOp ħ) (fun y => shiftPhase ħ V0 t * Ψ y t) = expectOp (pOp ħ) (fun y => Ψ y t)
   exact key
 
 /-- `|e^{−iV₀t/ħ}|² = 1` in `normSq` form. -/
-theorem momentumPhase_normSq (ħ V0 t : ℝ) : normSq (momentumPhase ħ V0 t) = 1 := by
-  have h := momentumPhase_conj_mul ħ V0 t
+theorem shiftPhase_normSq (ħ V0 t : ℝ) : normSq (shiftPhase ħ V0 t) = 1 := by
+  have h := shiftPhase_conj_mul ħ V0 t
   rw [← Complex.normSq_eq_conj_mul_self] at h
   exact_mod_cast h
 
 /-- Problem 1.8, effect on `⟨x⟩`: `⟨x⟩ = ∫ x |Ψ|² dx` (Eq. 1.28) is unchanged by the phase
 `e^{−iV₀t/ħ}`, since the phase has modulus one. -/
 theorem problem1_8_expectX_invariant (ħ V0 : ℝ) (Ψ : ℝ → ℝ → ℂ) (t : ℝ) :
-    expectX (fun a b => momentumPhase ħ V0 b * Ψ a b) t = expectX Ψ t := by
+    expectX (fun a b => shiftPhase ħ V0 b * Ψ a b) t = expectX Ψ t := by
   unfold expectX probDensity
   congr 1
   funext x
-  simp only [Complex.normSq_mul, momentumPhase_normSq, one_mul]
+  simp only [Complex.normSq_mul, shiftPhase_normSq, one_mul]
 
 /-- The kinetic-energy operator `(1/2m) p̂²` of Eq. (1.37), as a function of `ψ`. -/
 def kineticOp (ħ m : ℝ) (φ : ℝ → ℂ) : ℝ → ℂ :=
@@ -329,20 +345,20 @@ theorem kineticOp_const_mul (ħ m : ℝ) (c : ℂ) (ψ : ℝ → ℂ) :
 
 /-- Problem 1.8, effect on `⟨T⟩` (Eq. 1.37): the phase `e^{−iV₀t/ħ}` leaves `⟨T⟩` unchanged. -/
 theorem problem1_8_kinetic_invariant (ħ m V0 : ℝ) (Ψ : ℝ → ℝ → ℂ) (t : ℝ) :
-    expectOp (kineticOp ħ m) (fun x => momentumPhase ħ V0 t * Ψ x t)
+    expectOp (kineticOp ħ m) (fun x => shiftPhase ħ V0 t * Ψ x t)
       = expectOp (kineticOp ħ m) (fun x => Ψ x t) :=
   problem1_8_expect_invariant (kineticOp ħ m) (kineticOp_const_mul ħ m)
-    (momentumPhase ħ V0 t) (momentumPhase_conj_mul ħ V0 t) (fun x => Ψ x t)
+    (shiftPhase ħ V0 t) (shiftPhase_conj_mul ħ V0 t) (fun x => Ψ x t)
 
 /-- Griffiths Problem 1.8, summary. If `Ψ` solves the Schrödinger equation with potential `V`,
 then `e^{−iV₀t/ħ} Ψ` solves it with potential `V + V₀` (phase factor), and at every time it has the
 same `⟨x⟩`, `⟨p⟩` and `⟨T⟩` as `Ψ`. -/
 theorem problem1_8_summary (ħ m V0 : ℝ) (hħ : ħ ≠ 0) (V : ℝ → ℝ → ℝ) (Ψ : ℝ → ℝ → ℂ)
     (hS : SchrodingerEq ħ m V Ψ) (hdt : ∀ x t, DifferentiableAt ℝ (fun s => Ψ x s) t) :
-    SchrodingerEq ħ m (fun x t => V x t + V0) (fun x t => momentumPhase ħ V0 t * Ψ x t) ∧
-    ∀ t, expectX (fun a b => momentumPhase ħ V0 b * Ψ a b) t = expectX Ψ t ∧
-      expectP ħ (fun a b => momentumPhase ħ V0 b * Ψ a b) t = expectP ħ Ψ t ∧
-      expectOp (kineticOp ħ m) (fun x => momentumPhase ħ V0 t * Ψ x t)
+    SchrodingerEq ħ m (fun x t => V x t + V0) (fun x t => shiftPhase ħ V0 t * Ψ x t) ∧
+    ∀ t, expectX (fun a b => shiftPhase ħ V0 b * Ψ a b) t = expectX Ψ t ∧
+      expectP ħ (fun a b => shiftPhase ħ V0 b * Ψ a b) t = expectP ħ Ψ t ∧
+      expectOp (kineticOp ħ m) (fun x => shiftPhase ħ V0 t * Ψ x t)
         = expectOp (kineticOp ħ m) (fun x => Ψ x t) :=
   ⟨problem1_8_phase ħ m V0 hħ V Ψ hS hdt, fun t =>
     ⟨problem1_8_expectX_invariant ħ V0 Ψ t, problem1_8_momentum_invariant ħ V0 Ψ t,
@@ -655,6 +671,36 @@ theorem eq_1_33_momentum (ħ m : ℝ) (V : ℝ → ℝ → ℝ) (Ψ : ℝ → �
   rw [hint, h31]
   field_simp
 
+/-! ## Problem 1.6 (discursive; skipped as a question, with a supporting corollary)
+
+Problem 1.6 asks why one cannot simply integrate `∂|Ψ|²/∂t` by parts in `t` to conclude
+`d⟨x⟩/dt = 0`. We do not formalise the discursive answer. The corollary below shows the
+conclusion is false in general: whenever `⟨p⟩ ≠ 0`, `d⟨x⟩/dt ≠ 0`, by Eq. (1.33). -/
+
+/-- Supporting corollary for Problem 1.6: under the hypotheses of `eq_1_33_momentum`, if
+`⟨p⟩ ≠ 0` at time `t` then `d⟨x⟩/dt ≠ 0` at `t`. -/
+theorem problem1_6_ddt_expectX_ne_zero (ħ m : ℝ) (V : ℝ → ℝ → ℝ) (Ψ : ℝ → ℝ → ℂ)
+    (hħ : ħ ≠ 0) (hm : m ≠ 0) (hS : SchrodingerEq ħ m V Ψ)
+    (hC : ∀ t, ContDiff ℝ 2 (fun y => Ψ y t))
+    (hdt : ∀ x t, DifferentiableAt ℝ (fun s => Ψ x s) t)
+    (hdiff : ∀ t, HasDerivAt (fun s => expectX Ψ s)
+      (∫ x, x * deriv (fun s => probDensity Ψ x s) t) t)
+    (hA : ∀ t, Integrable (fun y => conj (Ψ y t) * pdx Ψ y t))
+    (hK : ∀ t, Integrable (fun y => conj (pdx Ψ y t) * Ψ y t))
+    (hρb : ∀ t, Tendsto (fun y => conj (Ψ y t) * Ψ y t) atBot (𝓝 0) ∧
+      Tendsto (fun y => conj (Ψ y t) * Ψ y t) atTop (𝓝 0))
+    (hxJ' : ∀ t, Integrable (fun y => y * deriv (fun z => probCurrent ħ m Ψ z t) y))
+    (hxJb : ∀ t, Tendsto (fun y => y * probCurrent ħ m Ψ y t) atBot (𝓝 0) ∧
+      Tendsto (fun y => y * probCurrent ħ m Ψ y t) atTop (𝓝 0))
+    (t : ℝ) (hp : expectP ħ Ψ t ≠ 0) :
+    deriv (fun s => expectX Ψ s) t ≠ 0 := by
+  intro h0
+  apply hp
+  rw [← eq_1_33_momentum ħ m V Ψ hħ hm hS hC hdt hdiff hA hK hρb hxJ' hxJb t]
+  unfold expectVelocity
+  rw [h0]
+  simp
+
 /-! ## Problem 1.7: Ehrenfest's theorem for momentum (Eq. 1.38) -/
 
 namespace Problem1_7
@@ -787,6 +833,31 @@ theorem ehrenfest_momentum (ħ m : ℝ) (V : ℝ → ℝ → ℝ) (Ψ : ℝ → 
   rw [(hdiffP t).deriv, hcongr, MeasureTheory.integral_sub ((hDint t).const_mul _) (hVint t),
     MeasureTheory.integral_const_mul, hGint]
   simp
+
+/-- Eq. (1.38) in the sandwich form of Eq. (1.36): `d⟨p⟩/dt = −⟨∂V/∂x⟩`, where the dynamical
+variable `∂V/∂x` is the operator `φ ↦ (∂V/∂x) φ` (a function of `x` only, see `expectOp_function`).
+Same hypotheses as `ehrenfest_momentum`. -/
+theorem ehrenfest_momentum_expectOp (ħ m : ℝ) (V : ℝ → ℝ → ℝ) (Ψ : ℝ → ℝ → ℂ)
+    (hħ : ħ ≠ 0) (hm : m ≠ 0) (hS : SchrodingerEq ħ m V Ψ)
+    (hC3 : ∀ t, ContDiff ℝ 3 (fun y => Ψ y t))
+    (hVd : ∀ t, Differentiable ℝ (fun y => V y t))
+    (hmix : ∀ x t, deriv (fun s => pdx Ψ x s) t = deriv (fun y => pdt Ψ y t) x)
+    (hdiffP : ∀ t, HasDerivAt (fun s => expectP ħ Ψ s)
+      (∫ x, (conj (pdt Ψ x t) * (-I * ħ * pdx Ψ x t)
+        + conj (Ψ x t) * (-I * ħ * deriv (fun s => pdx Ψ x s) t))) t)
+    (hGb : ∀ t, Tendsto (fun y => conj (Ψ y t) * pdx2 Ψ y t - conj (pdx Ψ y t) * pdx Ψ y t)
+        atBot (𝓝 0) ∧
+      Tendsto (fun y => conj (Ψ y t) * pdx2 Ψ y t - conj (pdx Ψ y t) * pdx Ψ y t) atTop (𝓝 0))
+    (hDint : ∀ t, Integrable (fun x => conj (Ψ x t) * deriv (fun y => pdx2 Ψ y t) x
+        - conj (pdx2 Ψ x t) * pdx Ψ x t))
+    (hVint : ∀ t, Integrable (fun x => conj (Ψ x t) * ((deriv (fun z => V z t) x : ℝ) : ℂ)
+        * Ψ x t))
+    (t : ℝ) :
+    deriv (fun s => expectP ħ Ψ s) t
+      = -expectOp (fun φ x => ((deriv (fun z => V z t) x : ℝ) : ℂ) * φ x) (fun x => Ψ x t) := by
+  rw [ehrenfest_momentum ħ m V Ψ hħ hm hS hC3 hVd hmix hdiffP hGb hDint hVint t]
+  unfold expectOp
+  simp only [mul_assoc]
 
 /-- Problem 1.7, Eq. (1.38) with the expectation value written with `|Ψ|²`:
 `d⟨p⟩/dt = −∫ (∂V/∂x)|Ψ|² dx`, because `Ψ* (∂V/∂x) Ψ = (∂V/∂x)|Ψ|²`. Same hypotheses as
