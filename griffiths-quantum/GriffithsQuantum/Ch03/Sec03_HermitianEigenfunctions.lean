@@ -451,6 +451,23 @@ theorem problem3_7b_orthogonal :
     linear_combination h1 - h2
   exact (mul_eq_zero.mp h3).resolve_left two_ne_zero
 
+/-- Griffiths Problem 3.7(b): the two combinations are genuinely nonzero, so `f + g` and `f − g`
+are a pair of nonzero, orthogonal eigenfunctions (not the trivial zero function). Evaluating
+`f + g` at `0` gives `2`, and `f − g` at `1` gives `e − e⁻¹ ≠ 0`. -/
+theorem problem3_7b_nonzero : comboPlus ≠ 0 ∧ comboMinus ≠ 0 := by
+  constructor
+  · intro h
+    have h0 := congrFun h 0
+    simp [comboPlus, expPlus, expMinus] at h0
+  · intro h
+    have h1 := congrFun h 1
+    simp only [comboMinus, expPlus, expMinus, Pi.zero_apply] at h1
+    have he : Real.exp 1 = Real.exp (-1) := by
+      have := sub_eq_zero.mp h1
+      exact_mod_cast this
+    have := Real.exp_injective he
+    norm_num at this
+
 end ExpPair
 
 /-! ## Periodic functions: Problem 3.8(b) and auxiliary lemmas -/
@@ -668,7 +685,9 @@ open scoped FourierTransform in
 `f_p(x) = e^{ipx/ħ}/√(2πħ)` (Eq. 3.32) with real eigenvalues. For a Schwartz function `f`, the
 coefficient `c(p) = ⟨f_p|f⟩ = (1/√2πħ) ∫ e^{−ipy/ħ} f(y) dy` (Eq. 3.35) reconstructs `f`:
 `f(x) = ∫ c(p) f_p(x) dp` (Eq. 3.34). Proved from Fourier inversion for Schwartz functions
-(Mathlib `Continuous.fourierInv_fourier_eq`) and the change of variables `w = p/(2πħ)`. -/
+(Mathlib `Continuous.fourierInv_fourier_eq`) and the change of variables `w = p/(2πħ)`.
+This is a special case of the book's Eq. (3.34), which is stated for any square-integrable `f`;
+the square-integrable (Plancherel) version is not formalised here. -/
 theorem momentumCompleteness (ħ : ℝ) (hħ : 0 < ħ) (f : SchwartzMap ℝ ℂ) (x : ℝ) :
     f x = ∫ p : ℝ, (1 / Real.sqrt (2 * π * ħ) : ℂ) *
         (∫ y : ℝ, (1 / Real.sqrt (2 * π * ħ) : ℂ) * exp (-I * (p : ℂ) * (y : ℂ) / (ħ : ℂ)) * f y)
@@ -877,8 +896,7 @@ section Position
 `x̂ g_y = y g_y`. The Dirac delta is modelled by the Dirac measure `δ_y = Measure.dirac y`, which
 acts on test functions by integration (a distribution); the eigenvalue equation holds in the sense
 of distributions: for every test function `χ`, `∫ x χ(x) dδ_y(x) = y ∫ χ dδ_y`. (Both sides equal
-`y χ(y)`.) This replaces the earlier formulation through an abstract sifting kernel, which was
-unsatisfiable: no function `D(x,y)` acts as `δ(x−y)` on all test functions. -/
+`y χ(y)`.) -/
 theorem example33_eigen (y : ℝ) (χ : ℝ → ℂ) :
     ∫ x : ℝ, (x : ℂ) * χ x ∂(Measure.dirac y) = (y : ℂ) * ∫ x : ℝ, χ x ∂(Measure.dirac y) := by
   rw [integral_dirac, integral_dirac]
@@ -919,11 +937,12 @@ end Position
 section Problem39
 
 /-- Energy levels of the infinite square well of width `a` and particle mass `m` (Griffiths
-Section 2.2): `E_n = n²π²ħ²/(2ma²)`. -/
+Section 2.2): `E_n = n²π²ħ²/(2ma²)` for the level number `n = 1, 2, 3, …`. -/
 def infWellEnergy (ħ m a : ℝ) (n : ℕ) : ℝ := (n : ℝ) ^ 2 * (π ^ 2 * ħ ^ 2 / (2 * m * a ^ 2))
 
-/-- Stationary states of the infinite square well (Griffiths Section 2.2, `ψ_n(x) = √(2/a) sin(nπx/a)`
-inside the well); they vanish at and beyond the walls. -/
+/-- Stationary states of the infinite square well (Griffiths Eq. 2.31): `ψ_n(x) = √(2/a) sin(nπx/a)`.
+The formula is used for all real `x`; it is the book's wavefunction on `[0, a]`, and the
+Schrödinger equation is only claimed inside the well. -/
 def infWellState (a : ℝ) (n : ℕ) (x : ℝ) : ℂ :=
   ((Real.sqrt (2 / a) * Real.sin ((n : ℝ) * π * x / a) : ℝ) : ℂ)
 
@@ -965,35 +984,36 @@ lemma infWellState_deriv_deriv (a : ℝ) (n : ℕ) (x : ℝ) :
   push_cast
   ring
 
-/-- Griffiths Problem 3.9(a) (discrete spectrum, witnessed by the infinite square well): for
-`ħ, m, a > 0` the energies `E_n` are strictly increasing and unbounded (so the spectrum is discrete),
-the stationary states vanish at the walls `x = 0` and `x = a`, and inside the well each `ψ_n` solves
-`−(ħ²/2m) ψ_n'' = E_n ψ_n`. -/
+/-- Griffiths Problem 3.9(a), witnessed by the infinite square well (Chapter 2): the levels
+`E_n` (`n ≥ 1`) are strictly increasing and unbounded, the stationary states `ψ_n` vanish at the walls
+`x = 0` and `x = a`, and inside the well each `ψ_n` solves `−(ħ²/2m) ψ_n'' = E_n ψ_n`. The further
+claims that these are the only eigenvalues (discrete spectrum) and that the `ψ_n` are orthonormal are
+not proved here. -/
 theorem problem3_9a {ħ m a : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (ha : 0 < a) :
-    StrictMono (infWellEnergy ħ m a) ∧ Tendsto (infWellEnergy ħ m a) atTop atTop ∧
-    (∀ n : ℕ, infWellState a n 0 = 0 ∧ infWellState a n a = 0) ∧
-    (∀ n : ℕ, ∀ x ∈ Ioo 0 a,
+    StrictMonoOn (infWellEnergy ħ m a) (Set.Ici 1) ∧ Tendsto (infWellEnergy ħ m a) atTop atTop ∧
+    (∀ n : ℕ, 1 ≤ n → infWellState a n 0 = 0 ∧ infWellState a n a = 0) ∧
+    (∀ n : ℕ, 1 ≤ n → ∀ x ∈ Ioo 0 a,
       hamiltonian ħ m (fun _ => 0) (infWellState a n) x
         = (infWellEnergy ħ m a n : ℂ) * infWellState a n x) := by
   have hc : 0 < π ^ 2 * ħ ^ 2 / (2 * m * a ^ 2) := by positivity
   have hE : infWellEnergy ħ m a = fun n : ℕ => (n : ℝ) ^ 2 * (π ^ 2 * ħ ^ 2 / (2 * m * a ^ 2)) :=
     rfl
   refine ⟨?_, ?_, ?_, ?_⟩
-  · intro i j hij
-    rw [hE]
+  · intro i hi j _ hij
+    have hi1 : (1 : ℝ) ≤ i := by exact_mod_cast (Set.mem_Ici.mp hi)
     have hij' : (i : ℝ) < j := Nat.cast_lt.mpr hij
-    have hi0 : (0 : ℝ) ≤ i := Nat.cast_nonneg i
     have hsq : (i : ℝ) ^ 2 < (j : ℝ) ^ 2 := by nlinarith
+    rw [hE]
     exact mul_lt_mul_of_pos_right hsq hc
   · rw [hE]
     exact ((tendsto_pow_atTop two_ne_zero).comp tendsto_natCast_atTop_atTop).atTop_mul_const hc
-  · intro n
+  · intro n _
     have h0 : infWellState a n 0 = 0 := by simp [infWellState]
     have ha' : infWellState a n a = 0 := by
       have e : (n : ℝ) * π * a / a = (n : ℝ) * π := by field_simp
       simp only [infWellState, e, Real.sin_nat_mul_pi, mul_zero, ofReal_zero]
     exact ⟨h0, ha'⟩
-  · intro n x _
+  · intro n _ x _
     rw [hamiltonian, infWellState_deriv_deriv]
     have hm0 : (m : ℂ) ≠ 0 := by exact_mod_cast hm.ne'
     have ha0 : (a : ℂ) ≠ 0 := by exact_mod_cast ha.ne'
@@ -1002,14 +1022,12 @@ theorem problem3_9a {ħ m a : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (ha : 0 < a) :
     field_simp
     ring
 
-/-- The free-particle plane wave `ψ_k(x) = e^{ikx}` (Griffiths Problem 3.9(b)). -/
+/-- The free-particle plane wave `ψ_k(x) = e^{ikx}`. -/
 def freePlaneWave (k : ℝ) (x : ℝ) : ℂ := exp (I * (k : ℂ) * (x : ℂ))
 
 /-- Second derivative of the plane wave: `ψ_k'' = −k² ψ_k`. -/
 lemma freePlaneWave_deriv_deriv (k x : ℝ) :
     deriv (deriv (freePlaneWave k)) x = -(k : ℂ) ^ 2 * freePlaneWave k x := by
-  have hl : HasDerivAt (fun y : ℝ => (y : ℂ)) 1 x := by
-    simpa using (hasDerivAt_id x).ofReal_comp
   have h1 : ∀ y : ℝ, HasDerivAt (freePlaneWave k) (I * (k : ℂ) * freePlaneWave k y) y := by
     intro y
     have hly : HasDerivAt (fun z : ℝ => (z : ℂ)) 1 y := by
@@ -1023,10 +1041,10 @@ lemma freePlaneWave_deriv_deriv (k x : ℝ) :
   rw [hd, ((h1 x).const_mul (I * (k : ℂ))).deriv]
   linear_combination ((k : ℂ) ^ 2 * freePlaneWave k x) * I_sq'
 
-/-- Griffiths Problem 3.9(b) (continuous spectrum, witnessed by the free particle): for `ħ, m > 0`
-and every energy `E ≥ 0`, the plane wave `ψ(x) = e^{ikx}` with `k = √(2mE)/ħ` is a nonzero solution of
-the time-independent Schrödinger equation `Ĥψ = Eψ` with `V = 0`, and it is not square integrable. -/
-theorem problem3_9b {ħ m : ℝ} (hħ : 0 < ħ) (hm : 0 < m) :
+/-- Illustration only, **excluded by Problem 3.9(b)** (which asks for a Hamiltonian other than the
+free particle). For `ħ, m > 0` and every energy `E ≥ 0`, the plane wave `ψ(x) = e^{ikx}` with
+`k = √(2mE)/ħ` is a nonzero solution of `Ĥψ = Eψ` with `V = 0`, and it is not square integrable. -/
+theorem freeParticle_illustration {ħ m : ℝ} (hħ : 0 < ħ) (hm : 0 < m) :
     ∀ E : ℝ, 0 ≤ E → ∃ ψ : ℝ → ℂ, ψ ≠ 0 ∧
       (∀ x : ℝ, hamiltonian ħ m (fun _ => 0) ψ x = (E : ℂ) * ψ x) ∧
       ¬ Integrable (fun x : ℝ => ‖ψ x‖ ^ 2) := by
@@ -1062,22 +1080,175 @@ theorem problem3_9b {ħ m : ℝ} (hħ : 0 < ħ) (hm : 0 < m) :
     rw [hfun]
     exact momentum_not_square_integrable_complex ħ ((ħ * k : ℝ) : ℂ) 1 one_ne_zero
 
-/-- Griffiths Problem 3.9(c) (statement only): the finite square well `V = −V₀` for `|x| < a/2`,
-`V = 0` otherwise (the book's Section 2.6 example), has both parts of its spectrum. For
-`ħ, m, V₀, a > 0`: (i) there is a bound state, an energy `E` with `−V₀ < E < 0` and a normalisable,
-`C¹` solution of the Schrödinger equation off the walls `|x| = a/2`; (ii) for every `E > 0` there is a
-non-normalisable, `C¹` solution (the continuum). The matching conditions at the walls are the `C¹`
-requirement; the transcendental bound-state equations are not formalised. -/
-def problem3_9c_statement (ħ m V₀ a : ℝ) : Prop :=
-  0 < ħ → 0 < m → 0 < V₀ → 0 < a →
-  (∃ E : ℝ, -V₀ < E ∧ E < 0 ∧ ∃ ψ : ℝ → ℂ, ψ ≠ 0 ∧ Differentiable ℝ ψ ∧ Continuous (deriv ψ) ∧
-      (∀ x : ℝ, |x| ≠ a / 2 → hamiltonian ħ m (fun y => if |y| < a / 2 then -V₀ else 0) ψ x
-        = (E : ℂ) * ψ x) ∧
-      Integrable (fun x : ℝ => ‖ψ x‖ ^ 2)) ∧
-  (∀ E : ℝ, 0 < E → ∃ ψ : ℝ → ℂ, ψ ≠ 0 ∧ Differentiable ℝ ψ ∧ Continuous (deriv ψ) ∧
-      (∀ x : ℝ, |x| ≠ a / 2 → hamiltonian ħ m (fun y => if |y| < a / 2 then -V₀ else 0) ψ x
-        = (E : ℂ) * ψ x) ∧
+/-- Griffiths Section 2.5 (the delta-function potential `V(x) = c δ(x)`), written without
+distributions. `DeltaTISE ħ m c E ψ` says: `ψ` is `C²` off the origin and solves
+`−(ħ²/2m) ψ'' = E ψ` there; `ψ` is continuous at `0`; its derivative has one-sided limits
+`dp` (from the right) and `dm` (from the left) at `0` with the jump condition
+`dp − dm = (2mc/ħ²) ψ(0)`, which is the integral of the Schrödinger equation across the spike. -/
+def DeltaTISE (ħ m c E : ℝ) (ψ : ℝ → ℂ) : Prop :=
+  ContDiffOn ℝ 2 ψ {0}ᶜ ∧
+  (∀ x : ℝ, x ≠ 0 → -((ħ : ℂ) ^ 2 / (2 * (m : ℂ))) * deriv (deriv ψ) x = (E : ℂ) * ψ x) ∧
+  ContinuousAt ψ 0 ∧
+  ∃ dp dm : ℂ, Tendsto (deriv ψ) (𝓝[>] 0) (𝓝 dp) ∧ Tendsto (deriv ψ) (𝓝[<] 0) (𝓝 dm) ∧
+    dp - dm = (2 * (m : ℂ) * (c : ℂ) / (ħ : ℂ) ^ 2) * ψ 0
+
+/-- Griffiths Problem 3.9(b) (statement only; the proof needs the scattering and bound-state analysis
+of the delta barrier, which is not formalised). Witness: the repulsive delta barrier `V = α δ(x)`,
+`α > 0` (Section 2.5). Its spectrum is purely continuous: for every `E ≥ 0` there is a nonzero
+non-normalisable solution of the time-independent Schrödinger equation, and for every `E < 0` there
+is no nonzero normalisable solution (no bound state). -/
+def problem3_9b_statement (ħ m α : ℝ) : Prop :=
+  0 < ħ → 0 < m → 0 < α →
+  (∀ E : ℝ, 0 ≤ E → ∃ ψ : ℝ → ℂ, ψ ≠ 0 ∧ DeltaTISE ħ m α E ψ ∧
+      ¬ Integrable (fun x : ℝ => ‖ψ x‖ ^ 2)) ∧
+  (∀ E : ℝ, E < 0 → ∀ ψ : ℝ → ℂ, DeltaTISE ħ m α E ψ → ψ ≠ 0 →
       ¬ Integrable (fun x : ℝ => ‖ψ x‖ ^ 2))
+
+/-- `ψ(x) = e^{−κ|x|}` as a complex function: the bound state of Problem 3.9(c). -/
+def bsWave (κ x : ℝ) : ℂ := ((Real.exp (-κ * |x|) : ℝ) : ℂ)
+
+/-- On `x > 0` the bound state is `e^{−κx}`, eventually near `x`. -/
+lemma bsWave_pos_eventually {κ x : ℝ} (hx : 0 < x) :
+    bsWave κ =ᶠ[𝓝 x] fun y : ℝ => ((Real.exp (-κ * y) : ℝ) : ℂ) := by
+  filter_upwards [Ioi_mem_nhds hx] with y hy
+  simp [bsWave, abs_of_pos (Set.mem_Ioi.mp hy)]
+
+/-- On `x < 0` the bound state is `e^{κx}`, eventually near `x`. -/
+lemma bsWave_neg_eventually {κ x : ℝ} (hx : x < 0) :
+    bsWave κ =ᶠ[𝓝 x] fun y : ℝ => ((Real.exp (κ * y) : ℝ) : ℂ) := by
+  filter_upwards [Iio_mem_nhds hx] with y hy
+  have hy' : y < 0 := Set.mem_Iio.mp hy
+  simp [bsWave, abs_of_neg hy']
+
+/-- `y ↦ d e^{c y}` (complex-valued, `c, d` real) has derivative `d c e^{c x}`. -/
+lemma hasDerivAt_scaledExp (c d x : ℝ) :
+    HasDerivAt (fun y : ℝ => ((d * Real.exp (c * y) : ℝ) : ℂ))
+      (((d * (c * Real.exp (c * x)) : ℝ)) : ℂ) x := by
+  have h := ((((hasDerivAt_id' x).const_mul c).exp).const_mul d).ofReal_comp
+  convert h using 1
+  congr 1
+  ring
+
+lemma deriv_bsWave_pos {κ x : ℝ} (hx : 0 < x) :
+    deriv (bsWave κ) =ᶠ[𝓝 x] fun y : ℝ => ((-κ * Real.exp (-κ * y) : ℝ) : ℂ) := by
+  have h2 : deriv (fun y : ℝ => ((Real.exp (-κ * y) : ℝ) : ℂ))
+      = fun y : ℝ => ((-κ * Real.exp (-κ * y) : ℝ) : ℂ) := by
+    funext y
+    have h := hasDerivAt_scaledExp (-κ) 1 y
+    simp only [one_mul] at h
+    exact h.deriv
+  have h1 := (bsWave_pos_eventually (κ := κ) hx).deriv
+  rw [h2] at h1
+  exact h1
+
+lemma deriv_bsWave_neg {κ x : ℝ} (hx : x < 0) :
+    deriv (bsWave κ) =ᶠ[𝓝 x] fun y : ℝ => ((κ * Real.exp (κ * y) : ℝ) : ℂ) := by
+  have h2 : deriv (fun y : ℝ => ((Real.exp (κ * y) : ℝ) : ℂ))
+      = fun y : ℝ => ((κ * Real.exp (κ * y) : ℝ) : ℂ) := by
+    funext y
+    have h := hasDerivAt_scaledExp κ 1 y
+    simp only [one_mul] at h
+    exact h.deriv
+  have h1 := (bsWave_neg_eventually (κ := κ) hx).deriv
+  rw [h2] at h1
+  exact h1
+
+lemma deriv_deriv_bsWave_pos {κ x : ℝ} (hx : 0 < x) :
+    deriv (deriv (bsWave κ)) x = ((-κ * (-κ * Real.exp (-κ * x)) : ℝ) : ℂ) := by
+  rw [(deriv_bsWave_pos hx).deriv_eq]
+  exact (hasDerivAt_scaledExp (-κ) (-κ) x).deriv
+
+lemma deriv_deriv_bsWave_neg {κ x : ℝ} (hx : x < 0) :
+    deriv (deriv (bsWave κ)) x = ((κ * (κ * Real.exp (κ * x)) : ℝ) : ℂ) := by
+  rw [(deriv_bsWave_neg hx).deriv_eq]
+  exact (hasDerivAt_scaledExp κ κ x).deriv
+
+lemma contDiff_expPiece (c : ℝ) : ContDiff ℝ 2 (fun y : ℝ => ((Real.exp (c * y) : ℝ) : ℂ)) := by
+  have h1 : ContDiff ℝ 2 (fun y : ℝ => Real.exp (c * y)) :=
+    Real.contDiff_exp.comp (contDiff_const.mul contDiff_id)
+  exact Complex.ofRealCLM.contDiff.comp h1
+
+/-- `e^{−b|x|}` is integrable on `ℝ` for `b > 0`. -/
+lemma integrable_exp_neg_abs {b : ℝ} (hb : 0 < b) :
+    Integrable (fun x : ℝ => Real.exp (-b * |x|)) := by
+  have hA : IntegrableOn (fun x : ℝ => Real.exp (-b * x)) (Set.Ioi 0) :=
+    exp_neg_integrableOn_Ioi 0 hb
+  have hf : Integrable ((Set.Ioi (0:ℝ)).indicator (fun x : ℝ => Real.exp (-b * x))) :=
+    (integrable_indicator_iff measurableSet_Ioi).mpr hA
+  have hsum := hf.add hf.comp_neg
+  refine hsum.congr ?_
+  filter_upwards [compl_mem_ae_iff.mpr (measure_singleton (0:ℝ))] with x hx
+  have hx0 : x ≠ 0 := hx
+  rcases lt_or_gt_of_ne hx0 with h | h
+  · simp [Set.indicator, not_lt.mpr h.le, abs_of_neg h, h, mul_comm]
+  · simp [Set.indicator, h, abs_of_pos h, not_lt.mpr h.le]
+
+/-- Griffiths Problem 3.9(c), discrete part (proved): the attractive delta well `V = −β δ(x)`,
+`β > 0` (Section 2.5), has a bound state of energy `E = −mβ²/(2ħ²) < 0`, namely `ψ(x) = e^{−κ|x|}`
+with `κ = mβ/ħ²`. It is normalisable and solves the Schrödinger equation off the origin with the
+jump condition at `0`. -/
+theorem problem3_9c_bound {ħ m β : ℝ} (hħ : 0 < ħ) (hm : 0 < m) (hβ : 0 < β) :
+    ∃ ψ : ℝ → ℂ, ψ ≠ 0 ∧ DeltaTISE ħ m (-β) (-(m * β ^ 2 / (2 * ħ ^ 2))) ψ ∧
+      Integrable (fun x : ℝ => ‖ψ x‖ ^ 2) := by
+  have hκpos : 0 < m * β / ħ ^ 2 := by positivity
+  have hħc : (ħ : ℂ) ≠ 0 := by exact_mod_cast hħ.ne'
+  have hmc : (m : ℂ) ≠ 0 := by exact_mod_cast hm.ne'
+  refine ⟨bsWave (m * β / ħ ^ 2), ?_, ⟨?_, ?_, ?_, ?_⟩, ?_⟩
+  · intro h
+    have h0 := congrFun h 0
+    simp [bsWave] at h0
+  · intro x hx
+    have hx0 : x ≠ 0 := hx
+    rcases lt_or_gt_of_ne hx0 with h | h
+    · exact ((contDiff_expPiece _).contDiffAt.congr_of_eventuallyEq
+        (bsWave_neg_eventually (κ := m * β / ħ ^ 2) h)).contDiffWithinAt
+    · exact ((contDiff_expPiece _).contDiffAt.congr_of_eventuallyEq
+        (bsWave_pos_eventually (κ := m * β / ħ ^ 2) h)).contDiffWithinAt
+  · intro x hx
+    have hx0 : x ≠ 0 := hx
+    rcases lt_or_gt_of_ne hx0 with h | h
+    · rw [deriv_deriv_bsWave_neg h]
+      unfold bsWave
+      rw [abs_of_neg h]
+      push_cast
+      field_simp
+    · rw [deriv_deriv_bsWave_pos h]
+      unfold bsWave
+      rw [abs_of_pos h]
+      push_cast
+      field_simp
+  · have hc : Continuous (bsWave (m * β / ħ ^ 2)) := by
+      unfold bsWave
+      fun_prop
+    exact hc.continuousAt
+  · refine ⟨((-(m * β / ħ ^ 2) * Real.exp (-(m * β / ħ ^ 2) * 0) : ℝ) : ℂ),
+      ((((m * β / ħ ^ 2)) * Real.exp ((m * β / ħ ^ 2) * 0) : ℝ) : ℂ), ?_, ?_, ?_⟩
+    · have hcont : Continuous (fun y : ℝ => ((-(m * β / ħ ^ 2) * Real.exp (-(m * β / ħ ^ 2) * y) : ℝ) : ℂ)) := by
+        fun_prop
+      have ht := (hcont.tendsto 0).mono_left (nhdsWithin_le_nhds (s := Set.Ioi (0:ℝ)))
+      refine ht.congr' ?_
+      filter_upwards [self_mem_nhdsWithin] with y hy
+      exact (deriv_bsWave_pos (Set.mem_Ioi.mp hy)).eq_of_nhds.symm
+    · have hcont : Continuous (fun y : ℝ => (((m * β / ħ ^ 2) * Real.exp ((m * β / ħ ^ 2) * y) : ℝ) : ℂ)) := by
+        fun_prop
+      have ht := (hcont.tendsto 0).mono_left (nhdsWithin_le_nhds (s := Set.Iio (0:ℝ)))
+      refine ht.congr' ?_
+      filter_upwards [self_mem_nhdsWithin] with y hy
+      exact (deriv_bsWave_neg (Set.mem_Iio.mp hy)).eq_of_nhds.symm
+    · simp only [bsWave, abs_zero, mul_zero, Real.exp_zero, Complex.ofReal_one, mul_one]
+      push_cast
+      field_simp
+      ring
+  · have hfun : (fun x : ℝ => ‖bsWave (m * β / ħ ^ 2) x‖ ^ 2)
+        = fun x : ℝ => Real.exp (-(2 * (m * β / ħ ^ 2)) * |x|) := by
+      funext x
+      have hn : ‖bsWave (m * β / ħ ^ 2) x‖ = Real.exp (-(m * β / ħ ^ 2) * |x|) := by
+        simp only [bsWave, Complex.norm_real, Real.norm_eq_abs, abs_of_pos (Real.exp_pos _)]
+      rw [hn, sq, ← Real.exp_add]
+      congr 1
+      ring
+    rw [hfun]
+    exact integrable_exp_neg_abs (by positivity)
 
 end Problem39
 
@@ -1085,7 +1256,7 @@ end Problem39
 
 section Problem310
 
-/-- The ground state of the infinite square well on `0 < x < a` (Griffiths Eq. 2.19, `n = 1`):
+/-- The ground state of the infinite square well on `0 < x < a` (Griffiths Eq. 2.31, `n = 1`):
 `ψ₁(x) = √(2/a) sin(πx/a)` inside, `0` outside. -/
 def infiniteWellGround (a : ℝ) (x : ℝ) : ℂ :=
   if 0 < x ∧ x < a then ((Real.sqrt (2 / a) * Real.sin (π * x / a) : ℝ) : ℂ) else 0
