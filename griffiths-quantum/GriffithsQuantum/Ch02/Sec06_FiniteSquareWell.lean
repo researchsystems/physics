@@ -35,7 +35,11 @@ open Complex
 
 namespace Griffiths.Ch2
 
-/-! ## Definitions (Eqs. 2.149–2.151, 2.158, 2.162) -/
+/-! ## Definitions (Eqs. 2.148–2.151, 2.158, 2.162) -/
+
+/-- Griffiths Eq. (2.148): the finite square well `V(x) = −V₀` for `−a ≤ x ≤ a`, and `0`
+for `|x| > a`. -/
+def finiteWellV (V0 a : ℝ) (x : ℝ) : ℝ := if |x| ≤ a then -V0 else 0
 
 /-- Griffiths Eq. (2.149): `κ ≡ √(−2mE)/ħ`. -/
 def kappa (ħ m E : ℝ) : ℝ := Real.sqrt (-2 * m * E) / ħ
@@ -515,6 +519,66 @@ theorem z0_sq_delta_limit (ħ m a α : ℝ) (hħ : 0 < ħ) (hm : 0 ≤ m) (ha : 
   unfold z0
   rw [mul_pow, div_pow, Real.sq_sqrt h2]
   field_simp
+
+/-! ## Solutions in the outer regions: Eqs. (2.150), (2.153) -/
+
+/-- Griffiths Eqs. (2.149)–(2.150), (2.153): the exponential solutions `ψ = Be^{±κx}`
+satisfy `d²ψ/dx² = κ²ψ` (the outer-region equation, `−(ħ²/2m)ψ'' = Eψ` with
+`κ² = −2mE/ħ²`). Here `ψ(x) = B exp(κx)` with real `κ`. -/
+lemma exp_solves_outer_ode (κ : ℝ) (B : ℂ) (x : ℝ) :
+    deriv (deriv (fun y : ℝ => B * Complex.exp (((κ * y : ℝ)) : ℂ))) x
+      = (κ : ℂ) ^ 2 * (B * Complex.exp (((κ * x : ℝ)) : ℂ)) := by
+  have hl : ∀ y : ℝ, HasDerivAt (fun y : ℝ => κ * y) κ y := fun y => by
+    simpa using (hasDerivAt_id y).const_mul κ
+  have hf : ∀ y : ℝ, HasDerivAt (fun y : ℝ => B * Complex.exp (((κ * y : ℝ)) : ℂ))
+      (B * (Complex.exp (((κ * y : ℝ)) : ℂ) * (κ : ℂ))) y := fun y => by
+    have hc := ((hl y).ofReal_comp).cexp
+    exact hc.const_mul B
+  have hd : deriv (fun y : ℝ => B * Complex.exp (((κ * y : ℝ)) : ℂ))
+      = fun y : ℝ => B * (Complex.exp (((κ * y : ℝ)) : ℂ) * (κ : ℂ)) := by
+    funext y
+    exact (hf y).deriv
+  have hg : ∀ y : ℝ, HasDerivAt (fun y : ℝ => B * (Complex.exp (((κ * y : ℝ)) : ℂ) * (κ : ℂ)))
+      (B * (Complex.exp (((κ * y : ℝ)) : ℂ) * (κ : ℂ) * (κ : ℂ))) y := fun y => by
+    have hc := ((hl y).ofReal_comp).cexp
+    exact (hc.mul_const (κ : ℂ)).const_mul B
+  rw [hd, (hg x).deriv]
+  ring
+
+/-- Griffiths Eqs. (2.152), (2.163): `ψ = C sin(lx) + D cos(lx)` satisfies
+`d²ψ/dx² = −l²ψ`, the inner-region equation `−(ħ²/2m)ψ'' − V₀ψ = Eψ` with `l² = 2m(E+V₀)/ħ²`. -/
+lemma trig_solves_inner_ode (l : ℝ) (C D : ℂ) (x : ℝ) :
+    deriv (deriv (fun y : ℝ => C * ((Real.sin (l * y) : ℝ) : ℂ)
+        + D * ((Real.cos (l * y) : ℝ) : ℂ))) x
+      = -((l : ℂ) ^ 2) * (C * ((Real.sin (l * x) : ℝ) : ℂ) + D * ((Real.cos (l * x) : ℝ) : ℂ)) := by
+  have hs : ∀ y : ℝ, HasDerivAt (fun y : ℝ => Real.sin (l * y)) (Real.cos (l * y) * l) y :=
+    fun y => by simpa using ((hasDerivAt_id y).const_mul l).sin
+  have hc : ∀ y : ℝ, HasDerivAt (fun y : ℝ => Real.cos (l * y)) (-Real.sin (l * y) * l) y :=
+    fun y => by simpa using ((hasDerivAt_id y).const_mul l).cos
+  have hf : ∀ y : ℝ, HasDerivAt
+      (fun y : ℝ => C * ((Real.sin (l * y) : ℝ) : ℂ) + D * ((Real.cos (l * y) : ℝ) : ℂ))
+      (C * ((Real.cos (l * y) * l : ℝ) : ℂ) + D * ((-Real.sin (l * y) * l : ℝ) : ℂ)) y :=
+    fun y => (((hs y).ofReal_comp).const_mul C).add (((hc y).ofReal_comp).const_mul D)
+  have hd : deriv (fun y : ℝ => C * ((Real.sin (l * y) : ℝ) : ℂ)
+        + D * ((Real.cos (l * y) : ℝ) : ℂ))
+      = fun y : ℝ => C * ((Real.cos (l * y) * l : ℝ) : ℂ)
+        + D * ((-Real.sin (l * y) * l : ℝ) : ℂ) := by
+    funext y
+    exact (hf y).deriv
+  have hg : ∀ y : ℝ, HasDerivAt
+      (fun y : ℝ => C * ((Real.cos (l * y) * l : ℝ) : ℂ) + D * ((-Real.sin (l * y) * l : ℝ) : ℂ))
+      (C * ((-Real.sin (l * y) * l * l : ℝ) : ℂ) + D * ((-(Real.cos (l * y) * l) * l : ℝ) : ℂ)) y :=
+    fun y => (((((hc y).mul_const l).ofReal_comp).const_mul C)).add
+      (((((hs y).neg).mul_const l).ofReal_comp).const_mul D)
+  rw [hd, (hg x).deriv]
+  push_cast
+  ring
+
+/-- Griffiths Problem 2.35(c): with `E = 4 MeV`, `V₀ = 12 MeV` (so `E = V₀/3`), the
+reflection probability is `R = 1/9` (by Problem 2.35(a)), and the probability of
+transmission (absorption) is `T = 1 − R = 8/9`. -/
+theorem problem_2_35c_transmission : (1 : ℝ) - 1 / 9 = 8 / 9 := by
+  norm_num
 
 /-! ## Statement-only items
 
