@@ -18,8 +18,10 @@ This file formalises the text of §3.3 (PDF pp. 105–110, book pp. 97–102):
   completeness Eqs. 3.34–3.35 are proved from Fourier inversion, the Dirac orthonormality
   Eqs. 3.31–3.33 are proved in Gaussian-regularised form), the non-normalisability of Example 3.2
   (also for complex `p`, footnote 14), and Example 3.3 (position eigenfunctions, Eqs. 3.37–3.42,
-  with the Dirac delta modelled by `Measure.dirac`; Eqs. 3.38–3.40 Gaussian statement).
-* Problems 3.7(a),(b), 3.8(a),(b), 3.9(a),(b) (witnesses) and (c) (statement), 3.10.
+  with the Dirac delta modelled by `Measure.dirac`; Eqs. 3.38–3.40 proved in Gaussian-regularised form).
+* Problems 3.7(a),(b), 3.8(a),(b), 3.9(a) (infinite well witness, levels `n ≥ 1`), 3.9(b) (statement,
+  repulsive delta barrier), 3.9(c) (attractive delta well: bound state proved, continuum statement),
+  and 3.10.
 
 Problem 3.6 (the operator `d²/dφ²`) is in the preceding section's unit and is not part
 of this formalisation's scope, except that Problem 3.8(b) refers to that operator; it is
@@ -1061,8 +1063,8 @@ theorem eq3_42 (f : ℝ → ℂ) (y : ℝ) : ∫ x : ℝ, f x ∂(Measure.dirac 
 It tends to `δ(u)` as `ε → 0⁺` (approximate identity). -/
 def gaussDelta (ε u : ℝ) : ℝ := (Real.sqrt (2 * π * ε))⁻¹ * Real.exp (-(u ^ 2) / (2 * ε))
 
-/-- Griffiths Eqs. (3.38)–(3.40) (statement only; the approximate-identity proof is not formalised
-here). For `g_y = A δ(x − y)` the Dirac orthonormality `⟨g_{y'}|g_y⟩ = |A|² δ(y − y')` is stated via
+/-- Griffiths Eqs. (3.38)–(3.40) (proved as `positionDiracOrthonormality_proved`, via the Gaussian
+convolution identity and the Gaussian approximate identity). For `g_y = A δ(x − y)` the Dirac orthonormality `⟨g_{y'}|g_y⟩ = |A|² δ(y − y')` is stated via
 the Gaussian regularisation: the inner integral `∫ δ_ε(x − y') δ_ε(x − y) dx` is the Gaussian
 `δ_{2ε}(y − y')` of variance `2ε`, and the claim is that for every continuous, compactly supported
 test function `χ` and every `y'`,
@@ -1072,6 +1074,111 @@ def positionDiracOrthonormality_statement (A : ℂ) : Prop :=
     Tendsto (fun ε : ℝ => ∫ y : ℝ, χ y * (((‖A‖ ^ 2 : ℝ) : ℂ) *
         ∫ x : ℝ, ((gaussDelta ε (x - y') * gaussDelta ε (x - y) : ℝ) : ℂ)))
       (𝓝[>] 0) (𝓝 (((‖A‖ ^ 2 : ℝ) : ℂ) * χ y'))
+
+/-- Gaussian convolution: `∫ δ_ε(x−y') δ_ε(x−y) dx = δ_{2ε}(y−y')` (the inner integral of Eq. 3.38). -/
+lemma posGaussConv {ε y y' : ℝ} (hε : 0 < ε) :
+    ∫ x : ℝ, gaussDelta ε (x - y') * gaussDelta ε (x - y) = gaussDelta (2 * ε) (y - y') := by
+  have hsum : ∀ x : ℝ, -((x - y') ^ 2) / (2 * ε) + -((x - y) ^ 2) / (2 * ε)
+      = -((y - y') ^ 2) / (4 * ε) + -((x - (y + y') / 2) ^ 2) / ε := by
+    intro x
+    field_simp
+    ring
+  have hpt : ∀ x : ℝ, gaussDelta ε (x - y') * gaussDelta ε (x - y)
+      = (Real.sqrt (2 * π * ε))⁻¹ ^ 2 * Real.exp (-((y - y') ^ 2) / (4 * ε)) *
+          Real.exp (-((x - (y + y') / 2) ^ 2) / ε) := by
+    intro x
+    unfold gaussDelta
+    calc (Real.sqrt (2 * π * ε))⁻¹ * Real.exp (-((x - y') ^ 2) / (2 * ε)) *
+          ((Real.sqrt (2 * π * ε))⁻¹ * Real.exp (-((x - y) ^ 2) / (2 * ε)))
+        = (Real.sqrt (2 * π * ε))⁻¹ ^ 2 *
+            Real.exp (-((x - y') ^ 2) / (2 * ε) + -((x - y) ^ 2) / (2 * ε)) := by
+          rw [Real.exp_add]
+          ring
+      _ = (Real.sqrt (2 * π * ε))⁻¹ ^ 2 *
+            Real.exp (-((y - y') ^ 2) / (4 * ε) + -((x - (y + y') / 2) ^ 2) / ε) := by
+          rw [hsum x]
+      _ = _ := by
+          rw [Real.exp_add]
+          ring
+  have hI : ∫ x : ℝ, Real.exp (-((x - (y + y') / 2) ^ 2) / ε) = Real.sqrt (π * ε) := by
+    have hs := MeasureTheory.integral_sub_right_eq_self (μ := volume)
+      (fun u : ℝ => Real.exp (-(u ^ 2) / ε)) ((y + y') / 2)
+    rw [hs]
+    have e2 : (fun x : ℝ => Real.exp (-(x ^ 2) / ε)) = fun x : ℝ => Real.exp (-(1 / ε) * x ^ 2) := by
+      funext x
+      congr 1
+      ring
+    rw [e2, integral_gaussian]
+    congr 1
+    field_simp
+  simp only [hpt]
+  rw [MeasureTheory.integral_const_mul, hI]
+  unfold gaussDelta
+  have hA : Real.sqrt (2 * π * (2 * ε)) = 2 * Real.sqrt (π * ε) := by
+    rw [show 2 * π * (2 * ε) = 2 ^ 2 * (π * ε) by ring, Real.sqrt_mul (by positivity),
+      Real.sqrt_sq (by norm_num)]
+  have hB : Real.sqrt (2 * π * ε) ^ 2 = 2 * π * ε := Real.sq_sqrt (by positivity)
+  have hC : Real.sqrt (π * ε) ^ 2 = π * ε := Real.sq_sqrt (by positivity)
+  have hCpos : 0 < Real.sqrt (π * ε) := Real.sqrt_pos.mpr (by positivity)
+  rw [hA, show 2 * (2 * ε) = 4 * ε by ring, inv_pow, hB]
+  field_simp
+  linear_combination hC
+
+/-- The Gaussian `δ_{2ε}` written in the scaled form `c e^{−π(cu)²}`, `c = gaussC 1 ε`. -/
+lemma posGaussDeltaTwo {ε : ℝ} (hε : 0 < ε) (u : ℝ) :
+    gaussDelta (2 * ε) u = momGaussC 1 ε * Real.exp (-π * (momGaussC 1 ε * u) ^ 2) := by
+  have hC : Real.sqrt (π * ε) ^ 2 = π * ε := Real.sq_sqrt (by positivity)
+  have hC' : Real.sqrt (ε * π) ^ 2 = π * ε := by
+    rw [mul_comm]
+    exact hC
+  have hA : Real.sqrt (2 * π * (2 * ε)) = 2 * Real.sqrt (π * ε) := by
+    rw [show 2 * π * (2 * ε) = 2 ^ 2 * (π * ε) by ring, Real.sqrt_mul (by positivity),
+      Real.sqrt_sq (by norm_num)]
+  unfold gaussDelta momGaussC
+  rw [hA]
+  congr 1
+  · ring
+  · congr 1
+    field_simp
+    linear_combination (-(u ^ 2)) * hC'
+
+/-- The position-eigenfunction pairing, Gaussian-regularised (Eqs. 3.38–3.40): the inner integral is
+`δ_{2ε}(y−y')`, and the outer pairing is a shifted Gaussian approximate identity. -/
+lemma posRegularised {ε : ℝ} (s : ℝ) (hε : 0 < ε) (χ : ℝ → ℂ) (y' : ℝ) :
+    ∫ y : ℝ, χ y * (((s : ℝ) : ℂ) * ∫ x : ℝ, ((gaussDelta ε (x - y') * gaussDelta ε (x - y) : ℝ) : ℂ))
+      = ((s : ℝ) : ℂ) * ∫ u : ℝ, (((momGaussC 1 ε * Real.exp (-π * (momGaussC 1 ε * u) ^ 2) : ℝ) : ℂ)
+          * χ (u + y')) := by
+  have hin : ∀ y : ℝ, ∫ x : ℝ, ((gaussDelta ε (x - y') * gaussDelta ε (x - y) : ℝ) : ℂ)
+      = ((gaussDelta (2 * ε) (y - y') : ℝ) : ℂ) := by
+    intro y
+    rw [integral_complex_ofReal, posGaussConv hε]
+  simp only [hin, posGaussDeltaTwo hε]
+  have hpt : ∀ y : ℝ, χ y * (((s : ℝ) : ℂ) * (((momGaussC 1 ε * Real.exp (-π * (momGaussC 1 ε * (y - y')) ^ 2) : ℝ) : ℂ)))
+      = ((s : ℝ) : ℂ) * ((((momGaussC 1 ε * Real.exp (-π * (momGaussC 1 ε * (y - y')) ^ 2) : ℝ) : ℂ))
+          * χ ((y - y') + y')) := by
+    intro y
+    rw [sub_add_cancel]
+    ring
+  simp only [hpt]
+  have hsub := MeasureTheory.integral_sub_right_eq_self (μ := volume)
+    (fun u : ℝ => ((s : ℝ) : ℂ) * (((momGaussC 1 ε * Real.exp (-π * (momGaussC 1 ε * u) ^ 2) : ℝ) : ℂ)
+          * χ (u + y'))) y'
+  rw [hsub, MeasureTheory.integral_const_mul]
+
+/-- Gaussian approximate identity for the position pairing. -/
+theorem positionApprox (s : ℝ) (χ : ℝ → ℂ) (hχc : Continuous χ) (hχs : HasCompactSupport χ) (y' : ℝ) :
+    Tendsto (fun ε : ℝ => ∫ y : ℝ, χ y * (((s : ℝ) : ℂ) *
+        ∫ x : ℝ, ((gaussDelta ε (x - y') * gaussDelta ε (x - y) : ℝ) : ℂ)))
+      (𝓝[>] 0) (𝓝 (((s : ℝ) : ℂ) * χ y')) := by
+  have h := (momTendstoApprox (ħ := 1) one_pos χ hχc hχs (p₀ := y')).const_mul ((s : ℝ) : ℂ)
+  refine h.congr' ?_
+  filter_upwards [self_mem_nhdsWithin] with ε hε
+  rw [posRegularised s (Set.mem_Ioi.mp hε) χ y']
+
+/-- Griffiths Eq. (3.40) and the Dirac orthonormality (3.38)–(3.39) (proved): the
+Gaussian-regularised statement of `positionDiracOrthonormality_statement`. -/
+theorem positionDiracOrthonormality_proved (A : ℂ) : positionDiracOrthonormality_statement A :=
+  fun χ hχc hχs y' => positionApprox (‖A‖ ^ 2) χ hχc hχs y'
 
 end Position
 
