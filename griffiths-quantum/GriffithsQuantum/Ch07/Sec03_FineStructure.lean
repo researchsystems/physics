@@ -1301,7 +1301,7 @@ theorem laplacian_sq_exp_718 {k r : ℝ} (hr : 0 < r) :
   rw [hval1, hQd, hQ'.deriv]
   field_simp
 
-/-! ## Problem 7.19 (statement only): commutators of `L·S` -/
+/-! ## Problem 7.19: commutators of `L·S` -/
 
 /-- Angular momentum relations for vector operators `L`, `S` on `H` (Griffiths Eqs. 4.99,
 4.134): `[L_i, L_j] = iħ ε_{ijk} L_k` and `[S_i, S_j] = iħ ε_{ijk} S_k`, with `[L_i, S_j] = 0`.
@@ -1314,14 +1314,37 @@ def AngMomRelations (H : Type) [NormedAddCommGroup H] [InnerProductSpace ℂ H] 
     ⁅S 2, S 0⁆ = (Complex.I * ħ) • S 1 ∧
   ∀ i j, ⁅L i, S j⁆ = 0
 
-/-- Griffiths Problem 7.19 (statement only): with the angular momentum relations, the
-commutators of `L·S` with `L`, `S`, `J`, `L²`, `S²`, `J²` are
+/-! Helper identities for the Lie bracket on endomorphisms (`Ring.lie_def`). -/
+
+theorem lie_skew_r {R : Type*} [Ring R] (a b : R) : ⁅a, b⁆ = -⁅b, a⁆ := by
+  simp only [Ring.lie_def]; noncomm_ring
+
+theorem lie_add_r {R : Type*} [Ring R] (a b c : R) : ⁅a, b + c⁆ = ⁅a, b⁆ + ⁅a, c⁆ := by
+  simp only [Ring.lie_def]; noncomm_ring
+
+theorem add_lie_r {R : Type*} [Ring R] (a b c : R) : ⁅a + b, c⁆ = ⁅a, c⁆ + ⁅b, c⁆ := by
+  simp only [Ring.lie_def]; noncomm_ring
+
+theorem lie_self_r {R : Type*} [Ring R] (a : R) : ⁅a, a⁆ = 0 := by
+  simp only [Ring.lie_def, sub_self]
+
+theorem lie_mul_left_gen {R : Type*} [Ring R] (a b c : R) :
+    ⁅a * b, c⁆ = a * ⁅b, c⁆ + ⁅a, c⁆ * b := by
+  simp only [Ring.lie_def]; noncomm_ring
+
+theorem lie_mul_right_gen {R : Type*} [Ring R] (a b c : R) :
+    ⁅a, b * c⁆ = b * ⁅a, c⁆ + ⁅a, b⁆ * c := by
+  simp only [Ring.lie_def]; noncomm_ring
+
+/-- Griffiths Problem 7.19: with the angular momentum relations, the commutators of `L·S` with
+`L`, `S`, `J`, `L²`, `S²`, `J²` are
 (a) `[L·S, L_k] = iħ (L×S)_k`, (b) `[L·S, S_k] = iħ (S×L)_k`, (c) `[L·S, J_k] = 0`,
 (d) `[L·S, L²] = 0`, (e) `[L·S, S²] = 0`, (f) `[L·S, J²] = 0`. Here
-`(A×B)_k = A_{k+1} B_{k+2} − A_{k+2} B_{k+1}` (indices mod 3). The proof is an algebraic
-computation from the commutation relations and is not formalised here. -/
-def problem719_statement (H : Type) [NormedAddCommGroup H] [InnerProductSpace ℂ H] : Prop :=
-  ∀ (ħ : ℝ) (L S : Fin 3 → (H →ₗ[ℂ] H)), AngMomRelations H ħ L S →
+`(A×B)_k = A_{k+1} B_{k+2} − A_{k+2} B_{k+1}` (indices mod 3). Proved from the commutation
+relations by a noncommutative-ring computation: the Leibniz rule for brackets, normal ordering
+with `S` to the right of `L` (`L`, `S` commute), and formal cancellation. -/
+theorem problem719 (H : Type) [NormedAddCommGroup H] [InnerProductSpace ℂ H] (ħ : ℝ)
+    (L S : Fin 3 → (H →ₗ[ℂ] H)) (h : AngMomRelations H ħ L S) :
     (∀ k : Fin 3, ⁅opDot L S, L k⁆ = (Complex.I * ħ) •
         (L (k + 1) * S (k + 2) - L (k + 2) * S (k + 1))) ∧
     (∀ k : Fin 3, ⁅opDot L S, S k⁆ = (Complex.I * ħ) •
@@ -1329,6 +1352,86 @@ def problem719_statement (H : Type) [NormedAddCommGroup H] [InnerProductSpace �
     (∀ k : Fin 3, ⁅opDot L S, L k + S k⁆ = 0) ∧
     ⁅opDot L S, opDot L L⁆ = 0 ∧
     ⁅opDot L S, opDot S S⁆ = 0 ∧
-    ⁅opDot L S, opDot (totalJ L S) (totalJ L S)⁆ = 0
+    ⁅opDot L S, opDot (totalJ L S) (totalJ L S)⁆ = 0 := by
+  obtain ⟨hL01, hL12, hL20, hS01, hS12, hS20, hLS⟩ := h
+  have hcomm : ∀ i j, L i * S j = S j * L i := fun i j => by
+    have h1 := hLS i j
+    rw [Ring.lie_def, sub_eq_zero] at h1
+    exact h1
+  have hSL : ∀ i j, ⁅S j, L i⁆ = 0 := fun i j => by
+    have h1 := lie_skew_r (S j) (L i)
+    rw [hLS i j, neg_zero] at h1
+    exact h1
+  have hnorm : ∀ i j x, S j * (L i * x) = L i * (S j * x) := fun i j x => by
+    rw [← mul_assoc, ← hcomm, mul_assoc]
+  have e01 : ⁅L 1, L 0⁆ = -((Complex.I * ħ) • L 2) := by rw [lie_skew_r, hL01]
+  have e12 : ⁅L 2, L 1⁆ = -((Complex.I * ħ) • L 0) := by rw [lie_skew_r, hL12]
+  have e20 : ⁅L 0, L 2⁆ = -((Complex.I * ħ) • L 1) := by rw [lie_skew_r, hL20]
+  have f01 : ⁅S 1, S 0⁆ = -((Complex.I * ħ) • S 2) := by rw [lie_skew_r, hS01]
+  have f12 : ⁅S 2, S 1⁆ = -((Complex.I * ħ) • S 0) := by rw [lie_skew_r, hS12]
+  have f20 : ⁅S 0, S 2⁆ = -((Complex.I * ħ) • S 1) := by rw [lie_skew_r, hS20]
+  have pa0 : ⁅opDot L S, L 0⁆ = (Complex.I * ħ) • (L 1 * S 2 - L 2 * S 1) := by
+    simp only [opDot, Fin.sum_univ_three, add_lie_r, lie_add_r, lie_mul_left_gen, hSL,
+      lie_self_r, hL01, e01, hL20, mul_zero, zero_mul, zero_add, add_zero, smul_mul_assoc,
+      neg_mul]
+    module
+  have pa1 : ⁅opDot L S, L 1⁆ = (Complex.I * ħ) • (L 2 * S 0 - L 0 * S 2) := by
+    simp only [opDot, Fin.sum_univ_three, add_lie_r, lie_add_r, lie_mul_left_gen, hSL,
+      lie_self_r, hL12, e12, hL01, mul_zero, zero_mul, zero_add, add_zero, smul_mul_assoc,
+      neg_mul]
+    module
+  have pa2 : ⁅opDot L S, L 2⁆ = (Complex.I * ħ) • (L 0 * S 1 - L 1 * S 0) := by
+    simp only [opDot, Fin.sum_univ_three, add_lie_r, lie_add_r, lie_mul_left_gen, hSL,
+      lie_self_r, hL20, e20, hL12, mul_zero, zero_mul, zero_add, add_zero, smul_mul_assoc,
+      neg_mul]
+    module
+  have pa : ∀ k : Fin 3, ⁅opDot L S, L k⁆ = (Complex.I * ħ) •
+      (L (k + 1) * S (k + 2) - L (k + 2) * S (k + 1)) := by
+    intro k
+    fin_cases k
+    exacts [pa0, pa1, pa2]
+  have pb0 : ⁅opDot L S, S 0⁆ = (Complex.I * ħ) • (S 1 * L 2 - S 2 * L 1) := by
+    simp only [opDot, Fin.sum_univ_three, add_lie_r, lie_add_r, lie_mul_left_gen, hLS,
+      lie_self_r, hS01, f01, hS20, mul_zero, zero_mul, zero_add, add_zero, smul_mul_assoc,
+      neg_mul, mul_neg, mul_smul_comm, ← hcomm]
+    module
+  have pb1 : ⁅opDot L S, S 1⁆ = (Complex.I * ħ) • (S 2 * L 0 - S 0 * L 2) := by
+    simp only [opDot, Fin.sum_univ_three, add_lie_r, lie_add_r, lie_mul_left_gen, hLS,
+      lie_self_r, hS12, f12, hS01, mul_zero, zero_mul, zero_add, add_zero, smul_mul_assoc,
+      neg_mul, mul_neg, mul_smul_comm, ← hcomm]
+    module
+  have pb2 : ⁅opDot L S, S 2⁆ = (Complex.I * ħ) • (S 0 * L 1 - S 1 * L 0) := by
+    simp only [opDot, Fin.sum_univ_three, add_lie_r, lie_add_r, lie_mul_left_gen, hLS,
+      lie_self_r, hS20, f20, hS12, mul_zero, zero_mul, zero_add, add_zero, smul_mul_assoc,
+      neg_mul, mul_neg, mul_smul_comm, ← hcomm]
+    module
+  have pb : ∀ k : Fin 3, ⁅opDot L S, S k⁆ = (Complex.I * ħ) •
+      (S (k + 1) * L (k + 2) - S (k + 2) * L (k + 1)) := by
+    intro k
+    fin_cases k
+    exacts [pb0, pb1, pb2]
+  have pc : ∀ k : Fin 3, ⁅opDot L S, L k + S k⁆ = 0 := by
+    intro k
+    rw [lie_add_r, pa k, pb k]
+    simp only [← hcomm]
+    module
+  have pd : ⁅opDot L S, opDot L L⁆ = 0 := by
+    rw [show opDot L L = L 0 * L 0 + L 1 * L 1 + L 2 * L 2 by
+      simp [opDot, Fin.sum_univ_three]]
+    simp only [lie_add_r, lie_mul_right_gen, pa0, pa1, pa2,
+      mul_add, add_mul, mul_sub, sub_mul, mul_smul_comm, smul_mul_assoc, smul_add, smul_sub,
+      mul_assoc, hnorm, ← hcomm]
+    module
+  have pe : ⁅opDot L S, opDot S S⁆ = 0 := by
+    rw [show opDot S S = S 0 * S 0 + S 1 * S 1 + S 2 * S 2 by
+      simp [opDot, Fin.sum_univ_three]]
+    simp only [lie_add_r, lie_mul_right_gen, pb0, pb1, pb2,
+      mul_add, add_mul, mul_sub, sub_mul, mul_smul_comm, smul_mul_assoc, smul_add, smul_sub,
+      mul_assoc, hnorm, ← hcomm]
+    module
+  have pf : ⁅opDot L S, opDot (totalJ L S) (totalJ L S)⁆ = 0 := by
+    rw [J2_expansion_765 L S hcomm, lie_add_r, lie_add_r, pd, pe, Ring.lie_def]
+    simp only [smul_mul_assoc, mul_smul_comm, sub_self, add_zero]
+  exact ⟨pa, pb, pc, pd, pe, pf⟩
 
 end Griffiths.Ch7
