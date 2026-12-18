@@ -22,14 +22,17 @@ This file formalises Griffiths & Schroeter, *Introduction to Quantum Mechanics*
 Conventions. In one dimension the two-particle wave function is `Ψ : ℝ → ℝ → ℝ → ℂ`
 (arguments `x₁ x₂ t`). The three-dimensional statements use `Fin 3 → ℝ` for the
 position vectors `r₁, r₂`, with the Euclidean norm `norm3` and a coordinate
-Laplacian `lap3`. Derivative lemmas about products (`deriv_mul_const_field`) are
-unconditional in Mathlib, so the separation-of-variables results below need no
-differentiability hypotheses. Statements that would need infrastructure Mathlib
-does not currently provide (the full 3D operator chain rule, plots, numerics,
-the entanglement claim) are recorded as `_statement : Prop` definitions.
+Laplacian `lap3`. Dimensions. The one-dimensional statements (Eqs. 5.6, 5.9–5.11, Example 5.1, the exchange
+calculation of Eqs. 5.22–5.26, and Problems 5.4–5.7) are 1D. The separation results Eqs.
+5.6 and 5.9–5.11 are sufficiency statements only (a product of solutions solves the
+equation); the converse (dividing through) is not formalised. The three-dimensional
+definitions `hamiltonian3`, `TDSE3`, `TISE3`, `Normalized3`, `lap3` and `IsCentralPair`
+are definitions only, not used in any theorem. Statements that would need infrastructure
+Mathlib does not currently provide (the full 3D operator chain rule, plots, numerics) are
+recorded as `_statement : Prop` definitions or are not formalised; see the coverage report.
 
-ERRATUM CHECK: Eqs. (5.14), (5.25), (5.26), Example 5.1 and Problems 5.1–5.7 were
-re-derived independently; no new erratum was found in this unit.
+Erratum candidates in this unit: the printed Problem 5.6 refers to `ψₙ` as Eq. (2.28),
+which is `ka = nπ`; `ψₙ` is Eq. (2.31).
 -/
 
 noncomputable section
@@ -197,20 +200,101 @@ theorem eq5_11_factorization (ħ Ea Eb : ℝ) (ψa ψb : ℝ → ℂ) (x₁ x₂
 def superposition512 (φa φb φc φd : ℝ → ℂ) (x₁ x₂ : ℝ) : ℂ :=
   (3 / 5 : ℂ) * (φa x₁ * φb x₂) + (4 / 5 : ℂ) * (φc x₁ * φd x₂)
 
-/-- Griffiths Eq. (5.12) and the text after it: the probabilities `9/25` and `16/25` of
-measuring particle 1 in state `a` or `c` sum to one, and the squared coefficients are
-exactly these probabilities. -/
+/-- Arithmetic behind Griffiths Eq. (5.12) and the text after it: `(3/5)² = 9/25`,
+`(4/5)² = 16/25` and `9/25 + 16/25 = 1`. This is only the arithmetic of the coefficients;
+the physical claim that these are the energy-measurement probabilities of particle 1 is
+not derived here. The entanglement claim is `entangled512` below. -/
 theorem eq5_12_probabilities :
     (3 / 5 : ℝ) ^ 2 = 9 / 25 ∧ (4 / 5 : ℝ) ^ 2 = 16 / 25 ∧ (9 / 25 : ℝ) + 16 / 25 = 1 := by
   norm_num
 
 /-- Griffiths Eq. (5.12) text: the state is entangled, i.e. it "cannot be written as a
-product of single-particle states". Statement only: a rigorous proof needs
-linear-independence hypotheses on `φa, φc` and `φb, φd` plus a rank argument for
-the functions of two variables, which is not carried out here. -/
+product of single-particle states". For linearly independent pairs `φa, φc` and `φb, φd`,
+the superposition `(3/5) φa(x₁)φb(x₂) + (4/5) φc(x₁)φd(x₂)` is not of the form `F(x₁)G(x₂)`.
+Proved as `entangled512` below. -/
 def entangled512_statement : Prop :=
   ∀ (φa φb φc φd : ℝ → ℂ), LinearIndependent ℂ ![φa, φc] → LinearIndependent ℂ ![φb, φd] →
     ¬ ∃ (F G : ℝ → ℂ), ∀ x₁ x₂, superposition512 φa φb φc φd x₁ x₂ = F x₁ * G x₂
+
+/-- Griffiths Eq. (5.12) text (entanglement), proved. Suppose `(3/5)φa(x₁)φb(x₂) +
+(4/5)φc(x₁)φd(x₂) = F(x₁)G(x₂)` for all `x₁, x₂`, with `φa, φc` and `φb, φd` linearly
+independent. (1) `G` has a nonzero value `G y₀`, since otherwise `φa ≡ 0`. (2) Then
+`F = α φa + β φc` with `α G y₀ = (3/5)φb y₀` and `β G y₀ = (4/5)φd y₀`. (3) Pointwise
+independence of `φa, φc` forces `(3/5)φb = α G` and `(4/5)φd = β G`. (4) Hence
+`(3/5)β φb − (4/5)α φd = 0`, so `β = 0`, which gives `φd ≡ 0`: a contradiction. -/
+theorem entangled512 : entangled512_statement := by
+  unfold entangled512_statement
+  intro φa φb φc φd hac hbd hex
+  obtain ⟨F, G, hFG⟩ := hex
+  have hac' := LinearIndependent.pair_iff.mp hac
+  have hbd' := LinearIndependent.pair_iff.mp hbd
+  -- Step 1: `G` is not identically zero.
+  have hGy : ∃ y₀, G y₀ ≠ 0 := by
+    by_contra hcon
+    push_neg at hcon
+    have hφa : ∀ x₁, φa x₁ = 0 := by
+      intro x₁
+      have hrel : (3 / 5 * φa x₁) • φb + (4 / 5 * φc x₁) • φd = 0 := by
+        funext x₂
+        have h := hFG x₁ x₂
+        unfold superposition512 at h
+        rw [hcon x₂, mul_zero] at h
+        simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, Pi.zero_apply]
+        linear_combination h
+      have h3 := (hbd' _ _ hrel).1
+      exact (mul_eq_zero.mp h3).resolve_left (by norm_num)
+    have hrel : (1 : ℂ) • φa + (0 : ℂ) • φc = 0 := by
+      funext x
+      simp [hφa x]
+    have h1 := (hac' _ _ hrel).1
+    norm_num at h1
+  obtain ⟨y₀, hy₀⟩ := hGy
+  -- Step 2: `F = α φa + β φc`.
+  set α : ℂ := (3 / 5 : ℂ) * φb y₀ / G y₀ with hαdef
+  set β : ℂ := (4 / 5 : ℂ) * φd y₀ / G y₀ with hβdef
+  have hα : α * G y₀ = (3 / 5 : ℂ) * φb y₀ := div_mul_cancel₀ _ hy₀
+  have hβ : β * G y₀ = (4 / 5 : ℂ) * φd y₀ := div_mul_cancel₀ _ hy₀
+  have hF : ∀ x₁, F x₁ = α * φa x₁ + β * φc x₁ := by
+    intro x₁
+    have h := hFG x₁ y₀
+    unfold superposition512 at h
+    have key : G y₀ * (F x₁ - (α * φa x₁ + β * φc x₁)) = 0 := by
+      linear_combination (-1 : ℂ) * h - φa x₁ * hα - φc x₁ * hβ
+    have := (mul_eq_zero.mp key).resolve_left hy₀
+    linear_combination this
+  -- Step 3: pointwise independence of `φa, φc` in `x₁`.
+  have hst : ∀ x₂, (3 / 5 : ℂ) * φb x₂ - α * G x₂ = 0 ∧ (4 / 5 : ℂ) * φd x₂ - β * G x₂ = 0 := by
+    intro x₂
+    refine hac' _ _ ?_
+    funext x₁
+    have h := hFG x₁ x₂
+    unfold superposition512 at h
+    rw [hF x₁] at h
+    simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, Pi.zero_apply]
+    linear_combination h
+  -- Step 4: `β = 0`.
+  have hβ0 : β = 0 := by
+    have hrel : ((3 / 5 : ℂ) * β) • φb + ((-(4 / 5 : ℂ)) * α) • φd = 0 := by
+      funext x₂
+      simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, Pi.zero_apply]
+      linear_combination β * (hst x₂).1 - α * (hst x₂).2
+    have h3 := (hbd' _ _ hrel).1
+    exact (mul_eq_zero.mp h3).resolve_left (by norm_num)
+  -- Step 5: `φd ≡ 0`, contradicting independence of `φb, φd`.
+  have hd0 : φd = 0 := by
+    funext x₂
+    have h4 : (4 / 5 : ℂ) * φd x₂ = 0 := by
+      have := (hst x₂).2
+      rw [hβ0, zero_mul, sub_zero] at this
+      exact this
+    have := (mul_eq_zero.mp h4).resolve_left (by norm_num)
+    simp [this]
+  have hrel : (0 : ℂ) • φb + (1 : ℂ) • φd = 0 := by
+    rw [hd0]
+    funext x
+    simp
+  have h1 := (hbd' _ _ hrel).2
+  norm_num at h1
 
 /-! ## 4. Central potentials and the helium potential (Griffiths Eqs. 5.13–5.15) -/
 
@@ -316,8 +400,10 @@ namespace Griffiths.Ch5
 
 /-! ## 7. Infinite square well: Example 5.1 -/
 
-/-- The infinite-well stationary state `ψₙ(x) = √(2/a) sin(nπx/a)` (Griffiths Eq. 2.28),
-written as a function on all of `ℝ` (it vanishes at `0` and `a`). -/
+/-- The infinite-well stationary state `ψₙ(x) = √(2/a) sin(nπx/a)` (Griffiths Eq. 2.31; the
+energies are Eq. 2.30. Problem 5.6 prints "Eq. 2.28" here, which is the quantisation
+condition `ka = nπ`, not `ψₙ`). Written as a function on all of `ℝ` (it vanishes at `0` and
+`a`); this is the sine continuation, not the physical state outside `[0,a]`. -/
 def wellPsi (a : ℝ) (n : ℕ) (x : ℝ) : ℂ :=
   ((Real.sqrt (2 / a) * Real.sin ((n : ℝ) * π * x / a) : ℝ) : ℂ)
 
@@ -350,7 +436,7 @@ lemma hasDerivAt_cos_lin (k x : ℝ) :
   simpa using this
 
 /-- The second derivative of the infinite-well eigenfunction:
-`ψₙ'' = −(nπ/a)² ψₙ` (Griffiths Eq. 2.28 and the one-particle TISE). -/
+`ψₙ'' = −(nπ/a)² ψₙ` (the one-particle TISE with Griffiths Eqs. 2.30–2.31). -/
 lemma deriv2_wellPsi (a : ℝ) (n : ℕ) (x : ℝ) :
     deriv (deriv (wellPsi a n)) x = ((-((n : ℝ) * π / a) ^ 2 : ℝ) : ℂ) * wellPsi a n x := by
   have hk : ∀ y : ℝ, (n : ℝ) * π * y / a = ((n : ℝ) * π / a) * y := fun y => by ring
@@ -382,7 +468,7 @@ lemma wellPsi_at_wall (a : ℝ) (ha : a ≠ 0) (n : ℕ) : wellPsi a n a = 0 := 
   simp [Real.sin_nat_mul_pi]
 
 /-- Griffiths Example 5.1 (one-particle energies): `ψₙ` solves the one-particle TISE
-with `V = 0` and energy `Eₙ = n²K` (Eq. 2.28, `K = π²ħ²/2ma²`), at every point of `ℝ`. -/
+with `V = 0` and energy `Eₙ = n²K` (Eq. 2.30, `K = π²ħ²/2ma²`), at every point of `ℝ`. -/
 theorem wellPsi_TISE {ħ m a : ℝ} (hm : 0 < m) (ha : 0 < a) (n : ℕ) :
     Quantum.TISE ħ m (fun _ => 0) (wellPsi a n) ((n : ℝ) ^ 2 * wellK ħ m a) := by
   intro x
@@ -599,9 +685,20 @@ theorem percent_error_identity (m M : ℝ) (hm : 0 < m) (hM : 0 < M) :
   field_simp
   ring
 
-/-- Griffiths Problem 5.2(a) numerical value: with `M_p/m_e = 1836.15`, the percent error is
-`100/1836.15 ≈ 0.054 %` (two significant digits). -/
-theorem percent_error_numeric : (0.0544 : ℝ) < 100 / 1836.15 ∧ 100 / 1836.15 < (0.0545 : ℝ) := by
+/-- Griffiths Problem 5.2(a) numerical value: with `M_p/m_e = 1836.15`, the percent error
+`100 (m − μ)/μ = 100 m/M` is `100/1836.15 ≈ 0.054 %` (two significant digits). Linked to
+`percent_error_identity` by the substitution `M = 1836.15 m`. -/
+theorem percent_error_numeric (m : ℝ) (hm : 0 < m) :
+    (0.0544 : ℝ) < 100 * ((m - Griffiths.Ch5.reducedMass m (1836.15 * m))
+        / Griffiths.Ch5.reducedMass m (1836.15 * m))
+      ∧ 100 * ((m - Griffiths.Ch5.reducedMass m (1836.15 * m))
+        / Griffiths.Ch5.reducedMass m (1836.15 * m)) < (0.0545 : ℝ) := by
+  have hM : (0 : ℝ) < 1836.15 * m := mul_pos (by norm_num) hm
+  rw [percent_error_identity m (1836.15 * m) hm hM]
+  have hm' : m ≠ 0 := hm.ne'
+  have h : m / (1836.15 * m) = 1 / 1836.15 := by
+    field_simp <;> ring
+  rw [h]
   norm_num
 
 /-- Wavelength of the spectral line `n → k` for a hydrogen-like atom with reduced mass `μ`
@@ -610,8 +707,9 @@ def rydWavelength (R μ m n k : ℝ) : ℝ := 1 / ((μ / m) * R * (1 / k ^ 2 - 1
 
 /-- Griffiths Problem 5.2(b)–(d) (closed form): the wavelength scales inversely with the
 reduced mass, `λ(μ) = (m/μ) λ(m)`. This is the exact content behind the hydrogen,
-deuterium, positronium and muonic-hydrogen comparisons (their numerical values are
-not formalised). -/
+deuterium, positronium and muonic-hydrogen comparisons; the numerical values of those
+comparisons are proved separately in `balmer_alpha_HD_bounds`, `muonic_lyman_alpha_bounds`
+and `positronium_binding_energy`. -/
 theorem rydWavelength_scaling (R μ m n k : ℝ) (hm : m ≠ 0) :
     rydWavelength R μ m n k = (m / μ) * rydWavelength R m m n k := by
   unfold rydWavelength
@@ -673,15 +771,43 @@ namespace Griffiths.Ch5.Problem5_3
 /-- Reduced mass of H–Cl with mass of the chlorine nucleus `mCl` (in units of the H mass). -/
 def hclReducedMass (mCl : ℝ) : ℝ := Griffiths.Ch5.reducedMass 1 mCl
 
-/-- Exact ratio of the reduced masses of `H³⁵Cl` and `H³⁷Cl` (masses in amu): `1330/1332`. -/
+/-- Ratio of the reduced masses of `H³⁵Cl` and `H³⁷Cl`, using the mass numbers 35 and 37
+(and 1 for H) in place of exact atomic masses: `μ₃₅/μ₃₇ = (35/36)/(37/38) = 1330/1332`. -/
 theorem reduced_mass_ratio :
     hclReducedMass 35 / hclReducedMass 37 = 1330 / 1332 := by
   unfold hclReducedMass Griffiths.Ch5.reducedMass
   norm_num
 
-/-- Griffiths Problem 5.3: for the harmonic-oscillator model `ω = √(k/μ)` with the same `k`,
-the fractional splitting `(ν₃₅ − ν₃₇)/ν₃₅ = 1 − √(μ₃₇/μ₃₅)`... more precisely
-`1 − ω₃₇/ω₃₅ = 1 − √(μ₃₅/μ₃₇) = 1 − √(1330/1332)`, which lies in `[7.51, 7.52) × 10⁻⁴`. -/
+/-- Harmonic-oscillator model of Problem 5.3: the frequency `ω = √(k/μ)` for force constant
+`k` and reduced mass `μ`. Since `ν ∝ ω` for the same `k`, the ratio of frequencies is the
+ratio of the frequencies `ω`. -/
+def omegaOf (k μ : ℝ) : ℝ := Real.sqrt (k / μ)
+
+lemma hclReducedMass_35 : hclReducedMass 35 = 35 / 36 := by
+  unfold hclReducedMass Griffiths.Ch5.reducedMass
+  norm_num
+
+lemma hclReducedMass_37 : hclReducedMass 37 = 37 / 38 := by
+  unfold hclReducedMass Griffiths.Ch5.reducedMass
+  norm_num
+
+/-- Griffiths Problem 5.3 (model): for the same force constant `k > 0`,
+`ω₃₇/ω₃₅ = √(μ₃₅/μ₃₇) = √(1330/1332)`, with `ω = √(k/μ)` (`omegaOf`) and the reduced masses of
+`hclReducedMass`. -/
+theorem omega_ratio {k : ℝ} (hk : 0 < k) :
+    omegaOf k (hclReducedMass 37) / omegaOf k (hclReducedMass 35) = Real.sqrt (1330 / 1332) := by
+  unfold omegaOf
+  rw [hclReducedMass_35, hclReducedMass_37]
+  have h0 : 0 ≤ k / (37 / 38 : ℝ) := div_nonneg hk.le (by norm_num)
+  rw [← Real.sqrt_div h0]
+  congr 1
+  have hk' : k ≠ 0 := hk.ne'
+  field_simp <;> ring
+
+/-- Griffiths Problem 5.3 (numerical core): `1 − √(1330/1332)` lies in `[7.51, 7.52) × 10⁻⁴`.
+This is the fractional splitting `(ν₃₅ − ν₃₇)/ν₃₅ = 1 − ω₃₇/ω₃₅ = 1 − √(μ₃₅/μ₃₇)`
+(relative to `ν(H³⁵Cl)`; relative to `ν(H³⁷Cl)` it is `7.52 × 10⁻⁴`). Mass numbers are used,
+not exact atomic masses. -/
 theorem splitting_bounds :
     (751 / 1000000 : ℝ) ≤ 1 - Real.sqrt (1330 / 1332) ∧
     1 - Real.sqrt (1330 / 1332) < (752 / 1000000 : ℝ) := by
@@ -695,6 +821,14 @@ theorem splitting_bounds :
       rw [Real.lt_sqrt (by norm_num)]
       norm_num
     linarith
+
+/-- Griffiths Problem 5.3, linked to the model: `1 − ω₃₇/ω₃₅` (the fractional splitting
+relative to `ν(H³⁵Cl)`) lies in `[7.51, 7.52) × 10⁻⁴`, for any force constant `k > 0`. -/
+theorem splitting_from_masses {k : ℝ} (hk : 0 < k) :
+    (751 / 1000000 : ℝ) ≤ 1 - omegaOf k (hclReducedMass 37) / omegaOf k (hclReducedMass 35) ∧
+    1 - omegaOf k (hclReducedMass 37) / omegaOf k (hclReducedMass 35) < (752 / 1000000 : ℝ) := by
+  rw [omega_ratio hk]
+  exact splitting_bounds
 
 end Griffiths.Ch5.Problem5_3
 
@@ -1230,7 +1364,13 @@ with `ψn` and `ψl` (`n ≠ l`), the one-particle moments are `⟨x⟩ = a/2`,
 `64a²n²l²/(π⁴(n²−l²)⁴)` when `n + l` is odd and `0` when `n + l` is even. Then
 `⟨(x₁−x₂)²⟩_d = a²/6 − (a²/2π²)(1/n² + 1/l²)` (distinguishable), and the bosonic and fermionic
 values are `∓ 2|⟨x⟩_nl|²` away from it (Eqs. 5.23, 5.25–5.26). The one-particle integrals
-are taken as hypotheses here (they are standard infinite-well integrals not re-derived). -/
+are taken as hypotheses here (they are standard infinite-well integrals not re-derived).
+
+PARTIAL (coverage): the statement is pure algebra in the moments `X1n, X1l, X2n, X2l, xnl`,
+which are free reals/complexes constrained by `h1n, h1l, h2n, h2l, hx`. Nothing here links
+them to `wellPsi` or to a truncation of it to `[0,a]`, and `hnl` is unused. A derivation of
+the moments from the infinite-well states is not yet formalised. The book's "Eq. 2.28" for
+`ψₙ` in Problem 5.6 is an erratum candidate: `ψₙ` is Eq. (2.31) (Eq. 2.28 is `ka = nπ`). -/
 theorem problem56_closed (a : ℝ) (n l : ℕ) (_hn : 0 < n) (_hl : 0 < l) (_hnl : n ≠ l)
     (X1n X1l X2n X2l : ℝ) (xnl : ℂ)
     (h1n : X1n = a / 2) (h1l : X1l = a / 2)
@@ -1266,7 +1406,11 @@ theorem problem56_closed (a : ℝ) (n l : ℕ) (_hn : 0 < n) (_hl : 0 < l) (_hnl
 /-- Griffiths Problem 5.7(b): harmonic oscillator, one particle in `ψ₀` and one in `ψ₁`.
 With `⟨x⟩₀ = ⟨x⟩₁ = 0`, `⟨x²⟩₀ = ħ/2mω`, `⟨x²⟩₁ = 3ħ/2mω` and `|⟨x⟩₀₁|² = ħ/2mω`
 (all from the harmonic-oscillator states), Eqs. 5.23 and 5.25 give
-`⟨(x₁−x₂)²⟩ = 2ħ/mω` (distinguishable), `ħ/mω` (bosons), `3ħ/mω` (fermions). -/
+`⟨(x₁−x₂)²⟩ = 2ħ/mω` (distinguishable), `ħ/mω` (bosons), `3ħ/mω` (fermions).
+
+PARTIAL (coverage): pure arithmetic in the hypothesised moments `X2₀, X2₁, X1₀, X1₁, N`;
+no oscillator wave function is linked to them. Parts (a), (c) and (d) (plots and the
+construction of the symmetrised wave functions for the oscillator) are not formalised here. -/
 theorem problem57_HO (ħ m ω : ℝ) (_hħ : 0 < ħ) (_hm : 0 < m) (_hω : 0 < ω)
     (X1₀ X1₁ X2₀ X2₁ N : ℝ)
     (h1₀ : X1₀ = 0) (h1₁ : X1₁ = 0)
