@@ -172,6 +172,387 @@ theorem odd_matching_kappa (κ l a : ℝ) (C F ET : ℂ) (hC : C ≠ 0)
   have : κ * Real.sin (l * a) + l * Real.cos (l * a) = 0 := by exact_mod_cast hsum
   linarith
 
+/-! ## Scattering states: Problem 2.32, Eqs. (2.170)–(2.171) -/
+
+/-- Griffiths Eqs. (2.166)–(2.169) and Problem 2.32, algebraic core. Here `s`, `c`
+stand for `sin(la)`, `cos(la)`, `e = e^{ika}`, `E' = e^{−ika}`, with `s² + c² = 1`
+and `e E' = 1`. The matching equations are
+`E'A + eB = −Cs + Dc` (2.166), `ik(E'A − eB) = l(Cc + Ds)` (2.167),
+`Cs + Dc = Fe` (2.168), `l(Cc − Ds) = ikFe` (2.169).
+Conclusions: `2iklB = 2F(k² − l²)sc` (Eq. 2.170, with `sin 2la = 2sc`) and
+`F(kl(c² − s²) − i(k² + l²)sc) = kl E'² A`, i.e. Eq. (2.171) multiplied by `kl`. -/
+theorem scatter_matching_core (k l s c A B C D F e E' : ℂ)
+    (hk : k ≠ 0) (hl : l ≠ 0) (hsc : s ^ 2 + c ^ 2 = 1) (he : e * E' = 1)
+    (h166 : E' * A + e * B = -C * s + D * c)
+    (h167 : I * k * (E' * A - e * B) = l * (C * c + D * s))
+    (h168 : C * s + D * c = F * e)
+    (h169 : l * (C * c - D * s) = I * k * F * e) :
+    2 * I * k * l * B = 2 * F * (k ^ 2 - l ^ 2) * (s * c) ∧
+    F * (k * l * (c ^ 2 - s ^ 2) - I * (k ^ 2 + l ^ 2) * (s * c)) = k * l * (E' ^ 2 * A) := by
+  have he0 : e ≠ 0 := by
+    intro h
+    rw [h, zero_mul] at he
+    exact zero_ne_one he
+  have hP : l * C = F * e * (l * s + I * k * c) := by
+    linear_combination (l * s) * h168 + c * h169 - (l * C) * hsc
+  have hQ : l * D = F * e * (l * c - I * k * s) := by
+    linear_combination (l * c) * h168 - s * h169 - (l * D) * hsc
+  have hB1 : 2 * I * k * l * (e * B) = F * e * (2 * (k ^ 2 - l ^ 2) * (s * c)) := by
+    linear_combination (l * I * k) * h166 - l * h167 + (-(I * k * s) - l * c) * hP
+      + (I * k * c - l * s) * hQ + (-(2 * F * e * k ^ 2 * s * c)) * Complex.I_sq
+  have hB : 2 * I * k * l * B = 2 * F * (k ^ 2 - l ^ 2) * (s * c) := by
+    apply mul_left_cancel₀ he0
+    linear_combination hB1
+  have key1 : 2 * I * k * A * E' = I * k * (-C * s + D * c) + l * (C * c + D * s) := by
+    linear_combination (I * k) * h166 + h167
+  have key2 : 2 * I * k * l * (E' * A)
+      = F * e * (2 * I * k * l * (c ^ 2 - s ^ 2) + 2 * (k ^ 2 + l ^ 2) * (s * c)) := by
+    linear_combination l * key1 + (l * c - I * k * s) * hP + (I * k * c + l * s) * hQ
+      + (-(2 * F * e * k ^ 2 * s * c)) * Complex.I_sq
+  have key3 : k * l * (E' * A)
+      = F * e * (k * l * (c ^ 2 - s ^ 2) - I * (k ^ 2 + l ^ 2) * (s * c)) := by
+    apply mul_left_cancel₀ (show (2 * I : ℂ) ≠ 0 by simp)
+    linear_combination key2 + (2 * F * e * (k ^ 2 + l ^ 2) * (s * c)) * Complex.I_sq
+  have key4 : F * (k * l * (c ^ 2 - s ^ 2) - I * (k ^ 2 + l ^ 2) * (s * c))
+      = k * l * (E' ^ 2 * A) := by
+    linear_combination (-E') * key3
+      + (-(F * (k * l * (c ^ 2 - s ^ 2) - I * (k ^ 2 + l ^ 2) * (s * c)))) * he
+  exact ⟨hB, key4⟩
+
+/-- Griffiths Eq. (2.171) (Problem 2.32), in the form used for the finite well:
+writing `E' = e^{−ika}` (so `E'² = e^{−2ika}`), `s = sin la`, `c = cos la`, and
+`D₊ ≡ cos 2la − i((k²+l²)/2kl) sin 2la = c² − s² − i((k²+l²)/(2kl))·2sc`, the
+transmitted amplitude satisfies `F·D₊ = E'² A`. -/
+theorem transmitted_amplitude_eq_2_171 (k l s c A F E' : ℂ) (hk : k ≠ 0) (hl : l ≠ 0)
+    (hEq : F * (k * l * (c ^ 2 - s ^ 2) - I * (k ^ 2 + l ^ 2) * (s * c))
+      = k * l * (E' ^ 2 * A)) :
+    F * (c ^ 2 - s ^ 2 - I * ((k ^ 2 + l ^ 2) / (2 * k * l)) * (2 * s * c))
+      = E' ^ 2 * A := by
+  have h2 : (c ^ 2 - s ^ 2 - I * ((k ^ 2 + l ^ 2) / (2 * k * l)) * (2 * s * c))
+      = (k * l * (c ^ 2 - s ^ 2) - I * (k ^ 2 + l ^ 2) * (s * c)) / (k * l) := by
+    field_simp
+  rw [h2, ← mul_div_assoc, hEq]
+  field_simp
+
+/-! ## Transmission coefficient: Eq. (2.172), Eqs. (2.173)–(2.174) -/
+
+/-- Real algebra behind Eq. (2.172): with `k² = 2mE/ħ²`, `l² = 2m(E+V₀)/ħ²` one has
+`(l² − k²)² E(E+V₀) = (kl)² V₀²` (`hkey`), and then
+`(kl(c² − s²))² + (k²+l²)²(sc)² = (kl)²(1 + V₀²/(E(E+V₀)) (sc)²)` when `s² + c² = 1`. -/
+lemma transmission_denominator (k l s c V0 E : ℝ) (hE : 0 < E) (hEV : 0 < E + V0)
+    (hsc : s ^ 2 + c ^ 2 = 1)
+    (hkey : (l ^ 2 - k ^ 2) ^ 2 * (E * (E + V0)) = (k * l) ^ 2 * V0 ^ 2) :
+    (k * l * (c ^ 2 - s ^ 2)) ^ 2 + (-(k ^ 2 + l ^ 2) * (s * c)) ^ 2
+      = (k * l) ^ 2 * (1 + V0 ^ 2 / (E * (E + V0)) * (s * c) ^ 2) := by
+  have hEE : E * (E + V0) ≠ 0 := (mul_pos hE hEV).ne'
+  have hq : (k * l) ^ 2 * V0 ^ 2 / (E * (E + V0)) = (l ^ 2 - k ^ 2) ^ 2 := by
+    rw [div_eq_iff hEE]
+    linear_combination -hkey
+  have hR : (k * l) ^ 2 * (1 + V0 ^ 2 / (E * (E + V0)) * (s * c) ^ 2)
+      = (k * l) ^ 2 + (l ^ 2 - k ^ 2) ^ 2 * (s * c) ^ 2 := by
+    rw [← hq]
+    ring
+  rw [hR]
+  linear_combination (k * l) ^ 2 * (s ^ 2 + c ^ 2 + 1) * hsc
+
+/-- The modulus of `e^{−ika}` is one for real `k, a`. -/
+lemma normSq_exp_neg_I_mul (k a : ℝ) :
+    Complex.normSq (Complex.exp (-(I * (k : ℂ) * (a : ℂ)))) = 1 := by
+  rw [Complex.normSq_eq_norm_sq, Complex.norm_exp]
+  simp
+
+/-- Griffiths Eq. (2.172), with the amplitudes of Eqs. (2.166)–(2.169) (`A` incident,
+`B` reflected, `F` transmitted) and `k = √(2mE)/ħ`, `l = √(2m(E+V₀))/ħ` (Eqs. 2.162,
+2.164), the transmission coefficient `T = |F|²/|A|²` satisfies
+`T⁻¹ = 1 + V₀²/(4E(E+V₀)) · sin²(2a·l)`, with `2a·l = (2a/ħ)√(2m(E+V₀))`.
+Here `hk2`, `hl2` are the defining relations of `k` and `l`. -/
+theorem transmission_eq_2_172 (ħ m V0 E a k l : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (ha : 0 < a)
+    (hV0 : 0 < V0) (hE : 0 < E) (hk : 0 < k) (hl : 0 < l)
+    (hk2 : k ^ 2 * ħ ^ 2 = 2 * m * E) (hl2 : l ^ 2 * ħ ^ 2 = 2 * m * (E + V0))
+    (A B C D F : ℂ) (hA : A ≠ 0)
+    (h166 : Complex.exp (-(I * (k : ℂ) * (a : ℂ))) * A
+        + Complex.exp (I * (k : ℂ) * (a : ℂ)) * B
+        = -C * (Real.sin (l * a) : ℂ) + D * (Real.cos (l * a) : ℂ))
+    (h167 : I * (k : ℂ) * (Complex.exp (-(I * (k : ℂ) * (a : ℂ))) * A
+        - Complex.exp (I * (k : ℂ) * (a : ℂ)) * B)
+        = (l : ℂ) * (C * (Real.cos (l * a) : ℂ) + D * (Real.sin (l * a) : ℂ)))
+    (h168 : C * (Real.sin (l * a) : ℂ) + D * (Real.cos (l * a) : ℂ)
+        = F * Complex.exp (I * (k : ℂ) * (a : ℂ)))
+    (h169 : (l : ℂ) * (C * (Real.cos (l * a) : ℂ) - D * (Real.sin (l * a) : ℂ))
+        = I * (k : ℂ) * F * Complex.exp (I * (k : ℂ) * (a : ℂ))) :
+    Complex.normSq F / Complex.normSq A
+      = 1 / (1 + V0 ^ 2 / (4 * E * (E + V0)) * Real.sin (2 * (l * a)) ^ 2) := by
+  have hk0 : (k : ℂ) ≠ 0 := by exact_mod_cast hk.ne'
+  have hl0 : (l : ℂ) ≠ 0 := by exact_mod_cast hl.ne'
+  have he : Complex.exp (I * (k : ℂ) * (a : ℂ)) * Complex.exp (-(I * (k : ℂ) * (a : ℂ))) = 1 := by
+    rw [← Complex.exp_add]
+    simp
+  have hsc : Real.sin (l * a) ^ 2 + Real.cos (l * a) ^ 2 = 1 := Real.sin_sq_add_cos_sq _
+  have hsc' : (Real.sin (l * a) : ℂ) ^ 2 + (Real.cos (l * a) : ℂ) ^ 2 = 1 := by
+    exact_mod_cast hsc
+  obtain ⟨-, hF⟩ := scatter_matching_core (k : ℂ) (l : ℂ) (Real.sin (l * a) : ℂ)
+    (Real.cos (l * a) : ℂ) A B C D F (Complex.exp (I * (k : ℂ) * (a : ℂ)))
+    (Complex.exp (-(I * (k : ℂ) * (a : ℂ)))) hk0 hl0 hsc' he h166 h167 h168 h169
+  have hkey : (l ^ 2 - k ^ 2) ^ 2 * (E * (E + V0)) = (k * l) ^ 2 * V0 ^ 2 := by
+    have hk' : k ^ 2 = 2 * m * E / ħ ^ 2 := by
+      rw [eq_div_iff (by positivity)]
+      linarith
+    have hl' : l ^ 2 = 2 * m * (E + V0) / ħ ^ 2 := by
+      rw [eq_div_iff (by positivity)]
+      linarith
+    have e1 : (k * l) ^ 2 = k ^ 2 * l ^ 2 := by ring
+    rw [e1, hk', hl']
+    field_simp
+    ring
+  have hN := transmission_denominator k l (Real.sin (l * a)) (Real.cos (l * a)) V0 E hE
+    (by linarith) hsc hkey
+  -- modulus of the matching identity (Eq. 2.171)
+  have hD : ((k : ℂ) * (l : ℂ) * ((Real.cos (l * a) : ℂ) ^ 2 - (Real.sin (l * a) : ℂ) ^ 2)
+      - I * ((k : ℂ) ^ 2 + (l : ℂ) ^ 2) * ((Real.sin (l * a) : ℂ) * (Real.cos (l * a) : ℂ)))
+      = (((k * l * (Real.cos (l * a) ^ 2 - Real.sin (l * a) ^ 2) : ℝ)) : ℂ)
+        + (((-(k ^ 2 + l ^ 2) * (Real.sin (l * a) * Real.cos (l * a)) : ℝ)) : ℂ) * I := by
+    push_cast
+    ring
+  have hnorm : Complex.normSq F * ((k * l * (Real.cos (l * a) ^ 2 - Real.sin (l * a) ^ 2)) ^ 2
+      + (-(k ^ 2 + l ^ 2) * (Real.sin (l * a) * Real.cos (l * a))) ^ 2)
+      = (k * l) ^ 2 * Complex.normSq A := by
+    have h := congrArg Complex.normSq hF
+    rw [hD] at h
+    simp only [Complex.normSq_mul, Complex.normSq_add_mul_I, map_pow, Complex.normSq_ofReal,
+      normSq_exp_neg_I_mul, one_pow, one_mul] at h
+    linear_combination h
+  have hA2 : Complex.normSq A ≠ 0 := (Complex.normSq_pos.mpr hA).ne'
+  have hkl2 : (k * l) ^ 2 ≠ 0 := pow_ne_zero 2 (mul_pos hk hl).ne'
+  have hEV0 : E + V0 ≠ 0 := (by linarith : (0 : ℝ) < E + V0).ne'
+  have hEE : E * (E + V0) ≠ 0 := (mul_pos hE (by linarith : (0 : ℝ) < E + V0)).ne'
+  have hsin : Real.sin (2 * (l * a)) ^ 2 = 4 * (Real.sin (l * a) * Real.cos (l * a)) ^ 2 := by
+    rw [Real.sin_two_mul]
+    ring
+  have hX0 : 0 ≤ V0 ^ 2 / (E * (E + V0)) * (Real.sin (l * a) * Real.cos (l * a)) ^ 2 :=
+    mul_nonneg (div_nonneg (sq_nonneg _) (mul_pos hE (by linarith : (0 : ℝ) < E + V0)).le)
+      (sq_nonneg _)
+  have hden : 1 + V0 ^ 2 / (4 * E * (E + V0)) * Real.sin (2 * (l * a)) ^ 2
+      = 1 + V0 ^ 2 / (E * (E + V0)) * (Real.sin (l * a) * Real.cos (l * a)) ^ 2 := by
+    rw [hsin]
+    field_simp
+  rw [hden, div_eq_div_iff hA2 (ne_of_gt (by linarith))]
+  apply mul_left_cancel₀ hkl2
+  linear_combination hnorm - (Complex.normSq F) * hN
+
+/-- Griffiths Eqs. (2.173)–(2.174): `sin(2la) = 0`, i.e. `2a·l = nπ`, with
+`2a·l = (2a/ħ)√(2m(E+V₀))`. Equivalently the perfect-transmission condition
+(Eq. 2.173) reads `(2a/ħ)√(2m(E+V₀)) = nπ`. -/
+theorem sin_two_ell_a_eq_zero_iff (ħ m V0 E a : ℝ) :
+    Real.sin (2 * (ell ħ m V0 E * a)) = 0
+      ↔ ∃ n : ℤ, 2 * a / ħ * Real.sqrt (2 * m * (E + V0)) = n * Real.pi := by
+  have h : 2 * (ell ħ m V0 E * a) = 2 * a / ħ * Real.sqrt (2 * m * (E + V0)) := by
+    unfold ell
+    ring
+  rw [h, Real.sin_eq_zero_iff]
+  constructor
+  · rintro ⟨n, hn⟩
+    exact ⟨n, hn.symm⟩
+  · rintro ⟨n, hn⟩
+    exact ⟨n, hn.symm⟩
+
+/-- Griffiths Eqs. (2.173)–(2.174): the energies with perfect transmission
+(`T = 1`) are `E_n + V₀ = n²π²ħ²/(2m(2a)²)` for an integer `n`, under the standing
+hypotheses `ħ, m, a > 0` and `E + V₀ ≥ 0`. -/
+theorem perfect_transmission_energies (ħ m V0 E a : ℝ) (hħ : 0 < ħ) (hm : 0 < m)
+    (ha : 0 < a) (hEV : 0 ≤ E + V0) :
+    (∃ n : ℤ, 2 * a / ħ * Real.sqrt (2 * m * (E + V0)) = n * Real.pi)
+      ↔ ∃ n : ℤ, E + V0 = (n : ℝ) ^ 2 * Real.pi ^ 2 * ħ ^ 2 / (2 * m * (2 * a) ^ 2) := by
+  have hsq : (2 * a / ħ * Real.sqrt (2 * m * (E + V0))) ^ 2
+      = 4 * a ^ 2 * (2 * m * (E + V0)) / ħ ^ 2 := by
+    rw [mul_pow, div_pow, Real.sq_sqrt (mul_nonneg (by linarith : (0 : ℝ) ≤ 2 * m) hEV)]
+    ring
+  have hm2 : 2 * m * (2 * a) ^ 2 ≠ 0 :=
+    (mul_pos (by linarith : (0 : ℝ) < 2 * m) (pow_pos (by linarith : (0 : ℝ) < 2 * a) 2)).ne'
+  have hħ2 : ħ ^ 2 ≠ 0 := (pow_pos hħ 2).ne'
+  constructor
+  · rintro ⟨n, hn⟩
+    refine ⟨n, ?_⟩
+    have h2 : (2 * a / ħ * Real.sqrt (2 * m * (E + V0))) ^ 2 = ((n : ℝ) * Real.pi) ^ 2 := by
+      rw [hn]
+    rw [hsq, div_eq_iff hħ2] at h2
+    rw [eq_div_iff hm2]
+    linear_combination h2
+  · rintro ⟨n, hn⟩
+    have hy2 : (2 * a / ħ * Real.sqrt (2 * m * (E + V0))) ^ 2 = ((n : ℝ) * Real.pi) ^ 2 := by
+      rw [hsq, hn]
+      field_simp
+      ring
+    rcases sq_eq_sq_iff_eq_or_eq_neg.mp hy2 with h | h
+    · exact ⟨n, h⟩
+    · exact ⟨-n, by push_cast; linarith⟩
+
+/-! ## Problems 2.31, 2.34, 2.35: step and cliff -/
+
+/-- Griffiths Problem 2.34/2.35 (matching at a discontinuity at `x = 0`): from continuity
+of `ψ` (`A + B = F`) and of `dψ/dx` (`k₁(A − B) = k₂F`), the reflected amplitude is
+`B = A(k₁ − k₂)/(k₁ + k₂)`, and `|B|²/|A|² = ((k₁ − k₂)/(k₁ + k₂))²`. -/
+theorem step_ratio_sq (k1 k2 : ℝ) (A B F : ℂ) (hA : A ≠ 0) (hsum : k1 + k2 ≠ 0)
+    (hBC1 : A + B = F) (hBC2 : (k1 : ℂ) * (A - B) = (k2 : ℂ) * F) :
+    Complex.normSq B / Complex.normSq A = ((k1 - k2) / (k1 + k2)) ^ 2 := by
+  have hsumC : (k1 : ℂ) + k2 ≠ 0 := by exact_mod_cast hsum
+  have hB' : B * ((k1 : ℂ) + k2) = A * ((k1 : ℂ) - k2) := by
+    linear_combination (k2 : ℂ) * hBC1 - hBC2
+  have hB : B = A * (((k1 - k2) / (k1 + k2) : ℝ) : ℂ) := by
+    rw [show (((k1 - k2) / (k1 + k2) : ℝ) : ℂ) = ((k1 : ℂ) - k2) / ((k1 : ℂ) + k2) by
+      push_cast; ring]
+    rw [mul_div_assoc', eq_div_iff hsumC]
+    linear_combination hB'
+  have hA2 : Complex.normSq A ≠ 0 := (Complex.normSq_pos.mpr hA).ne'
+  rw [hB, Complex.normSq_mul, Complex.normSq_ofReal, mul_div_cancel_left₀ _ hA2]
+  ring
+
+/-- Griffiths Problem 2.35(a),(c): a particle of energy `E = V₀/3` approaching the drop
+`V = −V₀` (region `x > 0`) has reflection probability `R = 1/9`. Here `k₁ = √(2mE)/ħ`
+and `k₂ = √(2m(E+V₀))/ħ = 2k₁` (Eqs. 2.162, 2.164 style); the matching conditions at `x = 0`
+are `A + B = F` and `ik₁(A − B) = ik₂F`. Problem 2.35(c) (neutron, `E = 4 MeV`, `V₀ = 12 MeV`)
+is the same case, so its transmission probability is `1 − R = 8/9`. -/
+theorem cliff_reflection_eq_one_ninth (ħ m V0 E : ℝ) (hħ : 0 < ħ) (hm : 0 < m)
+    (hE : 0 < E) (hV : E = V0 / 3) (A B F : ℂ) (hA : A ≠ 0) (hBC1 : A + B = F)
+    (hBC2 : I * (wavek ħ m E : ℂ) * (A - B) = I * (ell ħ m V0 E : ℂ) * F) :
+    Complex.normSq B / Complex.normSq A = 1 / 9 := by
+  have hV' : V0 = 3 * E := by linarith
+  have hell : ell ħ m V0 E = 2 * wavek ħ m E := by
+    unfold ell wavek
+    rw [hV', show 2 * m * (E + 3 * E) = 2 ^ 2 * (2 * m * E) by ring,
+      Real.sqrt_mul (by norm_num : (0 : ℝ) ≤ 2 ^ 2), Real.sqrt_sq (by norm_num : (0 : ℝ) ≤ 2)]
+    ring
+  have hkpos : 0 < wavek ħ m E := by
+    unfold wavek
+    exact div_pos (Real.sqrt_pos.mpr (mul_pos (mul_pos two_pos hm) hE)) hħ
+  have hBC2' : (wavek ħ m E : ℂ) * (A - B) = ((2 * wavek ħ m E : ℝ) : ℂ) * F := by
+    have h : I * ((wavek ħ m E : ℂ) * (A - B)) = I * ((ell ħ m V0 E : ℂ) * F) := by
+      linear_combination hBC2
+    have h' := mul_left_cancel₀ I_ne_zero h
+    rw [hell] at h'
+    exact h'
+  have hr := step_ratio_sq (wavek ħ m E) (2 * wavek ħ m E) A B F hA
+    (by linarith) hBC1 hBC2'
+  rw [hr]
+  have hne : wavek ħ m E + 2 * wavek ħ m E ≠ 0 := by linarith
+  have hq : (wavek ħ m E - 2 * wavek ħ m E) / (wavek ħ m E + 2 * wavek ħ m E) = -1 / 3 := by
+    rw [div_eq_iff hne]
+    ring
+  rw [hq]
+  norm_num
+
+/-- Griffiths Problem 2.34(a): for the step `V = 0` (`x ≤ 0`), `V = V₀` (`x > 0`) with
+`E < V₀`, the transmitted wave is `F e^{−κ₂x}` with `κ₂ = √(2m(V₀−E))/ħ` (`x > 0`).
+Continuity of `ψ` and `dψ/dx` at `0` gives `A + B = F` and `ik₁(A − B) = −κ₂F`, and then
+`|B|² = |A|²`: the reflection probability is `R = 1` (total reflection). -/
+theorem step_below_total_reflection (k1 κ2 : ℝ) (A B F : ℂ) (hk1 : 0 < k1) (hA : A ≠ 0)
+    (hBC1 : A + B = F) (hBC2 : I * (k1 : ℂ) * (A - B) = -(κ2 : ℂ) * F) :
+    Complex.normSq B = Complex.normSq A := by
+  have hB' : B * (I * (k1 : ℂ) - κ2) = A * (I * (k1 : ℂ) + κ2) := by
+    linear_combination (-1 : ℂ) * hBC2 - (κ2 : ℂ) * hBC1
+  have e1 : I * (k1 : ℂ) - κ2 = ((-κ2 : ℝ) : ℂ) + ((k1 : ℝ) : ℂ) * I := by
+    push_cast
+    ring
+  have e2 : I * (k1 : ℂ) + κ2 = ((κ2 : ℝ) : ℂ) + ((k1 : ℝ) : ℂ) * I := by
+    push_cast
+    ring
+  have h := congrArg Complex.normSq hB'
+  rw [Complex.normSq_mul, Complex.normSq_mul, e1, e2, Complex.normSq_add_mul_I,
+    Complex.normSq_add_mul_I] at h
+  have hpos : (-κ2) ^ 2 + k1 ^ 2 ≠ 0 := by
+    have : 0 < (-κ2) ^ 2 + k1 ^ 2 := by nlinarith [sq_nonneg κ2]
+    exact this.ne'
+  have h2 : Complex.normSq B * ((-κ2) ^ 2 + k1 ^ 2) = Complex.normSq A * ((-κ2) ^ 2 + k1 ^ 2) := by
+    have e3 : κ2 ^ 2 + k1 ^ 2 = (-κ2) ^ 2 + k1 ^ 2 := by ring
+    rw [e3] at h
+    linear_combination h
+  exact mul_right_cancel₀ hpos h2
+
+/-- Griffiths Problem 2.34(c),(d): for `E > V₀` the step gives the transmission (Eq. 2.175)
+`T = √((E−V₀)/E)·|F|²/|A|² = 4k₁k₂/(k₁+k₂)²`, and `T + R = 1` with `R = ((k₁−k₂)/(k₁+k₂))²`.
+Here `k₂ = √(2m(E−V₀))/ħ` is the wave number to the right of the step. -/
+theorem step_transmission_and_sum (k1 k2 : ℝ) (A B F : ℂ) (hk1 : 0 < k1) (hk2 : 0 < k2)
+    (hA : A ≠ 0) (hBC1 : A + B = F) (hBC2 : (k1 : ℂ) * (A - B) = (k2 : ℂ) * F) :
+    (k2 / k1) * (Complex.normSq F / Complex.normSq A) = 4 * k1 * k2 / (k1 + k2) ^ 2 ∧
+      ((k1 - k2) / (k1 + k2)) ^ 2 + 4 * k1 * k2 / (k1 + k2) ^ 2 = 1 := by
+  have hsum : k1 + k2 ≠ 0 := (by linarith : (0 : ℝ) < k1 + k2).ne'
+  have hsumC : (k1 : ℂ) + k2 ≠ 0 := by exact_mod_cast hsum
+  have hB' : B * ((k1 : ℂ) + k2) = A * ((k1 : ℂ) - k2) := by
+    linear_combination (k2 : ℂ) * hBC1 - hBC2
+  have hF' : F * (((k1 + k2 : ℝ)) : ℂ) = ((2 * k1 : ℝ) : ℂ) * A := by
+    push_cast
+    linear_combination (-((k1 : ℂ) + k2)) * hBC1 + hB'
+  have h := congrArg Complex.normSq hF'
+  simp only [Complex.normSq_mul, Complex.normSq_ofReal] at h
+  have hA2 : Complex.normSq A ≠ 0 := (Complex.normSq_pos.mpr hA).ne'
+  have hratio : Complex.normSq F / Complex.normSq A = 4 * k1 ^ 2 / (k1 + k2) ^ 2 := by
+    rw [div_eq_div_iff hA2 (pow_ne_zero 2 hsum)]
+    linear_combination h
+  constructor
+  · rw [hratio]
+    field_simp
+  · field_simp
+    ring
+
+/-- Griffiths Eq. (2.175): `√((E−V₀)/E) = k₂/k₁` for `E > V₀`, with `k = √(2mE)/ħ`
+(Eq. 2.162) and `k₂ = √(2m(E−V₀))/ħ`. This identifies the factor in Eq. (2.175) with the
+ratio of wave numbers used in Problem 2.34(c). -/
+theorem sqrt_ratio_eq_wavek_ratio (ħ m E V0 : ℝ) (hħ : 0 < ħ) (hm : 0 < m) (hE : 0 < E)
+    (hEV : 0 < E - V0) :
+    Real.sqrt ((E - V0) / E) = wavek ħ m (E - V0) / wavek ħ m E := by
+  unfold wavek
+  rw [div_div_div_cancel_right₀ hħ.ne', ← Real.sqrt_div' _ (mul_pos (mul_pos two_pos hm) hE).le]
+  congr 1
+  field_simp
+
+/-! ## Problem 2.31: the delta-function limit -/
+
+/-- Griffiths Problem 2.31: with `aV₀ = α/2` held fixed as `a → 0` (the delta-well limit of
+the finite well), `z₀² = m a α/ħ²`, so `z₀ → 0` (the well becomes weak). -/
+theorem z0_sq_delta_limit (ħ m a α : ℝ) (hħ : 0 < ħ) (hm : 0 ≤ m) (ha : 0 < a) (hα : 0 ≤ α) :
+    z0 ħ m (α / (2 * a)) a ^ 2 = m * a * α / ħ ^ 2 := by
+  have h2 : 0 ≤ 2 * m * (α / (2 * a)) :=
+    mul_nonneg (by linarith) (div_nonneg hα (by linarith))
+  unfold z0
+  rw [mul_pow, div_pow, Real.sq_sqrt h2]
+  field_simp
+
+/-! ## Statement-only items
+
+The following are claims whose proofs need asymptotic or graphical analysis, or
+integrals not yet available in the library in convenient form. They are recorded as
+`Prop`s so that the claims are type-checked; they are not proved. -/
+
+/-- The even wave function of Eq. (2.154), `ψ(x) = Fe^{−κ|x|}` for `|x| > a` and
+`ψ(x) = D cos(lx)` for `|x| ≤ a`. -/
+def evenWF (κ l a : ℝ) (D F : ℂ) (x : ℝ) : ℂ :=
+  if a < |x| then F * Complex.exp (-(κ : ℂ) * ((|x| : ℝ) : ℂ)) else D * (Real.cos (l * x) : ℂ)
+
+/-- Griffiths Problem 2.30 (statement only; the integral evaluation is not formalised
+here). For the even bound state with `Fe^{−κa} = D cos(la)`, normalisation
+`∫|ψ|² dx = 1` is equivalent to `|D|²(a + sin(2la)/(2l) + cos²(la)/κ) = 1`. -/
+def eq_problem_2_30_statement : Prop :=
+  ∀ (κ l a : ℝ) (D F : ℂ), 0 < κ → 0 < l → 0 < a →
+    F * Complex.exp (-(κ : ℂ) * (a : ℂ)) = D * (Real.cos (l * a) : ℂ) →
+      ((∫ x, Complex.normSq (evenWF κ l a D F x)) = 1
+        ↔ Complex.normSq D * (a + Real.sin (2 * l * a) / (2 * l)
+            + Real.cos (l * a) ^ 2 / κ) = 1)
+
+/-- Griffiths Eq. (2.160) (statement only; the proof is an asymptotic analysis of
+`tan z = √((z₀/z)² − 1)` as `z₀ → ∞`). For odd `n`, the even-state root lies just below
+`nπ/2` and `E_n + V₀ → n²π²ħ²/(2m(2a)²)` in the limit of a deep, wide well. -/
+def eq_2_160_statement : Prop :=
+  ∀ n : ℕ, Odd n → ∀ ε > 0, ∃ Z : ℝ, ∀ z0 : ℝ, Z ≤ z0 →
+    ∃ z : ℝ, (n * Real.pi / 2 - ε < z ∧ z < n * Real.pi / 2) ∧ 0 < z ∧ z < z0 ∧
+      Real.tan z = Real.sqrt ((z0 / z) ^ 2 - 1)
+
+/-- Griffiths Problem 2.29 (question part, statement only): an odd root of
+`−z cot z = √(z₀² − z²)` with `0 < z < z₀` exists exactly when `z₀ > π/2`; so there is not
+always an odd bound state (for `z₀ ≤ π/2` there is none). -/
+def problem_2_29_odd_existence_statement : Prop :=
+  ∀ z0 : ℝ, 0 < z0 →
+    ((∃ z : ℝ, 0 < z ∧ z < z0 ∧ Real.sin z ≠ 0 ∧
+        -z * Real.cos z / Real.sin z = Real.sqrt (z0 ^ 2 - z ^ 2)) ↔ Real.pi / 2 < z0)
+
 end Griffiths.Ch2
 
 end
