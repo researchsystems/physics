@@ -27,10 +27,9 @@ infinite-dimensional continuum relations are stated as explicit propositions, se
 Physical constants `ħ`, `m` are real numbers with `ħ ≠ 0`. Wave functions are `ℝ → ℂ`.
 
 Not formalised as theorems (see the individual docstrings): the Dirac-delta normalisation
-Eqs. (3.95), (3.96), the continuum resolutions of the identity Eq. (3.106), the continuum
-expansions Eq. (3.107), and the Fourier-inversion form of Eq. (3.80). These involve `δ`-functions
-or infinite-dimensional spectral theory that is not available in Mathlib in a usable form; they
-are recorded as `_statement : Prop` definitions.
+Eq. (3.95) (a distributional identity, informal remark only, see `diracOrthonormality_remark`),
+the continuum resolution of the identity Eq. (3.106) (recorded as the weak matrix-element form
+`WeakParseval`, statement only), and the Fourier-inversion form of Eq. (3.80) (statement only).
 -/
 
 noncomputable section
@@ -63,6 +62,25 @@ theorem expansion_in_basis {ι : Type*} [Fintype ι] (b : OrthonormalBasis ι �
     ∑ n, ⟪b n, α⟫_ℂ • b n = α :=
   b.sum_repr' α
 
+/-- Griffiths Eq. (3.94) for an infinite (Hilbert) orthonormal basis: the expansion
+`|α⟩ = ∑ₙ ⟨eₙ|α⟩ |eₙ⟩` converges (unconditionally) in norm. -/
+theorem expansion_in_hilbertBasis {ι : Type*} (b : HilbertBasis ι ℂ H) (α : H) :
+    HasSum (fun n => ⟪b n, α⟫_ℂ • b n) α := by
+  simpa [HilbertBasis.repr_apply_apply] using b.hasSum_repr α
+
+/-- Griffiths Eq. (3.84)–(3.85) consequence, the discrete resolution of the identity inside an
+inner product (Parseval form of Eq. (3.93) for an infinite basis):
+`⟨β|α⟩ = ∑ₙ ⟨β|eₙ⟩⟨eₙ|α⟩`, as a convergent series. -/
+theorem inner_resolution_hilbertBasis {ι : Type*} (b : HilbertBasis ι ℂ H) (β α : H) :
+    HasSum (fun n => ⟪β, b n⟫_ℂ * ⟪b n, α⟫_ℂ) ⟪β, α⟫_ℂ := by
+  have h := (innerSL ℂ β).hasSum (expansion_in_hilbertBasis b α)
+  have e : (fun n => (innerSL ℂ β) (⟪b n, α⟫_ℂ • b n)) =
+      fun n => ⟪β, b n⟫_ℂ * ⟪b n, α⟫_ℂ := by
+    funext n
+    rw [innerSL_apply_apply, inner_smul_right, mul_comm]
+  rw [e, innerSL_apply_apply] at h
+  exact h
+
 /-- Griffiths Eq. (3.93), completeness of a finite orthonormal basis: `∑ₙ |eₙ⟩⟨eₙ| = 1̂`. -/
 theorem sum_ketBra_eq_one {ι : Type*} [Fintype ι] (b : OrthonormalBasis ι ℂ H) :
     ∑ n, ketBra (b n) (b n) = LinearMap.id := by
@@ -88,8 +106,8 @@ theorem inner_eq_bra_ket {N : ℕ} (β α : EuclideanSpace ℂ (Fin N)) :
     ⟪β, α⟫_ℂ = ∑ i, (starRingEnd ℂ) (β i) * α i := by
   simp [PiLp.inner_apply, mul_comm]
 
-/-- Griffiths Eq. (3.97): an operator takes one vector into another, `Q̂|α⟩ = |β⟩`. The sum and
-product of operators (Eqs. (3.98), (3.99)) act as stated. -/
+/-- Griffiths Eq. (3.98): the sum of operators acts as `(Q̂ + R̂)|α⟩ = Q̂|α⟩ + R̂|α⟩`.
+(The action `Q̂|α⟩ = |β⟩` of Eq. (3.97) is the meaning of `Q α` itself.) -/
 theorem operator_add_apply (Q R : H →ₗ[ℂ] H) (α : H) :
     (Q + R) α = Q α + R α := rfl
 
@@ -123,9 +141,29 @@ theorem inverse_one_sub_operator_series (Q : A) (h : ‖Q‖ < 1) :
 def opLogSeries (Q : A) : A :=
   ∑' n : ℕ, (((-1 : ℂ) ^ n) / ((n : ℂ) + 1)) • Q ^ (n + 1)
 
-/-- Griffiths Eq. (3.102) for a scalar argument: for real `|x| < 1` the operator series reduces
-to the ordinary logarithm `ln(1 + x)`. -/
-theorem opLogSeries_scalar {x : ℝ} (hx : |x| < 1) :
+/-- Griffiths Eq. (3.102) for a scalar (complex) argument: for `‖z‖ < 1` the operator series of
+`opLogSeries` evaluated in `A = ℂ` equals the principal logarithm `log(1 + z)`. This is the
+statement that the series in Eq. (3.102) really is `ln(1 + Q̂)`. -/
+theorem opLogSeries_complex {z : ℂ} (hz : ‖z‖ < 1) : opLogSeries z = Complex.log (1 + z) := by
+  have h := Complex.hasSum_taylorSeries_log hz
+  -- reindex: the complex Taylor series starts at `n = 0` with a vanishing term
+  have h' : HasSum (fun n : ℕ => ((-1 : ℂ) ^ n / ((n : ℂ) + 1)) * z ^ (n + 1))
+      (Complex.log (1 + z)) := by
+    have := (hasSum_nat_add_iff' 1).mpr h
+    convert this using 1
+    · funext n
+      simp only [Nat.cast_add, Nat.cast_one]
+      rw [pow_succ, pow_succ]
+      field_simp
+      ring
+    · simp
+  unfold opLogSeries
+  rw [← h'.tsum_eq]
+  exact tsum_congr fun n => by simp [smul_eq_mul]
+
+/-- Griffiths Eq. (3.102) for a real scalar argument: for real `|x| < 1` the scalar series
+`∑ (-1)^n x^(n+1)/(n+1)` converges to the real logarithm `ln(1 + x)`. -/
+theorem logSeries_real_hasSum {x : ℝ} (hx : |x| < 1) :
     HasSum (fun n : ℕ => ((-1 : ℝ) ^ n / ((n : ℝ) + 1)) * x ^ (n + 1)) (Real.log (1 + x)) := by
   have h := Real.hasSum_pow_div_log_of_abs_lt_one (x := -x) (by simpa [abs_neg] using hx)
   have h2 := h.neg
@@ -314,11 +352,23 @@ def phiOf (ħ : ℝ) (Ψ : ℝ → ℂ) (p : ℝ) : ℂ := ∫ x, braKernel ħ p
 theorem braKernel_eq_conj (ħ p x : ℝ) : braKernel ħ p x = conj (fMom ħ p x) := by
   simp [braKernel, fMom, ← Complex.exp_conj]
 
-/-- Griffiths Example 3.9 (Eq. (3.108)): the momentum-space wave function obtained from the
-resolution of the identity, `Φ(p) = ∫ ⟨p|x⟩ Ψ(x) dx = ∫ ⟨p|x⟩ ⟨x|S⟩ dx`, is `∫ ⟨x|p⟩* Ψ dx`. -/
+/-- Griffiths Example 3.9, last step (Eq. (3.108)): once the momentum wave function has been written
+as `Φ(p) = ∫ ⟨p|x⟩ Ψ(x) dx` (Eq. (3.54), with `Ψ(x) = ⟨x|S⟩`), the kernel is `⟨p|x⟩ = ⟨x|p⟩*`,
+so `Φ(p) = ∫ ⟨x|p⟩* Ψ(x) dx`. This is only the kernel identity; the resolution-of-the-identity
+step itself is `inner_resolution_hilbertBasis` (discrete) and is not reproduced for the continuum
+basis (statement only, see `WeakParseval`). -/
 theorem example39_momentum_from_position (ħ : ℝ) (Ψ : ℝ → ℂ) (p : ℝ) :
     phiOf ħ Ψ p = ∫ x, conj (fMom ħ p x) * Ψ x := by
   simp only [phiOf, braKernel_eq_conj]
+
+/-- Griffiths Example 3.10, Dirac-notation step: for a Hermitian operator `Q̂` (here `x̂`) and a
+position eigenket with `Q̂|x⟩ = x|x⟩` (`x` real), `⟨x|Q̂|S⟩ = x ⟨x|S⟩`. This is the abstract
+content of the first equality of Example 3.10, `⟨p|x̂|S⟩ = ∫ x ⟨p|x⟩⟨x|S⟩ dx`, at a single
+eigenket; the integral over `x` is not reproduced (statement of the eigenvalue step only). -/
+theorem eigenket_matrix_element {Q : H →ₗ[ℂ] H} (hQ : Quantum.IsHermitian Q) {ket : H} {x : ℝ}
+    (hket : Q ket = (x : ℂ) • ket) (S : H) :
+    ⟪ket, Q S⟫_ℂ = (x : ℂ) * ⟪ket, S⟫_ℂ := by
+  rw [hQ, hket, inner_smul_left, Complex.conj_ofReal]
 
 /-- The modulus of the momentum kernel is the constant `1/√(2πħ)`. -/
 theorem norm_braKernel {ħ : ℝ} (hħ : 0 < ħ) (p x : ℝ) :
@@ -394,19 +444,25 @@ def fourierInversion_statement : Prop :=
   ∀ (ħ : ℝ), 0 < ħ → ∀ Ψ : ℝ → ℂ, Integrable Ψ → Continuous Ψ →
     Integrable (phiOf ħ Ψ) → ∀ x : ℝ, ∫ p, fMom ħ p x * phiOf ħ Ψ p = Ψ x
 
-/-- Griffiths Eqs. (3.95), (3.106) (continuum completeness, statement only): for a
-continuously labelled orthonormal family of kets `|z⟩`, the resolution of the identity
-`∫ |z⟩⟨z| dz = 1̂` holds as an identity of vectors: `∫ ⟨z|S⟩ |z⟩ dz = |S⟩` for every `S`. The
-Dirac-delta normalisation `⟨z|z'⟩ = δ(z - z')` (Eq. (3.95)) is recorded in
-`diracOrthonormality_statement`. -/
-def continuumCompleteness_statement (ket : ℝ → H) : Prop :=
-  ∀ S : H, ∫ z, ⟪ket z, S⟫_ℂ • ket z = S
+/-- Griffiths Eq. (3.106) for a continuum basis, in weak (matrix-element) form, statement only.
+Let `comp : H →ₗ[ℂ] (ℝ → ℂ)` assign to a state its components `z ↦ ⟨z|S⟩` in the continuum basis
+(position: `z = x`; momentum: `z = p`, up to the normalisation of Eq. (3.54)). The resolution of
+the identity `∫ |z⟩⟨z| dz = 1̂` is equivalent to the Parseval identity
+`⟨T|S⟩ = ∫ ⟨T|z⟩⟨z|S⟩ dz = ∫ conj(comp T z) * comp S z dz` for all `S, T`, where the integrand is
+required to be integrable (a non-integrable Bochner integral would silently be `0`).
+This is a satisfiable predicate on a given component map; it is not proved for any concrete `comp`
+(the position case needs the identification of `L²` with its component functions, the momentum
+case needs Plancherel for the transform of Eq. (3.54), neither is wired up here). -/
+def WeakParseval (comp : H →ₗ[ℂ] (ℝ → ℂ)) : Prop :=
+  ∀ S T : H, Integrable (fun z => conj (comp T z) * comp S z) ∧
+    ⟪T, S⟫_ℂ = ∫ z, conj (comp T z) * comp S z
 
-/-- Griffiths Eq. (3.95) (statement only): `⟨z|z'⟩ = δ(z − z')` in the distributional sense, i.e.
-for every continuous compactly supported test function `f`, `∫ ⟨z|z'⟩ f(z') dz' = f(z)`. -/
-def diracOrthonormality_statement (ket : ℝ → H) : Prop :=
-  ∀ (f : ℝ → ℂ), Continuous f → HasCompactSupport f → ∀ z : ℝ,
-    ∫ z', ⟪ket z, ket z'⟫_ℂ * f z' = f z
+-- Griffiths Eq. (3.95), informal remark (not a Lean proposition). The Dirac-delta normalisation
+-- `⟨z|z'⟩ = δ(z − z')` is a distributional identity. A `Prop` formalising it as
+-- `∫ ⟨z|z'⟩ f(z') dz' = f(z)` for all test functions `f` about a family `ket : ℝ → H` was false for
+-- every `H` and `ket` (a non-zero integral forces the kernel to be locally integrable, and then it
+-- vanishes a.e. away from `z`), so it was removed. Its content is equivalent to the Fourier-inversion
+-- form of Eq. (3.80) (`fourierInversion_statement`) and is not formalised.
 
 end Representations
 
