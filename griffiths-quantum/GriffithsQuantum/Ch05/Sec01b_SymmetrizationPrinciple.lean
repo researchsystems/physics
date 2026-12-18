@@ -23,10 +23,12 @@ Formalised content (book pp. 205–209, PDF pp. 213–217):
   Slater determinant eigen-equation with energy `6E₁`, both spin assignments, and the
   `1/√3` form of the state) and the Laughlin wave function (Problem 5.11).
 
-Not formalised (recorded in the coverage report): the degeneracy counts of Problem 5.9 as
-dimensions of eigenspaces, minimality of the Problem 5.10 ground state, the Eq. (5.32) statement for
-the concrete exchange operator on `L²` (only the abstract bounded-operator form is proved),
-the spin-1 `S²` eigenvalues, and the normalisation of the Problem 5.10(c) state.
+Problem 5.9(b) is formalised with the bosonic rule (Eq. 5.33, `+` sign), since spin-1 particles
+are bosons. Not formalised (recorded in the coverage report): the degeneracies as eigenspace
+dimensions (only the component counts `spin1_sym_count`/`spin1_anti_count` are proved), minimality
+and two-fold degeneracy of the Problem 5.10(b) ground state, the spin-1 `S²` eigenvalues, and the
+normalisation of the Problem 5.10(c) state. The concrete Eq. (5.32) is a statement only
+(`exchange_expectation_conserved_statement`); the abstract bounded-operator form is proved.
 
 Conventions. Spin-½ components are indexed by `Fin 2` (`0 = ↑`, `1 = ↓`); spin-1 components
 by `Fin 3` (`0 ↔ m = +1`, `1 ↔ m = 0`, `2 ↔ m = −1`). A two-particle spin state is its
@@ -260,6 +262,22 @@ theorem exchange_eigenstate_preserved {Hs : Type*} [NormedAddCommGroup Hs]
   simp only [ContinuousLinearMap.mul_apply] at h2
   rw [hψ0, map_smul] at h2
   exact h2
+
+/-- Griffiths Eq. (5.32), concrete two-particle form (statement only; proof needs the unbounded
+two-body Hamiltonian `twoBodyHam` on `L²` and its self-adjointness, which Mathlib does not
+provide here). For a family `Ψ t r₁ r₂` solving the two-particle Schrödinger equation
+`iħ ∂_t Ψ = twoBodyHam ħ m V Ψ` with equal masses and symmetric `V` (Eq. 5.31), with the
+exchange expectation integrable at each time, `⟨P̂⟩(t) = ∫∫ conj(Ψ t r₁ r₂) Ψ t r₂ r₁ d³r₁ d³r₂`
+is independent of `t`, i.e. `d⟨P̂⟩/dt = 0`. -/
+def exchange_expectation_conserved_statement (ħ m : ℝ)
+    (V : (Fin 3 → ℝ) → (Fin 3 → ℝ) → ℝ) (Ψ : ℝ → (Fin 3 → ℝ) → (Fin 3 → ℝ) → ℂ) : Prop :=
+  (∀ r₁ r₂, V r₁ r₂ = V r₂ r₁) →
+  (∀ t r₁ r₂, Complex.I * (ħ : ℂ) * deriv (fun s => Ψ s r₁ r₂) t =
+      twoBodyHam ħ m V (Ψ t) r₁ r₂) →
+  (∀ t, MeasureTheory.Integrable
+      (fun p : (Fin 3 → ℝ) × (Fin 3 → ℝ) => (starRingEnd ℂ) (Ψ t p.1 p.2) * Ψ t p.2 p.1)) →
+  ∀ t₁ t₂, ∫ r₁, ∫ r₂, (starRingEnd ℂ) (Ψ t₁ r₁ r₂) * Ψ t₁ r₂ r₁ =
+    ∫ r₁, ∫ r₂, (starRingEnd ℂ) (Ψ t₂ r₁ r₂) * Ψ t₂ r₂ r₁
 
 /-- Griffiths Eq. (5.33), the symmetrization axiom for two identical particles with sign `ε`
 (`ε = +1` for bosons, `ε = −1` for fermions): `Ψ(1,2) = ε Ψ(2,1)`. -/
@@ -922,6 +940,28 @@ theorem spatial_energies (ħ m a : ℝ) :
     (((1 : ℝ) ^ 2 + (3 : ℝ) ^ 2) * E1 ħ m a = 10 * E1 ħ m a) := by
   refine ⟨by ring, by ring, by ring, by ring⟩
 
+/-- Griffiths Problem 5.9(a), the four lowest levels: the only pairs `1 ≤ n₁ ≤ n₂` with
+`n₁² + n₂² ≤ 10` are `(1,1), (1,2), (2,2), (1,3)`, so these are the four lowest spatial
+configurations, with energies `2E₁, 5E₁, 8E₁, 10E₁` (the next pair in order has
+`n₁² + n₂² = 13`, see `next_level_bound`). -/
+theorem lowest_four_configurations (n₁ n₂ : ℕ) (h1 : 1 ≤ n₁) (h12 : n₁ ≤ n₂)
+    (hE : n₁ ^ 2 + n₂ ^ 2 ≤ 10) :
+    (n₁, n₂) = (1, 1) ∨ (n₁, n₂) = (1, 2) ∨ (n₁, n₂) = (2, 2) ∨ (n₁, n₂) = (1, 3) := by
+  have hn2 : n₂ ≤ 3 := by nlinarith
+  have hn1 : n₁ ≤ 3 := by omega
+  interval_cases n₁ <;> interval_cases n₂ <;> simp_all
+
+/-- Griffiths Problem 5.9(a), the level after `10E₁`: every pair `1 ≤ n₁ ≤ n₂` other than the
+four lowest has `n₁² + n₂² ≥ 13` (`(2,3)` gives `13`; the sums `11` and `12` are not reached). -/
+theorem next_level_bound (n₁ n₂ : ℕ) (h1 : 1 ≤ n₁) (h12 : n₁ ≤ n₂)
+    (hne : ¬ ((n₁, n₂) = (1, 1) ∨ (n₁, n₂) = (1, 2) ∨ (n₁, n₂) = (2, 2) ∨ (n₁, n₂) = (1, 3))) :
+    13 ≤ n₁ ^ 2 + n₂ ^ 2 := by
+  by_contra hlt
+  push_neg at hlt
+  have hn2 : n₂ ≤ 3 := by nlinarith
+  have hn1 : n₁ ≤ 3 := by omega
+  interval_cases n₁ <;> interval_cases n₂ <;> simp_all
+
 /-- The spatial state `(ψ₁₂ ± ψ₂₁)/√2` of the `{1,2}` configuration; the sign `+` is
 symmetric and `−` antisymmetric under exchange. -/
 def sym12 (a : ℝ) (x₁ x₂ : ℝ) : ℂ := (psi2 a 1 2 x₁ x₂ + psi2 a 2 1 x₁ x₂) * invSqrt2
@@ -1579,9 +1619,10 @@ theorem groundState_eigen {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) (x : Fin 
         slaterDet (groundOrbitals (Problem5_9.wellPsiC a 1) (Problem5_9.wellPsiC a 2)) x s :=
   ground_orbital_eigen hm ha _ rfl rfl rfl x s
 
-/-- Problem 5.10(b), the second ground state (unpaired electron spin down, `groundOrbitalsDown`):
-the same energy `6E₁`. Together with `groundState_eigen` this exhibits the two-fold degeneracy
-of the ground configuration (the two determinants are different spin states). -/
+/-- Problem 5.10(b), the second ground-state determinant (`groundOrbitalsDown`, spin assignment
+`(↑, ↓, ↓)` in place of `(↑, ↓, ↑)`): the same energy `6E₁`. Together with `groundState_eigen`
+these are two ground-state determinants with energy `6E₁`. Linear independence of the two
+determinants (needed for the two-fold degeneracy) and minimality of `6E₁` are not formalised. -/
 theorem groundStateDown_eigen {ħ m a : ℝ} (hm : m ≠ 0) (ha : a ≠ 0) (x : Fin 3 → ℝ)
     (s : Fin 3 → Fin 2) :
     kinN ħ m (fun z => slaterDet
