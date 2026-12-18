@@ -18,17 +18,24 @@ through their ladder action (book Eqs. 2.62, 2.67, 2.68, 2.70) as hypotheses on 
 operator enters through its action on the stationary basis (book Eqs. 6.70–6.71).
 
 Contents (book equation numbers in the docstrings):
-* Example 6.6: `[x̂, Ĥ] = (iħ/m) p̂` on smooth wave functions (`example66_commutator_x_H`).
-* Example 6.7, Eq. (6.73): `x̂_H(t) ψₙ` in the stationary basis (`ladder_position_basis`).
+* Example 6.6: `[x̂, Ĥ] = (iħ/m) p̂` on smooth wave functions (`example66_commutator_x_H`), and
+  the exact operator identity `Û†x̂Û = x̂ + (δ/m)p̂ + (δ²/ħ²)Ĥx̂Ĥ` (`example66_heisenberg_first_order`).
+* Example 6.7, Eq. (6.73): `x̂_H(t) ψₙ` in the stationary basis (`ladder_position_basis`), via the
+  generic ladder lemma `heisenberg_basis`.
 * Eq. (6.74): `x̂_H(t) = x̂ cos ωt + p̂ sin ωt /(mω)` on the stationary basis
   (`heisenberg_position_formula`).
-* Problem 6.26: `p̂_H(t) ψₙ` and `p̂_H(t) = p̂ cos ωt − mω x̂ sin ωt` (`Problem6_26`).
-* Eq. (6.70)–(6.71) on an orthonormal eigenbasis (`spectral_propagator_apply`).
-* Eq. (6.76), Problem 6.28: the first-order (infinitesimal) solution of the Schrödinger
-  equation (`infinitesimal_solution`).
-* Energy conservation from time-translation invariance (book p. 267): `energy_conserved`.
-* Problem 6.30(a): the propagator `K` reproduces the evolution (`Problem6_30.propagator_evolves`).
-* Problem 6.30(b),(d): propagators as explicit `_statement` propositions (not proved).
+* Problem 6.26: `p̂_H(t) = p̂ cos ωt − mω x̂ sin ωt` on the stationary basis
+  (`Problem6_26_heisenberg_momentum`).
+* Eq. (6.76) and Problem 6.28: `Ψ(t₀+δ) = Ψ(t₀) − (i/ħ)Ĥ Ψ(t₀) δ + o(δ)` (`infinitesimal_solution`).
+* Energy conservation from time-translation invariance, p. 267 (`energy_conserved`).
+* Problem 6.30(a): the propagator reproduces the evolution for a finite set of orthonormal
+  stationary states (`Problem6_30.propagator_evolves`).
+* Statement-only (proof not attempted or not feasible in Mathlib yet): Eqs. (6.70)–(6.71)
+  (`spectralPropagator_statement`), (6.72) (`heisenbergOp`, a definition), (6.75)–(6.77)
+  (`timeTranslation_statement`), Problems 6.27 (`Problem6_27_statement`), 6.29
+  (`Problem6_29_statement`), 6.30(b)–(e) (`Problem6_30b_statement`, `Problem6_30c_statement`,
+  `Problem6_30d_statement`, `Problem6_30e_statement`), with the Hermite functions
+  (`hermite`, `hoState`) and the Mehler kernel (`mehlerKernel`) as definitions.
 -/
 
 noncomputable section
@@ -411,5 +418,106 @@ theorem propagator_evolves (ψ : ℕ → ℝ → ℂ) (E : ℕ → ℝ) (ħ t : 
   ring
 
 end Problem6_30
+
+/-! ## Heisenberg picture and time translation: Eqs. (6.70)–(6.78), (6.80)–(6.81) (statements) -/
+
+/-- Griffiths Eq. (6.72): the Heisenberg-picture operator `Q̂_H(t) = Û†(t) Q̂ Û(t)`,
+given the propagator `U t` and its adjoint `Uadj t` as data. (Definition.) -/
+def heisenbergOp {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    (U Uadj Q : H →L[ℂ] H) : H →L[ℂ] H := Uadj * Q * U
+
+/-- Griffiths Problem 6.27 (statement only; the exponential of an unbounded-type
+operator is not developed here). For `Ĥ = p̂²/2m` with propagator `Û(t)` solving
+`dÛ/dt = −(i/ħ) Ĥ Û`, `Û(0) = 1`, and `Û†(t) Û(t) = 1`, the Heisenberg position and
+momentum satisfy `x̂_H(t) = x̂ + (t/m) p̂` and `p̂_H(t) = p̂`. -/
+def Problem6_27_statement {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    (ħ m : ℝ) (X P : H →L[ℂ] H) (U Uinv : ℝ → H →L[ℂ] H) : Prop :=
+  (∀ t, HasDerivAt U ((-(I / ħ)) • ((1 / (2 * m)) • (P * P) * U t)) t) → U 0 = 1 →
+    (∀ t, Uinv t * U t = 1 ∧ U t * Uinv t = 1) →
+    ∀ t, heisenbergOp (U t) (Uinv t) X = X + (t / m) • P ∧
+      heisenbergOp (U t) (Uinv t) P = P
+
+/-- Griffiths Problem 6.29 (statement only): the Heisenberg equation of motion
+`iħ dQ̂_H/dt = [Q̂_H, Ĥ]` for a time-independent `Q̂` and `Ĥ`, with `Q̂_H(t)` as in Eq. (6.72). -/
+def Problem6_29_statement {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    (ħ : ℝ) (Ham Q : H →L[ℂ] H) (U Uinv : ℝ → H →L[ℂ] H) : Prop :=
+  ∀ t, (I * ħ : ℂ) • deriv (fun s => heisenbergOp (U s) (Uinv s) Q) t
+    = heisenbergOp (U t) (Uinv t) Q * Ham - Ham * heisenbergOp (U t) (Uinv t) Q
+
+/-- Griffiths Eqs. (6.70)–(6.71) (statement only): for a time-independent Hamiltonian with
+complete orthonormal stationary states `ψₙ` (`Ĥψₙ = Eₙψₙ`), the propagator `Û(t) = e^{−iĤt/ħ}`
+acts as `Û(t)ψₙ = e^{−iEₙt/ħ} ψₙ`. -/
+def spectralPropagator_statement {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    (ħ : ℝ) (Ham : H →L[ℂ] H) (ψ : ℕ → H) (E : ℕ → ℝ) (U : ℝ → H →L[ℂ] H) : Prop :=
+  (∀ n, Ham (ψ n) = (E n : ℂ) • ψ n) → (∀ n t, U t (ψ n) = cexp (-I * (E n : ℂ) * (t : ℂ) / (ħ : ℂ)) • ψ n)
+
+/-- Griffiths Eq. (6.76) and §6.8.2 (statement only): time-translation invariance,
+`Û(t₁+δ, t₁) = Û(t₂+δ, t₂)` for all `t₁, t₂, δ`, together with the infinitesimal form
+`Û(t₀+δ, t₀) = 1 − (i/ħ) Ĥ(t₀) δ + o(δ)`, forces `Ĥ(t₁) = Ĥ(t₂)`; in particular `∂Ĥ/∂t = 0`. -/
+def timeTranslation_statement {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    (ħ : ℝ) (Ham : ℝ → H →L[ℂ] H) (U : ℝ → ℝ → H →L[ℂ] H) : Prop :=
+  (∀ t0, (fun δ : ℝ => U (t0 + δ) t0 - ((1 : H →L[ℂ] H) - δ • ((I / (ħ : ℂ)) • Ham t0)))
+      =o[nhds 0] (fun δ : ℝ => δ)) →
+    (∀ t1 t2 δ : ℝ, U (t1 + δ) t1 = U (t2 + δ) t2) → ∀ t1 t2, Ham t1 = Ham t2
+
+/-! ## Problem 6.30(b)–(e): propagators (statements) -/
+
+/-- Hermite polynomials: `H₀ = 1`, `H₁ = 2ξ`, `H_{n+2} = 2ξ H_{n+1} − 2(n+1) H_n`. -/
+def hermite : ℕ → ℝ → ℝ
+  | 0, _ => 1
+  | 1, ξ => 2 * ξ
+  | (n + 2), ξ => 2 * ξ * hermite (n + 1) ξ - 2 * ((n : ℝ) + 1) * hermite n ξ
+
+/-- Harmonic-oscillator stationary state `ψₙ(x) = (mω/πħ)^{1/4} (2ⁿ n!)^{−1/2} Hₙ(√(mω/ħ) x) e^{−mωx²/2ħ}`
+(Griffiths Eq. 2.82 in Hermite form). -/
+def hoState (ħ m ω : ℝ) (n : ℕ) (x : ℝ) : ℂ :=
+  ((((m * ω / (Real.pi * ħ)) ^ (1 / 4 : ℝ)) / Real.sqrt ((2 : ℝ) ^ n * (n.factorial : ℝ))
+    * hermite n (Real.sqrt (m * ω / ħ) * x) * Real.exp (-(m * ω * x ^ 2) / (2 * ħ)) : ℝ) : ℂ)
+
+/-- Mehler kernel: the closed form of the harmonic-oscillator propagator
+`K(x,x',t) = (mω/(2πiħ sin ωt))^{1/2} exp{ i mω/(2ħ sin ωt) [(x²+x'²) cos ωt − 2xx'] }`
+(principal branch of the square root). -/
+def mehlerKernel (ħ m ω t x x' : ℝ) : ℂ :=
+  ((m : ℂ) * (ω : ℂ) / (2 * Real.pi * I * (ħ : ℂ) * (Real.sin (ω * t) : ℂ))) ^ (1 / 2 : ℂ)
+    * cexp (I * (m : ℂ) * (ω : ℂ) / (2 * (ħ : ℂ) * (Real.sin (ω * t) : ℂ))
+      * (((x : ℂ) ^ 2 + (x' : ℂ) ^ 2) * (Real.cos (ω * t) : ℂ) - 2 * (x : ℂ) * (x' : ℂ)))
+
+/-- Griffiths Problem 6.30(b) (statement only; the Hermite generating-function identity used
+in the book is not in Mathlib): the propagator of the harmonic oscillator, defined by its
+spectral sum `K = Σₙ ψₙ*(x') e^{−iEₙt/ħ} ψₙ(x)` (Eq. 6.79), converges to the Mehler kernel. -/
+def Problem6_30b_statement (ħ m ω : ℝ) : Prop :=
+  ∀ t x x' : ℝ, HasSum
+    (fun n : ℕ => conj (hoState ħ m ω n x') * cexp (-I * (hoEnergy ħ ω n : ℂ) * (t : ℂ) / (ħ : ℂ))
+      * hoState ħ m ω n x)
+    (mehlerKernel ħ m ω t x x')
+
+/-- Griffiths Problem 6.30(c) (statement only): if `Ψ(x,0) = (2a/π)^{1/4} e^{−a(x−x₀)²}`
+then `Ψ(x,t) = ∫ K(x,x',t) Ψ(x',0) dx'` with `K` the Mehler kernel of Problem 6.30(b). -/
+def Problem6_30c_statement (ħ m ω a x₀ : ℝ) (Ψ : ℝ → ℝ → ℂ) : Prop :=
+  (∀ x, Ψ x 0 = ((((2 * a) / Real.pi) ^ (1 / 4 : ℝ) : ℝ) : ℂ)
+      * cexp (-(a : ℂ) * ((x : ℂ) - (x₀ : ℂ)) ^ 2)) ∧
+    ∀ x t, Ψ x t = ∫ x', mehlerKernel ħ m ω t x x' * Ψ x' 0
+
+/-- Griffiths Problem 6.30(d) (statement only): the free-particle propagator obtained by the
+replacement `Σₙ → ∫ dp` in Eq. (6.79), with `ψ_p(x) = e^{ipx/ħ}/√(2πħ)` and `E_p = p²/2m`,
+is the Fresnel kernel `(m/(2πiħt))^{1/2} exp{ i m (x−x')²/(2ħt) }`. The improper integral is
+stated as the limit of symmetric interval integrals. -/
+def Problem6_30d_statement (ħ m : ℝ) : Prop :=
+  ∀ t x x' : ℝ, t ≠ 0 →
+    Filter.Tendsto
+      (fun R : ℝ => ∫ p in (-R)..R,
+        conj ((2 * Real.pi * ħ : ℂ) ^ (-(1 / 2 : ℂ)) * cexp (I * (p : ℂ) * (x' : ℂ) / (ħ : ℂ)))
+          * cexp (-I * ((p : ℂ) ^ 2 / (2 * (m : ℂ))) * (t : ℂ) / (ħ : ℂ))
+          * ((2 * Real.pi * ħ : ℂ) ^ (-(1 / 2 : ℂ)) * cexp (I * (p : ℂ) * (x : ℂ) / (ħ : ℂ))))
+      Filter.atTop
+      (nhds ((((m : ℂ) / (2 * Real.pi * I * (ħ : ℂ) * (t : ℂ))) ^ (1 / 2 : ℂ))
+        * cexp (I * (m : ℂ) * ((x : ℂ) - (x' : ℂ)) ^ 2 / (2 * (ħ : ℂ) * (t : ℂ)))))
+
+/-- Griffiths Problem 6.30(e) (statement only): for the free particle with
+`Ψ(x,0) = (2a/π)^{1/4} e^{−ax²}`, the evolved wave function is `Ψ(x,t) = ∫ K Ψ(x',0) dx'`
+with the free kernel of Problem 6.30(d). -/
+def Problem6_30e_statement (ħ m a : ℝ) (Ψ : ℝ → ℝ → ℂ) (K : ℝ → ℝ → ℝ → ℂ) : Prop :=
+  (∀ x, Ψ x 0 = ((((2 * a) / Real.pi) ^ (1 / 4 : ℝ) : ℝ) : ℂ) * cexp (-(a : ℂ) * (x : ℂ) ^ 2)) ∧
+    ∀ x t, Ψ x t = ∫ x', K x x' t * Ψ x' 0
 
 end Griffiths.Ch6
