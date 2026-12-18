@@ -44,7 +44,7 @@ def coulombK (e ε₀ : ℝ) : ℝ := e ^ 2 / (4 * Real.pi * ε₀)
 def bohrRadius (e ε₀ ħ m : ℝ) : ℝ := 4 * Real.pi * ε₀ * ħ ^ 2 / (m * e ^ 2)
 
 /-- Griffiths Eq. (4.70): the Bohr energies `E_n = −(m e⁴)/(2 (4πε₀)² ħ² n²)`. -/
-def bohrEnergy (e ε₀ ħ m : ℝ) (n : ℕ) : ℝ :=
+def hydrogenBohrEnergy (e ε₀ ħ m : ℝ) (n : ℕ) : ℝ :=
   -(m * e ^ 4) / (2 * (4 * Real.pi * ε₀) ^ 2 * ħ ^ 2 * (n : ℝ) ^ 2)
 
 /-- Radial part of the Laplacian, `∇²f = (1/r²) d/dr (r² df/dr)`, for a function of
@@ -375,42 +375,42 @@ theorem radial_expansion_eq_755 (R : ℝ → ℝ) {m c E k : ℝ} (_hm : m ≠ 0
 theorem expect_inv_r_eq_756 (e ε₀ ħ m : ℝ) (n : ℕ) (hħ : ħ ≠ 0) (hm : m ≠ 0) (he : e ≠ 0)
     (hε : ε₀ ≠ 0) (hn : n ≠ 0) (T V E A : ℝ)
     (hvir : 2 * T = -V) (hE : E = T + V)
-    (hV : V = -(coulombK e ε₀) * A) (hEn : E = bohrEnergy e ε₀ ħ m n) :
+    (hV : V = -(coulombK e ε₀) * A) (hEn : E = hydrogenBohrEnergy e ε₀ ħ m n) :
     A = 1 / ((n : ℝ) ^ 2 * bohrRadius e ε₀ ħ m) := by
   have hpi : Real.pi ≠ 0 := Real.pi_ne_zero
   have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn
   have hV2 : V = 2 * E := by linarith
-  have key : -(coulombK e ε₀) * A = 2 * bohrEnergy e ε₀ ħ m n := by
+  have key : -(coulombK e ε₀) * A = 2 * hydrogenBohrEnergy e ε₀ ħ m n := by
     rw [← hEn, ← hV, hV2]
   have hk : coulombK e ε₀ ≠ 0 := by
     unfold coulombK
     exact div_ne_zero (pow_ne_zero 2 he) (mul_ne_zero (mul_ne_zero (by norm_num) hpi) hε)
-  have hA : A = -(2 * bohrEnergy e ε₀ ħ m n) / coulombK e ε₀ := by
+  have hA : A = -(2 * hydrogenBohrEnergy e ε₀ ħ m n) / coulombK e ε₀ := by
     field_simp
     linarith
   rw [hA]
-  unfold bohrEnergy coulombK bohrRadius
+  unfold hydrogenBohrEnergy coulombK bohrRadius
   field_simp
 
 /-- Griffiths Eq. (4.70)/(7.43): the identity `k/a = −2 E_n n²` linking the Coulomb
 constant, the Bohr radius and the Bohr energies. -/
 theorem coulombK_eq_bohr (e ε₀ ħ m : ℝ) (n : ℕ) (hħ : ħ ≠ 0) (hm : m ≠ 0) (he : e ≠ 0)
     (hε : ε₀ ≠ 0) (hn : n ≠ 0) :
-    coulombK e ε₀ = -2 * bohrEnergy e ε₀ ħ m n * (n : ℝ) ^ 2 * bohrRadius e ε₀ ħ m := by
+    coulombK e ε₀ = -2 * hydrogenBohrEnergy e ε₀ ħ m n * (n : ℝ) ^ 2 * bohrRadius e ε₀ ħ m := by
   have hpi : Real.pi ≠ 0 := Real.pi_ne_zero
   have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn
-  unfold coulombK bohrEnergy bohrRadius
+  unfold coulombK hydrogenBohrEnergy bohrRadius
   field_simp
 
 /-- Griffiths Problem 7.14(a) / Eq. (4.70): the Bohr energies in terms of the fine structure
 constant and the rest energy, `E_n = −α² mc²/(2n²)`. -/
 theorem bohrEnergy_alpha (e ε₀ ħ m c : ℝ) (n : ℕ) (hħ : ħ ≠ 0) (hc : c ≠ 0)
     (hε : ε₀ ≠ 0) (hn : n ≠ 0) :
-    bohrEnergy e ε₀ ħ m n
+    hydrogenBohrEnergy e ε₀ ħ m n
       = -((fineStructureConst e ε₀ ħ c) ^ 2 * (m * c ^ 2)) / (2 * (n : ℝ) ^ 2) := by
   have hpi : Real.pi ≠ 0 := Real.pi_ne_zero
   have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn
-  unfold bohrEnergy fineStructureConst
+  unfold hydrogenBohrEnergy fineStructureConst
   field_simp
 
 /-- Griffiths Eq. (7.69) numerical value: `α²mc²/2 ≈ 13.6 eV` with `α = 1/137.036` and
@@ -426,11 +426,11 @@ theorem relativistic_shift_758 (e ε₀ ħ m c : ℝ) (n ℓ : ℕ) (hħ : ħ �
     (he : e ≠ 0) (hε : ε₀ ≠ 0) (hn : n ≠ 0) (hc : c ≠ 0) (_hℓ : (ℓ : ℝ) + 1 / 2 ≠ 0)
     {Er A B : ℝ}
     (hEr : Er = -(1 / (2 * m * c ^ 2)) *
-      (bohrEnergy e ε₀ ħ m n ^ 2 + 2 * bohrEnergy e ε₀ ħ m n * coulombK e ε₀ * A
+      (hydrogenBohrEnergy e ε₀ ħ m n ^ 2 + 2 * hydrogenBohrEnergy e ε₀ ħ m n * coulombK e ε₀ * A
         + coulombK e ε₀ ^ 2 * B))
     (hA : A = 1 / ((n : ℝ) ^ 2 * bohrRadius e ε₀ ħ m))
     (hB : B = 1 / (((ℓ : ℝ) + 1 / 2) * (n : ℝ) ^ 3 * bohrRadius e ε₀ ħ m ^ 2)) :
-    Er = -(bohrEnergy e ε₀ ħ m n ^ 2 / (2 * m * c ^ 2))
+    Er = -(hydrogenBohrEnergy e ε₀ ħ m n ^ 2 / (2 * m * c ^ 2))
       * (4 * (n : ℝ) / ((ℓ : ℝ) + 1 / 2) - 3) := by
   have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn
   have ha : bohrRadius e ε₀ ħ m ≠ 0 := by
@@ -760,7 +760,7 @@ def IsHydrogenRadial (e ε₀ ħ m : ℝ) (n ℓ : ℕ) (R : ℝ → ℝ) : Prop
   ∀ r ∈ Ioi (0 : ℝ),
     -(ħ ^ 2 / (2 * m)) * (deriv (fun s : ℝ => s ^ 2 * deriv R s) r / r ^ 2)
       + (ℓ * (ℓ + 1) * ħ ^ 2 / (2 * m * r ^ 2) - coulombK e ε₀ / r) * R r
-      = bohrEnergy e ε₀ ħ m n * R r
+      = hydrogenBohrEnergy e ε₀ ħ m n * R r
 
 /-- Griffiths Eq. (7.56) for all hydrogen states (statement only: the general proof needs the
 radial eigenfunctions, i.e. Problem 4.48 / the virial theorem, and is not formalised here). -/
@@ -786,10 +786,10 @@ def expect_inv_r3_general_statement : Prop :=
 /-! ## §7.3.2 Spin–orbit coupling (Eqs. 7.59–7.69; Problems 7.20, 7.21) -/
 
 /-- Dot product of two vectors in `ℝ³` (components indexed by `Fin 3`). -/
-def dot3 (u v : Fin 3 → ℝ) : ℝ := ∑ i, u i * v i
+def dot3Fin (u v : Fin 3 → ℝ) : ℝ := ∑ i, u i * v i
 
 /-- Griffiths Eq. (7.59): the energy of a magnetic dipole `μ` in a field `B`, `H = −μ·B`. -/
-def dipoleEnergy (μ B : Fin 3 → ℝ) : ℝ := -dot3 μ B
+def dipoleEnergy (μ B : Fin 3 → ℝ) : ℝ := -dot3Fin μ B
 
 /-- Griffiths Eq. (7.60): `B = μ₀I/(2r)` with `I = e/T` and `L = 2πmr²/T` gives
 `B = (1/4πε₀)(e/(m c² r³)) L`, using `μ₀ ε₀ c² = 1`. -/
@@ -824,7 +824,7 @@ theorem spinOrbit_H_763 {e ε0 m c r : ℝ} (S L μ B : Fin 3 → ℝ) (hm : m �
     (hμ : ∀ i, μ i = -(e / m) * S i)
     (hB : ∀ i, B i = (1 / (4 * Real.pi * ε0)) * (e / (m * c ^ 2 * r ^ 3)) * L i) :
     dipoleEnergy μ B
-      = (e ^ 2 / (4 * Real.pi * ε0)) * (1 / (m ^ 2 * c ^ 2 * r ^ 3)) * dot3 S L := by
+      = (e ^ 2 / (4 * Real.pi * ε0)) * (1 / (m ^ 2 * c ^ 2 * r ^ 3)) * dot3Fin S L := by
   have hsum : ∑ i, μ i * B i
       = -((e ^ 2 / (4 * Real.pi * ε0)) * (1 / (m ^ 2 * c ^ 2 * r ^ 3))) * ∑ i, S i * L i := by
     rw [Finset.mul_sum]
@@ -832,15 +832,15 @@ theorem spinOrbit_H_763 {e ε0 m c r : ℝ} (S L μ B : Fin 3 → ℝ) (hm : m �
     intro i _
     rw [hμ i, hB i]
     field_simp
-  unfold dipoleEnergy dot3
+  unfold dipoleEnergy dot3Fin
   rw [hsum]
   ring
 
 /-- Griffiths Eq. (7.63): the Thomas precession factor `½` gives
 `H'_so = (e²/8πε₀) (1/(m²c²r³)) S·L`. -/
 theorem thomas_763 (e ε0 m c r : ℝ) (S L : Fin 3 → ℝ) :
-    (1 / 2) * ((e ^ 2 / (4 * Real.pi * ε0)) * (1 / (m ^ 2 * c ^ 2 * r ^ 3))) * dot3 S L
-      = (e ^ 2 / (8 * Real.pi * ε0)) * (1 / (m ^ 2 * c ^ 2 * r ^ 3)) * dot3 S L := by
+    (1 / 2) * ((e ^ 2 / (4 * Real.pi * ε0)) * (1 / (m ^ 2 * c ^ 2 * r ^ 3))) * dot3Fin S L
+      = (e ^ 2 / (8 * Real.pi * ε0)) * (1 / (m ^ 2 * c ^ 2 * r ^ 3)) * dot3Fin S L := by
   ring
 
 section SpinOrbitOperators
@@ -911,18 +911,18 @@ theorem Eso_767 (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ j : ℝ) (hħ : ħ ≠ 0) 
     (hε : ε₀ ≠ 0) (hc : c ≠ 0) (hn : n ≠ 0) (hℓ : ℓ ≠ 0) (_hℓ2 : ℓ + 1 / 2 ≠ 0)
     (hℓ1 : ℓ + 1 ≠ 0) :
     Eso e ε₀ ħ m c n ℓ j
-      = (bohrEnergy e ε₀ ħ m n) ^ 2 / (m * c ^ 2)
+      = (hydrogenBohrEnergy e ε₀ ħ m n) ^ 2 / (m * c ^ 2)
         * ((n : ℝ) * (j * (j + 1) - ℓ * (ℓ + 1) - 3 / 4) / (ℓ * (ℓ + 1 / 2) * (ℓ + 1))) := by
   have hpi : Real.pi ≠ 0 := Real.pi_ne_zero
   have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn
-  unfold Eso bohrEnergy bohrRadius
+  unfold Eso hydrogenBohrEnergy bohrRadius
   field_simp
   ring
 
 /-- The fine-structure energy of Griffiths Eq. (7.58) (relativistic correction), written
 with the Bohr energy: `E_r¹ = −(E_n²/2mc²)(4n/(ℓ+½) − 3)`. -/
 def Er (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ : ℝ) : ℝ :=
-  -(bohrEnergy e ε₀ ħ m n ^ 2 / (2 * m * c ^ 2)) * (4 * (n : ℝ) / (ℓ + 1 / 2) - 3)
+  -(hydrogenBohrEnergy e ε₀ ħ m n ^ 2 / (2 * m * c ^ 2)) * (4 * (n : ℝ) / (ℓ + 1 / 2) - 3)
 
 /-- The spin–orbit shift for `j = ℓ + ½` written in simplified form, for every real `ℓ`.
 This is a formal device, not the physical spin–orbit energy: for `ℓ ≠ 0` it equals
@@ -930,14 +930,14 @@ This is a formal device, not the physical spin–orbit energy: for `ℓ ≠ 0` i
 simplified expression (cf. Griffiths footnote 18), whereas the physical spin–orbit energy
 at `ℓ = 0` is zero (`L = 0`). It stands in for the Darwin-term compensation there. -/
 def esoPlus (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ : ℝ) : ℝ :=
-  bohrEnergy e ε₀ ħ m n ^ 2 / (m * c ^ 2) * ((n : ℝ) / ((ℓ + 1 / 2) * (ℓ + 1)))
+  hydrogenBohrEnergy e ε₀ ħ m n ^ 2 / (m * c ^ 2) * ((n : ℝ) / ((ℓ + 1 / 2) * (ℓ + 1)))
 
 /-- Griffiths Problem 7.20, case `j = ℓ + ½` (for `ℓ > 0`, from Eq. 7.67 with `ℓ ≠ 0`):
 `E_r¹ + E_so¹ = (E_n²/2mc²) (3 − 4n/(j+½))`. -/
 theorem fineStructure_plus_720 (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ : ℝ) (hħ : ħ ≠ 0) (hm : m ≠ 0)
     (he : e ≠ 0) (hε : ε₀ ≠ 0) (hc : c ≠ 0) (hn : n ≠ 0) (hℓ : 0 < ℓ) :
     Er e ε₀ ħ m c n ℓ + Eso e ε₀ ħ m c n ℓ (ℓ + 1 / 2)
-      = bohrEnergy e ε₀ ħ m n ^ 2 / (2 * m * c ^ 2) * (3 - 4 * (n : ℝ) / (ℓ + 1)) := by
+      = hydrogenBohrEnergy e ε₀ ħ m n ^ 2 / (2 * m * c ^ 2) * (3 - 4 * (n : ℝ) / (ℓ + 1)) := by
   have hℓ0 : ℓ ≠ 0 := ne_of_gt hℓ
   have hℓ2 : ℓ + 1 / 2 ≠ 0 := by linarith
   have hℓ1 : ℓ + 1 ≠ 0 := by linarith
@@ -954,7 +954,7 @@ theorem fineStructure_plus_720 (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ : ℝ) (hħ
 theorem fineStructure_minus_720 (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ : ℝ) (hħ : ħ ≠ 0) (hm : m ≠ 0)
     (he : e ≠ 0) (hε : ε₀ ≠ 0) (hc : c ≠ 0) (hn : n ≠ 0) (hℓ : 1 ≤ ℓ) :
     Er e ε₀ ħ m c n ℓ + Eso e ε₀ ħ m c n ℓ (ℓ - 1 / 2)
-      = bohrEnergy e ε₀ ħ m n ^ 2 / (2 * m * c ^ 2) * (3 - 4 * (n : ℝ) / ℓ) := by
+      = hydrogenBohrEnergy e ε₀ ħ m n ^ 2 / (2 * m * c ^ 2) * (3 - 4 * (n : ℝ) / ℓ) := by
   have hℓ0 : ℓ ≠ 0 := by linarith
   have hℓ2 : ℓ + 1 / 2 ≠ 0 := by linarith
   have hℓ1 : ℓ + 1 ≠ 0 := by linarith
@@ -972,7 +972,7 @@ for all `ℓ ≥ 0`. For `ℓ = 0` the statement holds only by the definition of
 theorem fineStructure_plus_all_768 (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ : ℝ) (hm : m ≠ 0) (hc : c ≠ 0)
     (hℓ : 0 ≤ ℓ) :
     Er e ε₀ ħ m c n ℓ + esoPlus e ε₀ ħ m c n ℓ
-      = bohrEnergy e ε₀ ħ m n ^ 2 / (2 * m * c ^ 2) * (3 - 4 * (n : ℝ) / (ℓ + 1)) := by
+      = hydrogenBohrEnergy e ε₀ ħ m n ^ 2 / (2 * m * c ^ 2) * (3 - 4 * (n : ℝ) / (ℓ + 1)) := by
   have hA : ℓ + 1 / 2 ≠ 0 := by linarith
   have hB : ℓ + 1 ≠ 0 := by linarith
   unfold Er esoPlus
@@ -986,7 +986,7 @@ only. For `j = ℓ + ½` this is the statement `fineStructure_plus_all_768`, and
 theorem fineStructure_768_depends_only_on_j (e ε₀ ħ m c : ℝ) (n : ℕ) (ℓ : ℝ) (hm : m ≠ 0)
     (hc : c ≠ 0) (hℓ : 0 ≤ ℓ) :
     Er e ε₀ ħ m c n ℓ + esoPlus e ε₀ ħ m c n ℓ
-      = bohrEnergy e ε₀ ħ m n ^ 2 / (2 * m * c ^ 2) * (3 - 4 * (n : ℝ) / ((ℓ + 1 / 2) + 1 / 2)) := by
+      = hydrogenBohrEnergy e ε₀ ħ m n ^ 2 / (2 * m * c ^ 2) * (3 - 4 * (n : ℝ) / ((ℓ + 1 / 2) + 1 / 2)) := by
   have h := fineStructure_plus_all_768 e ε₀ ħ m c n ℓ hm hc hℓ
   have hh : (ℓ + 1 / 2) + 1 / 2 = ℓ + 1 := by ring
   rw [hh]
